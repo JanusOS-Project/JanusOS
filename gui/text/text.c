@@ -19,6 +19,7 @@
  * width changes.
  */
 #include "gui/text.h"
+#include "bind/bind.h"
 #include "gui/still.h"
 #include "text/text.h"
 #include "text/unicode.h"
@@ -437,7 +438,7 @@ int text_bind_value(lv_obj_t *label, lv_subject_t *subject, const char *format)
 {
 	if (subject == NULL ||
 	    (subject->type != LV_SUBJECT_TYPE_INT && subject->type != LV_SUBJECT_TYPE_STRING &&
-	     subject->type != LV_SUBJECT_TYPE_POINTER))
+	     (subject->type != LV_SUBJECT_TYPE_POINTER || bind_series(subject) != NULL)))
 		return -1;
 	return bind(label, format ? format : "", NULL, BIND_VALUE, subject);
 }

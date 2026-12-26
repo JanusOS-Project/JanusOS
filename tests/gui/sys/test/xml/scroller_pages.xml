@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: pages one above the other, for a finger and the crown (test_scroller.c).
+-->
+<Page version="2" width="100%" height="100%">
+  <Scroll id="pages" crown="true" crownSnap="item" snapY="start" onePage="true" direction="column"
+      gap="0" padding="0" borderWidth="0" width="100%" height="200">
+    <Container width="100%" height="200"/>
+    <Container width="100%" height="200"/>
+    <Container width="100%" height="200"/>
+  </Scroll>
+</Page>

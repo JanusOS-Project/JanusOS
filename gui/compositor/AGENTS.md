@@ -7,7 +7,8 @@ Live drawing callbacks borrow data that must remain valid during rendering.
 - Zero-initialize scenes. Keep the source stable through every capture band or cancellation.
 - Release the caller reference independently of the scene. Handle eviction of offered surfaces.
 - Apply the active layer clip inside the compositor. Use gui_paint_clip()
-  in live painters and keep private draw task fields inside renderer code.
+  in live painters, and gui_paint_narrow() to cut off what an object draws of itself.
+  Keep private draw task fields inside renderer code.
 - Invalidate old and new bounds. Preserve circular clipping, opacity and backdrop coverage.
 - List in a `gui_tiles_fn` exactly what the painter would paint. Leave a scene that has
   anything but opaque, unturned RGB565 pictures to the draw by planes, never draw part of it.

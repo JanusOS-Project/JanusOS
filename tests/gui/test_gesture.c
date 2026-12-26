@@ -819,6 +819,49 @@ static void check_trial(void)
 	s_begin.take = s_begin.trial = false;
 }
 
+/* A drag the way a widget goes along with the finger itself is that widget's: nobody else is asked,
+ * neither for a try nor for the drag. The other way, and from an edge, it is as any */
+static void check_followed(void)
+{
+	struct heard h;
+	lv_obj_t *obj = widget(lv_obj_create(s_page[0]), &h);
+	int n = s_begin.n, trials = s_begin.trials;
+
+	lv_obj_set_scrollable(obj, false);
+	gui_target_follows(obj, LV_DIR_HOR);
+	s_begin.take = s_begin.trial = true;
+	for (int way = -1; way <= 1; way += 2) {
+		h = (struct heard){ 0 };
+		feed(0, 120, 90, true);
+		for (int i = 1; i <= 50; i++)
+			feed(4, 120 + way * i, 90, true);
+		/* Nor later, once it goes another way */
+		feed(16, 120 + way * 50, 150, true);
+		CHECK(!tr_busy());
+		CHECK_EQ(h.pressing, 52);
+		feed(16, 120 + way * 50, 150, false);
+		CHECK_EQ(h.released, 1);
+		CHECK_EQ(h.clicked, 0);
+	}
+	CHECK_EQ(s_begin.n, n);
+	CHECK_EQ(s_begin.trials, trials);
+	s_begin.take = s_begin.trial = false;
+	/* Across it, or once it follows the finger no more */
+	check_seen(120, 90, 0, 40, GESTURE_DOWN, GESTURE_EDGE_NONE);
+	gui_target_follows(obj, LV_DIR_VER);
+	check_seen(120, 90, 40, 0, GESTURE_RIGHT, GESTURE_EDGE_NONE);
+	gui_target_follows(obj, LV_DIR_NONE);
+	check_seen(120, 90, 0, 40, GESTURE_DOWN, GESTURE_EDGE_NONE);
+	/* At the edge that brings a page back, that is what the finger is for */
+	gui_target_follows(obj, LV_DIR_HOR);
+	lv_obj_set_x(obj, 0);
+	lv_obj_update_layout(lv_screen_active());
+	s_begin.edge = true;
+	check_seen(5, 90, 40, 0, GESTURE_RIGHT, GESTURE_EDGE_LEFT);
+	s_begin.edge = false;
+	lv_obj_delete(obj);
+}
+
 /* A finger at the edge that a drag may begin at: the widget there hears of the press late, or
  * never. The device is read as the firmware's is, all the points there are at once */
 static void check_edge(void)
@@ -1405,6 +1448,7 @@ void test_gesture(void)
 	check_later();
 	check_hold();
 	check_trial();
+	check_followed();
 	check_edge();
 	check_wobble();
 	check_target();

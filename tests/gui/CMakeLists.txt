@@ -34,6 +34,9 @@ target_sources(app PRIVATE
 	test_fonts.c
 	test_page_v2.c
 	test_paint.c
+	test_press.c
+	test_shapes.c
+	test_slider.c
 	test_app_page.c
 	test_app_events.c
 	test_page_open.c
@@ -152,6 +155,7 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	# The focused state painted, from a Style and from an element (test_paint.c)
 	test/xml/focused.xml
 	test/xml/pressed.xml
+	test/xml/press_size.xml
 	# The crown targets of a page (test_crown.c)
 	test/xml/crown_scroll.xml
 	test/xml/crown_step.xml
@@ -191,6 +195,18 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	test/xml/indicator_two.xml
 	test/xml/scroller_stiff.xml
 	test/xml/scroller_snap.xml
+	test/xml/scroller_pages.xml
+	# Values as shapes (test_shapes.c, test_slider.c)
+	test/xml/shapes.xml
+	test/xml/slider.xml
+	test/xml/series_label.xml
+	test/xml/series_text.xml
+	test/xml/series_when.xml
+	test/xml/series_gauge.xml
+	test/xml/series_bars.xml
+	test/xml/series_most.xml
+	test/xml/series_mark.xml
+	test/xml/series_none.xml
 	faces/fontface/face.txt
 	faces/fontface/face.xml
 )

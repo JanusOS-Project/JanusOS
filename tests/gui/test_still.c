@@ -672,6 +672,25 @@ static void check_slides(const struct page *a, const struct page *b)
 	SHOWS(b->box);
 }
 
+/* What LVGL draws by way of a layer of its own, as a symbol that is smaller under a finger */
+static void check_layer(const struct page *a, const struct page *b)
+{
+	const struct page *const each[] = { a, b };
+
+	for (unsigned int i = 0; i < 2; i++) {
+		lv_obj_t *key = each[i]->key;
+
+		lv_obj_set_style_transform_pivot_x(key, 30, 0);
+		lv_obj_set_style_transform_pivot_y(key, 15, 0);
+		for (int32_t scale = 200; scale <= LV_SCALE_NONE; scale += 56) {
+			lv_obj_set_style_transform_scale(key, scale, 0);
+			/* LVGL tells nothing of what is hidden */
+			gui_still_changed(each[i]->box);
+			SHOWS(each[i]->box);
+		}
+	}
+}
+
 /* Not with the screen off, nor under a motion, and not for a page a slide cannot use */
 static void check_not(const struct page *a, const struct page *b)
 {
@@ -794,6 +813,7 @@ void test_still(void)
 	check_next(&a, &b);
 	check_alone();
 	check_hidden(&b);
+	check_layer(&a, &b);
 	check_not(&a, &b);
 	check_room(&a, &b);
 	/* A page that goes takes its still with it */

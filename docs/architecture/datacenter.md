@@ -55,9 +55,12 @@ keeps nothing for a reader that never comes back.
 ## Series
 
 A field of a state can be a short row of values, `DC_U16S`: an array of `uint16_t` in the payload,
-as long as it is declared. It is for what is drawn as a whole, such as the steps of 24 hours. Scripts
-print it as numbers with commas between and do not set it. What is longer than fits a state, or has more to
-an entry than one number, is a query.
+as long as it is declared. It is for what is drawn as a whole, such as the steps of 24 hours. A page
+binds it as it binds a number, to an element that takes a series
+([`Bars`](ui-format.md#values-as-shapes)); a label or a `When` cannot. The element is told once the
+values are others, not when the state is published with the same ones. Scripts print it as numbers with
+commas between and do not set it. What is longer than fits a state, or has more to an entry than one number,
+is a query.
 
 ## Health topics
 

@@ -26,9 +26,17 @@ and revision handling behind the resource interfaces.
   even on cancellation. Only a complete tree can become visible.
 - Resolve event names and page links in the correct app context. Attach a control's
   `close` after its actions, so that a tap publishes them before its page is closed.
-- Let an element that takes taps show a finger. `paint.c` gives it the default pressed look as
+- Let an element that takes taps show a finger. `press.c` gives it the default pressed look as
   the finger goes down on it, unless something names a pressed color for it or it is as large
-  as a page. Leave a `Picker` to `wheel.c`.
+  as a page, and the size of `pressedScale`. Change the drawing alone there, never the layout, and
+  leave no style behind at rest. Leave a `Picker` to `wheel.c` and a `Slider` to `slider.c`.
+- Draw a value as a shape by the object itself (`shape.c`, `bars.c`), with `layer->opa` and
+  `shape_color()`. Invalidate only what differs from what was drawn, after `gui_still_changed()`.
+  Move it only on a page in sight.
+- Move a `Slider`'s value in `slider.c` alone. Whoever hears of a new value may delete the object, so
+  tell it last. Tell the last one however the movement ends: a lift, a reset, the dark, a deletion.
+- Look a bound name up with `plan_bound()`, which says in the log why a page cannot have it. A series
+  is for `Bars`, and nothing else takes one.
 - Name what takes taps with `gui_target_set()` in `controls.c` alone, so that a tap beside it
   reaches it ([targets](../../docs/architecture/graphics.md#targets)). Never enlarge an element
   with `lv_obj_set_ext_click_area()` for that.
@@ -51,6 +59,8 @@ and revision handling behind the resource interfaces.
 Test missing files, invalid bindings, unknown page names and a valid retry.
 Exercise incompatible versions, bounded parsing, cancellation and retry.
 Check that replacing a resource invalidates the intended view.
+After changing a shape run `test_shapes.c`, which compares the panel with the page drawn as a whole
+after each change, and after changing a `Slider` `test_slider.c`.
 After changing how content moves run `test_scroller.c` and `test_indicator.c` in
 `tests/gui/`, and compare the turns of the [step tables](../../docs/development/testing.md#step-tables-on-the-watch).
 

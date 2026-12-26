@@ -411,6 +411,16 @@ static enum gesture_dir direction(void)
 	return dy < 0 ? GESTURE_UP : GESTURE_DOWN;
 }
 
+/* Whether what LVGL has pressed goes along with the finger that way itself: the drag is its */
+static bool followed(enum gesture_dir dir)
+{
+	lv_obj_t *obj = widget();
+
+	return obj != NULL &&
+	       target_follows(obj, dir == GESTURE_LEFT || dir == GESTURE_RIGHT ? LV_DIR_HOR :
+										 LV_DIR_VER);
+}
+
 /* The press goes that way, whether that makes it a drag yet or not */
 static void head(lv_indev_t *indev, enum gesture_dir dir)
 {
@@ -433,6 +443,8 @@ static void try_out(lv_indev_t *indev)
 	s_press.tried = true;
 	if (dy > dx)
 		gui_scroll_touch(widget(), true);
+	if (followed(direction()))
+		return;
 	head(indev, direction());
 	s_press.g.trial = true;
 	run = s_begin(&s_press.g);
@@ -454,6 +466,8 @@ static void decide(lv_indev_t *indev)
 	}
 	if (s_press.run != NULL)
 		spring_back();
+	if (followed(dir))
+		return;
 	head(indev, dir);
 	ask(indev);
 }

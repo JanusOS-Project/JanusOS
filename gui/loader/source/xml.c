@@ -138,6 +138,9 @@ static bool child_of(enum ui_kind parent, enum ui_kind child)
 	case UI_SWITCH:
 	case UI_USE:
 	case UI_PICKER:
+	case UI_GAUGE:
+	case UI_SLIDER:
+	case UI_BARS:
 	case UI_SPACER:
 	case UI_HEADER:
 	case UI_NAVIGATION_ROW:

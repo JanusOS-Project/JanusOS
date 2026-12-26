@@ -219,7 +219,18 @@ place.
 
 A drag nobody takes stays LVGL's, for whatever uses the movement itself: a list scrolls, a
 `Picker` turns and a widget that follows the finger goes on getting `LV_EVENT_PRESSING` and
-`LV_EVENT_RELEASED`.
+`LV_EVENT_RELEASED`. A widget that goes along with the finger one way, as a `Slider` does, says so with
+`gui_target_follows()`. A drag that way which begins on it is its own, and no receiver is asked, neither
+on trial nor for the drag. From an edge the receiver comes first all the same, as the widget has not
+heard of the press yet.
+
+An element under a finger can be [smaller](ui-format.md#values-and-interactions)
+(`gui/loader/press.c`). Its size is a spring, 0.16 s down without going past it and 0.4 s back with
+a little of that. Scaling what it shows needs a layer of its size in ARGB8888 in each frame, which LVGL
+draws and then samples. On QEMU a card of 176 x 96 px with a symbol and two lines takes 5 times as
+long to draw that way as without, with 68 KB for the layer. With its box alone drawn smaller it takes 4
+percent longer and no memory. A symbol of 72 x 72 px takes 21 KB, and 0.6 ms in the place of 0.1. So a box is what
+gets smaller where there is one, and only a symbol that has none is scaled.
 
 What moves must follow a finger at once, but a finger that taps moves, too: the tip rolls by up
 to 1.5 mm as it presses and lifts. One distance cannot tell the two apart. So there are two, and

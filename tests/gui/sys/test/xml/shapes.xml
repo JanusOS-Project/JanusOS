@@ -1,0 +1,25 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: values as shapes, bars and rings bound to one value and series with and without a
+  maximum and a mark of their own (test_shapes.c).
+-->
+<Page version="2" width="100%" height="100%" padding="0" borderWidth="0" background="0x000000">
+  <Gauge id="bar" x="10" y="4" width="100" height="16" bind="shapes.value"
+      color="0x00ff00" trackColor="0x303030"/>
+  <Gauge id="cut" x="10" y="24" width="100" height="16" radius="4" min="-100" max="100"
+      bind="shapes.value" color="0x00ff00" trackColor="0x303030"/>
+  <Gauge id="up" x="120" y="4" width="16" height="100" direction="column"
+      maxBind="shapes.most" bind="shapes.value" color="0x00ff00" trackColor="0x303030"/>
+  <Gauge id="jump" x="10" y="44" width="100" height="16" animated="false"
+      bind="shapes.value" color="0x00ff00" trackColor="0x303030"/>
+  <Gauge id="ring" kind="ring" x="140" y="4" width="100" height="100" thickness="12"
+      maxBind="shapes.most" bind="shapes.value" color="0x00ff00" trackColor="0x303030"/>
+  <Gauge id="bare" x="10" y="64" width="100" height="16" bind="shapes.value"
+      color="0x00ff00"/>
+  <Bars id="own" x="0" y="120" width="116" height="100" gap="4" radius="4" color="0xff0000"
+      emptyColor="0x0000ff" markBind="shapes.mark" bind="shapes.hours"/>
+  <Bars id="held" x="120" y="120" width="116" height="100" gap="4" radius="0" color="0xff0000"
+      maxBind="shapes.most" mark="50" bind="shapes.hours"/>
+</Page>

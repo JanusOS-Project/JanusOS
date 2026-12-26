@@ -6,6 +6,7 @@
  */
 #include "loader/plan.h"
 #include "loader/loader.h"
+#include "loader/press.h"
 #include "osal/log.h"
 
 #include <string.h>
@@ -62,50 +63,6 @@ static const struct mapping paint[] = {
 	[UI_TEXT_ALIGN] = { LV_STYLE_TEXT_ALIGN },
 };
 
-/* The pressed look of what names none, how much darker it is with all it holds, and how much of
- * the display it may cover, in percent: more is a page or its ground, on which it would flash */
-#define PRESS_DARKER LV_OPA_40
-#define PRESS_MOST   50
-static lv_style_t s_pressed;
-static bool s_pressed_set;
-
-/* A finger goes down on an element that takes taps, which looks pressed right after this: it has
- * the look from then on */
-static void press_look(lv_event_t *e)
-{
-	lv_obj_t *obj = lv_event_get_current_target(e);
-	lv_display_t *display = lv_obj_get_display(obj);
-	int32_t all = lv_display_get_horizontal_resolution(display) *
-		      lv_display_get_vertical_resolution(display);
-
-	if (lv_obj_get_width(obj) * lv_obj_get_height(obj) > all / 100 * PRESS_MOST)
-		return;
-	if (!s_pressed_set) {
-		s_pressed_set = true;
-		lv_style_init(&s_pressed);
-		lv_style_set_recolor(&s_pressed, lv_color_black());
-		lv_style_set_recolor_opa(&s_pressed, PRESS_DARKER);
-	}
-	lv_obj_remove_event_cb(obj, press_look);
-	lv_obj_add_style(obj, &s_pressed, LV_STATE_PRESSED);
-}
-
-bool plan_takes_taps(const struct ui_node *node)
-{
-	static const enum ui_key keys[] = { UI_ON_TAP, UI_ON_PRESS, UI_ON_RELEASE, UI_ON_HOLD,
-					    UI_PAGE };
-	const struct ui_field *close = ui_field(node, UI_CLOSE);
-	const struct ui_field *clickable = ui_field(node, UI_CLICKABLE);
-
-	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-		if (ui_field(node, keys[i]))
-			return true;
-	}
-	return node->kind == UI_BUTTON || node->kind == UI_NAVIGATION_ROW ||
-	       node->kind == UI_SWITCH || node->kind == UI_PICKER || (close && close->number) ||
-	       (clickable && clickable->number);
-}
-
 /* The next Style of a list of names, past which it moves the list; NULL for a name that is none */
 static const struct page_style *next_style(const struct page_plan *plan, const char **list)
 {
@@ -125,18 +82,22 @@ static const struct page_style *next_style(const struct page_plan *plan, const c
 bool plan_press_look(const struct page_plan *plan, const struct ui_node *node, lv_obj_t *obj)
 {
 	const char *list = ui_text(node, UI_STYLES);
+	const struct ui_field *scale = ui_field(node, UI_PRESSED_SCALE);
 	const struct page_style *style;
 
-	/* A Picker shows a finger itself, and the theme has a look for a Button */
-	if (node->kind == UI_PICKER || node->kind == UI_BUTTON || !plan_takes_taps(node) ||
-	    ui_field(node, UI_PRESSED_BACKGROUND))
+	/* A size takes the place of any other look but a color */
+	if (scale)
+		return press_shrink(obj, scale->number);
+	/* A Picker and a Slider show a finger themselves, and the theme has a look for a Button */
+	if (node->kind == UI_PICKER || node->kind == UI_SLIDER || node->kind == UI_BUTTON ||
+	    !ui_takes_taps(node) || ui_field(node, UI_PRESSED_BACKGROUND))
 		return true;
 	while (list && *list) {
 		style = next_style(plan, &list);
 		if (style && !lv_style_is_empty(&style->state[PRESSED]))
 			return true;
 	}
-	return lv_obj_add_event_cb(obj, press_look, LV_EVENT_PRESSED | LV_EVENT_PREPROCESS, NULL);
+	return press_darken(obj);
 }
 
 static void put(lv_obj_t *obj, struct page_style *style, enum ui_key key, lv_style_value_t value)
@@ -367,7 +328,7 @@ static bool bind_hidden(lv_obj_t *obj, lv_subject_t *subject, const struct ui_fi
  */
 static lv_subject_t *when_subject(const struct page_plan *plan, const struct ui_node *node)
 {
-	lv_subject_t *subject = loader_subject_find(plan_name(plan), ui_text(node, UI_BIND));
+	lv_subject_t *subject = plan_bound(plan, node, UI_BIND, PLAN_TEXT);
 	const struct ui_field *equals = ui_field(node, UI_EQUALS);
 
 	if (!subject)
@@ -402,7 +363,7 @@ bool plan_styles(const struct page_plan *plan, const struct ui_node *node, lv_ob
 			return false;
 		/* A When's Style with a pressed color is the element's look, too */
 		if (subject && !lv_style_is_empty(&style->state[PRESSED]))
-			lv_obj_remove_event_cb(obj, press_look);
+			press_plain(obj);
 		for (size_t i = 0; i < PAGE_STATES; i++) {
 			const lv_style_t *state = &style->state[i];
 

@@ -51,6 +51,18 @@ void gui_target_set(lv_obj_t *obj, bool takes);
  */
 bool gui_target_is(const lv_obj_t *obj);
 
+/**
+ * @brief Say that an object follows a finger itself, as a slider does.
+ *
+ * A drag that way with the finger on it is the object's: no gesture of a layer (gui/gesture.h) is
+ * asked for it. One from an edge is still the layer's that waits for one there, before the object
+ * hears of the finger.
+ *
+ * @param obj The object.
+ * @param way #LV_DIR_HOR, #LV_DIR_VER or both; #LV_DIR_NONE for no way any more.
+ */
+void gui_target_follows(lv_obj_t *obj, lv_dir_t way);
+
 /** A target as the finger finds it. */
 struct gui_target {
 	lv_obj_t *obj;

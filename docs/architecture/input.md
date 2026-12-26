@@ -233,8 +233,8 @@ they begin at rest again, which is the jump this is to avoid.
 
 ## Page declaration
 
-`Scroll` and `Picker` (Janus XML's roller control, backed by LVGL's
-`lv_roller`; see [Janus XML](ui-format.md)) accept these crown
+`Scroll`, `Picker` (Janus XML's roller control, backed by LVGL's
+`lv_roller`; see [Janus XML](ui-format.md)) and `Slider` accept these crown
 attributes:
 
 | Attribute | Values | Default | Meaning |
@@ -244,7 +244,7 @@ attributes:
 | `crownStep` | pixels, `Scroll` only | `56` | Distance per detent; a contact moves a quarter of it. |
 | `crownSnap` | `none`, `item` (`Scroll` only) | `none` | `item` makes a detent the way to the next child, and settles on one. |
 | `crownHaptic` | `detent`, `none` | `detent` | Haptic feedback while turning (`none` disables both `detent` and `edge`). |
-| `crownHapticEvery` | `1` to `16` | `1` | Detents of the content, children of an item snap or options of a `Picker` per `detent` pulse. |
+| `crownHapticEvery` | `1` to `16` | `1` | Detents of the content, children of an item snap, options of a `Picker` or steps of a `Slider` per `detent` pulse. |
 
 Setting `crownStep` together with `crownSnap="item"`, or `crownHapticEvery`
 together with `crownHaptic="none"`, is rejected by the page reader as
@@ -254,7 +254,7 @@ The reader applies these rules and reports the line of the element named:
 
 | Case | Diagnostic |
 | --- | --- |
-| A crown attribute on any element other than `Scroll` or `Picker`, or `crownStep` or `crownSnap` on a `Picker`. A root whose `as` is `Scroll` or `Picker` counts as that element. | `invalid attribute`, at the element. |
+| A crown attribute on any element other than `Scroll`, `Picker` or `Slider`, or `crownStep` or `crownSnap` on a `Picker` or a `Slider`, whose way for a detent is `step`. A root whose `as` is one of the three counts as that element. | `invalid attribute`, at the element. |
 | `crownDefault`, `crownStep`, `crownSnap`, `crownHaptic` or `crownHapticEvery` on an element without `crown="true"`. | `conflicting properties`, at the element. |
 | `crownStep` outside 1 to 4,096 pixels, or `crownHapticEvery` outside 1 to 16; both also accept a `#` Number. `crownSnap` other than `none` or `item`, or `crownHaptic` other than `detent` or `none`. | `invalid value`, at the element. |
 | `crownStep` with `crownSnap="item"`, or `crownHapticEvery` with `crownHaptic="none"`. | `conflicting properties`, at the element. |
@@ -280,10 +280,12 @@ The reader validates each document alone, so the view builder fails the
   `onChange` carries every value the user sees go by, by crown or finger; of
   several in one frame the last. A turn at the end changes nothing and sends
   nothing.
+- A `Slider` moves its value by the `phases`, four to a `step`, a positive turn to
+  greater values ([sliders](#sliders)).
 
-A `Picker` emits the same `onChange` for the crown as for a finger, so
-applications write no crown code. The runtime gains no crown call or event: an app reacts to a
-`Picker`'s `onChange` or to a `Scroll` position binding.
+A `Picker` and a `Slider` emit the same `onChange` for the crown as for a finger, so
+applications write no crown code. The runtime gains no crown call or event: an app reacts to an
+`onChange` or to a `Scroll` position binding.
 
 ### How content moves
 
@@ -304,7 +306,9 @@ scroller nor the [indicator](ui-format.md#the-scroll-indicator).
   child each. Once the turn is over it goes on to the child that is nearest to
   the start of the viewport, or as far as the content allows.
 - **Finger.** Within the content a drag and its throw are LVGL's. While a finger
-  drags, a turn of the crown does nothing.
+  drags, a turn of the crown does nothing. With `snapY` or `snapX` the throw ends at the
+  beginning of a child, with `onePage="true"` at the next one at most, however fast the
+  finger was. A turn during such a throw goes on from where the content is.
 - **Past an end** the content goes on, ever less: where it has been taken by `d`
   pixels it shows `d × r / (r + d)`, with `r` a third of what shows of it. A
   finger holds it there, and so does the crown until the next detent is overdue
@@ -366,6 +370,31 @@ animation of its own to a selected option. None of that can be switched off, so
 the wheel puts the options back after each of the roller's events, and keeps the
 value change of its lift from the page.
 
+### Sliders
+
+The value of a [`Slider`](ui-format.md#values-as-shapes) has one place on its bar, whoever moves it
+([`gui/loader/slider.c`](../../gui/loader/slider.c)). What is seen, told and felt
+follows from that place.
+
+- **Crown.** A contact is a quarter of the `step`, and the bar
+  [follows](#following-the-crown) it. The steps count from the value the turn began
+  at, so 42 goes to 47 by 5, not to 45. 250 ms after the last contact the bar goes on to
+  the nearest whole step. The last step to an end is as long as what is left. A turn back
+  from an end counts from that end, and the first contact is seen.
+- **Finger.** The value moves by as much of the range as the finger moves of the bar, a value
+  at a time whatever the `step`. The first 6 px along the bar move nothing, and then
+  the bar does not jump by them. A finger that goes past an end and turns back is
+  followed from there. One that first goes the other way scrolls what is around the
+  bar and never moves the value.
+- **Both.** While a finger is down it has the value: a turn of the crown does nothing. The
+  finger stops one that is on its way. One that is taken away, as by a page that closes,
+  leaves the value where it is.
+- **Gestures.** A drag along the bar belongs to it: no page or layer is asked for it. A
+  drag that begins at the edge of the screen is the page's, as everywhere.
+- **Felt** is the crown alone: a `detent` for each step as the bar passes it, and an `edge` once
+  for a turn that goes on into an end by half a detent, as the bar gets there.
+- **At rest** nothing runs. For the second in which the bar holds against `bind` there is one timer.
+
 ### Picker ranges and wrapping
 
 Before ranges, `Picker` accepted only a static newline-delimited `options`
@@ -407,7 +436,7 @@ The reader reports these diagnostics at the `Picker`'s line:
 
 | Case | Diagnostic |
 | --- | --- |
-| `wrap`, `min`, `max` or `maxBind` on any element but a `Picker` | `invalid attribute`. |
+| `wrap` on any element but a `Picker`; `min`, `max` or `maxBind` on any but a `Picker` and the [shapes](ui-format.md#values-as-shapes) | `invalid attribute`. |
 | Neither `options` nor `min`/`max`, or only one of `min` and `max` | `invalid attribute`. |
 | `options` together with `min` or `max`; `format` or `maxBind` on an `options` `Picker` | `conflicting properties`. |
 | `min` or `max` outside -9,999 to 32,767, `min > max`, or `selected` outside `[min, max]` | `invalid value`. |

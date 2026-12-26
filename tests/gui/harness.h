@@ -52,6 +52,18 @@ struct test_edit {
 
 extern const struct dc_topic tapp_edit;
 
+/* The state topic test/shapes: a value, its maximum, a mark and a series */
+#define TEST_HOURS 8
+
+struct test_shapes {
+	int32_t value;
+	int32_t most;
+	int32_t mark;
+	uint16_t hours[TEST_HOURS];
+};
+
+extern const struct dc_topic test_shapes;
+
 /* The event topic of the test app "tapp", tapp/ui, of struct rtm_event */
 extern const struct dc_topic tapp_ui;
 
@@ -79,6 +91,7 @@ void test_source_v2_user(void);
 void test_source_crown(void);
 void test_source_picker(void);
 void test_source_repeat(void);
+void test_source_shapes(void);
 void test_xml(void);
 void test_bind(void);
 void test_app_page(void);
@@ -111,6 +124,9 @@ void test_fonts(void);
 void test_page_v2(void);
 void test_paint(void);
 void test_press_look(void);
+void test_press_size(void);
+void test_values_as_shapes(void);
+void test_slider(void);
 void test_loop(void);
 
 /* Bytes every thread has read through fs_read(), counted by test_xml.c's wrapper */

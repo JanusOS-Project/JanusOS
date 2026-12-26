@@ -29,6 +29,7 @@
 #define FITS  "S:test/xml/indicator_fits.xml"
 #define STIFF "S:test/xml/scroller_stiff.xml"
 #define SNAP  "S:test/xml/scroller_snap.xml"
+#define PAGES "S:test/xml/scroller_pages.xml"
 #define LONG  "S:test/xml/indicator_long.xml"
 
 #define CONTACT_MS 8
@@ -652,6 +653,80 @@ static void check_snap(void)
 	shut();
 }
 
+/* Pages one above the other, as high as what scrolls them: a finger leaves it at one, however fast
+ * it goes the next one at most, and the crown goes from page to page over the same way */
+static void check_pages(void)
+{
+	static const struct {
+		int32_t start, from, to, step, rests, end;
+	} drags[] = {
+		/* A flick, and the hardest there is room for: one page */
+		{ 0, 20, -40, 20, 0, 200 },
+		{ 0, 90, -90, 45, 0, 200 },
+		{ 400, -90, 90, 45, 0, 200 },
+		/* A short way and still: back; a long one goes on */
+		{ 200, 0, -40, 4, 200, 200 },
+		{ 200, 0, 40, 4, 200, 200 },
+		{ 0, 90, -60, 6, 200, 200 },
+		{ 400, -60, 90, 6, 200, 200 },
+		/* Out of either end and back */
+		{ 0, -40, 40, 20, 0, 0 },
+		{ 400, 40, -40, 20, 0, 400 },
+	};
+
+	if (!open("t_scroller", PAGES, "pages", false))
+		return;
+	CHECK_EQ(most(), 400);
+	for (size_t i = 0; i < sizeof(drags) / sizeof(drags[0]); i++) {
+		to(drags[i].start);
+		settle();
+		drag(drags[i].from, drags[i].to, drags[i].step);
+		if (drags[i].rests)
+			run_for((uint32_t)drags[i].rests);
+		point(drags[i].to, false);
+		settle();
+		if (at() != drags[i].end)
+			printf("  drag %u\n", (unsigned)i);
+		check_rest(drags[i].end);
+	}
+	/* A detent is a page */
+	to(0);
+	settle();
+	turn(4, 100, 0);
+	settle();
+	check_rest(200);
+	turn(4, 100, 0);
+	settle();
+	check_rest(400);
+	turn(-8, 200, 0);
+	settle();
+	check_rest(0);
+	/* The crown takes over from a flick that is on its way, and a finger from the crown: on a
+	 * page in the end, whoever was the last */
+	for (int late = 20; late <= 200; late += 60) {
+		to(0);
+		settle();
+		drag(20, -40, 20);
+		point(-40, false);
+		run_for((uint32_t)late);
+		turn(4, 100, 0);
+		settle();
+		if (at() != 200 && at() != 400)
+			printf("  %d ms: %d\n", late, (int)at());
+		CHECK(at() == 200 || at() == 400);
+		to(0);
+		settle();
+		turn(4, 100, (uint32_t)late);
+		drag(20, -40, 20);
+		point(-40, false);
+		settle();
+		if (at() != 200 && at() != 400)
+			printf("  %d ms: %d\n", late, (int)at());
+		CHECK(at() == 200 || at() == 400);
+	}
+	shut();
+}
+
 /* A turn may be so slow that the content rests before the next contact comes: the picture of the
  * list (gui/scroll.h) is still there then, and goes after the last. So it is as the content is past
  * an end and comes back */
@@ -844,6 +919,7 @@ void test_scroller(void)
 	check_resized();
 	check_fits();
 	check_snap();
+	check_pages();
 	check_picture();
 	check_felt();
 	CHECK_EQ(lv_anim_count_running(), s_rest);

@@ -69,6 +69,15 @@ static const struct dc_field edit_fields[] = {
 
 DC_STATE_DEFINE(tapp_edit, "tapp/edit", struct test_edit, edit_fields);
 
+static const struct dc_field shape_fields[] = {
+	DC_FIELD(struct test_shapes, value, DC_S32),
+	DC_FIELD(struct test_shapes, most, DC_S32),
+	DC_FIELD(struct test_shapes, mark, DC_S32),
+	DC_FIELD(struct test_shapes, hours, DC_U16S),
+};
+
+DC_STATE_DEFINE(test_shapes, "test/shapes", struct test_shapes, shape_fields);
+
 static const struct dc_field event_fields[] = {
 	DC_FIELD(struct rtm_event, callback, DC_STR),
 	DC_FIELD(struct rtm_event, user_data, DC_STR),
@@ -199,6 +208,7 @@ static void runner(void *arg)
 	run("page crown targets", test_source_crown);
 	run("Picker ranges and wrapping, as the reader sees them", test_source_picker);
 	run("repeated rows and string When, as the reader sees them", test_source_repeat);
+	run("values as shapes, as the reader sees them", test_source_shapes);
 	/* Before any other group draws with a font view */
 	run("font faces and views", test_fonts);
 	run("xml", test_xml);
@@ -227,6 +237,9 @@ static void runner(void *arg)
 	run("scroll picture", test_scroll);
 	run("the focused state painted", test_paint);
 	run("the look of a finger on what takes taps", test_press_look);
+	run("the size of what takes taps under a finger", test_press_size);
+	run("values as shapes", test_values_as_shapes);
+	run("a value that is set", test_slider);
 	/* Last before the main loop: it mounts /user for its type scale */
 	run("page version 2: built by the GUI", test_page_v2);
 	/* Last: it leaves the gui's main loop running on a thread of its own */
@@ -242,7 +255,7 @@ int main(void)
 	size_t n = 0;
 
 	osal_kernel_init();
-	s_table = osal_malloc((dc_topic_count + 5) * sizeof(*s_table));
+	s_table = osal_malloc((dc_topic_count + 6) * sizeof(*s_table));
 	if (s_table == NULL) {
 		printf("no memory for the topics\n");
 		return 1;
@@ -254,6 +267,7 @@ int main(void)
 	s_table[n++] = &other_main;
 	s_table[n++] = &tapp_edit;
 	s_table[n++] = &tapp_ui;
+	s_table[n++] = &test_shapes;
 	if (dc_init(s_table, n) != DC_OK) {
 		printf("cannot start the data center\n");
 		return 1;

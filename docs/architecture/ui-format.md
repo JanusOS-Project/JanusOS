@@ -119,6 +119,7 @@ fails the page with the line of its declaration. See
 | `Use` | Instantiate a named sibling component using `component`. |
 | `Repeat` | Repeat its one child for each item of a `source` file. See [repeated rows](#repeated-rows). |
 | `Complication`, `Ring`, `Bar` | Render what a [watch face slot](../guides/creating-a-watchface.md#what-a-slot-shows) shows, and its amount as an arc or a line. |
+| `Gauge`, `Slider`, `Bars` | Show a value as a part of a whole, [let it be set](#values-as-shapes), or show a series of values. |
 
 A `Use` target must already be registered in the same directory. It
 cannot have application-local subjects. The consumer holds that exact
@@ -137,6 +138,55 @@ capsule is dark gray, 0x39393d, and green, 0x30d158, when on, unless the page gi
 `background` and a `checkedBackground`. The disc keeps 3 px from the edge at any size.
 In a row that takes the tap as a whole, give it `clickable="false"` and the row an
 `onTap`, and let the controller change what the switch is bound to.
+
+### Values as shapes
+
+`Gauge` shows an integer between two others. `kind="ring"` is an arc that goes round from
+the top, `kind="bar"`, the default, a capsule that fills from the left. `bind` is the value,
+`min` and `max` are its ends, 0 and 100 by default, and `maxBind` an integer subject in the place of
+`max`. A value outside is drawn as the end it is past, and a maximum not above the minimum as
+nothing. `color` is what is filled, white by default, `trackColor` what is not, which shows nothing
+of its own without it, and `thickness` the width of a ring's line, 8 px by default. A change of the
+value moves there in 0.3 s; `animated="false"` jumps. A ring opens from empty in 0.9 s, once the page
+that shows it is in sight, and in the pictures of a slide it is empty. Nothing moves on a page that is
+hidden or in the dark: what changes there is at its end at once.
+
+A bar with `direction="column"` fills from the bottom. Its `radius` is that of its corners. By default it
+is a capsule, and what is filled ends round, too; with smaller corners it ends straight. Without
+`width` and `height` a shape is as large as its parent. A ring touches the sides of its element.
+
+`Slider` is the bar for a value that is to be set. A finger anywhere on it moves the value by as much
+as the finger moves, and the crown moves it by `step`, 1 by default, for each detent if it is
+a [crown target](input.md#sliders). It has the attributes of the bar and `onChange`, which gets the
+new value in decimal, at most every 50 ms while it moves and always the last one, also as the page
+closes or the screen goes off. The bar shows the value under the finger, and what `bind` says once
+neither has moved it for 1 s: a service that answers late does not pull it back. The controller
+publishes what it makes of a value. A Slider whose service is silent goes back after that second. Its
+values end at 32,767, whatever `maxBind` says, and a `maxBind` below the value takes it along without an
+`onChange`.
+
+`Bars` shows a [series](datacenter.md#series), a column for each entry, side by side with `gap`
+between. `max` or `maxBind` is the value of a full column; without one it is the highest
+of the entries. `color` is the columns', `emptyColor` that of the stub that an entry of 0 has.
+`mark` is a value at which a thin line crosses the whole, or `markBind` a subject with it. An entry
+above the maximum is drawn as a full column, and with a maximum of 0 or less every entry is one of 0.
+The line is white and dashed. A mark above the highest entry is the value of a full column where the
+page names no maximum, so that the line shows; above a maximum that is named it does not. `radius`
+rounds the tops, not the feet, and any entry but 0 is at least so high that its top is whole. Two
+`Bars` one over the other with the same maximum give some of the columns a color of their own.
+
+None of the three makes an object per part or a layer of its own: each draws itself, and
+only what changed. The reader reports these at the line of the element:
+
+| Case | Diagnostic |
+| --- | --- |
+| One without `bind`, or an attribute that belongs to another of them: `min`, `direction` or `trackColor` on `Bars`, `mark` on a `Gauge`, `kind` on a `Slider` | `invalid attribute` |
+| `max` with `maxBind`, or `mark` with `markBind`; `thickness` on a bar, `direction` on a ring; `step` without `crown="true"` | `conflicting properties` |
+| A `max` that is not above `min`, each as written or by default, or below 1 for `Bars`; `min` or `max` outside -9,999 to 32,767, `mark` outside 0 to 32,767, `step` outside 1 to 32,767, `thickness` outside 1 to 256 | `invalid value` |
+
+A subject that is not there or of another kind, such as a series for a `Gauge` or a number for `Bars`,
+fails the page as it is built, and the log names the line, the subject and the reason. So does a
+series that a label, a template or a `When` names.
 
 ## Repeated rows
 
@@ -210,8 +260,20 @@ from 0 to 255. Colors use six hexadecimal digits after `0x`.
 - Layout uses `x`, `y`, `align`, `direction`, `gap`, `main`, `cross`,
   `trackAlign`, `padding`, `paddingX`, `paddingY`, `paddingLeft`,
   `paddingRight`, `paddingTop` and `paddingBottom`. The axis is `row` or
-  `column`. `scrollable`, `snapX`, `onePage`, `scrollbar`, `elastic` and
+  `column`. `scrollable`, `snapX`, `snapY`, `onePage`, `scrollbar`, `elastic` and
   `clickable` describe interaction.
+- `snapY="start"`, as `snapX` does across, has a finger leave a `Scroll` that runs down at the
+  beginning of one of its children, and with `onePage="true"` at the next one at most. With
+  `crownSnap="item"` the crown does the same. It is for pages that are as high as the `Scroll`.
+- `pressedScale` is the size of an element under a finger, in percent from 50 to 100. The element
+  goes there and springs back in its drawing alone: the layout does not move. It takes the place
+  of the darker look that the element would have, and a `pressedBackground` may go with it. It is for
+  what takes taps, `conflicting properties` on anything else, but for a `Picker`, a `Slider` and a
+  `Switch`, which show a finger themselves: `invalid attribute`.
+  - An element with a background or a border has that drawn smaller. What it holds stays as large, as
+    sharp and in its place. That costs what drawing the element costs.
+  - One without either, a symbol alone, is drawn into a picture of its size and that is scaled. It is
+    for up to 128 x 128 px. A larger one, or one for which there is no memory, gets darker instead.
 - `scrollbar="off"` hides the [scroll indicator](#the-scroll-indicator), which an
   element that scrolls has by itself. The attribute takes no other value.
 - `scrollable="true"` makes any element one that scrolls by design, as a `Scroll`
@@ -227,8 +289,8 @@ from 0 to 255. Colors use six hexadecimal digits after `0x`.
 - An element that takes taps shows a finger on it. `pressedBackground` is its color then. One
   that has none, of its own or by a `Style`, is darkened by 40 percent with all it holds, a
   `Button` as the theme has it. Taps go to a `Button`, a `NavigationRow`, a `Switch`, an element
-  with an action, `page` or `close="true"`, and one with `clickable="true"`. A `Picker` shows
-  itself what a finger does to it. An element that covers more than half of the screen is
+  with an action, `page` or `close="true"`, and one with `clickable="true"`. A `Picker` and a
+  `Slider`, which take a finger, too, show themselves what it does to them. An element that covers more than half of the screen is
   a page or its ground and shows nothing. A finger that moves on past the tap distance
   [taps nothing](graphics.md#drags-and-presses), and the look goes.
 - An element that takes taps is a [target](graphics.md#targets). A tap up to 2 mm beside one,
@@ -251,7 +313,7 @@ from 0 to 255. Colors use six hexadecimal digits after `0x`.
   `optionTextColor` the options around the selected one, on any `Picker`.
   Each defaults to the `Picker`'s own text style or color. See [captions and
   neighbouring options](input.md#captions-and-neighbouring-options).
-- A `Scroll` or `Picker` with `crown="true"` is a crown target of its page.
+- A `Scroll`, a `Picker` or a `Slider` with `crown="true"` is a crown target of its page.
   `crownDefault` marks the target that is active when the page opens, and a
   `Scroll` also takes `crownStep`, in pixels per detent, or `crownSnap`,
   `none` or `item`, but not both a step and an item snap. `crownHaptic`,
@@ -276,9 +338,9 @@ from 0 to 255. Colors use six hexadecimal digits after `0x`.
   spaces. Other text wraps as the renderer always wrapped it.
 - A button can name an application action through `onTap`, `onPress`,
   `onRelease` or `onHold`. The optional `data` string travels with the
-  event. A switch or picker can also emit `onChange` with its decimal
+  event. A switch, a picker or a slider can also emit `onChange` with its decimal
   value in the event payload: a switch's state, an `options` picker's
-  index or a range picker's signed value. This needs space for at least six bytes.
+  index, a slider's or a range picker's signed value. This needs space for at least six bytes.
   The application event channel determines the recipient. A `page`
   target requests navigation in the owning application. The window manager
   decides whether the destination exists and can be opened.

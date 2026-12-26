@@ -724,7 +724,7 @@ static void crown_targets(void)
 		const char *element;
 		enum ui_error error;
 	} elements[] = {
-		/* A crown attribute anywhere but a Scroll or a Picker is unknown */
+		/* A crown attribute anywhere but a Scroll, a Picker or a Slider is unknown */
 		{ "<Stack crown='true'/>", UI_ATTRIBUTE },
 		{ "<Label text='a' crown='true'/>", UI_ATTRIBUTE },
 		{ "<Label text='a' crownDefault='true'/>", UI_ATTRIBUTE },
@@ -1237,6 +1237,212 @@ static void picker_ranges(void)
 	/* The Numbers a range takes resolve to the bounds, the selected and the wrap */
 	admit("<Page version='2'><Resources><Number id='lo' value='2000'/></Resources>\n"
 	      "<Picker min='#lo' max='2099' selected='#lo' wrap='true'/></Page>");
+}
+
+/* Values as shapes, and what a finger does to an element, as the reader sees them (docs/
+ * architecture/ui-format.md): which element takes which attribute, that each shape has a value,
+ * one maximum and one mark at most, that its ends leave something between them, and that a size
+ * under a finger is for what takes one */
+static void shapes(void)
+{
+#define G "<Gauge bind='a.b' "
+#define S "<Slider bind='a.b' "
+#define B "<Bars bind='a.b' "
+	static const struct {
+		const char *element;
+		enum ui_error error;
+	} elements[] = {
+		/* On anything else they are unknown */
+		{ "<Label text='a' color='0xffffff'/>", UI_ATTRIBUTE },
+		{ "<Label text='a' kind='ring'/>", UI_ATTRIBUTE },
+		{ "<Label text='a' trackColor='0xffffff'/>", UI_ATTRIBUTE },
+		{ "<Label text='a' mark='1'/>", UI_ATTRIBUTE },
+		{ "<Picker options='a&#10;b' step='2'/>", UI_ATTRIBUTE },
+		{ "<Container min='1'/>", UI_ATTRIBUTE },
+		{ "<Use component='x' animated='false'/>", UI_ATTRIBUTE },
+		/* And one shape has not what another has */
+		{ G "step='2'/>", UI_ATTRIBUTE },
+		{ G "mark='2'/>", UI_ATTRIBUTE },
+		{ G "emptyColor='0x101010'/>", UI_ATTRIBUTE },
+		{ G "crown='true'/>", UI_ATTRIBUTE },
+		{ G "onChange='x'/>", UI_ATTRIBUTE },
+		{ S "kind='ring'/>", UI_ATTRIBUTE },
+		{ S "thickness='4'/>", UI_ATTRIBUTE },
+		{ S "markBind='a.b'/>", UI_ATTRIBUTE },
+		{ S "crown='true' crownStep='4'/>", UI_ATTRIBUTE },
+		{ S "crown='true' crownSnap='item'/>", UI_ATTRIBUTE },
+		{ B "min='0'/>", UI_ATTRIBUTE },
+		{ B "trackColor='0x101010'/>", UI_ATTRIBUTE },
+		{ B "animated='false'/>", UI_ATTRIBUTE },
+		{ B "direction='column'/>", UI_ATTRIBUTE },
+		{ B "kind='bar'/>", UI_ATTRIBUTE },
+		{ B "crown='true'/>", UI_ATTRIBUTE },
+		{ B "onChange='x'/>", UI_ATTRIBUTE },
+		/* Nor text or children */
+		{ G "text='a'/>", UI_ATTRIBUTE },
+		{ G "format='%d'/>", UI_ATTRIBUTE },
+		{ G "><Label text='a'/></Gauge>", UI_ELEMENT },
+		{ S "><Label text='a'/></Slider>", UI_ELEMENT },
+		{ B "><Label text='a'/></Bars>", UI_ELEMENT },
+		/* A shape of no value */
+		{ "<Gauge/>", UI_ATTRIBUTE },
+		{ "<Slider max='5' crown='true'/>", UI_ATTRIBUTE },
+		{ "<Bars max='5'/>", UI_ATTRIBUTE },
+		{ "<Gauge bind=''/>", UI_RANGE },
+		/* Two maxima, two marks */
+		{ G "max='5' maxBind='c.d'/>", UI_CONFLICT },
+		{ S "max='5' maxBind='c.d'/>", UI_CONFLICT },
+		{ B "max='5' maxBind='c.d'/>", UI_CONFLICT },
+		{ B "mark='5' markBind='c.d'/>", UI_CONFLICT },
+		/* A bar is as thick as its element, a ring goes round */
+		{ G "thickness='8'/>", UI_CONFLICT },
+		{ G "kind='bar' thickness='8'/>", UI_CONFLICT },
+		{ G "kind='ring' direction='column'/>", UI_CONFLICT },
+		/* The step is the crown's, and so is what is felt */
+		{ S "step='5'/>", UI_CONFLICT },
+		{ S "crown='false' step='5'/>", UI_CONFLICT },
+		{ S "crownHaptic='none'/>", UI_CONFLICT },
+		{ S "crownDefault='true'/>", UI_CONFLICT },
+		{ S "crown='true' crownHaptic='none' crownHapticEvery='2'/>", UI_CONFLICT },
+		/* Nothing between the ends the page has written, by itself or by default */
+		{ G "min='5' max='5'/>", UI_RANGE },
+		{ G "min='6' max='5'/>", UI_RANGE },
+		{ G "min='100'/>", UI_RANGE },
+		{ G "max='0'/>", UI_RANGE },
+		{ S "max='-1'/>", UI_RANGE },
+		{ B "max='0'/>", UI_RANGE },
+		{ B "max='-5'/>", UI_RANGE },
+		/* No such number, choice or color */
+		{ G "min='-10000'/>", UI_RANGE },
+		{ G "max='32768'/>", UI_RANGE },
+		{ G "max='1.5'/>", UI_RANGE },
+		{ G "maxBind=''/>", UI_RANGE },
+		{ G "kind='arc'/>", UI_RANGE },
+		{ G "kind=''/>", UI_RANGE },
+		{ G "kind='ring' thickness='0'/>", UI_RANGE },
+		{ G "kind='ring' thickness='257'/>", UI_RANGE },
+		{ G "animated='no'/>", UI_RANGE },
+		{ G "color='red'/>", UI_RANGE },
+		{ G "trackColor='0x12345'/>", UI_RANGE },
+		{ G "color='#missing'/>", UI_REFERENCE },
+		{ G "direction='up'/>", UI_RANGE },
+		{ S "crown='true' step='0'/>", UI_RANGE },
+		{ S "crown='true' step='-5'/>", UI_RANGE },
+		{ S "crown='true' step='32768'/>", UI_RANGE },
+		{ S "crown='true' step='5%'/>", UI_RANGE },
+		{ S "crown='true' step='#missing'/>", UI_REFERENCE },
+		{ B "mark='-1'/>", UI_RANGE },
+		{ B "mark='32768'/>", UI_RANGE },
+		{ B "markBind=''/>", UI_RANGE },
+		/* A size under a finger, where there is one, and not on what has its own answer */
+		{ "<Container pressedScale='94'/>", UI_CONFLICT },
+		{ "<Container clickable='false' pressedScale='94'/>", UI_CONFLICT },
+		{ G "pressedScale='94'/>", UI_CONFLICT },
+		{ S "pressedScale='94'/>", UI_ATTRIBUTE },
+		{ "<Picker options='a&#10;b' pressedScale='94'/>", UI_ATTRIBUTE },
+		{ "<Switch pressedScale='94'/>", UI_ATTRIBUTE },
+		{ "<Button pressedScale='49'/>", UI_RANGE },
+		{ "<Button pressedScale='101'/>", UI_RANGE },
+		{ "<Button pressedScale='.94'/>", UI_RANGE },
+		{ "<Button pressedScale='94%'/>", UI_RANGE },
+		{ "<Button pressedScale='#missing'/>", UI_REFERENCE },
+		/* Where a finger leaves what scrolls down */
+		{ "<Scroll snapY='item'/>", UI_RANGE },
+		{ "<Scroll snapY=''/>", UI_RANGE },
+	};
+	static const struct {
+		const char *resource;
+		enum ui_error error;
+	} resources[] = {
+		{ "<Style id='s' color='0xffffff'/>", UI_ATTRIBUTE },
+		{ "<Style id='s' trackColor='0xffffff'/>", UI_ATTRIBUTE },
+		{ "<Style id='s' thickness='3'/>", UI_ATTRIBUTE },
+		{ "<Style id='s' pressedScale='94'/>", UI_ATTRIBUTE },
+	};
+	static const char *const admitted[] = {
+		"<Gauge bind='a.b'/>",
+		G "kind='bar' direction='column' min='-9999' max='32767'/>",
+		G "kind='bar' direction='row' max='1'/>",
+		G "kind='ring' thickness='1' animated='true'/>",
+		G "kind='ring' thickness='256' animated='false'/>",
+		G "min='101' max='102' color='0xffd60a' trackColor='0x2c2c2e' radius='4'/>",
+		/* What another subject says is not known here */
+		G "min='500' maxBind='c.d'/>",
+		G "onTap='x' pressedScale='94'/>",
+		G "><When bind='a.b' equals='1' style='s'/></Gauge>",
+		"<Slider bind='a.b'/>",
+		S "min='-10' max='10' direction='column' onChange='level'/>",
+		S "crown='true' step='1'/>",
+		S "crown='true' step='32767' crownDefault='true' crownHaptic='none'/>",
+		S "crown='true' crownHapticEvery='16' maxBind='c.d' animated='false'/>",
+		"<Bars bind='a.b'/>",
+		B "max='1' gap='6' mark='0' emptyColor='0x48484a' radius='4'/>",
+		B "maxBind='c.d' markBind='e.f' color='0xffd60a'/>",
+		B "mark='32767'/>",
+		"<Button pressedScale='50'/>",
+		"<Button pressedScale='100'/>",
+		"<Container clickable='true' pressedScale='94'/>",
+		"<Row onTap='x' pressedScale='94' pressedBackground='0x101010'/>",
+		"<Label text='a' page='x' pressedScale='86'/>",
+		"<NavigationRow text='a' page='x' pressedScale='94'/>",
+		"<Scroll snapY='start' onePage='true' crown='true' crownSnap='item'/>",
+		"<Scroll snapY='none'/>",
+		"<Scroll snapY='center' snapX='end'/>",
+	};
+	/* A Number and a Color for each, and neither for the other */
+	static const struct {
+		const char *xml;
+		enum ui_error error;
+	} referred[] = {
+		{ G "kind='ring' min='#two' max='#five' thickness='#five' color='#ink' "
+		    "trackColor='#ink'/>",
+		  UI_OK },
+		{ S "crown='true' step='#five' color='#ink'/>", UI_OK },
+		{ B "max='#five' mark='#two' emptyColor='#ink'/>", UI_OK },
+		{ "<Button pressedScale='#most'/>", UI_OK },
+		{ G "min='#five' max='#two'/>", UI_RANGE },
+		{ G "color='#two'/>", UI_RANGE },
+		{ G "kind='ring' thickness='#ink'/>", UI_RANGE },
+		{ S "crown='true' step='#ink'/>", UI_RANGE },
+		{ B "mark='#ink'/>", UI_RANGE },
+		{ "<Button pressedScale='#five'/>", UI_RANGE },
+	};
+	static char text[1024];
+
+	for (size_t i = 0; i < sizeof(elements) / sizeof(*elements); i++) {
+		snprintf(text, sizeof(text), IN_STACK("%s"), elements[i].element);
+		reject_at(text, elements[i].error, 3);
+	}
+	for (size_t i = 0; i < sizeof(resources) / sizeof(*resources); i++) {
+		snprintf(text, sizeof(text), IN_RESOURCES("%s"), resources[i].resource);
+		reject_at(text, resources[i].error, 3);
+	}
+	for (size_t i = 0; i < sizeof(admitted) / sizeof(*admitted); i++) {
+		snprintf(text, sizeof(text),
+			 "<Page version='2'>\n<Resources><Style id='s'/></Resources>\n%s\n</Page>",
+			 admitted[i]);
+		admit(text);
+	}
+	for (size_t i = 0; i < sizeof(referred) / sizeof(*referred); i++) {
+		snprintf(text, sizeof(text),
+			 "<Page version='2'>\n<Resources><Number id='two' value='2'/>"
+			 "<Number id='five' value='5'/><Number id='most' value='94'/>"
+			 "<Color id='ink' value='0xffd60a'/></Resources>\n%s\n</Page>",
+			 referred[i].xml);
+		if (referred[i].error == UI_OK)
+			admit(text);
+		else
+			reject_at(text, referred[i].error, 3);
+	}
+	/* A Slider is a crown target as the others are: two of them need a default */
+	reject_at("<Page version='2'>\n<Slider bind='a.b' crown='true'/>\n"
+		  "<Slider bind='a.b' crown='true'/>\n</Page>",
+		  UI_ATTRIBUTE, 3);
+	admit("<Page version='2'>\n<Slider bind='a.b' crown='true'/>\n"
+	      "<Scroll crown='true' crownDefault='true'/>\n</Page>");
+#undef G
+#undef S
+#undef B
 }
 
 /* How a Picker's caption and its other options are written, as the reader sees them (docs/
@@ -2601,6 +2807,11 @@ void test_source_picker(void)
 	picker_ranges();
 	picker_looks();
 	range_allocations();
+}
+
+void test_source_shapes(void)
+{
+	shapes();
 }
 
 void test_source_v2_fonts(void)

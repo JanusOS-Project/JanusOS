@@ -229,6 +229,22 @@ bool gui_scene_invalidate(struct gui_scene *s, lv_obj_t *host);
  */
 bool gui_paint_clip(const lv_layer_t *layer, lv_area_t *area);
 /**
+ * @brief Paint nothing outside an area from here on, as a shape that another one cuts off.
+ *
+ * @param layer Target supplied to the paint callback.
+ * @param area Inclusive bounds.
+ * @param was Set to the region before, for gui_paint_widen().
+ * @return False if nothing of the area is to be painted; the region is as before then.
+ */
+bool gui_paint_narrow(lv_layer_t *layer, const lv_area_t *area, lv_area_t *was);
+/**
+ * @brief Paint in the region from before gui_paint_narrow() again.
+ *
+ * @param layer The target.
+ * @param was What that call has set.
+ */
+void gui_paint_widen(lv_layer_t *layer, const lv_area_t *was);
+/**
  * @brief Fill what is behind the scene, except below a picture that hides it.
  *
  * Drawn before gui_scene_draw(), as its host's background would be. On the watch a fill of the

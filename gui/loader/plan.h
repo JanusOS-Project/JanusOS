@@ -33,6 +33,22 @@ void plan_drop(const char *name);
 struct page_plan *plan_child(const struct page_plan *plan, const struct ui_node *node);
 int plan_subject(struct page_plan *plan, const char *name, lv_subject_t *subject);
 lv_subject_t *plan_lookup(struct page_plan *plan, const char *name);
+/* What an element takes a subject for */
+enum plan_take {
+	/* An integer or a flag */
+	PLAN_NUMBER,
+	/* A value to be written, in whatever subject but a series */
+	PLAN_TEXT,
+	/* A row of numbers (bind_series()) */
+	PLAN_SERIES,
+};
+/*
+ * The subject that an attribute of the element names, in the component first and then of the
+ * system. NULL, with an error that says so at the element's line, for a name that nobody has or a
+ * subject the element does not take, and NULL without the attribute.
+ */
+lv_subject_t *plan_bound(const struct page_plan *plan, const struct ui_node *node, enum ui_key key,
+			 enum plan_take take);
 const char *plan_name(const struct page_plan *plan);
 const struct ui_document *plan_source(const struct page_plan *plan);
 
@@ -69,17 +85,12 @@ const struct page_style *plan_style(const struct page_plan *plan, const char *na
 bool plan_paint(const struct page_plan *plan, const struct ui_node *n, lv_obj_t *obj,
 		struct page_style *style);
 bool plan_styles(const struct page_plan *plan, const struct ui_node *node, lv_obj_t *obj);
+
 /*
- * Whether the page has the element take taps, or let the code that knows it by its id do so: such
- * an element is a target (gui/target.h).
- */
-bool plan_takes_taps(const struct ui_node *node);
-/*
- * Have an element that takes taps, as its node says, show a finger on it with the default pressed
- * look: darkened with all it holds. Not one with a pressed color, its own or a Style's, a When's
- * among them, nor a Button, which the theme has a look for, nor a Picker. One that covers more
- * than half of the display as the finger goes down is a page or its ground and shows nothing.
- * False without memory for the callback.
+ * Have an element that takes taps, as its node says, show a finger on it (loader/press.h): smaller
+ * by its pressedScale, or else darkened with all it holds. The latter not one with a pressed color,
+ * its own or a Style's, a When's among them, nor a Button, which the theme has a look for, nor a
+ * Picker or a Slider. False without memory.
  */
 bool plan_press_look(const struct page_plan *plan, const struct ui_node *node, lv_obj_t *obj);
 lv_obj_t *plan_widget(const char *tag, lv_obj_t *parent);

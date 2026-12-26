@@ -21,6 +21,8 @@
 #define UI_CROWN_TARGETS 8u
 /* The values a range Picker generates from its min to its max, at most */
 #define UI_PICKER_VALUES 128u
+/* The maximum of a Gauge or a Slider that names none; its minimum is 0 then */
+#define UI_SHAPE_MAX 100
 /* The items and the bytes of a Repeat's source, at most (docs/architecture/ui-format.md) */
 #define UI_REPEAT_ITEMS 64u
 #define UI_REPEAT_BYTES 4096u
@@ -49,6 +51,9 @@ enum ui_kind {
 	UI_HEADER,
 	UI_SWITCH,
 	UI_PICKER,
+	UI_GAUGE,
+	UI_SLIDER,
+	UI_BARS,
 	UI_USE,
 	/* Its one child once per item of its source: ui_expand() replaces it before the GUI sees
 	 * the document */
@@ -84,6 +89,7 @@ enum ui_key {
 	UI_PADDING_BOTTOM,
 	UI_SCROLLABLE,
 	UI_SNAP_X,
+	UI_SNAP_Y,
 	UI_ONE_PAGE,
 	UI_SCROLLBAR,
 	UI_ELASTIC,
@@ -131,7 +137,8 @@ enum ui_key {
 	UI_WEIGHT,
 	UI_TNUM,
 	/* The crown targets of a page: crown, crownDefault, crownHaptic and crownHapticEvery a
-	 * Scroll or a Picker, crownStep and crownSnap a Scroll (docs/architecture/input.md) */
+	 * Scroll, a Picker or a Slider, crownStep and crownSnap a Scroll
+	 * (docs/architecture/input.md) */
 	UI_CROWN,
 	UI_CROWN_DEFAULT,
 	UI_CROWN_STEP,
@@ -140,7 +147,8 @@ enum ui_key {
 	UI_CROWN_HAPTIC,
 	UI_CROWN_HAPTIC_EVERY,
 	/* A Picker's cyclic stepping, its numeric range in place of options, and the subject that
-	 * lowers the range's upper limit at run time (docs/architecture/input.md) */
+	 * lowers the range's upper limit at run time (docs/architecture/input.md). The range is a
+	 * Gauge's and a Slider's, too, and its maximum the Bars', with the subject in its place */
 	UI_WRAP,
 	UI_MIN,
 	UI_MAX,
@@ -158,6 +166,21 @@ enum ui_key {
 	UI_OPTION_TEXT_COLOR,
 	/* A When that takes its element away, in place of a style */
 	UI_HIDDEN,
+	/* Values as shapes (docs/architecture/ui-format.md): a Gauge's kind, bar or ring; what is
+	 * filled, what is not, and the stub of an entry of 0; the width of a ring's line; whether
+	 * a change moves there; what a detent moves a Slider by; and the line across Bars, or the
+	 * subject with its value */
+	UI_GAUGE_KIND,
+	UI_FILL_COLOR,
+	UI_TRACK_COLOR,
+	UI_EMPTY_COLOR,
+	UI_THICKNESS,
+	UI_ANIMATED,
+	UI_STEP,
+	UI_MARK,
+	UI_MARK_BIND,
+	/* The size of an element under a finger, in percent */
+	UI_PRESSED_SCALE,
 };
 
 enum ui_unit {
@@ -243,6 +266,8 @@ const struct ui_node *ui_first(const struct ui_document *doc);
 const struct ui_node *ui_resource(const struct ui_document *doc, enum ui_kind kind, const char *id);
 const struct ui_field *ui_field(const struct ui_node *node, enum ui_key key);
 const char *ui_text(const struct ui_node *node, enum ui_key key);
+/* Whether the page has the element take taps, or lets the code that knows it by its id do so */
+bool ui_takes_taps(const struct ui_node *node);
 const char *ui_message(enum ui_error error);
 
 /* Register immutable extension metadata before publishing pages that use

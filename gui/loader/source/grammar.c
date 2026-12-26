@@ -36,6 +36,9 @@ static const char *const kinds[] = {
 	[UI_HEADER] = "Header",
 	[UI_SWITCH] = "Switch",
 	[UI_PICKER] = "Picker",
+	[UI_GAUGE] = "Gauge",
+	[UI_SLIDER] = "Slider",
+	[UI_BARS] = "Bars",
 	[UI_USE] = "Use",
 	[UI_REPEAT] = "Repeat",
 };
@@ -67,6 +70,7 @@ static const char *const names[] = {
 	[UI_PADDING_BOTTOM] = "paddingBottom",
 	[UI_SCROLLABLE] = "scrollable",
 	[UI_SNAP_X] = "snapX",
+	[UI_SNAP_Y] = "snapY",
 	[UI_ONE_PAGE] = "onePage",
 	[UI_SCROLLBAR] = "scrollbar",
 	[UI_ELASTIC] = "elastic",
@@ -128,6 +132,16 @@ static const char *const names[] = {
 	[UI_OPTION_TEXT_STYLE] = "optionTextStyle",
 	[UI_OPTION_TEXT_COLOR] = "optionTextColor",
 	[UI_HIDDEN] = "hidden",
+	[UI_GAUGE_KIND] = "kind",
+	[UI_FILL_COLOR] = "color",
+	[UI_TRACK_COLOR] = "trackColor",
+	[UI_EMPTY_COLOR] = "emptyColor",
+	[UI_THICKNESS] = "thickness",
+	[UI_ANIMATED] = "animated",
+	[UI_STEP] = "step",
+	[UI_MARK] = "mark",
+	[UI_MARK_BIND] = "markBind",
+	[UI_PRESSED_SCALE] = "pressedScale",
 };
 
 #define EXTENSIONS 16
@@ -177,8 +191,26 @@ enum ui_key ui_key_of(const char *custom, const char *name)
 	return UI_INVALID;
 }
 
+bool ui_takes_taps(const struct ui_node *node)
+{
+	static const enum ui_key keys[] = { UI_ON_TAP, UI_ON_PRESS, UI_ON_RELEASE, UI_ON_HOLD,
+					    UI_PAGE };
+	const struct ui_field *close = ui_field(node, UI_CLOSE);
+	const struct ui_field *clickable = ui_field(node, UI_CLICKABLE);
+
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		if (ui_field(node, keys[i]))
+			return true;
+	}
+	return node->kind == UI_BUTTON || node->kind == UI_NAVIGATION_ROW ||
+	       node->kind == UI_SWITCH || node->kind == UI_PICKER || node->kind == UI_SLIDER ||
+	       (close && close->number) || (clickable && clickable->number);
+}
+
 static bool allowed(enum ui_kind kind, enum ui_key key, bool root)
 {
+	bool shape = kind == UI_GAUGE || kind == UI_SLIDER || kind == UI_BARS;
+
 	if (key == UI_AS || key == UI_VERSION)
 		return root;
 	/* A Repeat leaves no element of its own to name */
@@ -187,6 +219,11 @@ static bool allowed(enum ui_kind kind, enum ui_key key, bool root)
 	switch (kind) {
 	case UI_RESOURCES:
 		return false;
+	/* A series runs from the left, and nothing else */
+	case UI_BARS:
+		if (key == UI_DIRECTION)
+			return false;
+		break;
 	case UI_REPEAT:
 		return key == UI_SOURCE;
 	case UI_COLOR:
@@ -229,37 +266,57 @@ static bool allowed(enum ui_kind kind, enum ui_key key, bool root)
 		       kind == UI_NAVIGATION_ROW;
 	case UI_BIND:
 		return kind == UI_LABEL || kind == UI_VALUE_ROW || kind == UI_SWITCH ||
-		       kind == UI_PICKER;
-	/* The format of a Label, a ValueRow or a range Picker; a maxBind a range Picker's alone */
+		       kind == UI_PICKER || shape;
+	/* The format of a Label, a ValueRow or a range Picker */
 	case UI_FORMAT:
 		return kind == UI_LABEL || kind == UI_VALUE_ROW || kind == UI_PICKER;
+	/* The range of a Picker, a Gauge or a Slider. The Bars' begins at 0 */
+	case UI_MIN:
+		return kind == UI_PICKER || kind == UI_GAUGE || kind == UI_SLIDER;
+	case UI_MAX:
 	case UI_MAX_BIND:
-		return kind == UI_PICKER;
+		return kind == UI_PICKER || shape;
+	/* Values as shapes (docs/architecture/ui-format.md) */
+	case UI_FILL_COLOR:
+		return shape;
+	case UI_TRACK_COLOR:
+	case UI_ANIMATED:
+		return kind == UI_GAUGE || kind == UI_SLIDER;
+	case UI_GAUGE_KIND:
+	case UI_THICKNESS:
+		return kind == UI_GAUGE;
+	case UI_STEP:
+		return kind == UI_SLIDER;
+	case UI_EMPTY_COLOR:
+	case UI_MARK:
+	case UI_MARK_BIND:
+		return kind == UI_BARS;
+	/* What shows a finger in a way of its own has none for this */
+	case UI_PRESSED_SCALE:
+		return kind != UI_PICKER && kind != UI_SLIDER && kind != UI_SWITCH;
 	case UI_COMPONENT:
 		return kind == UI_USE;
 	case UI_OPTIONS:
 	case UI_SELECTED:
 	case UI_WRAP:
-	case UI_MIN:
-	case UI_MAX:
 	case UI_PICKER_CAPTION:
 	case UI_CAPTION_TEXT_STYLE:
 	case UI_CAPTION_TEXT_COLOR:
 	case UI_OPTION_TEXT_STYLE:
 	case UI_OPTION_TEXT_COLOR:
 		return kind == UI_PICKER;
-	/* The crown targets of a page: the crown, its default and its feedback a Scroll or a
-	 * Picker, its step and its snap a Scroll (docs/architecture/input.md) */
+	/* The crown targets of a page: the crown, its default and its feedback a Scroll, a Picker
+	 * or a Slider, its step and its snap a Scroll (docs/architecture/input.md) */
 	case UI_CROWN:
 	case UI_CROWN_DEFAULT:
 	case UI_CROWN_HAPTIC:
 	case UI_CROWN_HAPTIC_EVERY:
-		return kind == UI_SCROLL || kind == UI_PICKER;
+		return kind == UI_SCROLL || kind == UI_PICKER || kind == UI_SLIDER;
 	case UI_CROWN_STEP:
 	case UI_CROWN_SNAP:
 		return kind == UI_SCROLL;
 	case UI_ON_CHANGE:
-		return (kind == UI_SWITCH || kind == UI_PICKER) &&
+		return (kind == UI_SWITCH || kind == UI_PICKER || kind == UI_SLIDER) &&
 		       CONFIG_JANUS_APP_EVENT_DATA_MAX >= 6;
 	case UI_CHECKED:
 		return kind == UI_SWITCH;
@@ -442,15 +499,17 @@ static enum ui_error attribute(const struct ui_document *doc, struct ui_node *no
 
 	if (!allowed(node->kind, key, !node->depth))
 		return UI_ATTRIBUTE;
-	/* weight, crownStep, crownHapticEvery, min and max take a Number reference as size does,
-	 * and captionTextColor and optionTextColor a Color as textColor does; the text styles,
-	 * family, tnum and the crown's choices, crownHaptic among them, never do, so a '#' in them
-	 * is no name */
+	/* weight, crownStep, crownHapticEvery, min, max, thickness, step, mark and pressedScale
+	 * take a Number reference as size does, and captionTextColor, optionTextColor and the
+	 * colors of the shapes a Color as textColor does; the text styles, family, tnum and the
+	 * crown's choices, crownHaptic among them, never do, so a '#' in them is no name */
 	if (*p == '#' &&
 	    ((key >= UI_WIDTH && key <= UI_TEXT_ALIGN) || key == UI_EXTENSION || key == UI_SIZE ||
 	     key == UI_EQUALS || key == UI_SELECTED || key == UI_WEIGHT || key == UI_CROWN_STEP ||
 	     key == UI_CROWN_HAPTIC_EVERY || key == UI_MIN || key == UI_MAX ||
-	     key == UI_CAPTION_TEXT_COLOR || key == UI_OPTION_TEXT_COLOR)) {
+	     key == UI_CAPTION_TEXT_COLOR || key == UI_OPTION_TEXT_COLOR || key == UI_FILL_COLOR ||
+	     key == UI_TRACK_COLOR || key == UI_EMPTY_COLOR || key == UI_THICKNESS ||
+	     key == UI_STEP || key == UI_MARK || key == UI_PRESSED_SCALE)) {
 		const struct ui_node *ref = ui_resource(doc, UI_NUMBER, p + 1);
 		const struct ui_field *v;
 
@@ -470,7 +529,8 @@ static enum ui_error attribute(const struct ui_document *doc, struct ui_node *no
 		    key != UI_FOCUSED_BORDER_COLOR && key != UI_TEXT_COLOR &&
 		    key != UI_CHECKED_TEXT_COLOR && key != UI_DISABLED_TEXT_COLOR &&
 		    key != UI_FOCUSED_TEXT_COLOR && key != UI_CAPTION_TEXT_COLOR &&
-		    key != UI_OPTION_TEXT_COLOR)
+		    key != UI_OPTION_TEXT_COLOR && key != UI_FILL_COLOR && key != UI_TRACK_COLOR &&
+		    key != UI_EMPTY_COLOR)
 			return UI_RANGE;
 	}
 	switch (key) {
@@ -522,15 +582,29 @@ static enum ui_error attribute(const struct ui_document *doc, struct ui_node *no
 		return strlen(p) < CONFIG_JANUS_APP_EVENT_DATA_MAX ? UI_OK : UI_RANGE;
 	case UI_BIND:
 	case UI_MAX_BIND:
+	case UI_MARK_BIND:
 		return *p && strlen(p) < 128 ? UI_OK : UI_RANGE;
 	case UI_OPTIONS:
 		return *p ? UI_OK : UI_RANGE;
-	/* The bounds of a range Picker, and the value selected: signed, each within an event's
-	 * payload and a Number's */
+	/* The bounds of a range Picker, a Gauge or a Slider, and the value selected: signed, each
+	 * within an event's payload and a Number's */
 	case UI_MIN:
 	case UI_MAX:
 	case UI_SELECTED:
 		return integer(f, -9999, 32767, false);
+	/* What a detent moves a Slider by, and the value of the Bars' line */
+	case UI_STEP:
+		return integer(f, 1, 32767, false);
+	case UI_MARK:
+		return integer(f, 0, 32767, false);
+	case UI_GAUGE_KIND:
+		return choice(f, "bar ring");
+	/* px of a ring's line */
+	case UI_THICKNESS:
+		return integer(f, 1, 256, false);
+	/* percent, no less than what is still under a finger */
+	case UI_PRESSED_SCALE:
+		return integer(f, 50, 100, false);
 	case UI_WRAP:
 		return choice(f, "false true");
 	case UI_FORMAT:
@@ -581,6 +655,9 @@ static enum ui_error attribute(const struct ui_document *doc, struct ui_node *no
 	case UI_FOCUSED_TEXT_COLOR:
 	case UI_CAPTION_TEXT_COLOR:
 	case UI_OPTION_TEXT_COLOR:
+	case UI_FILL_COLOR:
+	case UI_TRACK_COLOR:
+	case UI_EMPTY_COLOR:
 		return rgb(f);
 	case UI_SCROLLABLE:
 	case UI_ONE_PAGE:
@@ -590,6 +667,7 @@ static enum ui_error attribute(const struct ui_document *doc, struct ui_node *no
 	case UI_CHECKED:
 	case UI_CLOSE:
 	case UI_HIDDEN:
+	case UI_ANIMATED:
 		return choice(f, "false true");
 	case UI_ALIGN:
 		return choice(
@@ -604,6 +682,7 @@ static enum ui_error attribute(const struct ui_document *doc, struct ui_node *no
 	case UI_SCROLLBAR:
 		return choice(f, "off");
 	case UI_SNAP_X:
+	case UI_SNAP_Y:
 		return choice(f, "none start end center");
 	case UI_TEXT_ALIGN:
 		return choice(f, "left center right auto");
@@ -624,6 +703,32 @@ static enum ui_error attribute(const struct ui_document *doc, struct ui_node *no
 	default:
 		return UI_OK;
 	}
+}
+
+/* A value as a shape is that of a subject, between two ends or up to a maximum, which the page or
+ * another subject says. A subject may say anything; the page's own maximum is above the minimum */
+static enum ui_error required_shape(const struct ui_node *n)
+{
+	const struct ui_field *min = ui_field(n, UI_MIN), *max = ui_field(n, UI_MAX);
+	const struct ui_field *kind = ui_field(n, UI_GAUGE_KIND);
+	const struct ui_field *crown = ui_field(n, UI_CROWN);
+	bool ring = kind && kind->number;
+
+	if (!ui_field(n, UI_BIND))
+		return UI_ATTRIBUTE;
+	if ((max && ui_field(n, UI_MAX_BIND)) ||
+	    (ui_field(n, UI_MARK) && ui_field(n, UI_MARK_BIND)))
+		return UI_CONFLICT;
+	/* The line of a ring has a width and no direction, a bar is as thick as its element; and
+	 * a step is the crown's */
+	if ((ui_field(n, UI_THICKNESS) && !ring) || (ui_field(n, UI_DIRECTION) && ring) ||
+	    (ui_field(n, UI_STEP) && !(crown && crown->number)))
+		return UI_CONFLICT;
+	if (n->kind == UI_BARS)
+		return max && max->number < 1 ? UI_RANGE : UI_OK;
+	if (ui_field(n, UI_MAX_BIND))
+		return UI_OK;
+	return (min ? min->number : 0) < (max ? max->number : UI_SHAPE_MAX) ? UI_OK : UI_RANGE;
 }
 
 static enum ui_error required(const struct ui_node *n)
@@ -655,6 +760,9 @@ static enum ui_error required(const struct ui_node *n)
 		return UI_CONFLICT;
 	/* Feedback that is off has no detents to count: crownHapticEvery names none */
 	if (haptic && !haptic->number && ui_field(n, UI_CROWN_HAPTIC_EVERY))
+		return UI_CONFLICT;
+	/* No finger ever presses what takes no taps */
+	if (ui_field(n, UI_PRESSED_SCALE) && !ui_takes_taps(n))
 		return UI_CONFLICT;
 	switch (n->kind) {
 	case UI_FONT: {
@@ -736,6 +844,10 @@ static enum ui_error required(const struct ui_node *n)
 		count = max->number - min->number + 1;
 		return count > (int32_t)UI_PICKER_VALUES ? UI_LIMIT : UI_OK;
 	}
+	case UI_GAUGE:
+	case UI_SLIDER:
+	case UI_BARS:
+		return required_shape(n);
 	default:
 		return UI_OK;
 	}

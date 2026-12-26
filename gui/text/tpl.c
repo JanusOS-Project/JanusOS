@@ -7,6 +7,7 @@
  * braces.
  */
 #include "gui/text.h"
+#include "bind/bind.h"
 #include "loader/loader.h"
 #include "text/text.h"
 
@@ -102,6 +103,8 @@ static int parse_ref(struct tpl *t, char *ref, const char *component, char *err,
 		seg.subj = loader_subject_find(component, ref);
 		if (seg.subj == NULL)
 			return fail(err, esize, "unknown name", ref);
+		if (bind_series(seg.subj) != NULL)
+			return fail(err, esize, "a series is no text", ref);
 	}
 	while (filters) {
 		char *next = strchr(filters, '|');
