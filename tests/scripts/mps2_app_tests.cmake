@@ -16,7 +16,7 @@ if(CONFIG_JANUS_LAUNCHER_STANDBY)
     list(APPEND launcher_cases standby)
 endif()
 set(flash_files "")
-foreach(t edge_back crown_pages page_close strip_language page_motion launcher)
+foreach(t edge_back crown_pages page_close strip_language page_motion control_app launcher)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -79,6 +79,27 @@ add_test(NAME qemu_page_motion
                  -DSCRIPT=${janus_root}/tests/scripts/page_motion.bridge
                  -P ${janus_root}/tests/scripts/page_motion.cmake)
 set_tests_properties(qemu_page_motion PROPERTIES FIXTURES_REQUIRED qemu_flash_files TIMEOUT 120)
+
+# The control center over hello0 and over its second page, which are as they were after each way back
+set(center "wm: control center opens after [0-9]+ ms\n.*wm: control center closed\n.*")
+set(check_app "hello0/main: count=2\n.*${center}${center}${center}hello0/main: count=2\n.*layers: root\n.*pm: depth 0\n.*")
+string(APPEND check_app "control app second\n.*side press: app taken\n.*${center}${center}${center}layers: root app\n.*pm: depth 1\n.*hello0/main: count=2\n.*control app done")
+add_test(NAME qemu_control_app
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/control_app.bridge
+                 --flash ${control_app_flash} ${fw})
+set_tests_properties(qemu_control_app PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files FIXTURES_SETUP control_app_frames
+    TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_app}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|given up|does not build|did not come|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+foreach(shot home second)
+    add_test(NAME qemu_control_app_${shot}
+             COMMAND ${CMAKE_COMMAND} -E compare_files
+                     control_app_${shot}.png control_app_${shot}_back.png
+             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(qemu_control_app_${shot} PROPERTIES FIXTURES_REQUIRED control_app_frames)
+endforeach()
 
 # hello0's home page in another language, in the middle of the strip and beside the face: built
 # again in Chinese and in English, and then drawn as it was after the start in English

@@ -219,15 +219,17 @@ void nav_menu_expose(bool show);
 int nav_menu_exit(void);
 
 /**
- * @brief What the menu does with a crown press, for the layers that route one to it: open from
- * the root, back from a launched app or a nested page.
+ * @brief What the menu does for others: with a crown press, for the layers that route one to it,
+ * open from the root or back from a launched app or a nested page; and to launch an app.
  *
- * The menu's owner registers it once at start; before that, or when an op leaves the event, both
- * are false.
+ * The menu's owner registers it once at start; before that, or when an op leaves the event, the
+ * first two are false.
  */
 struct nav_menu_ops {
 	bool (*open)(void);
 	bool (*back)(void);
+	/** nav_menu_launch(). */
+	int (*launch)(const char *name);
 };
 
 /**
@@ -250,6 +252,21 @@ bool nav_menu_open(void);
  * @return True if the menu took it, false when there is none.
  */
 bool nav_menu_back(void);
+
+/**
+ * @brief Launch an app from the menu without a motion, behind something that covers the screen.
+ *
+ * As if it had been opened from its icon: a crown press on it goes back to the menu. The menu is
+ * opened for it, and another app that is launched is left. One that is launched already stays as
+ * it is, with the pages open over it.
+ *
+ * @param name The app's name, the same one until the launch is over; NULL to wait for it no more:
+ *             an app that is not ready then opens from its icon in its own time.
+ * @retval 1  It is in front.
+ * @retval 0  Not yet: call it again in a later turn of the gui.
+ * @retval -1 There is no menu or no such app in it, or it cannot be opened. The menu may be open.
+ */
+int nav_menu_launch(const char *name);
 
 /**
  * @brief Tell whether a launch is open, committed or not.

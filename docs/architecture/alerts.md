@@ -20,14 +20,14 @@ from another.
 
 The overlay is the one gate. In this order it
 
-1. waits while another panel holds the screen, such as a pairing or the power menu, for at
-   most 60 s, and gives up then;
+1. waits while another panel holds the screen, such as a pairing, the power menu or the
+   [flashlight](control-center.md#its-pages), for at most 60 s, and gives up then;
 2. lights the screen if it is dark, shows the page and vibrates.
 
 A newer alert of the same kind replaces the one shown or waiting. One of another kind
 comes after the first has gone. An alert goes with a tap on its button, a swipe down, a
-press of the crown, when the screen goes dark, and by itself after 10 s. What was under it
-is as it was. Without a motor the page shows all the same.
+press of the crown or [the side key](control-center.md#the-side-key), when the screen goes dark, and
+by itself after 10 s. What was under it is as it was. Without a motor the page shows all the same.
 
 ### While an alert waits
 

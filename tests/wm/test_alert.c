@@ -164,6 +164,11 @@ static void ends(void)
 	CHECK(key(WM_INPUT_CROWN_PRESS, 0));
 	CHECK(layer_top() == under);
 
+	sat(120);
+	CHECK(alert("2 hours without a walk", __LINE__) != NULL);
+	CHECK(key(WM_INPUT_SIDE_PRESS, 0));
+	CHECK(layer_top() == under);
+
 	/* Down closes it, wherever the finger begins, on the button too; other ways do not */
 	goal(10000);
 	CHECK(alert("10,000 steps today", __LINE__) != NULL);
@@ -184,7 +189,7 @@ static void ends(void)
 	later(600);
 	CHECK(layer_top() == under);
 	none(__LINE__);
-	CHECK_EQ(test_alerts, alerts + 4);
+	CHECK_EQ(test_alerts, alerts + 5);
 }
 
 static void in_the_way(void)

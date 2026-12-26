@@ -47,6 +47,7 @@ target_sources(app PRIVATE
 	test_follow.c
 	test_honeycomb.c
 	test_transition.c
+	test_sheet.c
 	test_still.c
 	test_gesture.c
 	test_pointer.c

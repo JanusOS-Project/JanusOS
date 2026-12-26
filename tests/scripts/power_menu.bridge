@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# A partial drag springs back, Cancel returns to the root, and only
-# releasing a full slide confirms. The port takes the answer, as on a watch, and a
-# simulator stays on.
+# The side key leaves the menu, a partial drag springs back, Cancel returns to
+# the root, and only releasing a full slide confirms. The port takes the answer,
+# as on a watch, and a simulator stays on.
 wait 350
 x power_menu
 wait 1200
 shot power_menu.png
+x side press
+until 3000 side press: power ignored
+wait 300
 x wm
 until 3000 pm: depth
 p 78 215

@@ -209,7 +209,7 @@ static void runner(void *arg)
 	lv_init();
 	lv_tick_set_cb(osal_time_ms);
 	lv_delay_set_cb(osal_sleep_ms);
-#ifdef TEST_TURN
+#if defined(TEST_TURN) || defined(TEST_CONTROL)
 	if (gui_face_prepare_settings() != 0) {
 		printf("cannot load the face settings\n");
 		exit(1);
@@ -234,6 +234,8 @@ static void runner(void *arg)
 
 #ifdef TEST_TURN
 		run("launcher turn", test_launcher_turn);
+#elif defined(TEST_CONTROL)
+		run("control center", test_control);
 #else
 		run("layer", test_layer);
 		run("crown guard", test_crown_guard);
@@ -310,8 +312,13 @@ static void runner(void *arg)
 /* The apps for tests, then destinations of these alone; before the topic table, which has theirs */
 static int register_catalog(void)
 {
+#ifdef TEST_CONTROL
+	/* What the center opens, and what it lies over */
+	static const struct apps_desc *const own[] = { &settings_desc, &steps_desc };
+#else
 	static const struct apps_desc *const own[] = { &test_surface_desc, &test_need_surface,
 						       &test_need_app };
+#endif
 	static const struct apps_desc *catalog[12];
 	size_t n = 0;
 
@@ -328,6 +335,9 @@ static int register_catalog(void)
  * without them in the catalog, where they would take cells from the launcher the tests count on */
 static const struct dc_topic **topic_table(size_t *n)
 {
+#ifdef TEST_CONTROL
+	return apps_topic_table(n);
+#else
 	static const struct apps_desc *const surfaces[] = { &settings_desc, &steps_desc };
 	const struct dc_topic **catalog = apps_topic_table(n), **table = NULL;
 	size_t more = 0;
@@ -347,6 +357,7 @@ static const struct dc_topic **topic_table(size_t *n)
 	}
 	osal_free(catalog);
 	return table;
+#endif
 }
 
 int main(void)

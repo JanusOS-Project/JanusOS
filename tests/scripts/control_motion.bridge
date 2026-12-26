@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# From the press of the side key to the sheet, and the frames of the sheet, for control_motion.cmake,
+# which holds both against limits and against the launcher in the same run. The key goes down and comes
+# up as a finger has it, but for the one press that gives the center nothing to begin with. It is
+# opened over the face, the launcher and Settings.
+
+wait 550
+x monitors hide
+wait 3000
+
+x echo control motion 1 launcher opens
+until 3000 control motion 1 launcher opens
+x crown press
+until 3000 crown press: root taken
+x finger none 350
+until 3000 finger: none
+wait 1000
+
+x echo control motion 2 launcher closes
+until 3000 control motion 2 launcher closes
+x crown press
+until 3000 crown press: launcher taken
+x finger none 350
+until 3000 finger: none
+wait 1000
+
+x echo control motion 3 face at once
+until 3000 control motion 3 face at once
+x side press
+until 3000 control center opens
+x finger none 350
+until 3000 finger: none
+wait 700
+
+x echo control motion 4 face goes
+until 3000 control motion 4 face goes
+x side press
+until 3000 side press: control taken
+x finger none 350
+until 3000 finger: none
+until 3000 control center closed
+wait 800
+
+x echo control motion 5 face
+until 3000 control motion 5 face
+x side down
+until 3000 side down
+wait 100
+x side up
+until 3000 control center opens
+x finger none 350
+until 3000 finger: none
+wait 700
+x side press
+until 3000 control center closed
+wait 800
+
+x crown press
+wait 1500
+
+x echo control motion 6 launcher
+until 3000 control motion 6 launcher
+x side down
+until 3000 side down
+wait 100
+x side up
+until 3000 control center opens
+x finger none 350
+until 3000 finger: none
+wait 700
+x side press
+until 3000 control center closed
+wait 800
+
+# Settings
+p 249 209
+wait 60
+r
+wait 1800
+x wm
+until 3000 foreground: preferences
+
+x echo control motion 7 settings
+until 3000 control motion 7 settings
+x side down
+until 3000 side down
+wait 100
+x side up
+until 3000 control center opens
+x finger none 350
+until 3000 finger: none
+wait 700
+x side press
+until 3000 control center closed
+x echo control motion done
+until 3000 control motion done

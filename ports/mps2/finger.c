@@ -14,6 +14,9 @@
  *           frame came A ms after the lift, and the last of the slide O ms after it
  *   finger: tap moved_ms=T page_px=P frames=N gap_ms=G over_ms=O
  *           the same from the lift on
+ *   finger: none first_ms=T frames=N gap_ms=G
+ *           without a finger, for a motion a key asks for: N frames were drawn in the time asked
+ *           for, whoever moved, the first of them T ms after its beginning
  *
  * A number that did not come up is -1: the page never moved.
  */
@@ -49,6 +52,12 @@ static struct {
 	uint32_t last;
 } s_seen;
 
+/* The frames of the ms from then on, no ms for none to look at */
+static struct {
+	uint32_t from, ms, last;
+	int first, frames, gap;
+} s_look;
+
 /* How far a drag has got by its last point, ms after the touch */
 static int gone(uint32_t ms)
 {
@@ -77,10 +86,18 @@ static void point(struct k_timer *timer)
 
 bool finger_cmd(const char *args)
 {
+	unsigned int ms;
 	int dx, dy;
 
-	if (s_way.busy)
+	if (s_way.busy || s_look.ms)
 		return false;
+	if (sscanf(args, "none %u", &ms) == 1) {
+		s_look.from = osal_time_ms();
+		s_look.first = -1;
+		s_look.frames = s_look.gap = 0;
+		s_look.ms = ms;
+		return ms > 0;
+	}
 	s_way.tap = sscanf(args, "tap %d %d %d", &s_way.x0, &s_way.y0, &s_way.contact) == 3;
 	if (s_way.tap) {
 		s_way.x1 = s_way.x0;
@@ -127,12 +144,23 @@ static lv_obj_tree_walk_res_t picture(lv_obj_t *obj, void *user)
 	return LV_OBJ_TREE_WALK_NEXT;
 }
 
+static void look(uint32_t now)
+{
+	if (s_look.frames++)
+		s_look.gap = MAX(s_look.gap, (int)(now - s_look.last));
+	else
+		s_look.first = (int)(now - s_look.from);
+	s_look.last = now;
+}
+
 void finger_frame(lv_display_t *disp)
 {
 	struct pictures p = { lv_display_get_horizontal_resolution(disp),
 			      lv_display_get_vertical_resolution(disp), -1, s_way.x1 < s_way.x0 };
 	uint32_t now = osal_time_ms(), lift;
 
+	if (s_look.ms)
+		look(now);
 	if (!s_way.busy)
 		return;
 	lift = (uint32_t)atomic_get(&s_way.lift);
@@ -162,6 +190,11 @@ void finger_poll(void)
 {
 	uint32_t lift = (uint32_t)atomic_get(&s_way.lift);
 
+	if (s_look.ms && osal_time_ms() - s_look.from >= s_look.ms) {
+		s_look.ms = 0;
+		sim_echo("finger: none first_ms=%d frames=%d gap_ms=%d\n", s_look.first,
+			 s_look.frames, s_look.gap);
+	}
 	if (!s_way.busy || !lift || osal_time_ms() - lift < OVER_MS)
 		return;
 	s_way.busy = false;

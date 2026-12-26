@@ -21,6 +21,8 @@ coordination in the launcher. Standby captures are disposable.
   press on ending a zoom, a drag or a slide. What a finger turns the crown by as it presses never
   gets here: `wm_input()` keeps it back. Take a launch back by a whole detent, never by a single
   phase.
+- Give every motion and every wait its end in `settle_once()`: what comes over the menu, and an
+  application launched unseen (`menu_launch()`), need the menu at rest at once, where it was going.
 - Leave the grid through `restore_grid()`, or `rest_grid()` where it is not seen: both also end
   what is left of a turn, which a launch can take over before the grid has moved.
 - Slide an off-center selection while the destination prepares, also in a group that goes back to

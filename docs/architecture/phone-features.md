@@ -28,7 +28,7 @@ of it and the feature bits that each one takes.
 
 | Feature | The watch can |
 | --- | --- |
-| `ring` | Have the phone ring, for Ring Phone in Settings |
+| `ring` | Have the phone ring, for Ring Phone in Settings and the [control center](control-center.md#the-control-center) |
 
 The time and the language are no features. The phone sets them of its own accord and
 the watch never asks, so there is nothing that could be missing.

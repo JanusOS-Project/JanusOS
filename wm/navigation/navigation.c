@@ -232,6 +232,11 @@ bool nav_menu_back(void)
 	return s_menu_ops && s_menu_ops->back && s_menu_ops->back();
 }
 
+int nav_menu_launch(const char *name)
+{
+	return s_menu_ops && s_menu_ops->launch ? s_menu_ops->launch(name) : -1;
+}
+
 static nav_token_t reserve(const char *name, bool async)
 {
 	const struct apps_desc *d = apps_lookup(name);

@@ -21,6 +21,8 @@ static struct display_gesture pending;
 static struct wrist_turn turn;
 /* wm_display_light() was called since the last decision */
 static bool asked;
+/* What the screen is lit with whatever the setting, 0 for the setting */
+static uint8_t override;
 /* When the watch was last used, and when its screen was lit, which counts as use */
 static uint32_t used, lit;
 
@@ -77,6 +79,20 @@ void wm_display_light(void)
 	asked = true;
 	/* Another turn of the GUI, which a dark screen gives no reason for */
 	gui_wake();
+}
+
+void wm_display_override(uint8_t percent)
+{
+	if (override == percent)
+		return;
+	override = LV_MIN(percent, 100);
+	/* The port asks for it in its next turn */
+	gui_wake();
+}
+
+uint8_t wm_display_brightness(uint8_t wanted)
+{
+	return override ? override : wanted;
 }
 
 void wm_display_used(void)

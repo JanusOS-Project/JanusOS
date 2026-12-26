@@ -411,6 +411,11 @@ bool phone_panel_active(void)
 	return panel != NONE;
 }
 
+bool phone_panel_wanted(void)
+{
+	return wanted() != NONE;
+}
+
 void phone_panel_yield(void)
 {
 	close_panel();

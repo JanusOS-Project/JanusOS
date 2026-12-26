@@ -60,6 +60,8 @@ static atomic_t crown, clicks, turns, phases;
 /* The crown's key went down since the GUI last looked, for a press shorter than that takes */
 static atomic_t crown_pressed;
 static atomic_t down;
+/* Presses of the lower key that ended before the hold did: the side key's */
+static atomic_t sides;
 /* One expiration per press, consumed by the GUI while the button is still down. */
 static K_TIMER_DEFINE(power_hold, NULL, NULL);
 
@@ -151,6 +153,11 @@ static void button_event(struct input_event *evt, void *user_data)
 			usage_input();
 			k_timer_start(&power_hold, K_MSEC(POWER_HOLD_MS), K_NO_WAIT);
 		} else if (!pressed) {
+			/* It runs only for a press that counts, until that is the power menu's */
+			if (k_timer_remaining_get(&power_hold)) {
+				atomic_inc(&sides);
+				gui_wake();
+			}
 			k_timer_stop(&power_hold);
 		}
 	}
@@ -192,6 +199,22 @@ static void raise_frame(void *user)
 
 static uint32_t idle_timeout = CONFIG_JANUS_SCREEN_IDLE_MS;
 
+/* What "power/profile" has, -1 before it has said so: the display starts with its own */
+static int profile_brightness = -1;
+
+/* Have the screen as bright as window management wants it now */
+static void brightness_poll(lv_display_t *disp)
+{
+	static int told = -1;
+	int now;
+
+	if (profile_brightness < 0)
+		return;
+	now = wm_display_brightness(profile_brightness);
+	if (now != told)
+		screen_brightness(disp, told = now);
+}
+
 static void profile_changed(const struct dc_topic *topic, const void *payload, void *user)
 {
 	const struct dc_power_profile *profile = payload;
@@ -199,7 +222,8 @@ static void profile_changed(const struct dc_topic *topic, const void *payload, v
 	ARG_UNUSED(topic);
 	idle_timeout = profile->timeout_s ? profile->timeout_s * 1000U :
 					    CONFIG_JANUS_SCREEN_IDLE_MS;
-	screen_brightness(user, profile->brightness);
+	profile_brightness = profile->brightness;
+	brightness_poll(user);
 }
 
 /* Tell WM whether the crown's key is down, as that changes: a finger on it turns the crown too,
@@ -216,6 +240,18 @@ static void crown_key_poll(void)
 		wm_crown_key(told = true);
 	if (now != told)
 		wm_crown_key(told = now);
+}
+
+/* Tell WM that the side key went down for a press, and after that has been delivered that it is
+ * up: what the press opens is made ready meanwhile. A key that is held for the power menu is up for
+ * WM once the hold is over */
+static void side_key_poll(void)
+{
+	static bool told;
+	bool now = atomic_get(&down) && k_timer_remaining_get(&power_hold);
+
+	if (now != told)
+		wm_side_key(told = now);
 }
 
 /* The devices of the dark screen (power/panel.h) */
@@ -266,13 +302,16 @@ void port_input_poll(void)
 	atomic_val_t press = atomic_clear(&wake);
 	bool held = atomic_get(&crown) || atomic_get(&down);
 	int n = atomic_clear(&clicks);
+	int side = atomic_clear(&sides);
 	int steps = atomic_clear(&turns);
 	int motion = atomic_clear(&phases);
 	bool blank = atomic_get(&dark);
-	bool input = held || press || n || steps || motion || gesture_busy();
+	bool input = held || press || n || side || steps || motion || gesture_busy();
 	enum display_action action;
 	bool wrist, asked;
 
+	/* On a dark screen, too: it is lit again as the setting has it */
+	brightness_poll(disp);
 	crown_key_poll();
 	if (!blank && (atomic_clear(&activity) || input)) {
 		input = true;
@@ -336,13 +375,19 @@ void port_input_poll(void)
 		return;
 	}
 
-	if (n || steps || motion)
+	if (n || side || steps || motion)
 		profile_input();
 	while (n-- > 0) {
 		const struct wm_input event = { .kind = WM_INPUT_CROWN_PRESS };
 
 		wm_input(&event);
 	}
+	while (side-- > 0) {
+		const struct wm_input event = { .kind = WM_INPUT_SIDE_PRESS };
+
+		wm_input(&event);
+	}
+	side_key_poll();
 	if (steps || motion) {
 #if DT_NODE_HAS_PROP(DT_NODELABEL(crown), phase_axis)
 		const int phases = motion;

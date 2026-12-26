@@ -47,6 +47,12 @@
  *   crown press                   press the crown and let it go at once: "crown press: LAYER taken"
  *   crown down                    press it, with the same reply, and keep the key down
  *   crown up                      let it go: "crown up"
+ *   side press                    press the side key and let it go: "side press: LAYER taken", also
+ *                                 if the layer on top left it and the control center opens, or
+ *                                 "ignored"
+ *   side down                     the side key goes down: "side down". What its press opens is
+ *                                 made ready
+ *   side up                       it comes up: the reply of a press, and "side up"
  *   notice TEXT                   the system notice (wm/overlay/notice.h) with TEXT, a "@key"
  *                                 or another template: the wm log's "notice: TEXT" once it is
  *                                 shown, "notice: gone" when it goes; "notice: refused" for no
@@ -70,6 +76,7 @@
 #include "services/services.h"
 #endif
 #include "wm/app_manager.h"
+#include "wm/display.h"
 #include "wm/input.h"
 #include "wm/layer.h"
 #include "wm/power.h"
@@ -1176,6 +1183,15 @@ static void crown(const struct wm_input *event)
 			 top ? top->name : "none", taken ? "taken" : "ignored");
 }
 
+static void side_press(void)
+{
+	const struct wm_input event = { .kind = WM_INPUT_SIDE_PRESS };
+	const struct layer *top = layer_top();
+	bool taken = wm_input(&event);
+
+	sim_echo("side press: %s %s\n", top ? top->name : "none", taken ? "taken" : "ignored");
+}
+
 /* A press as the port tells it: the key is down before the event comes */
 static void crown_press(void)
 {
@@ -1341,6 +1357,19 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 			/* As the port counts them without a phase axis */
 			event.phases = LV_CLAMP(-20, event.steps, 20) * WM_CROWN_DETENT;
 		crown(&event);
+	} else if (!strcmp(cmd, "side")) {
+		if (!strcmp(args, "down")) {
+			wm_side_key(true);
+			sim_echo("side down\n");
+			return true;
+		}
+		if (strcmp(args, "press") && strcmp(args, "up"))
+			return false;
+		profile_input();
+		side_press();
+		wm_side_key(false);
+		if (*args == 'u')
+			sim_echo("side up\n");
 	} else if (!strcmp(cmd, "frames")) {
 		struct frame_stats s;
 
@@ -1380,6 +1409,8 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 		*rc = wm_power_open();
 	else if (!strcmp(cmd, "idle"))
 		*rc = cmd_idle(args);
+	else if (!strcmp(cmd, "light"))
+		wm_display_light();
 #ifndef CONFIG_JANUS_COMPANION
 	else if (!strcmp(cmd, "phone"))
 		*rc = fake_phone_cmd(args);

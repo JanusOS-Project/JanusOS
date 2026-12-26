@@ -2,9 +2,9 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The crown's events on their way from the port to the layer on top, past the rules that keep a
- * finger's press from turning anything (crown_guard.h). The time is LVGL's tick, as the timer that
- * ends a wait goes by it.
+ * The events of the crown and the side key on their way from the port to the layer on top. The
+ * crown's go past the rules that keep a finger's press from turning anything (crown_guard.h). The
+ * time is LVGL's tick, as the timer that ends a wait goes by it.
  */
 #include "input.h"
 #include "crown_guard.h"
@@ -13,6 +13,11 @@
 #include "wm/layer.h"
 
 static struct crown_guard s_guard;
+/* What a side press does that its layer leaves */
+static const struct wm_side_ops *s_side;
+/* The side key is down, and this was on top as it went there */
+static bool s_side_down;
+static const struct layer *s_side_on;
 /* Ends a wait. There only while contacts wait, so that an idle watch is never woken for it */
 static lv_timer_t *s_wait;
 
@@ -53,6 +58,19 @@ static void waited(lv_timer_t *timer)
 		deliver(&turn);
 }
 
+/* A rule of the side key's, whichever layer is there: a modal one has the user's answer first */
+static bool side_opens(void)
+{
+	return s_side != NULL && layer_top() != NULL && !layer_modal();
+}
+
+/* The key was down before a modal layer came up: whoever pressed has not seen that one yet, and
+ * does not answer it */
+static bool side_missed(void)
+{
+	return s_side_down && layer_modal() && layer_top() != s_side_on;
+}
+
 bool wm_input(const struct wm_input *ev)
 {
 	uint32_t now = lv_tick_get();
@@ -63,7 +81,24 @@ bool wm_input(const struct wm_input *ev)
 	else if (ev->kind == WM_INPUT_CROWN_TURN)
 		ev = crown_guard_turn(&s_guard, ev, layer_top(), now, &turn) ? &turn : NULL;
 	time_wait();
-	return ev != NULL && deliver(ev);
+	if (ev == NULL || (ev->kind == WM_INPUT_SIDE_PRESS && side_missed()))
+		return false;
+	if (deliver(ev))
+		return true;
+	return ev->kind == WM_INPUT_SIDE_PRESS && side_opens() && s_side->open();
+}
+
+void wm_side_register(const struct wm_side_ops *ops)
+{
+	s_side = ops;
+}
+
+void wm_side_key(bool down)
+{
+	s_side_down = down;
+	s_side_on = down ? layer_top() : NULL;
+	if (s_side != NULL && s_side->ready != NULL && (!down || side_opens()))
+		s_side->ready(down);
 }
 
 void wm_crown_key(bool down)

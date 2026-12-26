@@ -1,0 +1,1467 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * wm tests: the side key and the control center (docs/architecture/control-center.md), on all of
+ * window management as the firmware starts it, with Settings in the catalog. The test is the
+ * services: it publishes what they would, takes their commands on an executor of its own, and
+ * answers well, badly, late or not at all.
+ *
+ * First which layer takes the side key, one after the other, and that a question stays one,
+ * whenever it comes; then every way out of the center from everything it can be at, after which the
+ * pages are as they were and no picture is left; and then its buttons and pages.
+ */
+#include "harness.h"
+#include "settings_pages.h"
+
+#include "control/control.h"
+#include "datacenter/datacenter.h"
+#include "datacenter/topics/health.h"
+#include "datacenter/topics/phone.h"
+#include "datacenter/topics/power.h"
+#include "datacenter/topics/settings.h"
+#include "datacenter/topics/system.h"
+#include "datacenter/topics/time.h"
+#include "gui/compositor.h"
+#include "gui/gui.h"
+#include "gui/transition.h"
+#include "overlay/battery.h"
+#include "overlay/notice.h"
+#include "osal/mem.h"
+#include "wm/display.h"
+#include "wm/face.h"
+#include "wm/input.h"
+#include "wm/launcher.h"
+#include "wm/layer.h"
+#include "wm/navigation.h"
+#include "wm/page_manager.h"
+#include "wm/power.h"
+#include "wm/root.h"
+#include "wm/wm.h"
+
+#include <string.h>
+
+static const struct root_entry s_strip[] = {
+	ROOT_SYS(&face_page), ROOT_APP("hello0"), ROOT_APP("hello1"),
+	ROOT_APP("hello2"),   ROOT_APP("hello3"),
+};
+
+/* The services' side of the commands */
+static dc_exec_t s_ex;
+static struct {
+	/* How many of each came, and the last one's value and call */
+	unsigned int saver, find, display, replies, stops;
+	int save, seconds, brightness, accept;
+	dc_call_t call;
+	/* Answered at once with this, or not before the test does */
+	bool waits;
+	int status;
+} s_svc;
+
+static void kick(void *user)
+{
+	(void)user;
+}
+
+static void publish_saver(bool on, bool available)
+{
+	const struct dc_power_saver s = { .on = on, .available = available };
+
+	CHECK_EQ(dc_publish(&dc_power_saver, &s, sizeof(s)), DC_OK);
+}
+
+static void publish_ring(uint8_t ring)
+{
+	const struct dc_phone_features f = { .ring = ring, .update = ring == DC_FEATURE_MISSING };
+
+	CHECK_EQ(dc_publish(&dc_phone_features, &f, sizeof(f)), DC_OK);
+}
+
+/* A phone asks to be paired with, and where that is */
+static void publish_pairing(uint8_t state)
+{
+	const struct dc_phone_pairing p = {
+		.state = state,
+		.number = 7,
+		.until_ms = state == DC_PAIRING_ASKING ? osal_time_ms() + 30000 : 0,
+	};
+
+	CHECK_EQ(dc_publish(&dc_phone_pairing, &p, sizeof(p)), DC_OK);
+}
+
+static void publish_locate(bool on)
+{
+	const struct dc_phone_locate l = { .on = on, .until_ms = on ? osal_time_ms() + 60000 : 0 };
+
+	CHECK_EQ(dc_publish(&dc_phone_locate, &l, sizeof(l)), DC_OK);
+}
+
+static void publish_sat(void)
+{
+	const struct dc_health_sat s = { .minutes = 60 };
+
+	CHECK_EQ(dc_publish(&dc_health_sat, &s, sizeof(s)), DC_OK);
+}
+
+static void publish_screen(uint8_t state)
+{
+	const struct dc_system_screen s = { .state = state };
+
+	CHECK_EQ(dc_publish(&dc_system_screen, &s, sizeof(s)), DC_OK);
+}
+
+static void publish_battery(uint8_t percent, uint8_t level)
+{
+	const struct dc_power_battery b = { .percent = percent,
+					    .supply = DC_SUPPLY_BATTERY,
+					    .level = level };
+
+	CHECK_EQ(dc_publish(&dc_power_battery, &b, sizeof(b)), DC_OK);
+}
+
+static void publish_time(uint8_t hour, uint8_t minute)
+{
+	const struct dc_time_clock t = { .year = 2026,
+					 .month = 12,
+					 .day = 23,
+					 .weekday = 3,
+					 .hour = hour,
+					 .minute = minute,
+					 .minute_uptime_ms = osal_time_ms() };
+
+	CHECK_EQ(dc_publish(&dc_time_clock, &t, sizeof(t)), DC_OK);
+}
+
+static void publish_locale(const char *language, bool hour12)
+{
+	struct dc_settings_locale l = { .hour12 = hour12 };
+
+	strncpy(l.language, language, sizeof(l.language) - 1);
+	CHECK_EQ(dc_publish(&dc_settings_locale, &l, sizeof(l)), DC_OK);
+}
+
+static void answer(dc_call_t call)
+{
+	if (s_svc.waits)
+		s_svc.call = call;
+	else
+		dc_reply(call, s_svc.status, NULL);
+}
+
+static void on_saver(dc_call_t call, const void *args, void *user)
+{
+	const struct dc_power_saver_set *set = args;
+
+	(void)user;
+	s_svc.saver++;
+	CHECK_EQ(set->mask, 1u << DC_SAVER_ON);
+	s_svc.save = set->v.on;
+	if (!s_svc.waits && s_svc.status == DC_OK)
+		publish_saver(set->v.on, true);
+	answer(call);
+}
+
+static void on_find(dc_call_t call, const void *args, void *user)
+{
+	(void)user;
+	s_svc.find++;
+	s_svc.seconds = ((const struct dc_phone_find *)args)->seconds;
+	answer(call);
+}
+
+static void on_pair_reply(dc_call_t call, const void *args, void *user)
+{
+	(void)user;
+	s_svc.replies++;
+	s_svc.accept = ((const struct dc_phone_pair_reply *)args)->accept;
+	dc_reply(call, DC_OK, NULL);
+}
+
+static void on_locate_stop(dc_call_t call, const void *args, void *user)
+{
+	(void)args;
+	(void)user;
+	s_svc.stops++;
+	dc_reply(call, DC_OK, NULL);
+}
+
+static void publish_brightness(int percent)
+{
+	const struct dc_settings_display d = { .brightness = (uint8_t)percent, .raise_to_wake = 1 };
+
+	CHECK_EQ(dc_publish(&dc_settings_display, &d, sizeof(d)), DC_OK);
+}
+
+static void on_display(dc_call_t call, const void *args, void *user)
+{
+	const struct dc_settings_display_set *set = args;
+
+	(void)user;
+	s_svc.display++;
+	CHECK_EQ(set->mask, 1u << DC_DISPLAY_BRIGHTNESS);
+	s_svc.brightness = set->v.brightness;
+	if (!s_svc.waits && s_svc.status == DC_OK)
+		publish_brightness(set->v.brightness);
+	answer(call);
+}
+
+/* The gui's loop and window management's for so long, and the services */
+static void go(uint32_t ms)
+{
+	for (uint32_t from = osal_time_ms(); osal_time_ms() - from < ms;) {
+		osal_sleep_ms(4);
+		gui_step();
+		wm_poll();
+		dc_exec_run(s_ex);
+	}
+}
+
+static const char *top(void)
+{
+	const struct layer *l = layer_top();
+
+	return l ? l->name : "none";
+}
+
+static void on_top(const char *name, unsigned int line)
+{
+	if (strcmp(top(), name)) {
+		printf("  FAIL %s:%u: %s is on top, not %s\n", __FILE__, line, top(), name);
+		test_failures++;
+	}
+}
+
+static bool side(void)
+{
+	static const struct wm_input press = { .kind = WM_INPUT_SIDE_PRESS };
+
+	return wm_input(&press);
+}
+
+static bool crown(void)
+{
+	static const struct wm_input press = { .kind = WM_INPUT_CROWN_PRESS };
+
+	return wm_input(&press);
+}
+
+static bool turn(int steps)
+{
+	const struct wm_input ev = { .kind = WM_INPUT_CROWN_TURN,
+				     .steps = steps,
+				     .phases = steps * WM_CROWN_DETENT };
+
+	return wm_input(&ev);
+}
+
+/* A tap there, and what it leads to */
+static void touch(int32_t x, int32_t y)
+{
+	finger(0, x, y, true);
+	go(60);
+	finger(0, x, y, false);
+	go(10);
+}
+
+/* Something of the center's page that is there, by its name: another page may have the same */
+static lv_obj_t *find(const char *name)
+{
+	lv_obj_t *screen = lv_screen_active(), *obj = NULL;
+
+	for (uint32_t i = 0; i < lv_obj_get_child_count(screen) && !obj; i++) {
+		lv_obj_t *box = lv_obj_get_child(screen, (int32_t)i);
+
+		if (!lv_obj_is_hidden(box))
+			obj = lv_obj_find_by_name(box, name);
+	}
+	if (!obj) {
+		printf("  FAIL: nothing is called %s\n", name);
+		test_failures++;
+	}
+	return obj;
+}
+
+static void touch_on(const char *name)
+{
+	lv_obj_t *obj = find(name);
+	lv_area_t at;
+
+	if (!obj)
+		return;
+	lv_obj_get_coords(obj, &at);
+	touch((at.x1 + at.x2) / 2, (at.y1 + at.y2) / 2);
+}
+
+/* The same on the page in front, under the center */
+static void touch_in(const char *name)
+{
+	lv_obj_t *obj = lv_obj_find_by_name(layer_screen(), name);
+	lv_area_t at;
+
+	CHECK(obj != NULL);
+	if (!obj)
+		return;
+	lv_obj_get_coords(obj, &at);
+	touch((at.x1 + at.x2) / 2, (at.y1 + at.y2) / 2);
+}
+
+/* The center at rest with its buttons */
+static void opened(unsigned int line)
+{
+	for (int i = 0; i < 300 && !control_shown(); i++)
+		go(5);
+	on_top("control", line);
+	CHECK(control_shown() && lv_screen_active() != layer_screen());
+}
+
+/* It is gone, whatever came of it, and nothing of it is left */
+static void gone(const char *name, unsigned int line)
+{
+	for (int i = 0; i < 300 && (lv_screen_active() != layer_screen() || tr_busy()); i++)
+		go(5);
+	on_top(name, line);
+	CHECK(lv_screen_active() == layer_screen() && !control_shown());
+	CHECK_EQ(wm_display_brightness(40), 40);
+}
+
+static void open_center(void)
+{
+	CHECK(side());
+	opened(__LINE__);
+}
+
+/* ---------------------------------------------------------------- the key */
+
+/* That comes up, of what has been published */
+static void comes(const char *name, unsigned int line)
+{
+	for (int i = 0; i < 400 && strcmp(top(), name); i++)
+		go(5);
+	on_top(name, line);
+	/* And has moved to its place */
+	go(400);
+}
+
+/* A press of the side key, as a finger makes it, leaves what waits for an answer: it is there as
+ * it was, and nobody has been told anything */
+static void stays(const char *name, unsigned int line)
+{
+	const lv_obj_t *view = lv_obj_get_child(lv_layer_top(), 0);
+	const lv_obj_t *screen = lv_screen_active();
+	unsigned int saver = s_svc.saver, replies = s_svc.replies, stops = s_svc.stops;
+	int before = test_failures;
+
+	on_top(name, line);
+	for (int i = 0; i < 2; i++) {
+		wm_side_key(true);
+		go(120);
+		CHECK(!side());
+		wm_side_key(false);
+		go(i ? 900 : 5);
+		on_top(name, line);
+	}
+	CHECK(view && lv_obj_get_child(lv_layer_top(), 0) == view);
+	CHECK(lv_screen_active() == screen && !tr_busy());
+	CHECK(s_svc.saver == saver && s_svc.replies == replies && s_svc.stops == stops);
+	if (test_failures != before)
+		printf("  at %s, line %u\n", name, line);
+}
+
+/* A press of the side key closes what is there, or has the center come and go over it */
+static void closes(const char *name, const char *under, unsigned int line)
+{
+	on_top(name, line);
+	CHECK(side());
+	go(600);
+	on_top(under, line);
+	CHECK(!control_shown());
+}
+
+static void covers(const char *name, unsigned int line)
+{
+	on_top(name, line);
+	CHECK(side());
+	opened(line);
+	CHECK(side());
+	gone(name, line);
+}
+
+static void swipe_to(int32_t dx)
+{
+	swipe(dx < 0 ? 360 : 50, 250, dx, 0, 6, 16, false);
+	go(900);
+}
+
+/* From the menu to the face: its grid goes to the clock first, if it is elsewhere */
+static void home(void)
+{
+	for (int i = 0; i < 3 && !strcmp(top(), "launcher"); i++) {
+		CHECK(crown());
+		go(1200);
+	}
+	on_top("root", __LINE__);
+}
+
+static void keys(void)
+{
+	/* The face, and an application beside it */
+	covers("root", __LINE__);
+	swipe_to(-300);
+	CHECK_EQ(root_index(), 1);
+	covers("root", __LINE__);
+	CHECK_EQ(root_index(), 1);
+	swipe_to(300);
+
+	/* The menu, at rest and on its way there: it is open under the center then */
+	CHECK(crown());
+	go(1500);
+	covers("launcher", __LINE__);
+	CHECK(crown());
+	go(1200);
+	on_top("root", __LINE__);
+	CHECK(crown());
+	go(30);
+	CHECK(launcher_animating());
+	covers("launcher", __LINE__);
+	/* And on its way back, before the face has its picture and after */
+	for (int i = 0; i < 4; i++) {
+		static const uint32_t after[] = { 0, 4, 64, 124 };
+
+		CHECK(crown());
+		go(after[i]);
+		CHECK(launcher_animating());
+		CHECK(side());
+		opened(__LINE__);
+		CHECK(side());
+		gone("root", __LINE__);
+		CHECK(crown());
+		go(1500);
+		on_top("launcher", __LINE__);
+	}
+	home();
+
+	/* An application launched from the menu */
+	CHECK(crown());
+	go(1500);
+	touch(205 + 88, 247);
+	go(1500);
+	covers("launched", __LINE__);
+	CHECK(crown());
+	go(1200);
+	on_top("launcher", __LINE__);
+	home();
+
+	/* The faces to choose from */
+	CHECK_EQ(picker_open(), 0);
+	go(1500);
+	closes("picker", "root", __LINE__);
+
+	/* An alert, over the face and over the center, which stays */
+	publish_sat();
+	comes("alert", __LINE__);
+	closes("alert", "root", __LINE__);
+	open_center();
+	publish_sat();
+	comes("alert", __LINE__);
+	CHECK(side());
+	go(300);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	/* It comes while the key is down: whoever pressed has not seen it, and the next one has */
+	wm_side_key(true);
+	publish_sat();
+	comes("alert", __LINE__);
+	CHECK(!side());
+	wm_side_key(false);
+	go(300);
+	on_top("alert", __LINE__);
+	closes("alert", "root", __LINE__);
+	/* A notice is no layer and stays */
+	CHECK_EQ(notice_show("@control.failed"), 0);
+	go(100);
+	covers("root", __LINE__);
+	go(1500);
+}
+
+/* What waits for an answer, over the face and over the open center: a press of the side key neither
+ * answers it nor loses it, and the crown answers as ever */
+static void questions(void)
+{
+	for (int over = 0; over < 2; over++) {
+		const char *under = over ? "control" : "root";
+		unsigned int n = s_svc.replies;
+
+		if (over)
+			open_center();
+		/* A number to compare: asked, on its way after a yes, and just done */
+		publish_pairing(DC_PAIRING_ASKING);
+		comes("phone", __LINE__);
+		stays("phone", __LINE__);
+		tap(lv_layer_top(), "allow");
+		go(20);
+		CHECK(s_svc.replies == n + 1 && s_svc.accept == 1);
+		publish_pairing(DC_PAIRING_WAITING);
+		go(20);
+		stays("phone", __LINE__);
+		publish_pairing(DC_PAIRING_DONE);
+		go(20);
+		stays("phone", __LINE__);
+		publish_pairing(DC_PAIRING_IDLE);
+		go(600);
+		on_top(under, __LINE__);
+		publish_pairing(DC_PAIRING_ASKING);
+		comes("phone", __LINE__);
+		stays("phone", __LINE__);
+		CHECK(crown());
+		go(20);
+		CHECK(s_svc.replies == n + 2 && s_svc.accept == 0);
+		publish_pairing(DC_PAIRING_IDLE);
+		go(600);
+		on_top(under, __LINE__);
+
+		/* The search for the watch */
+		n = s_svc.stops;
+		publish_locate(true);
+		comes("phone", __LINE__);
+		stays("phone", __LINE__);
+		CHECK(crown());
+		go(20);
+		CHECK_EQ(s_svc.stops, n + 1);
+		publish_locate(false);
+		go(600);
+		on_top(under, __LINE__);
+
+		/* The battery: asked for, with an offer, and with a warning */
+		battery_open();
+		comes("battery", __LINE__);
+		stays("battery", __LINE__);
+		CHECK(crown());
+		publish_battery(15, DC_BATTERY_LOW);
+		comes("battery", __LINE__);
+		stays("battery", __LINE__);
+		CHECK(crown());
+		publish_battery(5, DC_BATTERY_CRITICAL);
+		comes("battery", __LINE__);
+		stays("battery", __LINE__);
+		CHECK(crown());
+		publish_battery(86, DC_BATTERY_OK);
+		go(600);
+		on_top(under, __LINE__);
+
+		/* Whether to turn the watch off or start it again */
+		CHECK_EQ(wm_power_open(), 0);
+		comes("power", __LINE__);
+		stays("power", __LINE__);
+		CHECK(crown());
+		go(600);
+		on_top(under, __LINE__);
+		if (over) {
+			opened(__LINE__);
+			CHECK(side());
+			gone("root", __LINE__);
+		}
+	}
+}
+
+/* From the press to the sheet's start, in ms */
+static uint32_t starts(void)
+{
+	uint32_t from = osal_time_ms();
+
+	CHECK(side());
+	while (!tr_busy() && osal_time_ms() - from < 1000)
+		go(1);
+	CHECK(tr_busy());
+	return osal_time_ms() - from;
+}
+
+/* The light of the ground behind the buttons, all of it */
+static int32_t ground_light(void)
+{
+	const lv_draw_buf_t *ground =
+		lv_obj_get_style_bg_image_src(lv_obj_get_child(lv_screen_active(), 0), 0);
+	int32_t sum = 0;
+
+	CHECK(ground != NULL);
+	for (uint32_t y = 0; ground && y < ground->header.h; y++) {
+		const uint16_t *row =
+			(const uint16_t *)(ground->data + (size_t)y * ground->header.stride);
+
+		for (uint32_t x = 0; x < ground->header.w; x++)
+			sum += (row[x] >> 11) + (row[x] >> 6 & 31) + (row[x] & 31);
+	}
+	return sum;
+}
+
+/* While the key is down all is made ready unseen, for the press as it comes up to move at once. A
+ * press without that, and a key held for something else, are as good */
+static void readies(void)
+{
+	struct osal_heap_stats heap;
+	int32_t face, menu, light;
+	uint32_t cold, ready;
+	size_t used;
+
+	go(2000);
+	CHECK_EQ(osal_heap_stats(&heap), 0);
+	cold = starts();
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	wm_side_key(true);
+	go(120);
+	on_top("root", __LINE__);
+	CHECK(lv_screen_active() == layer_screen() && !tr_busy());
+	ready = starts();
+	wm_side_key(false);
+	opened(__LINE__);
+	printf("the sheet starts %u ms after the press, %u ms with the key down before\n",
+	       (unsigned)cold, (unsigned)ready);
+	CHECK(ready * 3 <= cold);
+	CHECK(side());
+	gone("root", __LINE__);
+	go(2000);
+	CHECK_EQ(osal_heap_stats(&heap), 0);
+	used = heap.used;
+
+	/* Up without a press: nothing has been, and the next press begins anew */
+	wm_side_key(true);
+	go(120);
+	wm_side_key(false);
+	go(600);
+	on_top("root", __LINE__);
+	open_center();
+	face = ground_light();
+	CHECK(side());
+	gone("root", __LINE__);
+	/* What is under it is another page by the time of the press, on its way or there already:
+	 * the ground is of that */
+	wm_side_key(true);
+	go(120);
+	CHECK(crown());
+	go(60);
+	CHECK(side());
+	wm_side_key(false);
+	opened(__LINE__);
+	menu = ground_light();
+	CHECK(LV_ABS(menu - face) > face / 8);
+	CHECK(side());
+	gone("launcher", __LINE__);
+	home();
+	wm_side_key(true);
+	go(120);
+	CHECK(crown());
+	go(1500);
+	CHECK(side());
+	wm_side_key(false);
+	opened(__LINE__);
+	light = ground_light();
+	printf("the ground's light: %d over the face, %d over the menu, %d\n", (int)face, (int)menu,
+	       (int)light);
+	CHECK(LV_ABS(light - menu) < LV_ABS(light - face));
+	CHECK(side());
+	gone("launcher", __LINE__);
+	home();
+	/* The screen goes dark over it */
+	wm_side_key(true);
+	go(120);
+	publish_screen(DC_SCREEN_OFF);
+	go(20);
+	on_top("root", __LINE__);
+	publish_screen(DC_SCREEN_ON);
+	go(20);
+	wm_side_key(false);
+	open_center();
+	CHECK(side());
+	gone("root", __LINE__);
+	/* The key is held: the power menu comes, and there is nothing more to be made ready */
+	wm_side_key(true);
+	go(120);
+	CHECK_EQ(wm_power_open(), 0);
+	wm_side_key(false);
+	go(300);
+	on_top("power", __LINE__);
+	wm_power_close();
+	go(2000);
+	on_top("root", __LINE__);
+	CHECK_EQ(osal_heap_stats(&heap), 0);
+	CHECK(heap.used <= used + 4096);
+}
+
+/* ---------------------------------------------------------------- the ways out */
+
+/* What the center may be at when something ends it */
+enum at {
+	PRESSED,
+	COMING,
+	THERE,
+	GOING,
+	PULLED,
+	PAGE_COMING,
+	PAGE,
+	PAGE_GOING,
+	LIT,
+	STATES,
+};
+
+static const char *const at_names[STATES] = {
+	"pressed",     "coming", "there",      "going",	     "pulled",
+	"page coming", "page",	 "page going", "flashlight",
+};
+
+static void get_to(enum at at)
+{
+	CHECK(side());
+	if (at == PRESSED) {
+		go(1);
+		return;
+	}
+	if (at == COMING) {
+		for (int i = 0; i < 100 && !tr_busy(); i++)
+			go(2);
+		go(100);
+		CHECK(tr_busy());
+		return;
+	}
+	opened(__LINE__);
+	switch (at) {
+	case GOING:
+		CHECK(side());
+		for (int i = 0; i < 100 && !tr_busy(); i++)
+			go(2);
+		go(100);
+		CHECK(tr_busy());
+		break;
+	case PULLED:
+		swipe(200, 150, 0, 150, 6, 16, true);
+		go(20);
+		CHECK(!control_shown());
+		break;
+	case PAGE_COMING:
+	case PAGE:
+	case PAGE_GOING:
+		touch_on("brightness");
+		for (int i = 0; i < 100 && !tr_busy(); i++)
+			go(2);
+		if (at == PAGE_COMING)
+			break;
+		go(700);
+		on_top("control_brightness", __LINE__);
+		if (at == PAGE)
+			break;
+		CHECK(crown());
+		go(60);
+		CHECK(tr_busy());
+		break;
+	case LIT:
+		touch_on("light");
+		go(900);
+		on_top("control_light", __LINE__);
+		CHECK_EQ(wm_display_brightness(40), 100);
+		break;
+	default:
+		break;
+	}
+}
+
+/* A question that comes with the center at anything has the screen, soon and until it is answered.
+ * It is not lost for the center, nor the center for it once it is open */
+static void asked(void)
+{
+	for (int at = 0; at < STATES; at++) {
+		unsigned int n = s_svc.replies;
+		int before = test_failures;
+
+		get_to(at);
+		publish_pairing(DC_PAIRING_ASKING);
+		go(20);
+		finger(0, 0, 0, false);
+		comes("phone", __LINE__);
+		CHECK_EQ(wm_display_brightness(40), 40);
+		stays("phone", __LINE__);
+		CHECK_EQ(s_svc.replies, n);
+		CHECK(crown());
+		go(20);
+		CHECK(s_svc.replies == n + 1 && s_svc.accept == 0);
+		publish_pairing(DC_PAIRING_IDLE);
+		go(900);
+		/* Right after the press either can be there first */
+		if (at == GOING)
+			on_top("root", __LINE__);
+		else if (at != PRESSED)
+			CHECK(control_shown());
+		if (control_shown())
+			CHECK(side());
+		gone("root", __LINE__);
+		if (test_failures != before)
+			printf("  asked while %s\n", at_names[at]);
+	}
+
+	/* The flashlight has the screen for itself, and the power menu is on its way over it: the
+	 * question comes after that menu, and the light goes for it */
+	get_to(LIT);
+	CHECK_EQ(wm_power_open(), 0);
+	publish_pairing(DC_PAIRING_ASKING);
+	comes("power", __LINE__);
+	wm_power_close();
+	comes("phone", __LINE__);
+	CHECK_EQ(wm_display_brightness(40), 40);
+	CHECK(crown());
+	publish_pairing(DC_PAIRING_IDLE);
+	go(900);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+}
+
+/* The same while the center's own pages have to be built first, as after a change of the language:
+ * one panel is built at a time, and the question's goes first. The center does not open then */
+static void asked_early(void)
+{
+	/* The press just before the question, just after it, and the page of an open center */
+	for (int round = 0; round < 3; round++) {
+		int before = test_failures;
+
+		if (round == 2)
+			open_center();
+		publish_locale(round & 1 ? "en" : "zh", false);
+		if (round == 1)
+			publish_pairing(DC_PAIRING_ASKING);
+		go(10);
+		if (round == 2)
+			touch_on("brightness");
+		else
+			(void)side();
+		if (round != 1)
+			publish_pairing(DC_PAIRING_ASKING);
+		comes("phone", __LINE__);
+		stays("phone", __LINE__);
+		CHECK(crown());
+		publish_pairing(DC_PAIRING_IDLE);
+		go(900);
+		if (round == 2)
+			CHECK(side());
+		gone("root", __LINE__);
+		publish_locale("en", false);
+		go(3000);
+		if (test_failures != before)
+			printf("  asked early, round %d\n", round);
+	}
+}
+
+/* From everything it can be at, the dark ends it at once, and the pages are there as the screen
+ * lights; and nothing it has taken is left */
+static void darkens(void)
+{
+	struct osal_heap_stats heap;
+	size_t used = 0;
+
+	for (int round = 0; round < 2; round++) {
+		for (int at = 0; at < STATES; at++) {
+			int before = test_failures;
+
+			get_to(at);
+			publish_screen(DC_SCREEN_OFF);
+			go(20);
+			finger(0, 0, 0, false);
+			on_top("root", __LINE__);
+			CHECK(lv_screen_active() == layer_screen());
+			CHECK(!tr_busy() && !control_shown());
+			CHECK_EQ(wm_display_brightness(40), 40);
+			publish_screen(DC_SCREEN_ON);
+			go(1500);
+			on_top("root", __LINE__);
+			if (test_failures != before)
+				printf("  dark while %s\n", at_names[at]);
+		}
+		CHECK_EQ(osal_heap_stats(&heap), 0);
+		if (round)
+			CHECK_EQ(heap.used, used);
+		used = heap.used;
+	}
+}
+
+static void ways_out(void)
+{
+	int32_t more;
+
+	/* The side key: before there is anything to see, on its way up, and at rest */
+	get_to(PRESSED);
+	CHECK(side());
+	gone("root", __LINE__);
+	get_to(COMING);
+	CHECK(side());
+	CHECK(lv_screen_active() == layer_screen());
+	gone("root", __LINE__);
+	/* On its way down it comes back */
+	get_to(GOING);
+	CHECK(side());
+	opened(__LINE__);
+	/* The crown, from there and on the way up */
+	CHECK(crown());
+	gone("root", __LINE__);
+	get_to(COMING);
+	CHECK(crown());
+	gone("root", __LINE__);
+	/* On the way down the crown is for what is under it already: the menu opens */
+	get_to(GOING);
+	CHECK(crown());
+	go(1500);
+	gone("launcher", __LINE__);
+	home();
+
+	/* A finger that pulls it down, all the way or a little, and one that goes up */
+	open_center();
+	swipe(200, 100, 0, 300, 8, 16, false);
+	gone("root", __LINE__);
+	open_center();
+	swipe(200, 100, 0, 40, 8, 40, false);
+	go(700);
+	opened(__LINE__);
+	/* There are more buttons than fit: one of them is further down. The finger that goes up
+	 * moves them, and one that goes down moves them back, and not the center */
+	more = lv_obj_get_y(find("settings"));
+	lv_obj_set_y(find("settings"), 514);
+	go(20);
+	swipe(200, 300, 0, -120, 8, 16, false);
+	go(1500);
+	opened(__LINE__);
+	CHECK(lv_obj_get_scroll_y(find("list")) > 40);
+	swipe(200, 200, 0, 60, 8, 16, false);
+	go(50);
+	CHECK(lv_screen_active() != layer_screen());
+	go(1500);
+	opened(__LINE__);
+	CHECK(turn(8));
+	go(1500);
+	CHECK(lv_obj_get_scroll_y(find("list")) > 40);
+	CHECK(side());
+	gone("root", __LINE__);
+	/* It begins at its beginning the next time */
+	open_center();
+	CHECK_EQ(lv_obj_get_scroll_y(find("list")), 0);
+	lv_obj_set_y(find("settings"), more);
+	go(20);
+	/* As many as there are fit: they go back to their place, and the crown moves nothing */
+	swipe(200, 300, 0, -120, 8, 16, false);
+	go(1500);
+	opened(__LINE__);
+	CHECK_EQ(lv_obj_get_scroll_y(find("list")), 0);
+	CHECK(turn(8));
+	go(1500);
+	CHECK_EQ(lv_obj_get_scroll_y(find("list")), 0);
+
+	/* From a page: the crown and a finger from the edge lead to the buttons, the side key
+	 * out */
+	touch_on("brightness");
+	go(900);
+	on_top("control_brightness", __LINE__);
+	CHECK(crown());
+	go(700);
+	opened(__LINE__);
+	touch_on("brightness");
+	go(900);
+	swipe(4, 250, 300, 0, 8, 16, false);
+	go(700);
+	opened(__LINE__);
+	touch_on("brightness");
+	go(900);
+	touch_on("back");
+	go(700);
+	opened(__LINE__);
+	touch_on("brightness");
+	go(900);
+	CHECK(side());
+	gone("root", __LINE__);
+
+	/* The flashlight ends with any press or a tap, and the brightness with it at once */
+	for (int i = 0; i < 3; i++) {
+		get_to(LIT);
+		CHECK_EQ(wm_display_next(false, false, 60000, 10000), DISPLAY_KEEP);
+		if (i == 0)
+			CHECK(side());
+		else if (i == 1)
+			CHECK(crown());
+		else
+			touch(200, 250);
+		CHECK_EQ(wm_display_brightness(40), 40);
+		go(700);
+		opened(__LINE__);
+		CHECK_EQ(wm_display_next(false, false, 60000, 10000), DISPLAY_TIMEOUT);
+		CHECK(side());
+		gone("root", __LINE__);
+	}
+	/* One that is forgotten ends by itself */
+	get_to(LIT);
+	go(181000);
+	opened(__LINE__);
+	CHECK_EQ(wm_display_brightness(40), 40);
+	CHECK(side());
+	gone("root", __LINE__);
+	darkens();
+}
+
+/* An application from its icon in the menu, or over what is open */
+static void launch(const char *name)
+{
+	int rc = 0;
+
+	for (int i = 0; i < 300 && !(rc = nav_menu_launch(name)); i++)
+		go(5);
+	CHECK_EQ(rc, 1);
+	go(600);
+	on_top("launched", __LINE__);
+}
+
+/* What is under the center is where it was, and the same, whichever way that goes: the part of
+ * its page with that name, which has been moved */
+static void comes_back(const char *name, unsigned int line)
+{
+	lv_obj_t *obj = lv_obj_find_by_name(layer_screen(), name);
+	const char *on = top();
+	size_t depth = pm_depth();
+	int32_t y = obj ? lv_obj_get_scroll_y(obj) : 0;
+	int before = test_failures;
+	lv_area_t at, is;
+
+	CHECK(obj != NULL);
+	if (!obj)
+		return;
+	lv_obj_get_coords(obj, &at);
+	for (int way = 0; way < 3; way++) {
+		open_center();
+		if (way == 0)
+			CHECK(side());
+		else if (way == 1)
+			CHECK(crown());
+		else
+			swipe(200, 100, 0, 300, 8, 16, false);
+		gone(on, line);
+		go(300);
+		CHECK_EQ(pm_depth(), depth);
+		CHECK(lv_obj_find_by_name(layer_screen(), name) == obj);
+		lv_obj_get_coords(obj, &is);
+		CHECK(at.x1 == is.x1 && at.y1 == is.y1 && lv_obj_is_visible(obj));
+		CHECK_EQ(lv_obj_get_scroll_y(obj), y);
+	}
+	if (test_failures != before)
+		printf("  back to %s, line %u\n", name, line);
+}
+
+static int32_t count(void)
+{
+	/* Struct hello_main (tests/apps/hello/hello.h), which begins at 0 with the application */
+	int32_t taps = -1;
+
+	CHECK_EQ(dc_read(dc_topic_find("hello0/main"), &taps, sizeof(taps)), DC_OK);
+	return taps;
+}
+
+/* The crown, the side key and a pull lead back to where the user was: into a page over another,
+ * scrolled; to the second page of the steps; and to an application that has counted */
+static void ways_back(void)
+{
+	lv_obj_t *list;
+
+	launch("preferences");
+	touch_in("about");
+	go(900);
+	CHECK_EQ(pm_depth(), 1);
+	list = lv_obj_find_by_name(layer_screen(), "list");
+	CHECK(turn(2));
+	go(900);
+	CHECK(list && lv_obj_get_scroll_y(list) > 40);
+	comes_back("list", __LINE__);
+	CHECK(crown());
+	go(1200);
+	on_top("launcher", __LINE__);
+
+	launch("steps");
+	/* 56 px a detent */
+	CHECK(turn(4));
+	go(1200);
+	list = lv_obj_find_by_name(layer_screen(), "pages");
+	CHECK(list && lv_obj_get_scroll_y(list) > 200);
+	comes_back("pages", __LINE__);
+	CHECK(crown());
+	go(1200);
+
+	launch("hello0");
+	CHECK_EQ(count(), 0);
+	touch_in("tap");
+	touch_in("tap");
+	go(100);
+	CHECK_EQ(count(), 2);
+	comes_back("tap", __LINE__);
+	CHECK_EQ(count(), 2);
+	/* And goes on: it is the application's again */
+	touch_in("tap");
+	go(100);
+	CHECK_EQ(count(), 3);
+	CHECK(crown());
+	go(1200);
+	home();
+}
+
+/* ---------------------------------------------------------------- the buttons */
+
+enum look {
+	OFF,
+	ON,
+	DIM,
+};
+
+/* How a button looks: filled, translucent, or that with a faint icon */
+static void looks(const char *name, enum look want, unsigned int line)
+{
+	lv_obj_t *b = find(name);
+	lv_opa_t opa;
+	enum look is;
+
+	if (!b)
+		return;
+	opa = lv_obj_get_style_bg_opa(b, 0);
+	is = opa == LV_OPA_COVER ? ON : lv_obj_get_style_text_opa(b, 0) < LV_OPA_50 ? DIM : OFF;
+	if (is != want) {
+		printf("  FAIL %s:%u: %s looks %d, not %d\n", __FILE__, line, name, is, want);
+		test_failures++;
+	}
+}
+
+/* The text of a label in sight, or none */
+static void says(const char *name, const char *text, unsigned int line)
+{
+	lv_obj_t *label = find(name);
+	const char *is;
+
+	if (!label)
+		return;
+	is = lv_obj_is_visible(label) ? lv_label_get_text(label) : NULL;
+	if (text ? !is || strcmp(is, text) : is != NULL) {
+		printf("  FAIL %s:%u: %s says %s, not %s\n", __FILE__, line, name, is ? is : "none",
+		       text ? text : "none");
+		test_failures++;
+	}
+}
+
+static void reply(int status)
+{
+	CHECK(s_svc.call != NULL);
+	if (s_svc.call)
+		dc_reply(s_svc.call, status, NULL);
+	s_svc.call = NULL;
+	go(10);
+}
+
+/* The switch turns under the finger, before the service has said anything; what it says then is
+ * what the button shows */
+static void switches(const char *name, unsigned int *asked, void (*publish)(bool on),
+		     const char *refused)
+{
+	unsigned int n = *asked;
+
+	publish(false);
+	go(10);
+	looks(name, OFF, __LINE__);
+	/* Good */
+	s_svc.waits = true;
+	touch_on(name);
+	CHECK_EQ(*asked, n + 1);
+	looks(name, ON, __LINE__);
+	publish(true);
+	reply(DC_OK);
+	looks(name, ON, __LINE__);
+	noticed(NULL, __LINE__);
+	/* Bad: back, with a notice */
+	touch_on(name);
+	looks(name, OFF, __LINE__);
+	reply(DC_EBUSY);
+	looks(name, ON, __LINE__);
+	noticed(refused, __LINE__);
+	/* None: back after two seconds */
+	touch_on(name);
+	looks(name, OFF, __LINE__);
+	CHECK_EQ(*asked, n + 3);
+	go(1500);
+	looks(name, OFF, __LINE__);
+	go(700);
+	looks(name, ON, __LINE__);
+	noticed("Couldn't change that", __LINE__);
+	/* An answer that comes later than that is nobody's */
+	reply(DC_OK);
+	looks(name, ON, __LINE__);
+	/* Two taps in a row: the second is asked for once the first is answered */
+	touch_on(name);
+	touch_on(name);
+	looks(name, ON, __LINE__);
+	CHECK_EQ(*asked, n + 4);
+	publish(false);
+	reply(DC_OK);
+	CHECK_EQ(*asked, n + 5);
+	looks(name, ON, __LINE__);
+	publish(true);
+	reply(DC_OK);
+	looks(name, ON, __LINE__);
+	/* And what somebody else has changed shows by itself */
+	publish(false);
+	go(10);
+	looks(name, OFF, __LINE__);
+	noticed(NULL, __LINE__);
+	CHECK_EQ(*asked, n + 5);
+	s_svc.waits = false;
+}
+
+static void saver_is(bool on)
+{
+	publish_saver(on, true);
+}
+
+static void phone(void)
+{
+	static const struct {
+		enum dc_phone_feature ring;
+		const char *why;
+	} cannot[] = {
+		{ DC_FEATURE_UNKNOWN, "Phone not connected" },
+		{ DC_FEATURE_UNPAIRED, "Phone not connected" },
+		{ DC_FEATURE_AWAY, "Phone not connected" },
+		{ DC_FEATURE_MISSING, "Update the Janus app" },
+		{ DC_FEATURE_NEVER, "This phone can't ring" },
+	};
+
+	/* By what the phone at hand can do, and a tap says why it cannot */
+	for (size_t i = 0; i < DC_ARRAY_SIZE(cannot); i++) {
+		publish_ring(cannot[i].ring);
+		go(10);
+		looks("find", DIM, __LINE__);
+		touch_on("find");
+		noticed(cannot[i].why, __LINE__);
+	}
+	CHECK_EQ(s_svc.find, 0);
+	publish_ring(DC_FEATURE_READY);
+	go(10);
+	looks("find", OFF, __LINE__);
+	/* It rings for ten seconds, and the button says so */
+	touch_on("find");
+	looks("find", ON, __LINE__);
+	CHECK(s_svc.find == 1 && s_svc.seconds == 10);
+	go(9000);
+	looks("find", ON, __LINE__);
+	go(1500);
+	looks("find", OFF, __LINE__);
+	/* A tap ends it, also after the center has been closed meanwhile */
+	touch_on("find");
+	CHECK_EQ(s_svc.find, 2);
+	CHECK(side());
+	gone("root", __LINE__);
+	open_center();
+	looks("find", ON, __LINE__);
+	touch_on("find");
+	CHECK(s_svc.find == 3 && s_svc.seconds == 0);
+	looks("find", OFF, __LINE__);
+	/* The phone goes while it rings, and one that does not ring */
+	touch_on("find");
+	looks("find", ON, __LINE__);
+	publish_ring(DC_FEATURE_AWAY);
+	go(10);
+	looks("find", DIM, __LINE__);
+	publish_ring(DC_FEATURE_READY);
+	go(10);
+	looks("find", OFF, __LINE__);
+	s_svc.status = DC_ETIMEOUT;
+	touch_on("find");
+	go(10);
+	looks("find", OFF, __LINE__);
+	noticed("Couldn't reach your phone", __LINE__);
+	s_svc.status = DC_OK;
+}
+
+static void buttons(void)
+{
+	open_center();
+	switches("saver", &s_svc.saver, saver_is, "Not while charging");
+	/* On the charger there is nothing to save, and a tap says why */
+	publish_saver(false, false);
+	go(10);
+	looks("saver", DIM, __LINE__);
+	touch_on("saver");
+	noticed("Not while charging", __LINE__);
+	CHECK_EQ(s_svc.saver, 5);
+	publish_saver(false, true);
+	says("level", "86%", __LINE__);
+	publish_battery(41, DC_BATTERY_OK);
+	go(20);
+	says("level", "41%", __LINE__);
+	phone();
+	CHECK(side());
+	gone("root", __LINE__);
+}
+
+/* The bar of the brightness, by the crown and a finger. The number is the setting's, and the bar's
+ * once it has been let go */
+static void brightness(void)
+{
+	unsigned int n;
+
+	open_center();
+	touch_on("brightness");
+	go(900);
+	on_top("control_brightness", __LINE__);
+	says("percent", "50%", __LINE__);
+	CHECK(lv_obj_has_state(find("light"), LV_STATE_CHECKED));
+	/* A detent is 5 of a hundred */
+	n = s_svc.display;
+	CHECK(turn(2));
+	go(700);
+	CHECK(s_svc.display > n && s_svc.brightness == 60);
+	says("percent", "60%", __LINE__);
+	/* One value is on its way at a time, and the newest is the last */
+	s_svc.waits = true;
+	n = s_svc.display;
+	swipe(205, 260, 0, 40, 10, 30, false);
+	go(200);
+	CHECK_EQ(s_svc.display, n + 1);
+	reply(DC_OK);
+	CHECK_EQ(s_svc.display, n + 2);
+	CHECK(s_svc.brightness < 55);
+	publish_brightness(s_svc.brightness);
+	reply(DC_OK);
+	CHECK_EQ(s_svc.display, n + 2);
+	/* As far down as it goes: never dark, and the light is seen on what is behind it */
+	s_svc.waits = false;
+	swipe(205, 160, 0, 300, 10, 30, false);
+	go(300);
+	CHECK_EQ(s_svc.brightness, 5);
+	says("percent", "5%", __LINE__);
+	CHECK(!lv_obj_has_state(find("light"), LV_STATE_CHECKED));
+	go(1200);
+	/* Refused: the number has never said otherwise, and the bar goes back */
+	s_svc.status = DC_EBUSY;
+	CHECK(turn(8));
+	go(400);
+	noticed("Couldn't change that", __LINE__);
+	says("percent", "5%", __LINE__);
+	CHECK(!lv_obj_has_state(find("light"), LV_STATE_CHECKED));
+	s_svc.status = DC_OK;
+	go(1500);
+	/* Somebody else changes it */
+	publish_brightness(80);
+	go(500);
+	says("percent", "80%", __LINE__);
+	CHECK(lv_obj_has_state(find("light"), LV_STATE_CHECKED));
+	/* A drag along the bar closes nothing, and the crown goes back to the buttons */
+	on_top("control_brightness", __LINE__);
+	CHECK(crown());
+	go(700);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+}
+
+/* Settings opens behind the center, from the face, over another application and over itself, and
+ * the crown leads from there to the menu, as from any application */
+static void settings(void)
+{
+	open_center();
+	touch_on("settings");
+	go(1200);
+	gone("launched", __LINE__);
+	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") != NULL);
+	/* It is there already */
+	open_center();
+	touch_on("settings");
+	go(1200);
+	gone("launched", __LINE__);
+	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") != NULL);
+	CHECK(crown());
+	go(1200);
+	on_top("launcher", __LINE__);
+	/* From the open menu, and the screen goes dark on the way there */
+	open_center();
+	touch_on("settings");
+	publish_screen(DC_SCREEN_OFF);
+	go(30);
+	CHECK(lv_screen_active() == layer_screen() && !tr_busy());
+	publish_screen(DC_SCREEN_ON);
+	go(1500);
+	gone(top(), __LINE__);
+	if (!strcmp(top(), "launched")) {
+		CHECK(crown());
+		go(1200);
+	}
+	on_top("launcher", __LINE__);
+	home();
+}
+
+/* Another language, with the center closed and open: the pages speak it the next time */
+static void language(void)
+{
+	publish_locale("zh", false);
+	go(3000);
+	open_center();
+	touch_on("brightness");
+	go(900);
+	says("title", "\xe4\xba\xae\xe5\xba\xa6", __LINE__);
+	publish_locale("en", false);
+	go(100);
+	says("title", "Brightness", __LINE__);
+	CHECK(crown());
+	go(700);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	go(3000);
+	open_center();
+	touch_on("brightness");
+	go(900);
+	says("title", "Brightness", __LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+}
+
+void test_control(void)
+{
+	lv_display_t *disp = lv_display_get_default();
+
+	lv_display_set_resolution(disp, PANEL_W, PANEL_H);
+	s_ex = dc_exec_create(kick, NULL);
+	CHECK(s_ex != NULL);
+	CHECK_EQ(dc_command_handle(&dc_power_saver_set, s_ex, on_saver, NULL), DC_OK);
+	CHECK_EQ(dc_command_handle(&dc_phone_find, s_ex, on_find, NULL), DC_OK);
+	CHECK_EQ(dc_command_handle(&dc_settings_display_set, s_ex, on_display, NULL), DC_OK);
+	CHECK_EQ(dc_command_handle(&dc_phone_pair_reply, s_ex, on_pair_reply, NULL), DC_OK);
+	CHECK_EQ(dc_command_handle(&dc_phone_locate_stop, s_ex, on_locate_stop, NULL), DC_OK);
+	publish_locale("en", false);
+	publish_screen(DC_SCREEN_ON);
+	publish_time(10, 5);
+	publish_battery(86, DC_BATTERY_OK);
+	publish_brightness(50);
+	publish_saver(false, true);
+	publish_ring(DC_FEATURE_UNPAIRED);
+	for (int i = 0, rc = WM_STARTING; i < 1000 && rc == WM_STARTING; i++) {
+		osal_sleep_ms(5);
+		gui_step();
+		rc = wm_start(s_strip, DC_ARRAY_SIZE(s_strip));
+		CHECK(rc == WM_STARTING || rc == WM_STARTED);
+	}
+	/* The first press may come before anything is built, and is not lost */
+	go(50);
+	CHECK(side());
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	go(4000);
+
+	keys();
+	questions();
+	asked();
+	asked_early();
+	readies();
+	ways_out();
+	ways_back();
+	buttons();
+	brightness();
+	settings();
+	language();
+}

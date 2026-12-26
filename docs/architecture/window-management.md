@@ -8,6 +8,7 @@
 | [Navigation](../../wm/navigation/) | Which requested destination may commit | Transaction token and generation |
 | [Launcher](../../wm/launcher/) | Grid position, focused icon and open or return gesture | System view and disposable caches |
 | [Layers](../../wm/layer/) | Which surface or overlay is on top | Ordered layer entries |
+| [Control center](../../wm/control/) | Whether the [control center](control-center.md) is over everything else, and what its buttons do | A screen of its own, built ahead and kept; the ground while it is open |
 | [Settings](../../wm/settings/) | What the Settings [system surface](system-surfaces.md) does while it is in front | Static descriptor; controller state from `enter` to `leave` |
 | [Steps](../../wm/steps/) | What the [steps](steps.md) of the hours and the days are, while it is in front | The same |
 
@@ -174,6 +175,21 @@ on LVGL's top layer for 1.2 s that nothing in it can take, so a tap and
 the crown reach whatever is under it. Only window management shows it
 ([system surfaces](system-surfaces.md#system-notice)).
 
+## Over everything
+
+The [control center](control-center.md) covers the pages with a screen of its own. They have one, the
+root's, the menu's and the applications' together: `layer_screen()`. Whoever builds something
+among the pages asks for that and not for the screen that is loaded, which may be the one over it.
+
+What comes over the pages needs them at rest: a picture of them is taken, and they must not
+move on behind it. `launcher_settle()`, `pm_settle()` and `tr_finish_all()` bring what moves to
+where it was going, at once. As the pages are seen again the layer on top is told
+(`layer::uncovered`), and says anew which pictures it needs.
+
+A page that has a use for a bright screen, as the flashlight, asks with `wm_display_override()`.
+The setting stays as it is. The port asks for the result in each turn (`wm_display_brightness()`),
+and whoever has asked takes it back, also in its `layer::dark`.
+
 ## When the screen goes dark
 
 The screen that lights again shows what the user left, but for what was there for
@@ -184,7 +200,7 @@ itself, and the port knows none of them.
 
 | Goes with the light (`dark`) | Stays |
 | --- | --- |
-| The face picker, the power menu, the battery panel, the phone panels, an alert | The root, the launcher, an app and its pages, a system surface |
+| The face picker, the power menu, the battery panel, the phone panels, an alert, the control center | The root, the launcher, an app and its pages, a system surface |
 
 A picker or a menu asks something of a user who looks. A screen that lights on a
 sleeper's arm must not leave one open for the rest of the night, for the next touch

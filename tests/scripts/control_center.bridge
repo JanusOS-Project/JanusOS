@@ -1,0 +1,325 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The side key and the control center (docs/architecture/control-center.md). It opens over the watch
+# face, the launcher at rest and as that opens, Settings and Steps, and closes by each way there is:
+# the key, the crown, a finger that pulls it down and the dark. Its buttons switch what the services
+# of the simulator have, and each page over them is opened and left. A question is there until it is
+# answered. The shots are to be looked at, in both languages.
+wait 550
+x monitors hide
+wait 3000
+x dc set power/battery percent=86 supply=0 charging=0
+x echo control face
+until 3000 control face
+x side press
+until 3000 side press: root taken
+until 3000 control center opens
+wait 600
+x wm
+until 3000 layers: root control
+shot control_home_en.png
+x side press
+until 3000 side press: control taken
+until 3000 control center closed
+x wm
+until 3000 layers: root
+
+x echo control crown
+until 3000 control crown
+x side press
+until 3000 control center opens
+wait 600
+x crown press
+until 3000 crown press: control taken
+until 3000 control center closed
+
+x echo control pull
+until 3000 control pull
+x side press
+until 3000 control center opens
+wait 600
+p 205 60
+wait 30
+m 205 90
+wait 30
+m 205 130
+wait 30
+m 205 170
+wait 30
+m 205 210
+wait 60
+shot control_pulled.png
+m 205 260
+wait 30
+m 205 320
+wait 30
+r
+until 3000 control center closed
+x wm
+until 3000 layers: root
+
+x echo control dark
+until 3000 control dark
+x side press
+until 3000 control center opens
+wait 600
+x dc set system/screen state=0
+until 3000 control center closed
+x dc set system/screen state=1
+wait 300
+x wm
+until 3000 layers: root
+
+# What the buttons do. The phone rings, is not near, and has an app too old for it
+x echo control buttons
+until 3000 control buttons
+x phone away
+x side press
+until 3000 control center opens
+wait 600
+p 118 136
+wait 60
+r
+wait 600
+x dc get power/saver
+until 3000 power/saver: on=1
+p 118 250
+wait 60
+r
+until 3000 notice: @control.no_phone
+wait 100
+shot control_no_phone_en.png
+x phone old
+wait 200
+p 118 250
+wait 60
+r
+until 3000 notice: @control.old_app
+wait 100
+shot control_old_phone_en.png
+x phone ok
+wait 1500
+p 118 250
+wait 60
+r
+wait 400
+shot control_on_en.png
+p 118 136
+wait 60
+r
+wait 600
+x dc get power/saver
+until 3000 power/saver: on=0
+
+# A question over the center: the side key leaves it, the crown answers, and the center is there
+x echo control question
+until 3000 control question
+x phone none
+x phone ask 482913 29
+until 8000 phone panel pairing
+wait 400
+x side press
+until 3000 side press: phone ignored
+wait 300
+shot control_question.png
+x wm
+until 3000 pm: depth
+x crown press
+until 3000 crown press: phone taken
+wait 300
+x wm
+until 3000 pm: depth
+
+# The bar of the brightness: two detents down, and back with the crown
+x echo control brightness
+until 3000 control brightness
+p 292 250
+wait 60
+r
+wait 900
+x wm
+until 3000 layers: root control control_brightness
+shot control_brightness_en.png
+x crown -2
+wait 700
+x dc get settings/display
+wait 100
+x crown 2
+wait 700
+x crown press
+until 3000 crown press: control_brightness taken
+wait 700
+x wm
+until 3000 layers: root control
+
+# The flashlight, which goes back to the buttons with either key
+x echo control light
+until 3000 control light
+p 292 136
+wait 60
+r
+wait 900
+x wm
+until 3000 layers: root control control_light
+shot control_light_en.png
+wait 2600
+shot control_light_later.png
+x side press
+until 3000 side press: control_light taken
+wait 700
+x wm
+until 3000 layers: root control
+x side press
+until 3000 control center closed
+
+# Over the launcher at rest, and as it opens: the center is on what that has come to
+x echo control launcher
+until 3000 control launcher
+x crown press
+wait 900
+x side press
+until 3000 side press: launcher taken
+until 3000 control center opens
+wait 600
+x wm
+until 3000 layers: root launcher control
+shot control_launcher.png
+x side press
+until 3000 control center closed
+x wm
+until 3000 layers: root launcher
+x crown press
+wait 1200
+x wm
+until 3000 layers: root
+x crown press
+wait 40
+x side press
+until 3000 side press: launcher taken
+until 3000 control center opens
+wait 600
+x side press
+until 3000 control center closed
+x wm
+until 3000 layers: root launcher
+x crown press
+wait 1200
+
+# Settings from its button, behind the center, and the center over it
+x echo control settings
+until 3000 control settings
+x side press
+until 3000 control center opens
+wait 600
+p 118 364
+wait 60
+r
+until 4000 control center closed
+wait 300
+x wm
+until 3000 foreground: preferences
+x side press
+until 3000 side press: launched taken
+until 3000 control center opens
+wait 600
+x side press
+until 3000 control center closed
+x crown press
+until 3000 crown press: launched taken
+wait 1200
+x wm
+until 3000 layers: root launcher
+x crown press
+wait 1200
+x wm
+until 3000 layers: root
+
+# Steps on its second page, which is there again
+x echo control steps
+until 3000 control steps
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=9
+until 3000 time/set_local: status=0
+x crown press
+wait 900
+p 205 285
+wait 60
+r
+wait 1000
+x crown 1
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot control_steps_before.png
+x clock run
+until 3000 clock running
+x side press
+until 3000 side press: launched taken
+until 3000 control center opens
+wait 600
+shot control_steps.png
+x side press
+until 3000 control center closed
+wait 300
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot control_steps_after.png
+x clock run
+until 3000 clock running
+x wm
+until 3000 pm: depth
+x crown press
+wait 1200
+x crown press
+wait 1200
+
+# In Chinese, on the 12 hour clock
+x echo control chinese
+until 3000 control chinese
+x dc call settings/locale_set language=zh hour12=1
+until 3000 settings/locale_set: status=0
+wait 2500
+x side press
+until 3000 control center opens
+wait 600
+shot control_home_zh.png
+x phone away
+wait 100
+p 118 250
+wait 60
+r
+until 3000 notice: @control.no_phone
+wait 100
+shot control_no_phone_zh.png
+x phone old
+wait 200
+p 118 250
+wait 60
+r
+until 3000 notice: @control.old_app
+wait 100
+shot control_old_phone_zh.png
+x phone ok
+wait 1500
+p 292 250
+wait 60
+r
+wait 900
+shot control_brightness_zh.png
+x crown press
+wait 700
+p 292 136
+wait 60
+r
+wait 900
+shot control_light_zh.png
+x crown press
+wait 700
+x side press
+until 3000 control center closed
+x echo control done
+until 3000 control done

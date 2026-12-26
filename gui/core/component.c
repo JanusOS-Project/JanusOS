@@ -15,7 +15,7 @@
 
 #include <string.h>
 
-#define MAX_COMPONENTS 8
+#define MAX_COMPONENTS 12
 
 struct component {
 	const char *name;
@@ -174,6 +174,11 @@ int gui_component_prepare(const char *name, const char *path)
 fail:
 	gui_component_release(name);
 	return -1;
+}
+
+bool gui_component_value(lv_obj_t *control, int32_t *value)
+{
+	return control && value && loader_value(control, value);
 }
 
 lv_obj_t *gui_component_take(lv_obj_t *parent, const char *name, const char *path)

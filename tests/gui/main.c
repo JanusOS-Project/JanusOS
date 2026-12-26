@@ -226,6 +226,7 @@ static void runner(void *arg)
 	run("ticks", test_ticks);
 	run("honeycomb", test_honeycomb);
 	run("transition", test_transition);
+	run("sheet", test_sheet);
 	run("pictures of pages at rest", test_still);
 	run("gesture", test_gesture);
 	run("pointer", test_pointer);

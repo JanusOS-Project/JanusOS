@@ -101,6 +101,7 @@ void test_page_close(void);
 void test_frame(void);
 void test_trace(void);
 void test_transition(void);
+void test_sheet(void);
 void test_still(void);
 void test_rgb565(void);
 void test_blur(void);

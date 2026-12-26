@@ -32,6 +32,9 @@ lv_subject_t *loader_subject_find(const char *component, const char *name);
 int loader_app_events(const char *component, const struct dc_topic *events);
 void loader_app_events_drop(const char *component);
 int loader_action(const char *name, lv_event_cb_t callback);
+/* What a Switch, a Slider or a Picker shows, as its onChange tells it: a state, a value, the index
+ * of an option or the number a range Picker's option stands for. False for any other object */
+bool loader_value(lv_obj_t *obj, int32_t *value);
 
 /* Register before parsing. The name and NULL-terminated attribute list
  * have static lifetime. Invoke attr in declaration order. */

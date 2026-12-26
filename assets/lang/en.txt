@@ -60,6 +60,15 @@ slot.steps.full = Goal reached
 slot.battery = Battery
 slot.battery.value = {power/battery.percent}
 
+# Control center
+control.brightness = Brightness
+control.light_hint = Tap to turn off
+control.no_phone = Phone not connected
+control.old_app = Update the Janus app
+control.no_ring = This phone can't ring
+control.charging = Not while charging
+control.failed = Couldn't change that
+
 # Battery controls and alerts
 battery.title = Low Power Mode
 battery.low = Low Battery

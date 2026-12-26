@@ -24,6 +24,8 @@ LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 static const struct layer *s_stack[CONFIG_JANUS_LAYER_MAX];
 static size_t s_n;
 static const struct layer *modal;
+/* The one the pages are on */
+static lv_obj_t *s_screen;
 
 static bool fits(const struct layer_rule *r, const struct gesture *g)
 {
@@ -156,6 +158,16 @@ int layer_init(void)
 	if (dc_subscribe(&dc_system_screen, gui_dc_exec(), screen_changed, NULL) == NULL)
 		LOG_WRN("layer: cannot follow the screen");
 	return 0;
+}
+
+void layer_set_screen(lv_obj_t *screen)
+{
+	s_screen = screen;
+}
+
+lv_obj_t *layer_screen(void)
+{
+	return s_screen != NULL ? s_screen : lv_screen_active();
 }
 
 int layer_push(const struct layer *l)

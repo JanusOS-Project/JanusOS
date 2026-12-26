@@ -121,11 +121,11 @@ static void settle(void *unused);
 static void step(void *unused);
 static void step_after_next(void);
 
-/* A crown press closes the picker; a turn is nobody's here. */
+/* A press of either key closes the picker; a turn is nobody's here. */
 static bool input(const struct layer *layer, const struct wm_input *ev)
 {
 	(void)layer;
-	if (ev->kind != WM_INPUT_CROWN_PRESS)
+	if (!wm_input_press(ev))
 		return false;
 	picker_close();
 	return true;

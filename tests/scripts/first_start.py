@@ -7,13 +7,14 @@
 #   first_start.py --bridge EXE --program ELF --tables DIR --out DIR --record OFF en|zh
 #
 # The flash is one that JBM has just put JanusOS on: slot A on trial, and no /user that is
-# JanusOS's. With the watch face up the program confirms itself, then formats and mounts /user. From
-# that line of the log on, and not from a time, the script opens each surface of the launcher, the
-# last of them Settings with every page of it, each from the one it is on and back again, and the
-# power menu over it. zh has the language changed first. Each page has to open, with nothing that
-# could not be staged. In what is staged after each step (CONFIG_JANUS_PRELOAD_LEDGER) no font and no
-# language pack may be there twice: what was loaded before the format is as good as it was, and there
-# is no room for two of each.
+# JanusOS's. With the watch face up the program confirms itself, then formats and mounts /user.
+# From that line of the log on, and not from a time, the script opens each surface of the
+# launcher, the last of them Settings with every page of it, each from the one it is on and back
+# again, with the control center over each of them, its own pages over Settings, and the power
+# menu over that. zh has the language changed first. Each page has to open, with nothing that
+# could not be staged. In what is staged after each step (CONFIG_JANUS_PRELOAD_LEDGER) no font and
+# no language pack may be there twice: what was loaded before the format is as good as it was, and
+# there is no room for two of each.
 #
 # The settings changed on the new /user are there at the next start.
 #
@@ -59,6 +60,9 @@ ROWS = (('about', (205, 126), (), ALONE),
         ('language', (205, 314), (), ''),
         ('phone', (205, 408), (('forget', (205, 400), (), 'x crown 4\nwait 1500\n'),), PAIRED))
 BACK = (60, 51)
+# The control center, a directory of assets/system too, comes over any of them by the side key: its
+# pages over the buttons, and where a finger taps for each
+CENTER = {'brightness': (292, 250), 'light': (292, 136)}
 
 READY = 'until 60000 boot: /user ready\n'
 SAVED = (r'settings/display: brightness=30 ', r'settings/locale: language="?%s"? ')
@@ -88,8 +92,11 @@ def tap(at):
 
 def shows(name, depth):
     """What "wm" says with that step's page, or the menu, on top."""
+    name, _, over = name.partition('_')
     front = name if name in SURFACES else 'preferences'
-    over = ' power' if name == 'power' else '' if name in ('root', front) else ' app'
+    over = ''.join([' power' if name == 'power' else '' if name in ('root', front) else ' app',
+                    ' control' if over else '',
+                    f' control_{over}' if over in CENTER else ''])
     return (rf'^layers: root launcher launched{over}\n(?:.*\n)*?foreground: {front}\n'
             rf'(?:.*\n)*?pm: depth {depth}$')
 
@@ -100,11 +107,19 @@ def look(name, depth):
             'x wm\nuntil 3000 pm: depth\nx gui staging\nuntil 15000 staging totals:\n')
 
 
+def center(name, depth):
+    """The control center over that page, and back to it."""
+    return ('x side press\nuntil 5000 control center opens\nwait 700\n'
+            + look(name + '_center', depth)
+            + 'x side press\nuntil 3000 control center closed\n')
+
+
 def visit(rows, depth):
     """The script that opens each of the rows' pages, and those it opens from there, and goes back."""
     script = ''
     for name, at, inner, before in rows:
-        script += before + tap(at) + 'wait 1000\n' + look(name, depth) + visit(inner, depth + 1)
+        script += (before + tap(at) + 'wait 1000\n' + look(name, depth) + center(name, depth)
+                   + visit(inner, depth + 1))
         script += (tap(BACK) + f'until 3000 pm: close S:system/preferences/{name}.xml\n'
                    'wait 700\n')
     return script
@@ -115,12 +130,18 @@ def names(rows):
 
 
 def tour():
-    """The launcher's surfaces, then Settings, all its pages, and the power menu over it."""
+    """The launcher's surfaces, then Settings, all its pages, those of the control center and the
+    power menu over it."""
     script = 'x monitors hide\nwait 100\nx crown press\nuntil 3000 crown press: root taken\nwait 500\n'
     for name, at in SURFACES.items():
-        script += (tap(at) + 'wait 1000\n' + look(name, 0)
+        script += (tap(at) + 'wait 1000\n' + look(name, 0) + center(name, 0)
                    + 'x crown press\nuntil 3000 crown press: launched taken\nwait 1000\n')
-    return (script + tap(SETTINGS) + 'wait 1000\n' + look('root', 0) + visit(ROWS, 1)
+    script += tap(SETTINGS) + 'wait 1000\n' + look('root', 0) + visit(ROWS, 1)
+    script += 'x side press\nuntil 5000 control center opens\nwait 700\n'
+    for name, at in CENTER.items():
+        script += (tap(at) + 'wait 1000\n' + look('root_' + name, 0)
+                   + f'x crown press\nuntil 3000 crown press: control_{name} taken\nwait 800\n')
+    return (script + 'x side press\nuntil 3000 control center closed\n'
             + 'x power_menu\nuntil 3000 power: menu open\nwait 700\n' + look('power', 0) + DONE)
 
 
@@ -161,7 +182,9 @@ def check_tour(text):
         for path in sorted({f for f in files if files.count(f) > 1}):
             wrong.append(f'{name}: {path} is there {files.count(path)} times')
         most = max(most, (used, name))
-    for name in (*SURFACES, 'root', *names(ROWS), 'power'):
+    under = (*SURFACES, *names(ROWS))
+    for name in (*under, *(f'{n}_center' for n in under), 'root', *(f'root_{n}' for n in CENTER),
+                 'power'):
         if name not in seen:
             wrong.append(f'{name} was not come to')
     return wrong, f'{most[0]} of {budget} bytes staged with {most[1]}, {peak} at most'
@@ -173,7 +196,10 @@ def test(a):
     expect(pages == {'root', *names(ROWS)}, f'the pages are {sorted(pages)}')
     # And one that comes to the launcher its place there
     surfaces = {entry.name for entry in os.scandir(SYSTEM) if entry.is_dir()}
-    expect(surfaces == {'preferences', *SURFACES}, f'the surfaces are {sorted(surfaces)}')
+    expect(surfaces == {'preferences', 'control', *SURFACES},
+           f'the surfaces are {sorted(surfaces)}')
+    center = {name[:-len('.xml')] for name in os.listdir(os.path.join(SYSTEM, 'control'))}
+    expect(center == {'home', *CENTER}, f'the pages of the control center are {sorted(center)}')
     user_files.installed(a)
     saved = [what % a.language if '%' in what else what for what in SAVED]
 

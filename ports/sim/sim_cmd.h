@@ -64,6 +64,7 @@
  *   idle on|off
  *             whether the screen goes dark after CONFIG_JANUS_SCREEN_IDLE_MS without a touch or
  *             a key, as on a watch: off for a script, on once a web page is served
+ *   light     light a dark screen, as what comes from outside does; a lit one stays as it is
  *   erase_user
  *             erase what the services keep on /user, the settings among them, as on a new
  *             watch, and drop what waits to be written; the services keep the values they have

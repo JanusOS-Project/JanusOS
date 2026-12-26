@@ -21,6 +21,9 @@ void phone_panel_poll(void);
 /* Whether there is a panel, shown or on its way */
 bool phone_panel_active(void);
 
+/* Whether somebody waits at the phone for an answer, with a panel or before there could be one */
+bool phone_panel_wanted(void);
+
 /* Give way to the power menu. A panel still wanted comes back by phone_panel_poll() */
 void phone_panel_yield(void);
 

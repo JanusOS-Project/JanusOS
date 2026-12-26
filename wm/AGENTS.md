@@ -25,6 +25,12 @@ launcher and overlays on the GUI thread.
 - Have a destination that is nothing without the phone say so with `.needs` in its descriptor. What
   the user sees while it waits is `wm/need/`'s, for all of them alike, and nothing of the
   destination runs then ([the design](../docs/architecture/phone-features.md)).
+- Have what covers all pages (`wm/control/`) load a screen of its own. Build what belongs to the
+  pages on `layer_screen()`, never on the screen that is loaded.
+- Leave a side press in a panel that waits for an answer: it must neither answer nor lose the
+  question. Close only what tells something, or what the user has opened, with either key
+  (`wm_input_press()`). What becomes of a press that a layer leaves is a rule of `wm/layer/input.c`.
+- Take back what `wm_display_override()` has changed on every way out, the dark among them.
 - Leave telling the power diary what is in front to `wm/usage/`, which looks once a turn of the
   GUI loop.
 

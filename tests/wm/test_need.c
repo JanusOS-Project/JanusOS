@@ -132,7 +132,7 @@ static bool menu_back(void)
 	return true;
 }
 
-static const struct nav_menu_ops s_ops = { menu_open, menu_back };
+static const struct nav_menu_ops s_ops = { .open = menu_open, .back = menu_back };
 
 static void offers(uint8_t ring)
 {

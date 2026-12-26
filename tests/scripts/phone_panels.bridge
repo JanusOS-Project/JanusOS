@@ -6,7 +6,7 @@
 # it ends, a tap on either button, the crown, which goes to the panel and no further, the time and the
 # phone itself, with a word only where a yes came to nothing; and over the launcher, which is still
 # open after it. The search for the watch, under a question and after it, ended by a tap, its topic set
-# by hand. And Settings' Phone page by each state and by what the phone can do, and the page to unpair,
+# by hand. The side key ends none of them. And Settings' Phone page by each state and by what the phone can do, and the page to unpair,
 # left by Cancel. The shots are to be looked at, in both languages.
 wait 550
 x monitors hide
@@ -18,6 +18,8 @@ wait 400
 x wm
 until 3000 pm: depth
 shot ask_28_en.png
+x side press
+until 3000 side press: phone ignored
 p 205 296
 wait 60
 r
@@ -66,6 +68,8 @@ until 8000 phone panel pairing
 x dc set phone/pairing state=2 number=482913
 wait 300
 shot ask_wait_en.png
+x side press
+until 3000 side press: phone ignored
 x dc set phone/pairing state=4
 until 3000 phone panel pairing closed
 until 3000 notice: @phone.pair_failed
@@ -78,6 +82,8 @@ x dc set phone/locate on=1 until_ms=1
 until 8000 phone panel locate
 wait 600
 shot phone_locate_en.png
+x side press
+until 3000 side press: phone ignored
 x dc set phone/pairing state=1 number=7
 until 8000 phone panel pairing
 x dc set phone/pairing state=4

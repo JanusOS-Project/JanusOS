@@ -4,7 +4,9 @@
 # The crown and the side key by the lines of the simulator's page, "c" and "k": they move the
 # emulated board's pins (ports/mps2/keys.c), so what happens is what a watch does with them. The
 # crown pressed opens the launcher, turned there it moves the grid, and pressed again it goes back
-# to the face. The side key opens the power menu once it is held, and nothing when it is pressed.
+# to the face. The side key opens the control center when it is pressed, closes it when it is pressed
+# again, and opens the power menu once it is held, over the control center too. Pressed while the crown
+# is down, each does its own.
 # Then the screen left alone, as on a watch once "idle on": it goes dark; a key lights it and does
 # nothing else, a turn leaves it dark, and a finger lights it and opens nothing.
 wait 550
@@ -31,9 +33,25 @@ until 3000 pm: depth
 x echo keys 2 side
 until 3000 keys 2 side
 k side down
-wait 500
+wait 100
+k side up
+until 3000 control center opens
+wait 600
+x wm
+until 3000 pm: depth
+k side down
+until 5000 power: menu open
 k side up
 wait 500
+x wm
+until 3000 pm: depth
+k crown down
+k crown up
+wait 800
+k side down
+wait 100
+k side up
+until 3000 control center closed
 x wm
 until 3000 pm: depth
 k side down
@@ -56,9 +74,13 @@ k side down
 wait 300
 k side up
 k crown up
-wait 1000
+until 3000 control center opens
+wait 600
 x wm
 until 3000 pm: depth
+k side down
+k side up
+until 3000 control center closed
 k crown down
 k crown up
 wait 1000

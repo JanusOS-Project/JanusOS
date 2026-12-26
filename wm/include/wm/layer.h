@@ -148,6 +148,24 @@ size_t layer_count(void);
  */
 const struct layer *layer_at(size_t i);
 
+/**
+ * @brief Set the screen of LVGL's that the pages are on.
+ *
+ * @param screen It stays for good: that of the page manager, which sets it in pm_init().
+ */
+void layer_set_screen(lv_obj_t *screen);
+
+/**
+ * @brief Tell which screen of LVGL's the pages are on, the root's and the menu's among them.
+ *
+ * Something that covers all of them may have a screen of its own loaded in its place: the pages
+ * stay as they are and are not drawn meanwhile. What is built among them goes here, whatever is
+ * loaded.
+ *
+ * @return The screen; before layer_set_screen() the one that is loaded.
+ */
+lv_obj_t *layer_screen(void);
+
 #ifdef __cplusplus
 }
 #endif

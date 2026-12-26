@@ -86,7 +86,7 @@ static bool spy_back(void)
 	return s_menu_takes;
 }
 
-static const struct nav_menu_ops s_ops = { spy_open, spy_back };
+static const struct nav_menu_ops s_ops = { .open = spy_open, .back = spy_back };
 
 /* A crown turn of so many steps and phases: whether the layer on top takes it */
 static bool crown_turn(int steps, int phases)
@@ -262,6 +262,125 @@ static void check_wait(void)
 	crown_rests();
 }
 
+/* What a side press does that no layer takes */
+static unsigned s_sides;
+static bool s_side_takes = true;
+
+static bool spy_side(void)
+{
+	s_sides++;
+	return s_side_takes;
+}
+
+/* What is told of its key */
+static unsigned s_readies;
+static bool s_ready;
+
+static void spy_ready(bool down)
+{
+	s_readies++;
+	s_ready = down;
+}
+
+static const struct wm_side_ops s_side_ops = { spy_side, spy_ready };
+
+/* The side key's rule, with spies: the layer on top first, and what that leaves is the registered
+ * function's, but for a modal layer. The crown's events have no such thing */
+static void check_side(void)
+{
+	static const struct wm_input side = { .kind = WM_INPUT_SIDE_PRESS };
+	struct spy *spy = &s_spies[0];
+
+	memset(s_spies, 0, sizeof(s_spies));
+	/* Nobody registered, and nothing on top */
+	layer_push(&s_layers[0]);
+	CHECK(!wm_input(&side));
+	CHECK_EQ(spy->calls, 1);
+	CHECK_EQ(spy->kind, WM_INPUT_SIDE_PRESS);
+	layer_remove(&s_layers[0]);
+	wm_side_key(true);
+	wm_side_register(&s_side_ops);
+	CHECK(!wm_input(&side));
+	CHECK_EQ(s_sides, 0);
+	wm_side_key(true);
+	CHECK_EQ(s_readies, 0);
+
+	/* A layer that takes it has it alone; one that leaves it, or has no handler, does not */
+	layer_push(&s_layers[0]);
+	spy->answer = true;
+	CHECK(wm_input(&side));
+	CHECK_EQ(s_sides, 0);
+	spy->answer = false;
+	CHECK(wm_input(&side));
+	CHECK_EQ(s_sides, 1);
+	layer_push(&s_layers[1]);
+	CHECK(wm_input(&side));
+	CHECK_EQ(s_sides, 2);
+	/* The layer below was not asked */
+	CHECK_EQ(spy->calls, 3);
+	s_side_takes = false;
+	CHECK(!wm_input(&side));
+	CHECK_EQ(s_sides, 3);
+	s_side_takes = true;
+	/* What the crown does and nobody takes stays with nobody */
+	CHECK(!wm_input(&s_press));
+	CHECK(!wm_input(&s_turn));
+	CHECK_EQ(s_sides, 3);
+	/* A contact of the crown's that waits is still there after it */
+	crown_rests();
+	layer_remove(&s_layers[1]);
+	spy->answer = true;
+	CHECK(!crown_turn(0, 1));
+	CHECK(wm_input(&side));
+	run_for(2 * CROWN_HOLD_MS);
+	CHECK_EQ(spy->kind, WM_INPUT_CROWN_TURN);
+	spy->answer = false;
+	layer_remove(&s_layers[0]);
+
+	/* A modal layer leaves it to nobody, and nothing is made ready for it. That the key is up
+	 * is told all the same: the layer may have come meanwhile */
+	CHECK_EQ(layer_push_modal(&s_layers[0]), 0);
+	CHECK(!wm_input(&side));
+	CHECK_EQ(s_sides, 3);
+	wm_side_key(true);
+	CHECK_EQ(s_readies, 0);
+	wm_side_key(false);
+	CHECK_EQ(s_readies, 1);
+	CHECK(!s_ready);
+	layer_remove(&s_layers[0]);
+	layer_push(&s_layers[0]);
+	wm_side_key(true);
+	CHECK_EQ(s_readies, 2);
+	CHECK(s_ready);
+	CHECK(wm_input(&side));
+	CHECK_EQ(s_sides, 4);
+	/* A modal layer that comes while the key is down has not been seen: that press is nobody's,
+	 * also if the layer takes the side key. The next one is its own */
+	CHECK_EQ(layer_push_modal(&s_layers[2]), 0);
+	s_spies[2].answer = true;
+	CHECK(!wm_input(&side));
+	CHECK_EQ(s_spies[2].calls, 0);
+	CHECK_EQ(s_sides, 4);
+	wm_side_key(false);
+	CHECK(wm_input(&side));
+	CHECK_EQ(s_spies[2].calls, 1);
+	wm_side_key(true);
+	CHECK(wm_input(&side));
+	CHECK_EQ(s_spies[2].calls, 2);
+	/* And one that has gone while the key is down leaves the press to what is seen now */
+	layer_remove(&s_layers[2]);
+	CHECK(wm_input(&side));
+	CHECK_EQ(s_sides, 5);
+	wm_side_key(false);
+	CHECK_EQ(s_sides, 5);
+	wm_side_register(NULL);
+	CHECK(!wm_input(&side));
+	CHECK_EQ(s_sides, 5);
+	layer_remove(&s_layers[0]);
+	memset(s_spies, 0, sizeof(s_spies));
+	crown_rests();
+}
+
 void test_input(void)
 {
 	const struct layer *top = layer_top();
@@ -310,6 +429,8 @@ void test_input(void)
 	CHECK_EQ(layer_count(), 0);
 
 	check_wait();
+	CHECK_EQ(layer_count(), 0);
+	check_side();
 	CHECK_EQ(layer_count(), 0);
 
 	/* The menu's ops: nobody's until a menu registers them */

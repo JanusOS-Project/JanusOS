@@ -19,6 +19,8 @@ the host runner and simulator-specific hardware in its adapter.
 - Tell WM with `wm_crown_key()` when the crown's key goes down and comes up, before the events
   of the same poll, also for a press that only wakes the screen. Send every contact of the
   crown. WM decides which belong to a press.
+- Send the side key's press as it comes up before the power menu's hold, and tell WM with
+  `wm_side_key()` when it goes down for one and, after the press, that it is up.
 - Use bounded waits on console events in bridge scripts. Reserve fixed delays for input timing.
 - Keep scripts and shots on the board's clock. The board must take input for them only in the
   bridge's answers, and wait for the bridge only in the semihosting read that stops its clock

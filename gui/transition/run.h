@@ -31,6 +31,12 @@ enum tr_kind {
 	 * a width away on `side`. Neither is the transition's any more: they are only looked at
 	 */
 	TR_KIND_REST,
+	/*
+	 * obj[IN], the sheet, is above obj[OUT], y below its place; both are screens, and one of
+	 * them is loaded, with the view in front of it. radius[0] is the sheet's, w the way it has,
+	 * to whether it went on as asked; side, img, rest and the zoom's are not used
+	 */
+	TR_KIND_SHEET,
 };
 
 struct tr_run {
@@ -68,6 +74,13 @@ struct tr_run {
 	lv_area_t from;
 	lv_area_t to_area;
 	int32_t radius[2];
+	/* A sheet's: whether it is to come up, how far its top is below its place, and was as a
+	 * finger took it, its speed, and the time that is for (sheet.c) */
+	bool up;
+	int32_t y, grabbed, v;
+	uint32_t at_ms;
+	/* Its view draws nothing, as the screen it is on is drawn into that one's picture */
+	bool apart;
 	lv_obj_t *clip;
 	/* The zoom's own buffer, which obj[OUT] shows while it zooms, and the image it scales */
 	lv_draw_buf_t *buf;
@@ -81,11 +94,23 @@ struct tr_run {
 
 struct tr_run *tr_claim(lv_obj_t *in, lv_obj_t *out);
 
+/* One that is under way is another from here on, with a number of its own */
+void tr_renumber(struct tr_run *r);
+
+/* A view of pictures in front of a page, there on it: its draw callback, for r, draws all of it */
+lv_obj_t *tr_view(lv_obj_t *parent, const lv_area_t *there, lv_event_cb_t draw, struct tr_run *r);
+
 /* The transitions there are, those at rest among them: the first for NULL, NULL after the last */
 struct tr_run *tr_next(struct tr_run *r);
 
 /* A fade, or a zoom, brought to its end at once, by tr_finish(r) (fade.c, zoom.c) */
 void tr_fade_finish(struct tr_run *r);
 void tr_zoom_finish(struct tr_run *r);
+
+/* What transition.h has for any transition, for a sheet (sheet.c); a drag is still a finger's */
+void tr_sheet_drag(struct tr_run *r, int32_t p);
+void tr_sheet_fling(struct tr_run *r, bool complete, int32_t velocity);
+void tr_sheet_finish(struct tr_run *r);
+void tr_sheet_settle(struct tr_run *r);
 
 #endif /* GUI_TRANSITION_RUN_H */

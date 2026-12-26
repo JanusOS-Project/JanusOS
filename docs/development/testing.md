@@ -657,7 +657,7 @@ targets, and a third page with pickers. Two more, which are unavailable, make
 the launcher's grid one that is panned. The build has the scripts of
 [mps2_app_tests.cmake](../../tests/scripts/mps2_app_tests.cmake) and not those of the
 plain one: `edge_back`, `crown_pages`, `page_close`, `page_motion`,
-`strip_language` and the launcher's with a grid that has somewhere to
+`strip_language`, `control_app` and the launcher's with a grid that has somewhere to
 move to. A [release](release.md) refuses an option with TEST in its name.
 The Twister suites `app` and `wm` have these applications too.
 
@@ -881,6 +881,21 @@ when a page is drawn as its slide starts, when it jumps after the finger, or whe
 the finger is drawn first. It runs with `--shift 4`, an instruction taking four times as long as
 in the other tests, as drawing then takes about as long as on the watch. The times compare one
 firmware with another and are no measurement of the watch.
+
+`qemu_control_center` presses the side key with `x side press` over the face, the launcher, Settings
+and Steps, and goes through the buttons of the
+[control center](../architecture/control-center.md) with the simulator's services and a question over
+it. Look at its shots `control_*.png` in the test directory, in English and Chinese.
+`qemu_control_center_steps` compares the second page of Steps before and after. In the build with the
+tests' applications `qemu_control_app` does so with `hello0`, by the key, the crown and a pull, and
+with what the application has counted: one that starts over begins at 0. `x side down` and `x side
+up` are the same press with time in between, as a finger has it. That the key leaves a question alone
+is in `qemu_phone_panels`, `qemu_battery` and `qemu_power_menu`, for each.
+
+`qemu_control_motion` runs as `qemu_page_motion` does, with `--shift 4`, and holds the time from such
+a press to the sheet against a limit, and the frames of the sheet against the launcher's in the same
+run: `x finger none MS` counts those of the next MS ms, whoever moves. What only calculates takes
+longer in this test than on the watch, so its time to the sheet is an upper one.
 
 `qemu_strip_language` changes the language with `hello0` in the middle of
 the strip, to Chinese and back, and then with the face there and `hello0`
@@ -1298,8 +1313,8 @@ What a hand does goes in where it does on a watch:
 
 Zephyr's events then go through [port_default.c](../../ports/port_default.c) in JanusOS and
 through [keys.c](../../jbm/start/keys.c) in JBM, the same code as on a watch. So a crown press
-opens the launcher, a side key held for 3 s the power menu, and a page left alone for 10 s,
-or JBM for its own time, a dark screen. A key or a finger lights it and does nothing else. A turn
+opens the launcher, one of the side key the control center, a side key held for 3 s the power
+menu, and a page left alone for 10 s, or JBM for its own time, a dark screen. A key or a finger lights it and does nothing else. A turn
 lights JBM but not JanusOS. Some answers differ from a watch's:
 
 - A power off confirmed in the power menu closes it, prints
@@ -1308,7 +1323,7 @@ lights JBM but not JanusOS. Some answers differ from a watch's:
 - On a page the watch starts with no steps and no paired phone, as a new one. Steps start again at
   0 with the firmware. The phone's state is kept over a restart. A script's run starts with the
   numbers the tests' pictures have.
-- A watch puts a chosen face on once it is lit. The page presses the side key for that.
+- A watch puts a chosen face on once it is lit. The page lights it for that (`x light`).
 
 The panel shows what the firmware says of itself, not what was clicked last. Once a page is
 served, the firmware sends each value on its line `V NAME FIELD=VALUE ...` as it changes
@@ -1629,12 +1644,12 @@ leaves every file as it was.
 The CTests `qemu_first_start_en` and `qemu_first_start_zh`
 ([first_start.py](../../tests/scripts/first_start.py)) start the firmware as an
 install leaves it, on trial and with no `/user` of its own. Once the log says that
-`/user` is formatted they open each surface of the launcher and each page of Settings and
-go back, then open the power menu. They fail on a page that does not open, on `cannot stage`, and on a font or
+`/user` is formatted they open each surface of the launcher and each page of Settings, with the
+control center over each, and go back, then open the power menu. They fail on a page that does not open, on `cannot stage`, and on a font or
 language pack that `gui staging` lists twice; for that command the QEMU board sets
 `CONFIG_JANUS_PRELOAD_LEDGER`. They print the bytes staged with the largest page
-and at most. A new page of Settings needs its row in the script, and a new surface its
-place in the launcher. When storage
+and at most. A new page of Settings needs its row in the script, a new page of the control center
+its button, and a new surface its place in the launcher. When storage
 counts a resource revision, `test_trial.c` checks in `janus.services.user_later` and,
 in a build that reads resources on `/user`, `janus.services.user_later_overrides`.
 

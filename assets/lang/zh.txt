@@ -56,6 +56,15 @@ slot.steps.full = 目标达成
 slot.battery = 电量
 slot.battery.value = {power/battery.percent}
 
+# Control center
+control.brightness = 亮度
+control.light_hint = 点一下关闭
+control.no_phone = 手机没有连接
+control.old_app = 请更新手机上的 Janus
+control.no_ring = 这部手机不能响铃
+control.charging = 充电时不能用
+control.failed = 没能更改
+
 # Battery controls and alerts
 battery.title = 低电量模式
 battery.low = 电量不足

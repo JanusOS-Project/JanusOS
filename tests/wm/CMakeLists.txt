@@ -81,6 +81,15 @@ if(TEST_TURN)
 		faces/other/face.xml
 	)
 endif()
+# The side key and the control center, apart as well: on all of window management, with a face
+if(TEST_CONTROL)
+	target_compile_definitions(app PRIVATE TEST_CONTROL)
+	target_sources(app PRIVATE test_control.c)
+	janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
+		faces/tturn/face.txt
+		faces/tturn/face.xml
+	)
+endif()
 # An LVGL assertion fails the test
 include(${CMAKE_CURRENT_LIST_DIR}/../common/lvgl.cmake)
 # The apps' memory, as the firmware has it

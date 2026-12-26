@@ -217,6 +217,17 @@ holds. The pictures have to cover the screen in every frame: a strip that would 
 than a page behind, or has no picture for a page in sight, goes on from nearer its
 place.
 
+### A sheet
+
+`tr_sheet` has one screen of LVGL's come up over another and go down again, on a spring that ends
+as it arrives. It moves pictures as a slide does: the stills of both screens, of which the
+one below stays where it is. Only the rows the sheet has moved over are drawn again, in
+the same pass. Its upper corners are round on the way, as the panel's are, and square once they
+are behind those. The screen it leads to is loaded at once and takes the input from then on; under a
+finger, as that lets go. A sheet that is asked for while it is on its way turns
+round from where it is, with the speed it has. Without memory for the pictures the screen changes
+without a motion.
+
 A drag nobody takes stays LVGL's, for whatever uses the movement itself: a list scrolls, a
 `Picker` turns and a widget that follows the finger goes on getting `LV_EVENT_PRESSING` and
 `LV_EVENT_RELEASED`. A widget that goes along with the finger one way, as a `Slider` does, says so with

@@ -26,7 +26,7 @@ launcher was therefore the only consumer of crown input:
 | Layer | Responsibility |
 | --- | --- |
 | `drivers/`, `screen/` | Zephyr input events: wheel steps, quarter phases and keys. Unchanged. |
-| `ports/` | Forward crown and key input to one WM entry, and say when the crown's key goes down and comes up. No launcher calls. |
+| `ports/` | Forward crown and key input to one WM entry, and say when either key goes down and comes up. No launcher calls. |
 | `wm/` | Tell a turn from what a press turns the crown by. Route each event to the top layer's handler alone. |
 | `gui/loader/` | Choose the active crown target of an XML page (`crown.c`), move what scrolls (`scroller.c`) and what a `Picker` offers (`wheel.c`), and have both felt. |
 | `services/haptics/` | Sole owner of the motor; handles `haptics/play`, enforces rate limits and suppression rules. |
@@ -41,6 +41,7 @@ input handler for the events declared in
 enum wm_input_kind {
 	WM_INPUT_CROWN_TURN,
 	WM_INPUT_CROWN_PRESS,
+	WM_INPUT_SIDE_PRESS,
 };
 
 struct wm_input {
@@ -66,7 +67,21 @@ Ports call `wm_input()` for crown and key events. WM delivers the event only
 to `layer_top()->input`. If the top layer has no handler or
 returns `false`, the event has no effect: WM never falls through to a lower
 layer, never forwards unhandled input to a fallback owner and never uses a
-central `if`/`else` that inspects which surface is on top.
+central `if`/`else` that inspects which surface is on top. The one exception is
+the [side key's press](#side-key).
+
+### Side key
+
+The side key's press goes the same way, as the key comes up before the hold that is the power
+menu's. It is the one event that has an effect if the top layer leaves it, a rule of the key and
+not of a layer: unless a modal layer is there,
+[the control center opens](control-center.md#the-side-key), which says what each layer does with
+it. What it opens registers itself with `wm_side_register()`, and hears by `wm_side_key()` that
+the key is down, to have what the press takes ready by then.
+
+`wm_input_press()` is true for a press of either key, for what both close: an alert, which waits for
+no answer, and what the user has opened. A panel that waits for an answer leaves the side press, and
+as such a panel is modal, the press then has no effect.
 
 ### Crown press
 
@@ -76,6 +91,7 @@ Crown press keeps the earlier user-visible behavior, but splits what
 | Top layer | `WM_INPUT_CROWN_PRESS` behavior |
 | --- | --- |
 | System overlay (`power`, `battery`, `picker`) | Closes itself. |
+| [Control center](control-center.md#the-control-center) and its pages | The center closes, a page goes back to the buttons. |
 | App (`launched`, nested `app`) | Calls `nav_menu_back()`: the app shrinks into the honeycomb. |
 | Launcher menu (`launcher`) | Goes to the watch face from the grid's [home place](window-management.md#the-grid-of-the-launcher), and from any other brings the grid back there, whatever the crown or a finger is doing to the grid. A grid of few icons has the home place alone. While it opens or closes something, reverses that. |
 | Root strip / watch face (`root`) | Calls `nav_menu_open()`: the launcher opens. |
@@ -87,6 +103,8 @@ registers its `open` and `back` at start. `nav_start()` hands
 to the page manager through `pm_set_press()`, so neither the root nor the
 page manager names the launcher. Both operations are the menu's own press,
 whose meaning follows the menu's state rather than the layer that asked.
+A third, `launch`, opens an application from the menu without a motion, for what covers
+the screen (`nav_menu_launch()`).
 `wm_poll()` also returns an exited launch through `nav_menu_back()`.
 
 An owner that animates across layers must keep one of its own layers on top

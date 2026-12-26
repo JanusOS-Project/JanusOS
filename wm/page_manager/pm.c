@@ -110,9 +110,13 @@ static bool app_input(const struct layer *layer, const struct wm_input *ev)
 	return false;
 }
 
-static const struct layer s_app_layer = {
-	.name = "app", .rules = s_app_rules, .nrules = 1, .input = app_input
-};
+static void expect_back(void);
+
+static const struct layer s_app_layer = { .name = "app",
+					  .rules = s_app_rules,
+					  .nrules = 1,
+					  .input = app_input,
+					  .uncovered = expect_back };
 
 static void cannot_open(const struct apps_desc *app, const char *name)
 {
@@ -523,6 +527,7 @@ int pm_init(void)
 	lv_obj_set_size(s_stage, LV_PCT(100), LV_PCT(100));
 	lv_obj_set_scrollable(s_stage, false);
 	s_init = true;
+	layer_set_screen(lv_obj_get_screen(s_stage));
 	gui_on_page_open(open_page);
 	gui_on_page_press(press_page);
 	gui_on_page_close(close_page);

@@ -90,6 +90,15 @@ struct launcher_view launcher_viewport(void);
 int launcher_animating(void);
 
 /**
+ * @brief Bring the menu to rest at once, for what comes over it.
+ *
+ * What moves is where it was going: the menu is open or closed, an application is in front or its
+ * icon in the grid, and the grid stands still. An application that was asked for and is not ready
+ * yet is given up. An open menu that rests, and a closed one, stay as they are.
+ */
+void launcher_settle(void);
+
+/**
  * @brief Give back what the closed menu keeps, for memory: its standby picture and its place.
  *
  * The next opening starts at the middle of the grid. An open menu stays as it is.

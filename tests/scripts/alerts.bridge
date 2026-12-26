@@ -3,7 +3,7 @@
 #
 # The alerts (docs/architecture/alerts.md), with the services' events set by hand: the reminder to
 # get up over the watch face, closed by the crown, which goes to it and no further; the step goal,
-# closed by its button; one that comes in the dark and is there with the light; two at once, one
+# closed by its button; one closed by the side key, which opens nothing with that; one that comes in the dark and is there with the light; two at once, one
 # after the other, the second behind a phone's question; and the language changed under one. The
 # shots are to be looked at, in both languages.
 wait 550
@@ -29,6 +29,18 @@ p 205 348
 wait 60
 r
 until 3000 alert_goal closed
+
+x echo alerts side
+until 3000 alerts side
+x dc set health/sat minutes=90
+until 8000 alert_sat shown
+wait 900
+x side press
+until 3000 alert_sat closed
+until 3000 side press: alert taken
+wait 500
+x wm
+until 3000 pm: depth
 
 x echo alerts dark
 until 3000 alerts dark

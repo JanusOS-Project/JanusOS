@@ -131,7 +131,7 @@ static void close_alert(void)
 static bool input(const struct layer *l, const struct wm_input *ev)
 {
 	(void)l;
-	if (ev->kind != WM_INPUT_CROWN_PRESS)
+	if (!wm_input_press(ev))
 		return false;
 	close_alert();
 	return true;

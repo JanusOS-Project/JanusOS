@@ -7,9 +7,9 @@
  * @file
  * @brief A picture made soft and dark, as the ground behind something else.
  *
- * The result is a picture of its own that is only copied from then on. It is made in steps, each
- * well below the 8 ms that a step on the GUI thread may take, from @ref gui_schedule or
- * @ref gui_defer:
+ * The result is a picture of its own that is only copied from then on, see "The blurred ground" in
+ * docs/architecture/control-center.md. It is made in steps, each well below the 8 ms that a step on
+ * the GUI thread may take, from @ref gui_schedule or @ref gui_defer:
  *
  * @code
  * static struct gui_blur_job job;

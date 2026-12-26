@@ -29,7 +29,7 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         nand_cut watchdog power_menu battery smoke charge_screen bad_face
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
-        phone_panels alerts night targets sim_keys sim_page steps)
+        phone_panels alerts control_center control_motion night targets sim_keys sim_page steps)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -327,11 +327,12 @@ set_tests_properties(qemu_settings_language_phone PROPERTIES
 # What a phone brings to the screen, its topics set by hand (docs/architecture/system-surfaces.md)
 set(ask_seen "phone panel pairing\n.*")
 set(ask_gone "phone panel pairing closed\n.*")
-set(check_phone "${ask_seen}layers: root phone\n.*shot: ask_done_en.png[^\n]*\n.*${ask_gone}phone/link: state=3 .*")
+set(ask_stays "side press: phone ignored\n.*")
+set(check_phone "${ask_seen}layers: root phone\n.*${ask_stays}shot: ask_done_en.png[^\n]*\n.*${ask_gone}phone/link: state=3 .*")
 string(APPEND check_phone "ask refused\n.*${ask_seen}${ask_gone}layers: root\n.*${ask_seen}${ask_gone}")
 string(APPEND check_phone "ask not answered\n.*${ask_seen}${ask_gone}${ask_seen}${ask_gone}")
-string(APPEND check_phone "ask in vain\n.*${ask_seen}${ask_gone}notice: @phone.pair_failed\n.*layers: root\n")
-string(APPEND check_phone ".*phone panel locate\n.*phone panel locate closed\n.*phone panel pairing\n")
+string(APPEND check_phone "ask in vain\n.*${ask_seen}${ask_stays}${ask_gone}notice: @phone.pair_failed\n.*layers: root\n")
+string(APPEND check_phone ".*phone panel locate\n.*${ask_stays}phone panel locate closed\n.*phone panel pairing\n")
 string(APPEND check_phone ".*phone panel locate\n.*phone panel locate closed\n")
 string(APPEND check_phone ".*ask over the launcher\n.*phone panel pairing\n.*layers: root launcher\n")
 string(APPEND check_phone ".*pm: depth 2\n.*pm: close S:system/preferences/forget.xml\n")
@@ -345,10 +346,11 @@ set_tests_properties(qemu_phone_panels PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|unavailable|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
-# Alerts over the watch face: one closed by the crown and one by its button, one with the light, and
-# two in turn around a phone's question
+# Alerts over the watch face: one closed by the crown, one by its button and one by the side key, one
+# with the light, and two in turn around a phone's question
 set(check_alerts "alert_sat shown\n.*layers: root alert\n.*shot: alert_sat_en.png, [1-9][0-9]+ lit pixels")
 string(APPEND check_alerts ".*crown press: alert taken\n.*layers: root\n.*alert_goal shown\n.*alert_goal closed\n")
+string(APPEND check_alerts ".*alerts side\n.*alert_sat shown\n.*alert_sat closed\n.*side press: alert taken\n.*layers: root\n")
 string(APPEND check_alerts ".*alerts dark\n.*layers: root\n.*alert_sat shown\n.*alert_sat closed\n")
 string(APPEND check_alerts ".*alerts two\n.*alert_goal shown\n.*alert_goal closed\n.*phone panel pairing\n.*phone panel pairing closed\n")
 string(APPEND check_alerts ".*alert_sat shown\n.*shot: alert_sat_zh.png, [1-9][0-9]+ lit pixels.*alert_sat closed\n.*layers: root\n.*alerts done")
@@ -404,6 +406,47 @@ endfunction()
 steps_same(today back down)
 steps_same(hours back woken)
 steps_same(days end up)
+
+# The side key and the control center (docs/architecture/control-center.md): each way out over the
+# face; what a button switches, in the topics; a phone that is not there or cannot ring; a question
+# over it; the pages over the buttons; the launcher under it at rest, and moving as the key is
+# pressed, which is then open; Settings from its button; the second page of Steps, to the same frame;
+# and Chinese. An application under it is in mps2_app_tests.cmake
+set(center_opens "wm: control center opens after [0-9]+ ms\n")
+set(center_closed "wm: control center closed\n")
+set(control_layers "layers: root control\n")
+set(check_control "control face\n.*side press: root taken\n.*${center_opens}.*${control_layers}.*side press: control taken\n.*${center_closed}.*layers: root\n")
+string(APPEND check_control ".*control crown\n.*${center_opens}.*crown press: control taken\n.*${center_closed}")
+string(APPEND check_control ".*control pull\n.*${center_opens}.*${center_closed}.*layers: root\n")
+string(APPEND check_control ".*control dark\n.*${center_opens}.*${center_closed}.*layers: root\n")
+string(APPEND check_control ".*control buttons\n.*power/saver: on=1 .*notice: @control.no_phone\n.*notice: @control.old_app\n.*power/saver: on=0 ")
+string(APPEND check_control ".*control question\n.*phone panel pairing\n.*side press: phone ignored\n.*layers: root control phone\n.*crown press: phone taken\n.*${control_layers}")
+string(APPEND check_control ".*control brightness\n.*layers: root control control_brightness\n.*settings/display: brightness=[^\n]*\n.*crown press: control_brightness taken\n.*${control_layers}")
+string(APPEND check_control ".*control light\n.*layers: root control control_light\n.*side press: control_light taken\n.*${control_layers}.*${center_closed}")
+string(APPEND check_control ".*control launcher\n.*side press: launcher taken\n.*${center_opens}.*layers: root launcher control\n.*${center_closed}.*layers: root launcher\n.*layers: root\n.*side press: launcher taken\n.*${center_opens}.*${center_closed}.*layers: root launcher\n")
+string(APPEND check_control ".*control settings\n.*${center_opens}.*${center_closed}.*foreground: preferences\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*crown press: launched taken\n.*layers: root launcher\n")
+string(APPEND check_control ".*control steps\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*foreground: steps\n")
+string(APPEND check_control ".*control chinese\n.*${center_opens}.*crown press: control_light taken\n.*${center_closed}.*control done")
+add_test(NAME qemu_control_center
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/control_center.bridge
+                 --flash ${control_center_flash} ${fw})
+set_tests_properties(qemu_control_center PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files FIXTURES_SETUP control_center_frames TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_control}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|given up|does not build|did not come|no glyph|<err> gui:|<err> wm:|<wrn> wm: control|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
+add_test(NAME qemu_control_center_steps
+         COMMAND ${CMAKE_COMMAND} -E compare_files control_steps_before.png control_steps_after.png
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(qemu_control_center_steps PROPERTIES FIXTURES_REQUIRED control_center_frames)
+
+# The sheet comes soon after the key, and moves as well as the launcher does
+add_test(NAME qemu_control_motion
+         COMMAND ${CMAKE_COMMAND} -DBRIDGE=${bridge} -DFIRMWARE=${fw} -DFLASH=${control_motion_flash}
+                 -DSCRIPT=${janus_root}/tests/scripts/control_motion.bridge
+                 -P ${janus_root}/tests/scripts/control_motion.cmake)
+set_tests_properties(qemu_control_motion PROPERTIES FIXTURES_REQUIRED qemu_flash_files TIMEOUT 90)
 
 # The face picker, opened, its card in the middle framed all round, Minimal scrolled to the middle
 # and put on from it, opened again, dragged from the left edge, which leaves it open, and closed by
@@ -597,10 +640,10 @@ set_tests_properties(qemu_sys_broken PROPERTIES
 add_test(NAME qemu_sys_marker_gone COMMAND ${CMAKE_COMMAND} -E rm -f ${sys_marker})
 set_tests_properties(qemu_sys_marker_gone PROPERTIES FIXTURES_CLEANUP qemu_sys_marker)
 
-set(check_battery "layers: root\n.*battery panel 2 at 20%.*shot: low.png, [1-9][0-9]+ lit pixels.*layers: root battery\n")
+set(check_battery "layers: root\n.*battery panel 2 at 20%.*shot: low.png, [1-9][0-9]+ lit pixels.*side press: battery ignored\n.*layers: root battery\n")
 string(APPEND check_battery ".*power/saver: on=1 available=1.*power/profile: timeout_s=5 brightness=25 wrist=0 slow_advertising=1")
 string(APPEND check_battery ".*battery panel 1.*shot: saver.png, [1-9][0-9]+ lit pixels.*power/saver: on=0 available=1.*power/profile: timeout_s=38 brightness=56 wrist=1")
-string(APPEND check_battery ".*power/saver: on=0 available=0.*battery panel 3 at 5%.*shot: critical.png, [1-9][0-9]+ lit pixels.*layers: root\n.*power/saver: on=0")
+string(APPEND check_battery ".*power/saver: on=0 available=0.*battery panel 3 at 5%.*shot: critical.png, [1-9][0-9]+ lit pixels.*side press: battery ignored\n.*layers: root\n.*power/saver: on=0")
 string(APPEND check_battery ".*shot: controls.png, [1-9][0-9]+ lit pixels.*settings/display: brightness=56 .*power/profile: timeout_s=38 brightness=56 wrist=1.*layers: root\n.*battery done")
 add_test(NAME qemu_battery
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/battery.bridge
@@ -617,7 +660,7 @@ set_tests_properties(qemu_power_menu PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 60
     PASS_REGULAR_EXPRESSION
-        "shot: power_menu.png, [1-9][0-9]+ lit pixels.*layers: root power\n.*layers: root power\n.*layers: root\n.*power off confirmed: a simulator stays on\n.*layers: root\n.*bridge done"
+        "shot: power_menu.png, [1-9][0-9]+ lit pixels.*side press: power ignored\n.*layers: root power\n.*layers: root power\n.*layers: root\n.*power off confirmed: a simulator stays on\n.*layers: root\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "cannot|does not build|power off confirmed.*power off confirmed|<err> gui:|<err> wm:|<err> svc_storage:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering")
 
@@ -637,8 +680,8 @@ set_tests_properties(qemu_night PROPERTIES
 # The crown and the side key as the simulator's page moves them, by the board's pins: the crown
 # pressed and turned, the side key pressed and held, both at once, and the screen left alone
 set(check_sim_keys "keys 1 crown\n.*crown pressed\n.*crown released\n.*layers: root launcher\n.*grid 0 0 zoom 220 preview 0\n.*svc_haptics: play detent\n.*grid 0 0 zoom 2[3-9][0-9] preview 0\n.*layers: root\n.*")
-string(APPEND check_sim_keys "keys 2 side\n.*down key pressed\n.*down key released\n.*layers: root\n.*down key pressed\n.*power: menu open\n.*down key released\n.*layers: root power\n.*layers: root\n.*")
-string(APPEND check_sim_keys "keys 3 both\n.*crown pressed\n[^\n]*down key pressed\n[^\n]*down key released\n[^\n]*crown released\n.*layers: root launcher\n.*")
+string(APPEND check_sim_keys "keys 2 side\n.*down key pressed\n.*down key released\n.*control center opens.*layers: root control\n.*power: menu open\n.*layers: root control power\n.*control center closed\n.*layers: root\n.*down key pressed\n.*power: menu open\n.*down key released\n.*layers: root power\n.*layers: root\n.*")
+string(APPEND check_sim_keys "keys 3 both\n.*crown pressed\n[^\n]*down key pressed\n[^\n]*down key released\n[^\n]*crown released\n.*control center opens.*layers: root launcher control\n.*control center closed\n.*")
 string(APPEND check_sim_keys "keys 4 dark\n.*panel off\n.*shot: keys_dark.png, 0 lit pixels\n.*shot: keys_turned.png, 0 lit pixels\n.*panel wake\n.*shot: keys_side.png, [1-9][0-9]+ lit pixels\n.*layers: root\n.*panel off\n.*panel wake\n.*shot: keys_touched.png, [1-9][0-9]+ lit pixels\n.*layers: root\n.*bridge done")
 add_test(NAME qemu_sim_keys
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/sim_keys.bridge
