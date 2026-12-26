@@ -856,6 +856,11 @@ panel and in the dark, and for more and less than the 10 s a phone may be gone.
 In every frame it looks whether the box has one content, and whether the
 destination runs if and only if that is its own.
 
+`qemu_alerts` sets the events of the services by hand, `x dc set health/sat minutes=60`: an
+alert closed by the crown and one by its button, one that comes with the light, two at once with a
+phone's question between them, and one whose time runs out. It saves both pages in both languages
+as `alert_*.png`.
+
 `qemu_page_motion` moves pages with a finger that goes by the board's clock, `x finger drag X0 Y0
 X1 Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loop, so a page that
 is late looks as if it followed. This finger makes a point every 5 ms whatever the loop does, and

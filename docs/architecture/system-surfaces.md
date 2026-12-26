@@ -547,6 +547,12 @@ as long as the user does not open what is missing.
 Unpairing has a page of its own, as it cannot be taken back: a phone has to
 be paired again from the start. It has no confirmation beyond that page.
 
+## Alerts
+
+The reminder to get up and the step goal come over the screen as the phone's panels do,
+through one gate, [`wm/overlay/alert.c`](../../wm/overlay/alert.c). [Alerts](alerts.md) has its
+rules.
+
 ## Phone panels
 
 [`wm/overlay/phone.c`](../../wm/overlay/phone.c) shows what a phone, or a web page
@@ -570,7 +576,8 @@ shares with the battery panel:
 - Each panel comes with the haptics pattern `alert`, the search's again with
   every wave. Nothing else runs the motor for them.
 - A question is before a search, and a search goes on after it. The battery
-  panel gives way to both, and an alert of its own waits. The power menu
+  panel gives way to both, and a warning of its own waits. So do
+  [alerts](alerts.md#while-an-alert-waits). The power menu
   goes over both; what is still wanted comes back once it has closed.
 - A no is final for that question. After a yes the phone has the last word,
   and until then neither a tap nor the crown does anything.

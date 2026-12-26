@@ -164,6 +164,10 @@ The [phone panels](../../wm/overlay/phone.c) follow the data center in the
 same way and have the slot before the battery panel. They may light a dark
 screen ([system surfaces](system-surfaces.md#phone-panels)).
 
+[Alerts](../../wm/overlay/alert.c) come last. They wait for all of these for a
+minute at most, and give the slot to a phone's panel and the power menu
+([alerts](alerts.md#while-an-alert-waits)).
+
 The [system notice](../../wm/overlay/notice.c) is not a layer: one line
 on LVGL's top layer for 1.2 s that nothing in it can take, so a tap and
 the crown reach whatever is under it. Only window management shows it
@@ -179,7 +183,7 @@ itself, and the port knows none of them.
 
 | Goes with the light (`dark`) | Stays |
 | --- | --- |
-| The face picker, the power menu, the battery panel, the phone panels | The root, the launcher, an app and its pages, a system surface |
+| The face picker, the power menu, the battery panel, the phone panels, an alert | The root, the launcher, an app and its pages, a system surface |
 
 A picker or a menu asks something of a user who looks. A screen that lights on a
 sleeper's arm must not leave one open for the rest of the night, for the next touch

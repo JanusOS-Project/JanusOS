@@ -29,7 +29,7 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         nand_cut watchdog power_menu battery smoke charge_screen bad_face
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
-        phone_panels night targets sim_keys sim_page)
+        phone_panels alerts night targets sim_keys sim_page)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -345,6 +345,22 @@ set_tests_properties(qemu_phone_panels PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|unavailable|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
+# Alerts over the watch face: one closed by the crown and one by its button, one with the light, and
+# two in turn around a phone's question
+set(check_alerts "alert_sat shown\n.*layers: root alert\n.*shot: alert_sat_en.png, [1-9][0-9]+ lit pixels")
+string(APPEND check_alerts ".*crown press: alert taken\n.*layers: root\n.*alert_goal shown\n.*alert_goal closed\n")
+string(APPEND check_alerts ".*alerts dark\n.*layers: root\n.*alert_sat shown\n.*alert_sat closed\n")
+string(APPEND check_alerts ".*alerts two\n.*alert_goal shown\n.*alert_goal closed\n.*phone panel pairing\n.*phone panel pairing closed\n")
+string(APPEND check_alerts ".*alert_sat shown\n.*shot: alert_sat_zh.png, [1-9][0-9]+ lit pixels.*alert_sat closed\n.*layers: root\n.*alerts done")
+add_test(NAME qemu_alerts
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/alerts.bridge
+                 --flash ${alerts_flash} ${fw})
+set_tests_properties(qemu_alerts PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_alerts}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|unavailable|given up|keeps its language|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
 # The face picker, opened, its card in the middle framed all round, Minimal scrolled to the middle
 # and put on from it, opened again, dragged from the left edge, which leaves it open, and closed by
 # a tap on Minimal, the face in use. Minimal in the middle is live: held half way through a drag,
@@ -611,7 +627,7 @@ set_tests_properties(qemu_targets PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 120
     PASS_REGULAR_EXPRESSION
-        "page root\n.*target: about [^\n]*\n.*targets: 4, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page about\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 0\n.*page datetime\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page language\n.*targets: 3, 0 bad\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*bridge done"
+        "page root\n.*target: about [^\n]*\n.*targets: 4, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page about\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 0\n.*page datetime\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page language\n.*targets: 3, 0 bad\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*panel sat\n.*targets: 1, 0 bad\n.*panel goal\n.*targets: 1, 0 bad\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|, bad\n")
 

@@ -4,7 +4,7 @@
  *
  * The day's activity: health/steps, and the history of the last days that health/history gives out
  * and CONFIG_JANUS_HEALTH_HISTORY_SAVE keeps across a restart, in the log "health".
- * docs/architecture/services.md, "Activity history".
+ * docs/architecture/services.md, "Activity history". And health/goal, once a day.
  *
  * Steps come from the motion collector's thread or the system work queue, the clock, the goal and
  * the storage's answers on the system work queue, and a query from any thread: s_lock guards all of
@@ -23,9 +23,7 @@
 #ifdef CONFIG_JANUS_MOTION_OUTCOME
 #include "health/outcome.h"
 #endif
-#ifdef CONFIG_JANUS_HEALTH_HISTORY_SAVE
 #include "storage/storage.h"
-#endif
 #include "time/clock.h"
 
 #include "datacenter/datacenter.h"
@@ -68,6 +66,13 @@ static uint32_t s_today;
 static bool s_counting;
 static uint32_t s_goal;
 static struct dc_health_steps s_published;
+/*
+ * A step has made the day's total reach the goal, which is still to be told; the local day that was
+ * told of last, and whether what is stored of it is back
+ */
+#define GOAL_KEY "health/goal"
+static bool s_reached, s_told_known;
+static int32_t s_told = INT32_MIN;
 
 /* On the system work queue, once a minute; does nothing without CONFIG_JANUS_HEALTH_HISTORY_SAVE */
 static void store_if_due(void);
@@ -79,10 +84,27 @@ static uint32_t now_of(const struct dc_time_clock *c)
 }
 
 /* s_lock held, as in all the functions down to activity_steps() */
+static void tell_goal(void)
+{
+	const struct dc_health_goal goal = { .steps = s_goal };
+
+	if (!s_reached || !s_told_known)
+		return;
+	s_reached = false;
+	if (s_told == s_day)
+		return;
+	s_told = s_day;
+	/* At once, apart from the history: after a crash the day's last steps are walked again */
+	if (sto_kv_post(GOAL_KEY "/day", &s_told, sizeof(s_told)) != STO_OK)
+		LOG_WRN("the day of the goal is not stored");
+	dc_publish(&dc_health_goal, &goal, sizeof(goal));
+}
+
 static void publish(bool always)
 {
 	struct dc_health_steps steps = { .steps = s_today + s_pending, .goal = s_goal };
 
+	tell_goal();
 	if (!s_counting || !s_restored || s_goal == 0)
 		return;
 	if (!always && !memcmp(&steps, &s_published, sizeof(steps)))
@@ -94,6 +116,7 @@ static void publish(bool always)
 #endif
 }
 
+/* The one place where steps are added to the day, and so where it reaches the goal */
 static void count(uint32_t steps)
 {
 	if (!s_begun) {
@@ -101,6 +124,8 @@ static void count(uint32_t steps)
 		return;
 	}
 	history_add(&s_history, now_of(&s_clock), s_clock.utc_offset_min, steps, !s_trusted);
+	if (s_goal != 0 && s_today < s_goal && s_today + steps >= s_goal)
+		s_reached = true;
 	s_today += steps;
 }
 
@@ -262,6 +287,38 @@ void services_set_steps(uint32_t steps)
 		s_today = steps;
 	}
 	publish(false);
+	osal_mutex_unlock(s_lock);
+}
+
+bool activity_clock_set(void)
+{
+	bool set;
+
+	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
+	set = s_begun && s_trusted;
+	osal_mutex_unlock(s_lock);
+	return set;
+}
+
+/* On the storage thread: the day that was told of last, if there is one */
+static void on_told(const char *key, const void *val, size_t len, void *user)
+{
+	(void)user;
+	if (strcmp(key, "day") != 0 || len != sizeof(s_told))
+		return;
+	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
+	memcpy(&s_told, val, sizeof(s_told));
+	osal_mutex_unlock(s_lock);
+}
+
+/* And that is all, or the flash does not say: then it is as on a new watch */
+static void on_told_known(int status, void *user)
+{
+	(void)status;
+	(void)user;
+	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
+	s_told_known = true;
+	tell_goal();
 	osal_mutex_unlock(s_lock);
 }
 
@@ -519,6 +576,8 @@ int activity_start(void)
 		LOG_ERR("cannot count the day's steps");
 		return -1;
 	}
+	if (sto_kv_load(GOAL_KEY, on_told, on_told_known, NULL) != STO_OK)
+		on_told_known(STO_EIO, NULL);
 	restore();
 	return 0;
 }

@@ -285,6 +285,7 @@ static void runner(void *arg)
 		run("pictures of pages at rest", test_still_pages);
 		run("settings", test_settings);
 		run("phone", test_phone);
+		run("alerts", test_alert);
 		stage_fixtures(12, 13, true);
 		check_fixtures(12, 13, false);
 		/* The app the launcher opens */

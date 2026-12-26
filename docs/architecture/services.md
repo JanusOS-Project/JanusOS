@@ -178,7 +178,8 @@ strokes in their magnitude and reports them from the sixth regular one on. The
 [gate](../../services/health/walk.c) sees the same readings and decides whether these strokes
 are steps: only those that belong to a walk count. They go into the
 [activity history](#activity-history), whose sum for the local day is the `health/steps` state
-of the watch face's Steps complication. There is no storage write per step.
+of the watch face's Steps complication. There is no storage write per step. How long there was
+a walk is what the [reminder to get up](alerts.md#the-reminder-to-get-up) goes by.
 
 ### What a walk is
 
@@ -249,7 +250,7 @@ what they say, not that the rules are right.
 
 ### What it costs
 
-The state of the stream takes 192 bytes, the gate has 1.2 KB of code and needs 472 bytes of the
+The state of the stream takes 200 bytes, the gate has 1.2 KB of code and needs 472 bytes of the
 collector's stack while it looks. On QEMU's Cortex-M33 without DSP instructions a second of
 samples takes 8700 instructions at rest and up to 16 300 in motion, of which the counter and the
 averaging need 6000. That is about 0.7 ms at 24 MHz with one instruction per cycle. Cycles on the
@@ -285,7 +286,8 @@ takes no room, so a watch that is taken off at night keeps more days than that. 
 oldest bucket makes room for a new one.
 
 The daily goal in `health/steps` is the stored setting `settings/health`,
-`CONFIG_JANUS_HEALTH_STEP_GOAL` until somebody changes it.
+`CONFIG_JANUS_HEALTH_STEP_GOAL` until somebody changes it. The step that makes the day's
+total reach it is told of by [`health/goal`](alerts.md#the-step-goal), once a day.
 
 ### A clock that is set
 

@@ -24,6 +24,7 @@
 #include "health/motion_hw.h"
 #include "health/outcome.h"
 #include "health/replay.h"
+#include "health/sitting.h"
 #include "janus/drivers/sensor/accel_replay.h"
 
 #include "datacenter/topics/health.h"
@@ -345,6 +346,13 @@ int dc_read(const struct dc_topic *t, void *buf, size_t size)
 void activity_steps(uint32_t steps)
 {
 	outcome_steps(steps);
+}
+
+void sitting_motion(uint32_t walked_ms, const struct motion_sample *samples, unsigned count)
+{
+	(void)walked_ms;
+	(void)samples;
+	(void)count;
 }
 
 void replay_hw_start(void)

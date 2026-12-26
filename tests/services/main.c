@@ -270,6 +270,7 @@ static void runner(void *arg)
 	run("settings: locale", test_settings_locale);
 	run("settings: automatic language", test_settings_locale_automatic);
 	run("settings: device name", test_settings_device);
+	run("settings: the reminder to get up", test_settings_sit);
 	run("system: device at boot", test_device_boot);
 	run("system: device ID", test_device_serial);
 	/* After time's: one of them publishes a clock of its own */
@@ -289,6 +290,11 @@ static void runner(void *arg)
 	run("activity: goal", test_activity_goal);
 	run("activity: history", test_activity_history);
 	run("activity: query", test_activity_query);
+	run("activity: goal reached", test_activity_goal_reached);
+	run("sitting: rules", test_sit_rules);
+	run("sitting: steps", test_sitting_steps);
+	run("sitting: still", test_sitting_still);
+	run("sitting: charger", test_sitting_charger);
 #else
 	run("health: no sensor", test_health_no_sensor);
 #endif

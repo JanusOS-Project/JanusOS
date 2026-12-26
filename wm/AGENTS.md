@@ -18,6 +18,10 @@ launcher and overlays on the GUI thread.
 - Bring what the system itself has to say over the screen from `wm/overlay/`, in the one modal
   slot. An overlay follows a topic, gives way to the power menu, and lights a dark screen only
   through `wm_display_light()`, for something the user has to answer or find now.
+- Add what a service has to say as a line in the table of `wm/overlay/alert.c`, with a page in
+  `assets/system/`. Nothing else there, or in a service, knows one kind of
+  [alert](../docs/architecture/alerts.md) from another. Only one overlay prepares its page at a
+  time, as there is one tree built ahead: ask `wm/overlay/panel.h` and the others' `_active()`.
 - Have a destination that is nothing without the phone say so with `.needs` in its descriptor. What
   the user sees while it waits is `wm/need/`'s, for all of them alike, and nothing of the
   destination runs then ([the design](../docs/architecture/phone-features.md)).

@@ -53,6 +53,14 @@ static const struct dc_settings_health health_defaults = {
 	.step_goal = CONFIG_JANUS_HEALTH_STEP_GOAL,
 };
 
+/* Nobody is told to get up who has not asked for it */
+static const struct dc_settings_sit sit_defaults = {
+	.on = 0,
+	.interval_min = 60,
+	.from_min = 9 * 60,
+	.to_min = 21 * 60,
+};
+
 /* Whether a string field is terminated within its array */
 static bool terminated(const char *s, size_t size)
 {
@@ -207,6 +215,29 @@ static uint32_t check_health(const void *value)
 		       BIT(DC_HEALTH_STEP_GOAL);
 }
 
+/*
+ * The fields out of range of a period of the day, given the bits of its two: both or none. One from
+ * a moment until the same one could be none or a whole day, so it is neither. And a default beside
+ * a moment that was stored could make just that.
+ */
+static uint32_t check_period(uint16_t from_min, uint16_t to_min, uint32_t both)
+{
+	return from_min < DC_DAY_MIN && to_min < DC_DAY_MIN && from_min != to_min ? 0 : both;
+}
+
+static uint32_t check_sit(const void *value)
+{
+	const struct dc_settings_sit *s = value;
+	uint32_t bad =
+		check_period(s->from_min, s->to_min, BIT(DC_SIT_FROM_MIN) | BIT(DC_SIT_TO_MIN));
+
+	if (s->on > 1)
+		bad |= BIT(DC_SIT_ON);
+	if (s->interval_min < DC_SIT_INTERVAL_LEAST || s->interval_min > DC_SIT_INTERVAL_MOST)
+		bad |= BIT(DC_SIT_INTERVAL_MIN);
+	return bad;
+}
+
 const struct stg_item stg_items[] = {
 	{ &dc_settings_display, &dc_settings_display_set, "display", &display_defaults,
 	  check_display },
@@ -215,6 +246,7 @@ const struct stg_item stg_items[] = {
 	{ &dc_settings_locale, &dc_settings_locale_set, "locale", &locale_defaults, check_locale },
 	{ &dc_settings_device, &dc_settings_device_set, "device", &device_defaults, check_device },
 	{ &dc_settings_health, &dc_settings_health_set, "health", &health_defaults, check_health },
+	{ &dc_settings_sit, &dc_settings_sit_set, "sit", &sit_defaults, check_sit },
 };
 
 const size_t stg_item_count = DC_ARRAY_SIZE(stg_items);
@@ -226,6 +258,7 @@ _Static_assert(sizeof(struct dc_settings_time) <= sizeof(union stg_value), "time
 _Static_assert(sizeof(struct dc_settings_locale) <= sizeof(union stg_value), "locale");
 _Static_assert(sizeof(struct dc_settings_device) <= sizeof(union stg_value), "device");
 _Static_assert(sizeof(struct dc_settings_health) <= sizeof(union stg_value), "health");
+_Static_assert(sizeof(struct dc_settings_sit) <= sizeof(union stg_value), "sit");
 _Static_assert(CONFIG_JANUS_HEALTH_STEP_GOAL >= DC_STEP_GOAL_MIN &&
 		       CONFIG_JANUS_HEALTH_STEP_GOAL <= DC_STEP_GOAL_MAX,
 	       "CONFIG_JANUS_HEALTH_STEP_GOAL out of range");

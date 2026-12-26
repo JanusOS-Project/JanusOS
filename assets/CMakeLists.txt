@@ -41,6 +41,7 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}
                 FILES system/face_picker.xml system/face_thumb.xml system/face_dot.xml
                       system/power.xml system/battery.xml system/notice.xml
                       system/pairing.xml system/locate.xml system/need.xml
+                      system/alert_sat.xml system/alert_goal.xml
                       system/preferences/root.xml system/preferences/about.xml
                       system/preferences/datetime.xml system/preferences/date.xml
                       system/preferences/time.xml system/preferences/language.xml

@@ -49,6 +49,7 @@
 
 /* Looks in a row that begin a walk. Together they see 6.1 s */
 #define LOOKS 2U
+_Static_assert(WALK_WINDOW + (LOOKS - 1) * TICK == WALK_CONFIRM, "what the looks see");
 /* Looks without a sign of it that a walk outlives: a door or a turn, but two walks stay two */
 #define LOSE (WALK_HELD - 1)
 

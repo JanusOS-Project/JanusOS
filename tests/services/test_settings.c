@@ -104,7 +104,7 @@ static void provided(const struct dc_topic_info *info, void *user)
 
 	if ((info->t == &dc_settings_display_set || info->t == &dc_settings_keys_set ||
 	     info->t == &dc_settings_time_set || info->t == &dc_settings_locale_set ||
-	     info->t == &dc_settings_device_set) &&
+	     info->t == &dc_settings_device_set || info->t == &dc_settings_sit_set) &&
 	    info->provided)
 		(*n)++;
 }
@@ -117,11 +117,12 @@ void test_settings_boot(void)
 	struct dc_settings_time t;
 	struct dc_settings_locale l;
 	struct dc_settings_device dev;
+	struct dc_settings_sit s;
 	int n = 0;
 
 	/* Every set command has its handler once services_start() is back */
 	dc_foreach(provided, &n);
-	CHECK_EQ(n, 5);
+	CHECK_EQ(n, 6);
 
 	/* The storage thread has not run yet: nothing loaded, nothing to change */
 	CHECK_EQ(dc_read(&dc_settings_display, &d, sizeof(d)), DC_ENODATA);
@@ -146,6 +147,9 @@ void test_settings_boot(void)
 	/* The name of CONFIG_JANUS_DEVICE_NAME's default */
 	CHECK_EQ(dc_read(&dc_settings_device, &dev, sizeof(dev)), DC_OK);
 	CHECK(strcmp(dev.name, "Janus Watch") == 0);
+	/* Nobody is told to get up who has not asked for it */
+	CHECK_EQ(dc_read(&dc_settings_sit, &s, sizeof(s)), DC_OK);
+	CHECK(s.on == 0 && s.interval_min == 60 && s.from_min == 9 * 60 && s.to_min == 21 * 60);
 }
 
 void test_settings_change(void)
@@ -719,4 +723,74 @@ void test_settings_device(void)
 	CHECK_EQ(sto_kv_flush(), STO_OK);
 	CHECK_EQ(be.saves, saves + 1);
 	CHECK(strcmp(be.last_key, "settings/device/name") == 0);
+}
+
+static int set_sit(uint32_t mask, uint16_t from_min, uint16_t to_min)
+{
+	const struct dc_settings_sit_set a = {
+		.mask = mask,
+		.v = { .on = 1, .interval_min = 90, .from_min = from_min, .to_min = to_min },
+	};
+
+	return call(&dc_settings_sit_set, &a, sizeof(a));
+}
+
+static bool sit_is(uint8_t on, uint16_t interval_min, uint16_t from_min, uint16_t to_min)
+{
+	struct dc_settings_sit s;
+
+	return dc_read(&dc_settings_sit, &s, sizeof(s)) == DC_OK && s.on == on &&
+	       s.interval_min == interval_min && s.from_min == from_min && s.to_min == to_min;
+}
+
+/*
+ * The reminder to get up: the two moments of its period differ and lie in a day, whichever of them
+ * a command has, and what somebody chose is there after a restart
+ */
+void test_settings_sit(void)
+{
+	const uint32_t both = BIT(DC_SIT_FROM_MIN) | BIT(DC_SIT_TO_MIN);
+	const uint16_t beyond = 5000, morning = 9 * 60, evening = 21 * 60, hour = 60;
+	const uint8_t neither = 2, off = 0;
+	struct dc_settings_sit_set a = { .mask = BIT(DC_SIT_INTERVAL_MIN) };
+
+	CHECK(sit_is(0, 60, 9 * 60, 21 * 60));
+	CHECK_EQ(set_sit(both, 600, 600), DC_EINVAL);
+	CHECK_EQ(set_sit(both, 1440, 600), DC_EINVAL);
+	CHECK_EQ(set_sit(both, 600, 1440), DC_EINVAL);
+	CHECK_EQ(set_sit(BIT(DC_SIT_FROM_MIN), 21 * 60, 0), DC_EINVAL);
+	CHECK_EQ(set_sit(BIT(DC_SIT_TO_MIN), 0, 9 * 60), DC_EINVAL);
+	a.v.interval_min = DC_SIT_INTERVAL_LEAST - 1;
+	CHECK_EQ(call(&dc_settings_sit_set, &a, sizeof(a)), DC_EINVAL);
+	a.v.interval_min = DC_SIT_INTERVAL_MOST + 1;
+	CHECK_EQ(call(&dc_settings_sit_set, &a, sizeof(a)), DC_EINVAL);
+	CHECK(sit_is(0, 60, 9 * 60, 21 * 60));
+	a.v.interval_min = DC_SIT_INTERVAL_MOST;
+	CHECK_EQ(call(&dc_settings_sit_set, &a, sizeof(a)), DC_OK);
+	CHECK(sit_is(0, DC_SIT_INTERVAL_MOST, 9 * 60, 21 * 60));
+	/* The switch alone, a period that goes over midnight, and both after a restart */
+	CHECK_EQ(set_sit(BIT(DC_SIT_ON) | BIT(DC_SIT_INTERVAL_MIN), 0, 0), DC_OK);
+	CHECK(sit_is(1, 90, 9 * 60, 21 * 60));
+	CHECK_EQ(set_sit(both, 1439, 0), DC_OK);
+	CHECK_EQ(sto_kv_flush(), STO_OK);
+	wait_reload();
+	CHECK(sit_is(1, 90, 1439, 0));
+
+	/* One stored out of range takes the other one along: its default alone could equal it. A
+	 * switch that says neither is off */
+	CHECK_EQ(sto_kv_save("settings/sit/from_min", &beyond, 2), STO_OK);
+	CHECK_EQ(sto_kv_save("settings/sit/to_min", &morning, 2), STO_OK);
+	CHECK_EQ(sto_kv_save("settings/sit/on", &neither, 1), STO_OK);
+	CHECK_EQ(sto_kv_flush(), STO_OK);
+	wait_reload();
+	CHECK(sit_is(0, 90, 9 * 60, 21 * 60));
+
+	/* As a new watch, for the groups after this one */
+	CHECK_EQ(sto_kv_save("settings/sit/on", &off, 1), STO_OK);
+	CHECK_EQ(sto_kv_save("settings/sit/interval_min", &hour, 2), STO_OK);
+	CHECK_EQ(sto_kv_save("settings/sit/from_min", &morning, 2), STO_OK);
+	CHECK_EQ(sto_kv_save("settings/sit/to_min", &evening, 2), STO_OK);
+	CHECK_EQ(sto_kv_flush(), STO_OK);
+	wait_reload();
+	CHECK(sit_is(0, 60, 9 * 60, 21 * 60));
 }

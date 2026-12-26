@@ -99,6 +99,7 @@ int __wrap_dc_call(const struct dc_topic *c, const void *args, size_t size, dc_e
 }
 
 unsigned int test_alerts;
+int test_alert_status = DC_OK;
 
 static void on_play(dc_call_t call, const void *args, void *user)
 {
@@ -106,10 +107,10 @@ static void on_play(dc_call_t call, const void *args, void *user)
 	unsigned i;
 
 	(void)user;
-	/* None of the crown's: test_phone.c's, which has no handler of its own */
+	/* None of the crown's: those of test_phone.c and test_alert.c, which have no handler */
 	if (!strncmp(a->pattern, "alert", sizeof(a->pattern))) {
 		test_alerts++;
-		dc_reply(call, DC_OK, NULL);
+		dc_reply(call, test_alert_status, NULL);
 		return;
 	}
 	i = s_play.count++;

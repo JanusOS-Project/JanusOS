@@ -9,6 +9,7 @@
 #ifndef SERVICES_HEALTH_ACTIVITY_H
 #define SERVICES_HEALTH_ACTIVITY_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* Called once by health_start(), before anything that counts: 0, or -1 */
@@ -28,5 +29,11 @@ void activity_steps(uint32_t steps);
  * reading is where it counts from. On the system work queue.
  */
 void activity_counter(uint32_t count);
+
+/*
+ * Whether the clock shows a time that somebody has set, in this session or one before, and the
+ * stored history is there. From any thread but an interrupt.
+ */
+bool activity_clock_set(void);
 
 #endif /* SERVICES_HEALTH_ACTIVITY_H */

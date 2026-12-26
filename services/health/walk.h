@@ -18,6 +18,8 @@
  * confirmed 6 to 7 s after its first step at best, and the first steps of many are less regular.
  */
 #define WALK_HELD 11U
+/* Readings that have shown a walk by the time it is confirmed: 6.1 s */
+#define WALK_CONFIRM 76U
 
 /* What is remembered of one stream. Start with zeroed storage, again after every gap. */
 struct walk {

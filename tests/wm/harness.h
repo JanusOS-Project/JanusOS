@@ -112,6 +112,8 @@ void test_input_press(void);
 void test_launcher_haptics(void);
 /* The alerts asked for since its handler of haptics/play is there, which stays for good */
 extern unsigned int test_alerts;
+/* What that handler answers them */
+extern int test_alert_status;
 void test_launcher_press(void);
 /* The launcher's cached icons in another language (test_registry.c); a page has been built */
 void test_launcher_language(void);
@@ -165,6 +167,8 @@ void test_settings(void);
 /* The panels a phone brings up, and Settings' Phone page (test_phone.c); after test_settings(),
  * whose handlers Settings needs */
 void test_phone(void);
+/* The gate for alerts (test_alert.c); after test_phone(), whose panels are in its way */
+void test_alert(void);
 /* The pictures of Settings' pages at rest, ready for the slide back (test_still.c) */
 void test_still_pages(void);
 

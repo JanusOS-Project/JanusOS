@@ -43,6 +43,13 @@ static const struct dc_field health_fields[] = {
 	[DC_HEALTH_STEP_GOAL] = DC_FIELD(struct dc_settings_health, step_goal, DC_U32),
 };
 
+static const struct dc_field sit_fields[] = {
+	[DC_SIT_ON] = DC_FIELD(struct dc_settings_sit, on, DC_BOOL),
+	[DC_SIT_INTERVAL_MIN] = DC_FIELD(struct dc_settings_sit, interval_min, DC_U16),
+	[DC_SIT_FROM_MIN] = DC_FIELD(struct dc_settings_sit, from_min, DC_U16),
+	[DC_SIT_TO_MIN] = DC_FIELD(struct dc_settings_sit, to_min, DC_U16),
+};
+
 DC_STATE_DEFINE(dc_settings_display, "settings/display", struct dc_settings_display,
 		display_fields);
 DC_STATE_DEFINE(dc_settings_keys, "settings/keys", struct dc_settings_keys, keys_fields);
@@ -50,6 +57,7 @@ DC_STATE_DEFINE(dc_settings_time, "settings/time", struct dc_settings_time, time
 DC_STATE_DEFINE(dc_settings_locale, "settings/locale", struct dc_settings_locale, locale_fields);
 DC_STATE_DEFINE(dc_settings_device, "settings/device", struct dc_settings_device, device_fields);
 DC_STATE_DEFINE(dc_settings_health, "settings/health", struct dc_settings_health, health_fields);
+DC_STATE_DEFINE(dc_settings_sit, "settings/sit", struct dc_settings_sit, sit_fields);
 DC_SET_DEFINE(dc_settings_display_set, "settings/display_set", struct dc_settings_display,
 	      display_fields);
 DC_SET_DEFINE(dc_settings_keys_set, "settings/keys_set", struct dc_settings_keys, keys_fields);
@@ -60,6 +68,7 @@ DC_SET_DEFINE(dc_settings_device_set, "settings/device_set", struct dc_settings_
 	      device_fields);
 DC_SET_DEFINE(dc_settings_health_set, "settings/health_set", struct dc_settings_health,
 	      health_fields);
+DC_SET_DEFINE(dc_settings_sit_set, "settings/sit_set", struct dc_settings_sit, sit_fields);
 
 /* The headers' argument structs are what the commands take */
 _Static_assert(sizeof(struct dc_settings_display_set) ==
@@ -75,3 +84,5 @@ _Static_assert(sizeof(struct dc_settings_device_set) == DC_SET_ARGS_SIZE(struct 
 	       "settings/device_set arguments");
 _Static_assert(sizeof(struct dc_settings_health_set) == DC_SET_ARGS_SIZE(struct dc_settings_health),
 	       "settings/health_set arguments");
+_Static_assert(sizeof(struct dc_settings_sit_set) == DC_SET_ARGS_SIZE(struct dc_settings_sit),
+	       "settings/sit_set arguments");

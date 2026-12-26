@@ -148,3 +148,14 @@ needs.unpaired = Open Janus on\nyour phone to pair
 needs.away = Your phone is not nearby
 needs.missing = Update Janus\non your phone
 needs.never = Not available\nwith this phone
+
+# Alerts: the reminder to get up, with how long there was no walk, and the step goal
+alert.ok = OK
+alert.sat = Time to Get Up
+alert.sat_hours.one = {n} hour without a walk
+alert.sat_hours.other = {n} hours without a walk
+alert.sat_minutes.one = {n} minute without a walk
+alert.sat_minutes.other = {n} minutes without a walk
+alert.goal = Goal Reached
+alert.goal_steps.one = {n} step today
+alert.goal_steps.other = {n} steps today

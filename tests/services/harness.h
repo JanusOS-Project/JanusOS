@@ -124,6 +124,11 @@ void test_history_bad_blocks(void);
 void test_activity_goal(void);
 void test_activity_history(void);
 void test_activity_query(void);
+void test_activity_goal_reached(void);
+void test_sit_rules(void);
+void test_sitting_steps(void);
+void test_sitting_still(void);
+void test_sitting_charger(void);
 #ifdef CONFIG_JANUS_HEALTH_HISTORY_SAVE
 /* The groups of the stored history, each through run (test_activity.c), which restart the board */
 void test_activity(void (*run)(const char *name, void (*fn)(void)));
@@ -185,6 +190,7 @@ void test_settings_automatic(void);
 void test_settings_locale(void);
 void test_settings_locale_automatic(void);
 void test_settings_device(void);
+void test_settings_sit(void);
 void test_device_boot(void);
 void test_device_serial(void);
 void test_trial_boot(void);

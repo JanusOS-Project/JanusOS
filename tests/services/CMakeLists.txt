@@ -44,6 +44,7 @@ target_sources(app PRIVATE
     test_health.c
     test_history.c
     test_activity.c
+    test_sit.c
     test_trial.c
     test_haptics.c
     test_device.c

@@ -251,6 +251,27 @@ x targets
 until 9000 targets:
 x dc set phone/locate on=0
 wait 200
+
+x echo panel sat
+until 3000 panel sat
+x dc set health/sat minutes=60
+until 8000 alert_sat shown
+wait 900
+x targets
+until 9000 targets:
+x crown press
+until 3000 alert_sat closed
+
+x echo panel goal
+until 3000 panel goal
+x dc set health/goal steps=10000
+until 8000 alert_goal shown
+wait 900
+x targets
+until 9000 targets:
+x crown press
+until 3000 alert_goal closed
+wait 200
 x wm
 until 3000 pm: depth
 x echo bridge done

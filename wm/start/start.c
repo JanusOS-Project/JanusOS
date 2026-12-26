@@ -9,6 +9,7 @@
 #include "gui/gui.h"
 #include "gui/still.h"
 #include "../need/need.h"
+#include "../overlay/alert.h"
 #include "../overlay/battery.h"
 #include "../overlay/notice.h"
 #include "../overlay/phone.h"
@@ -72,6 +73,7 @@ int wm_start(const struct root_entry *strip, size_t n)
 	battery_start();
 	notice_start();
 	phone_panel_start();
+	alert_start();
 	launcher_prepare();
 	if (gui_after_frame(warm_faces, NULL))
 		warm_faces(NULL);
@@ -89,6 +91,7 @@ void wm_poll(void)
 	gui_still_trim();
 	phone_panel_poll();
 	battery_poll();
+	alert_poll();
 	if (am_take_pressure_eviction())
 		launcher_reclaim();
 	/* An exited launch is dismissed as a press on it would be: by the menu. */

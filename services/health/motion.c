@@ -10,6 +10,7 @@
 #ifdef CONFIG_JANUS_MOTION_OUTCOME
 #include "health/outcome.h"
 #endif
+#include "health/sitting.h"
 #include "health/steps.h"
 #include "health/wrist.h"
 #include "datacenter/topics/power.h"
@@ -88,6 +89,7 @@ bool motion_consume(const struct motion_sample *samples, unsigned count, uint32_
 	struct dc_health_lower lower = { 0 };
 	bool lowering = false, turns = turning;
 	uint32_t turn_ms = first;
+	uint32_t walked_ms = stream.walked_ms;
 	bool dark, enabled;
 	unsigned steps;
 
@@ -96,6 +98,7 @@ bool motion_consume(const struct motion_sample *samples, unsigned count, uint32_
 	if (steps != 0 || !counting)
 		activity_steps(steps);
 	counting = true;
+	sitting_motion(stream.walked_ms - walked_ms, samples, count);
 #ifdef CONFIG_JANUS_MOTION_STATS
 	if (steps != 0)
 		LOG_INF("steps=%u counted=%u", stream.total, steps);

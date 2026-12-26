@@ -131,6 +131,31 @@ struct dc_health_lower {
 /** Event "health/lower". */
 extern const struct dc_topic dc_health_lower;
 
+/** The wearer has not walked for as long as "settings/sit" says. */
+struct dc_health_sat {
+	/** For how many minutes. */
+	uint16_t minutes;
+};
+
+/**
+ * Event "health/sat": once per stretch without a walk, and again after each further interval. Only
+ * while it is switched on, on the arm and within its period of the day. Whether to say so at this
+ * moment is for whoever shows it.
+ */
+extern const struct dc_topic dc_health_sat;
+
+/** The day's steps have reached the goal. */
+struct dc_health_goal {
+	/** The goal reached. */
+	uint32_t steps;
+};
+
+/**
+ * Event "health/goal": at most once a day, when a step makes the total reach the goal. Not when the
+ * goal is lowered below the total, and not again after a restart.
+ */
+extern const struct dc_topic dc_health_goal;
+
 /** State "health/hr". */
 extern const struct dc_topic dc_health_hr;
 /** State "health/steps". */
