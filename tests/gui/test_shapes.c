@@ -411,6 +411,43 @@ static void check_motion(void)
 	shut();
 }
 
+/* The ring is filled as far as its value goes, about both ends of its halves, which are drawn
+ * apart, and has its track in the rest, but for the round ends */
+static void check_halves(void)
+{
+	static const uint8_t values[] = { 1, 25, 48, 49, 50, 51, 53, 75, 97, 99, 100 };
+	/* 6 px of a radius of 44 */
+	const int32_t round = 9;
+
+	s_values = (struct test_shapes){ .value = 0, .most = 100 };
+	publish();
+	if (!open("S:test/xml/shapes.xml"))
+		return;
+	run_for(1100);
+	for (size_t i = 0; i < DC_ARRAY_SIZE(values); i++) {
+		int32_t end = values[i] * 360 / 100;
+		int bad = 0;
+
+		s_values.value = values[i];
+		publish();
+		run_for(300 + SLACK_MS);
+		for (int32_t at = 0; at < 360; at += 3) {
+			if (at <= end)
+				bad += !ring_is(at, GREEN);
+			else if (at > end + round && at < 360 - round)
+				bad += !ring_is(at, TRACK);
+		}
+		if (bad)
+			printf("  at %d: %d points of the ring are wrong\n", values[i], bad);
+		CHECK_EQ(bad, 0);
+		/* Its round ends, the first always in the left half */
+		CHECK(ring_is(end + 5 < 360 ? end + 5 : 359, GREEN));
+		CHECK(ring_is(355, GREEN));
+		check_whole();
+	}
+	shut();
+}
+
 /* A ring opens from empty, once, from the first time it is seen; and a picture of its page taken
  * before that has it empty, too */
 static void check_opening(void)
@@ -535,12 +572,25 @@ static void check_drawn(void)
 	run_for(400);
 	check_told(10 + 40 - 8 - 1, 4, 10 + 49, 19);
 	check_whole();
-	/* 144 to 180 degrees: the lowest part of the ring, on the right */
+	/* 144 to 176 degrees: the lowest part of the ring, on the right */
+	alone("ring");
+	s_values.value = 49;
+	publish();
+	run_for(400);
+	CHECK(s_told.x1 > 175 && s_told.x2 < 230 && s_told.y1 > 75 && s_told.y2 <= 104);
+	check_whole();
+	/* The right half full, which has no track behind it from there on: all of the ring, once */
 	alone("ring");
 	s_values.value = 50;
 	publish();
 	run_for(400);
-	CHECK(s_told.x1 > 175 && s_told.x2 < 230 && s_told.y1 > 75 && s_told.y2 <= 104);
+	check_told(140, 4, 239, 103);
+	check_whole();
+	alone("ring");
+	s_values.value = 60;
+	publish();
+	run_for(400);
+	CHECK(s_told.x1 > 140 && s_told.x2 < 205 && s_told.y1 > 75 && s_told.y2 <= 104);
 	check_whole();
 	lv_display_remove_event_cb_with_user_data(display, told, NULL);
 	shut();
@@ -712,6 +762,7 @@ void test_values_as_shapes(void)
 	check_values();
 	check_ends();
 	check_motion();
+	check_halves();
 	check_opening();
 	check_drawn();
 	check_bars();

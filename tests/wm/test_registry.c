@@ -176,9 +176,40 @@ static void check_empty(void)
 }
 
 /*
+ * The launcher of the firmware given out, by the places on its screen: what a user has learned to
+ * find in one is there in the next version too. So a new surface goes to the end of
+ * wm_system_surfaces(), and of this table. All of the group moves as it gets another row.
+ */
+static const struct {
+	const char *name;
+	int x, y;
+} places[] = {
+	/* The watch face */
+	{ NULL, 161, 209 },
+	{ "preferences", 249, 209 },
+	{ "steps", 205, 285 },
+};
+
+static void check_places(const struct launcher_model *model)
+{
+	CHECK_EQ(model->grid.count, DC_ARRAY_SIZE(places));
+	for (size_t i = 0; i < DC_ARRAY_SIZE(places); i++) {
+		const struct apps_desc *app = launcher_target(model, i);
+		struct honey_cell c = { 0 };
+
+		CHECK(places[i].name ? app && !strcmp(app->name, places[i].name) : !app);
+		CHECK(honey_cell_at(&model->grid, i, &c));
+		CHECK(LV_ABS(c.x - places[i].x) <= 1 && LV_ABS(c.y - places[i].y) <= 1);
+	}
+	/* Where the two there were in version 0.0.1 had their middle, a finger still finds them */
+	CHECK_EQ(honey_hit(&model->grid, 161, 247), 0);
+	CHECK_EQ(honey_hit(&model->grid, 249, 247), 1);
+}
+
+/*
  * A firmware's catalog as main/ composes it, with so many of the applications of tests/apps: they
- * take the places after the watch face's in order, and Settings, the system surface, the one after
- * them, beside the watch face where there are none. Its root page is on /sys.
+ * take the places after the watch face's in order, and the system surfaces those after them, in the
+ * order of wm_system_surfaces(), Settings the first. Their root pages are on /sys.
  */
 static void check_destinations(size_t apps)
 {
@@ -189,7 +220,6 @@ static void check_destinations(size_t apps)
 	const struct apps_desc *const *sys = wm_system_surfaces(&nsys);
 	const struct apps_desc *settings = NULL;
 
-	CHECK_EQ(nsys, 1);
 	if (apps > apps_builtin_count || apps + nsys > DC_ARRAY_SIZE(items))
 		return;
 	for (size_t i = 0; i < apps; i++)
@@ -211,13 +241,15 @@ static void check_destinations(size_t apps)
 		CHECK(launcher_target(&model, 1 + i) == (opens ? apps_builtin[i] : NULL));
 	}
 	CHECK(launcher_target(&model, 1 + apps) == settings);
+	for (size_t i = 0; i < nsys; i++)
+		CHECK(launcher_target(&model, 1 + apps + i) == sys[i]);
 	CHECK(launcher_slot(&model, 1 + apps + nsys) == NULL);
 	/* Seen whole and centered, or panned with the watch face in the middle: honeycomb.h */
 	CHECK_EQ(model.grid.fits, model.grid.count <= 7);
 	CHECK(!model.grid.fits || (!model.grid.x && !model.grid.y));
 	CHECK(model.grid.fits || honey_hit(&model.grid, 205, 247) == 0);
-	CHECK(apps ||
-	      (honey_hit(&model.grid, 161, 247) == 0 && honey_hit(&model.grid, 249, 247) == 1));
+	if (!apps)
+		check_places(&model);
 	launcher_model_close(&model);
 }
 

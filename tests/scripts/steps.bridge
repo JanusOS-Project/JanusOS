@@ -1,0 +1,476 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Steps, the system surface below the watch face and Settings in the launcher, on a clock that
+# nobody has set: the ring with what was counted, and the hours and the days saying that the time is
+# missing. Then a week walked in a few seconds: the clock is set to a day, the sensor counts on, and
+# the service, which reads it every 5 s, puts that into the day. From part to part and back, by seven
+# detents of the crown each, to a place between two of them, and from end to end by a finger; the
+# screen off while the content is on its way; the goal reached while the page is there; Chinese, in
+# place and with the page opened again, and the 12 hour clock. The shots are drawn with the GUI's
+# clock held, the same frame each run.
+# Commands go one at a time: the board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+x dc call settings/locale_set hour12=0
+until 3000 settings/locale_set: status=0
+x crown press
+until 3000 crown press: root taken
+wait 500
+
+x echo steps 1 unset
+until 3000 steps 1 unset
+p 205 285
+wait 60
+r
+wait 2500
+x wm
+until 3000 pm: depth 0
+x dc get steps/days
+until 3000 steps/days: before=
+x tree
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_unset_hours.png
+x clock run
+until 3000 clock running
+x crown -7
+until 3000 crown turn -7 -28: launched taken
+wait 900
+
+# A week, with a day on which the watch was not worn; and today, by the hour
+x echo steps 2 week
+until 3000 steps 2 week
+x dc call time/set_local year=2026 month=12 day=11 hour=10 minute=0
+until 3000 time/set_local: status=0
+x health 72 9120
+wait 5200
+x dc call time/set_local year=2026 month=12 day=12 hour=10 minute=0
+until 3000 time/set_local: status=0
+x health 72 15600
+wait 5200
+x dc call time/set_local year=2026 month=12 day=13 hour=10 minute=0
+until 3000 time/set_local: status=0
+# Past the goal: the alert that says so is over the page, and goes
+x health 72 25910
+until 8000 alert_goal shown
+x crown press
+until 3000 crown press: alert taken
+wait 500
+x dc call time/set_local year=2026 month=12 day=15 hour=10 minute=0
+until 3000 time/set_local: status=0
+x health 72 31120
+wait 5200
+x dc call time/set_local year=2026 month=12 day=16 hour=10 minute=0
+until 3000 time/set_local: status=0
+x health 72 39580
+wait 5200
+x dc call time/set_local year=2026 month=12 day=17 hour=6 minute=20
+until 3000 time/set_local: status=0
+x health 72 39900
+wait 5200
+x dc call time/set_local year=2026 month=12 day=17 hour=7 minute=20
+until 3000 time/set_local: status=0
+x health 72 41080
+wait 5200
+x dc call time/set_local year=2026 month=12 day=17 hour=8 minute=20
+until 3000 time/set_local: status=0
+x health 72 43090
+wait 5200
+x dc call time/set_local year=2026 month=12 day=17 hour=9 minute=20
+until 3000 time/set_local: status=0
+x health 72 43950
+wait 5200
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=20
+until 3000 time/set_local: status=0
+x health 72 44260
+wait 5200
+x dc call time/set_local year=2026 month=12 day=17 hour=11 minute=20
+until 3000 time/set_local: status=0
+x health 72 44680
+wait 5200
+x dc call time/set_local year=2026 month=12 day=17 hour=12 minute=20
+until 3000 time/set_local: status=0
+x health 72 46030
+wait 5200
+x dc call time/set_local year=2026 month=12 day=17 hour=13 minute=15
+until 3000 time/set_local: status=0
+wait 100
+x dc get health/steps
+until 3000 health/steps: steps=6450
+x dc get steps/hours
+until 3000 steps/hours: values=
+x dc get steps/days
+until 3000 steps/days: before=
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_today_en.png
+x clock run
+until 3000 clock running
+
+# Forward and back with the crown, a part every seven detents, back from the end, and one detent,
+# which is no part
+x echo steps 3 crown
+until 3000 steps 3 crown
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_hours_en.png
+x clock run
+until 3000 clock running
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_days_en.png
+x clock run
+until 3000 clock running
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_days_end.png
+x clock run
+until 3000 clock running
+x crown -7
+until 3000 crown turn -7 -28: launched taken
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_hours_back.png
+x clock run
+until 3000 clock running
+x crown -7
+until 3000 crown turn -7 -28: launched taken
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_today_back.png
+x clock run
+until 3000 clock running
+x crown 1
+until 3000 crown turn 1 4: launched taken
+wait 2500
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_between_en.png
+x clock run
+until 3000 clock running
+x crown -7
+until 3000 crown turn -7 -28: launched taken
+wait 900
+
+# With a finger, fast from one end to the other and back
+x echo steps 4 finger
+until 3000 steps 4 finger
+p 205 440
+wait 16
+m 205 390
+wait 16
+m 205 340
+wait 16
+m 205 290
+wait 16
+m 205 240
+wait 16
+m 205 190
+wait 16
+m 205 140
+wait 16
+r
+wait 700
+p 205 440
+wait 16
+m 205 390
+wait 16
+m 205 340
+wait 16
+m 205 290
+wait 16
+m 205 240
+wait 16
+m 205 190
+wait 16
+m 205 140
+wait 16
+r
+wait 700
+p 205 440
+wait 16
+m 205 390
+wait 16
+m 205 340
+wait 16
+m 205 290
+wait 16
+m 205 240
+wait 16
+m 205 190
+wait 16
+m 205 140
+wait 16
+r
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_days_up.png
+x clock run
+until 3000 clock running
+p 205 140
+wait 16
+m 205 190
+wait 16
+m 205 240
+wait 16
+m 205 290
+wait 16
+m 205 340
+wait 16
+m 205 390
+wait 16
+m 205 440
+wait 16
+r
+wait 700
+p 205 140
+wait 16
+m 205 190
+wait 16
+m 205 240
+wait 16
+m 205 290
+wait 16
+m 205 340
+wait 16
+m 205 390
+wait 16
+m 205 440
+wait 16
+r
+wait 700
+p 205 140
+wait 16
+m 205 190
+wait 16
+m 205 240
+wait 16
+m 205 290
+wait 16
+m 205 340
+wait 16
+m 205 390
+wait 16
+m 205 440
+wait 16
+r
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_today_down.png
+x clock run
+until 3000 clock running
+
+# Off as the content is on its way: on again, it is there
+x echo steps 5 dark
+until 3000 steps 5 dark
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 60
+x dc set system/screen state=0
+wait 500
+x dc set system/screen state=1
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_hours_woken.png
+x clock run
+until 3000 clock running
+x crown -7
+until 3000 crown turn -7 -28: launched taken
+wait 900
+
+# On to the goal, in sight, and over 10,000
+x echo steps 6 goal
+until 3000 steps 6 goal
+x health 72 47030
+wait 5200
+x dc get steps/today
+until 3000 steps/today: reached=0
+x dc call settings/health_set step_goal=8000
+until 3000 settings/health_set: status=0
+x health 72 47630
+until 8000 alert_goal shown
+x crown press
+until 3000 crown press: alert taken
+wait 500
+x dc get steps/today
+until 3000 steps/today: reached=1 wide=0
+wait 900
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_goal_en.png
+x clock run
+until 3000 clock running
+x health 72 51925
+wait 5200
+x dc get steps/today
+until 3000 steps/today: reached=1 wide=1
+wait 900
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_wide_en.png
+x clock run
+until 3000 clock running
+
+# Chinese in place, then with a page built in it, opened again; and the 12 hour clock
+x echo steps 7 chinese
+until 3000 steps 7 chinese
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 900
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_wide_zh.png
+x clock run
+until 3000 clock running
+x crown press
+until 3000 crown press: launched taken
+wait 1500
+p 205 285
+wait 60
+r
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_today_zh.png
+x clock run
+until 3000 clock running
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_hours_zh.png
+x clock run
+until 3000 clock running
+x dc call settings/locale_set hour12=1
+until 3000 settings/locale_set: status=0
+wait 900
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_hours_zh12.png
+x clock run
+until 3000 clock running
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_days_zh.png
+x clock run
+until 3000 clock running
+x dc call settings/locale_set language=en
+until 3000 settings/locale_set: status=0
+wait 300
+x crown -7
+until 3000 crown turn -7 -28: launched taken
+wait 2500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_hours_en12.png
+x clock run
+until 3000 clock running
+
+# The crown's key: back to the launcher
+x echo steps 8 press
+until 3000 steps 8 press
+x crown press
+until 3000 crown press: launched taken
+wait 1500
+x wm
+until 3000 pm: depth 0
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_launcher.png
+x clock run
+until 3000 clock running
+
+# A watch whose sensor does not work: a dash for the count, and no goal
+x echo steps 9 nothing
+until 3000 steps 9 nothing
+x dc set health/steps steps=0 goal=0
+wait 100
+p 205 285
+wait 60
+r
+wait 2500
+x wm
+until 3000 pm: depth 0
+x dc get steps/today
+until 3000 steps/today: reached=0 wide=0 counted=0
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot steps_nothing_en.png
+x clock run
+until 3000 clock running
+x echo steps done
+until 3000 steps done

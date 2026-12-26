@@ -9,6 +9,7 @@
 | [Launcher](../../wm/launcher/) | Grid position, focused icon and open or return gesture | System view and disposable caches |
 | [Layers](../../wm/layer/) | Which surface or overlay is on top | Ordered layer entries |
 | [Settings](../../wm/settings/) | What the Settings [system surface](system-surfaces.md) does while it is in front | Static descriptor; controller state from `enter` to `leave` |
+| [Steps](../../wm/steps/) | What the [steps](steps.md) of the hours and the days are, while it is in front | The same |
 
 The strip that [main](../../main/main.c) makes of the catalog places a system face alongside app
 entries. Root asks a provider for views. The honeycomb is a system view, so

@@ -151,4 +151,25 @@ alert.sat = 该起来走走了
 alert.sat_hours.other = 已经坐了 {n} 小时
 alert.sat_minutes.other = 已经坐了 {n} 分钟
 alert.goal = 今日目标达成
-alert.goal_steps.other = 今天走了 {n} 步
+alert.goal_steps.other = 今天走了 {n|group} 步
+
+# The steps of the day
+steps.title = 步数
+steps.goal = 目标 {health/steps.goal|group}
+steps.reached = 目标达成
+steps.hours = 今天每小时
+steps.most = {hours.from|ampm}{hours.from|hour} 时到 {hours.to|hour} 时走得最多
+steps.way = {health/steps.meters|div:1000:1} 公里
+steps.none = 还没有步数
+steps.h0.0 = 0 时
+steps.h0.1 = 午夜
+steps.h6.0 = 6 时
+steps.h6.1 = 上午6时
+steps.h12.0 = 12 时
+steps.h12.1 = 中午
+steps.h18.0 = 18 时
+steps.h18.1 = 下午6时
+steps.days = 最近七天
+steps.mean = 平均每天 {days.mean|group} 步
+steps.today = 今天
+steps.unset = 设好时间后才有记录

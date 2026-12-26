@@ -22,7 +22,7 @@ wait 500
 # Settings, right of the face: its root, then its Language row
 x echo language 1 opened
 until 3000 language 1 opened
-p 249 247
+p 249 209
 wait 60
 r
 wait 1000
@@ -191,7 +191,7 @@ until 3000 clock running
 # Settings, whose icon is where it was, and Language built in Chinese; to English from there
 x echo language 6 again
 until 3000 language 6 again
-p 249 247
+p 249 209
 wait 60
 r
 wait 1000

@@ -29,7 +29,7 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         nand_cut watchdog power_menu battery smoke charge_screen bad_face
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
-        phone_panels alerts night targets sim_keys sim_page)
+        phone_panels alerts night targets sim_keys sim_page steps)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -361,6 +361,50 @@ set_tests_properties(qemu_alerts PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|unavailable|given up|keeps its language|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
+# Steps on a clock that nobody has set, which has a count and no history; then a week of it, added up
+# by hour and by day; its three parts by the crown and by a finger, to the same frames each way, at
+# the ends and after the screen's off and on in the middle of a turn, and a place between two parts;
+# the goal reached in sight; and the texts in Chinese and by the 12 hour clock, the history anew as
+# the page is opened again; and a dash on a watch that counts nothing
+set(steps_shot "clock held\n.*clock redrawn\n.*shot: steps_@.png, [1-9][0-9]+ lit pixels\n.*clock running\n.*")
+foreach(shot unset_hours today_en hours_en days_en days_end hours_back today_back between_en days_up
+        today_down hours_woken goal_en wide_en wide_zh today_zh hours_zh hours_zh12
+        days_zh hours_en12 launcher nothing_en)
+    string(REPLACE "@" ${shot} shot_${shot} "${steps_shot}")
+endforeach()
+set(turn_on "crown turn 7 28: launched taken\n.*")
+set(turn_back "crown turn -7 -28: launched taken\n.*")
+set(check_steps "steps 1 unset\n.*layers: root launcher launched\n.*foreground: steps\n.*pm: depth 0\n.*steps/days: before=0,0,0,0,0,0,0 today=0,0,0,0,0,0,0 full=10000 goal=10000 mean=0 [^\n]* state=0\n.*.8,432.\n.*.Goal 10,000.\n.*offscreen .Set the time to see when you walked.\n.*${turn_on}${shot_unset_hours}${turn_back}")
+string(APPEND check_steps "steps 2 week\n.*health/steps: steps=6450 goal=10000 [^\n]*\n.*steps/hours: values=0,0,0,0,0,0,320,1180,2010,860,310,420,1350,0,0,0,0,0,0,0,0,0,0,0 full=3000 half=1500 from=8 to=9 state=2\n.*steps/days: before=9120,6480,10310,0,5210,8460,0 today=0,0,0,0,0,0,6450 full=10310 goal=10000 mean=6576 day0=5 day1=6 day2=0 day3=1 day4=2 day5=3 day6=4 state=2\n.*${shot_today_en}")
+string(APPEND check_steps "steps 3 crown\n.*${turn_on}lv_label .34,72 [0-9]+x[0-9]+. .Today by Hour.\n.*.Most from 8:00 to 9:00 .\n.*.18:00.\n.*${shot_hours_en}${turn_on}lv_label .34,72 [0-9]+x[0-9]+. .Last 7 Days.\n.*.6,576 a day on average.\n.*.Fri.\n.*.Thu.\n.*${shot_days_en}${turn_on}${shot_days_end}${turn_back}${shot_hours_back}${turn_back}${shot_today_back}crown turn 1 4: launched taken\n.*lv_label .34,408 [0-9]+x[0-9]+. .Today by Hour.\n.*${shot_between_en}")
+string(APPEND check_steps "steps 4 finger\n.*${shot_days_up}${shot_today_down}")
+string(APPEND check_steps "steps 5 dark\n.*${turn_on}the screen off\n.*the screen on\n.*${shot_hours_woken}${turn_back}")
+string(APPEND check_steps "steps 6 goal\n.*steps/today: reached=0 wide=0 counted=1\n.*settings/health_set: status=0\n.*alert_goal shown\n.*crown press: alert taken\n.*steps/today: reached=1 wide=0 counted=1\n.*.8,050.\n.*.Goal Reached.\n.*${shot_goal_en}steps/today: reached=1 wide=1 counted=1\n.*${shot_wide_en}")
+string(APPEND check_steps "steps 7 chinese\n.*${shot_wide_zh}crown press: launched taken\n.*${shot_today_zh}${turn_on}.步数.\n.*.13:15.\n.*.12,345.\n.*.目标达成.\n.*lv_label .34,72 [0-9]+x[0-9]+. .今天每小时.\n.*.13 时到 14 时走得最多.\n.*.18 时.\n.*${shot_hours_zh}${shot_hours_zh12}${turn_on}.1:15.\n.*.下午1 时到 2 时走得最多.\n.*.下午6时.\n.*lv_label .34,72 [0-9]+x[0-9]+. .最近七天.\n.*.平均每天 7,418 步.\n.*.目标 8,000.\n.*.周五.\n.*.今天.\n.*${shot_days_zh}${turn_back}${shot_hours_en12}")
+string(APPEND check_steps "steps 8 press\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*pm: depth 0\n.*${shot_launcher}")
+string(APPEND check_steps "steps 9 nothing\n.*foreground: steps\n.*steps/today: reached=0 wide=0 counted=0\n.*.—.\n.*${shot_nothing_en}steps done")
+add_test(NAME qemu_steps
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/steps.bridge
+                 --flash ${steps_flash} ${fw})
+set_tests_properties(qemu_steps PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files FIXTURES_SETUP steps_frames
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_steps}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|refused|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+# Each way to a part ends in the frame the first one had
+function(steps_same page)
+    foreach(frame ${ARGN})
+        add_test(NAME qemu_steps_${page}_${frame}
+                 COMMAND ${CMAKE_COMMAND} -E compare_files
+                         steps_${page}_en.png steps_${page}_${frame}.png)
+        set_tests_properties(qemu_steps_${page}_${frame} PROPERTIES FIXTURES_REQUIRED steps_frames)
+    endforeach()
+endfunction()
+steps_same(today back down)
+steps_same(hours back woken)
+steps_same(days end up)
+
 # The face picker, opened, its card in the middle framed all round, Minimal scrolled to the middle
 # and put on from it, opened again, dragged from the left edge, which leaves it open, and closed by
 # a tap on Minimal, the face in use. Minimal in the middle is live: held half way through a drag,
@@ -631,8 +675,8 @@ set_tests_properties(qemu_targets PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|, bad\n")
 
-# The face alone on the strip, and Settings the one destination of the launcher: nothing of a test's
-set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*\n.*10:09.*bridge done")
+# The face alone on the strip, and Settings and Steps in the launcher: nothing of a test's
+set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*, steps [^\n,]*\n.*10:09.*bridge done")
 set(check_charge_screen "charger: unplugged, 8 mA.*charger: unplugged, 96 mA.*charger: unplugged, 8 mA.*bridge done")
 foreach(scenario smoke charge_screen)
     add_test(NAME qemu_${scenario}
@@ -653,10 +697,10 @@ set(check_settings "crown press: root taken\n.*grid 0 0 zoom 220 preview 0\n.*la
 set(pair_away "grid -[1-9][0-9]* [0-9-]+ zoom 220 preview 0\n.*")
 set(pair_home "grid 0 0 zoom 220 preview 0\n.*")
 set(pair_shot "[1-9][0-9]+ lit pixels\n.*")
-set(check_pair "icons used 25600 peak 25600 entries 2 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
+set(check_pair "icons used 38400 peak 38400 entries 3 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
 string(APPEND check_pair "pair 1 pull\n.*${pair_away}${pair_home}shot: launcher_pair_pulled.png, ${pair_shot}")
-string(APPEND check_pair "pair 2 turn\n.*grid [1-9][0-9]* 0 zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
-string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* 0.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")
+string(APPEND check_pair "pair 2 turn\n.*grid [1-9][0-9]* [1-9][0-9]* zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
+string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* [1-9][0-9]*\n.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")
 string(APPEND check_pair "pair 4 overview\n.*grid 0 0 zoom 1[0-9]+ preview 0\n.*shot: launcher_pair_overview.png, ${pair_shot}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 5 finger\n.*crown press: root taken\n.*${pair_away}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 6 open\n.*crown press: root taken\n.*crown turn 7 28: launcher taken\n.*layers: root\nroot: .face.\n.*")

@@ -164,6 +164,35 @@ static void draw_gear(lv_layer_t *layer, const struct honey_cell *c, uint32_t bg
 	tile(layer, x, y, r * 9 / 20, r * 9 / 20, r, bg, opa);
 }
 
+/* Two shoe prints, the toes a little outward and the left one a step ahead: a sole and a heel each,
+ * thick lines from one end to the other, in hundredths of r along the foot from its middle */
+static void draw_steps(lv_layer_t *layer, const struct honey_cell *c, uint32_t bg, lv_opa_t opa)
+{
+	static const struct {
+		int8_t from, to, width;
+	} parts[] = { { 12, 34, 48 }, { -46, -40, 40 } };
+	lv_draw_line_dsc_t line;
+	int r = c->r;
+
+	(void)bg;
+	lv_draw_line_dsc_init(&line);
+	line.round_start = line.round_end = 1;
+	line.color = lv_color_hex(0x2b2400);
+	line.opa = opa;
+	for (int side = -1; side <= 1; side += 2) {
+		int x = c->x + side * r * 33 / 100, y = c->y + side * r * 14 / 100;
+
+		for (size_t i = 0; i < DC_ARRAY_SIZE(parts); i++) {
+			line.width = r * parts[i].width / 100;
+			line.p1.x = x + side * r * parts[i].from / 500;
+			line.p1.y = y - r * parts[i].from / 100;
+			line.p2.x = x + side * r * parts[i].to / 500;
+			line.p2.y = y - r * parts[i].to / 100;
+			lv_draw_line(layer, &line);
+		}
+	}
+}
+
 /*
  * The launcher's symbols, by the name a descriptor's icon gives: the tile's colour and what is
  * drawn on it, at a radius of 10 or more. A name not here draws the letter tile.
@@ -175,7 +204,7 @@ static const struct symbol {
 } symbols[] = {
 	{ "wave", 0xff3b5b, draw_wave }, { "music", 0x1897ff, draw_music },
 	{ "chat", 0x28c975, draw_chat }, { "clock", 0xff9226, draw_clock },
-	{ "gear", 0x8e8e93, draw_gear },
+	{ "gear", 0x8e8e93, draw_gear }, { "steps", 0xffd60a, draw_steps },
 };
 
 /* The tile of a destination whose icon names no symbol */

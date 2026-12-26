@@ -13,6 +13,7 @@
 /* The line of a ring that names none, in px */
 #define THICKNESS 8
 #define TURN	  360
+#define HALF	  (TURN / 2)
 /* LVGL's angles begin at the right */
 #define TOP 270
 
@@ -115,10 +116,27 @@ static lv_point_t middle(const struct shape *s, int32_t *radius)
 			     .y = box.y1 + lv_area_get_height(&box) / 2 };
 }
 
+static void draw_arc(lv_layer_t *layer, lv_draw_arc_dsc_t *d, lv_color_t color, int32_t from,
+		     int32_t to)
+{
+	d->color = shape_color(layer, color);
+	d->start_angle = TOP + from;
+	d->end_angle = TOP + to;
+	/* A whole one has no ends */
+	d->rounded = to - from < TURN;
+	lv_draw_arc(layer, d);
+}
+
+/*
+ * An empty or a full one is one ring. Of any other each half is drawn apart: LVGL draws a whole
+ * ring faster than an arc, and a half that is filled needs no track below it. A large ring that
+ * moves with its page is drawn again with each frame.
+ */
 static void draw_ring(const struct shape *s, lv_layer_t *layer)
 {
 	int32_t end = extent(s, s->shown), radius;
 	lv_draw_arc_dsc_t d;
+	lv_area_t half, was;
 
 	lv_draw_arc_dsc_init(&d);
 	d.center = middle(s, &radius);
@@ -127,21 +145,34 @@ static void draw_ring(const struct shape *s, lv_layer_t *layer)
 	d.radius = (uint16_t)radius;
 	d.width = LV_MIN(s->thickness, radius);
 	d.opa = layer->opa;
-	/* Also below a whole ring, whose soft edges have it behind them */
-	if (s->tracked) {
-		d.start_angle = 0;
-		d.end_angle = TURN;
-		d.color = shape_color(layer, s->track);
-		lv_draw_arc(layer, &d);
-	}
-	if (end == 0)
+	if (end == 0 || end == TURN) {
+		if (end || s->tracked)
+			draw_arc(layer, &d, end ? s->color : s->track, 0, TURN);
 		return;
-	/* Closed, it has no ends */
-	d.start_angle = end < TURN ? TOP : 0;
-	d.end_angle = d.start_angle + end;
-	d.rounded = end < TURN;
-	d.color = shape_color(layer, s->color);
-	lv_draw_arc(layer, &d);
+	}
+	for (int32_t from = 0; from < TURN; from += HALF) {
+		lv_obj_get_coords(s->obj, &half);
+		if (from)
+			half.x2 = d.center.x - 1;
+		else
+			half.x1 = d.center.x;
+		if (!gui_paint_narrow(layer, &half, &was))
+			continue;
+		if (end >= from + HALF) {
+			draw_arc(layer, &d, s->color, 0, TURN);
+		} else {
+			if (s->tracked)
+				draw_arc(layer, &d, s->track, 0, TURN);
+			if (end > from)
+				draw_arc(layer, &d, s->color, from, end);
+			/* The round ends of the right half's go on in the left one */
+			if (from)
+				draw_arc(layer, &d, s->color, 0, 1);
+			if (from && end <= from)
+				draw_arc(layer, &d, s->color, end - 1, end);
+		}
+		gui_paint_widen(layer, &was);
+	}
 }
 
 /* What is drawn otherwise once the arc ends elsewhere, with its round ends */
@@ -152,9 +183,15 @@ static lv_area_t ring_change(const struct shape *s, int32_t from, int32_t to)
 	int32_t radius;
 
 	at = middle(s, &radius);
-	/* From nothing the end at the top comes, too, and it goes as the ring closes */
-	lv_draw_arc_get_area(at.x, at.y, (uint16_t)LV_MAX(radius, 0), TOP + from,
-			     TOP + LV_MIN(to, TURN), LV_MIN(s->thickness, radius), true, &area);
+	/* A half that is filled now, or not any more: its soft edges have something else behind */
+	if (from / HALF != to / HALF)
+		return (lv_area_t){ .x1 = at.x - radius,
+				    .y1 = at.y - radius,
+				    .x2 = at.x + radius,
+				    .y2 = at.y + radius };
+	/* From nothing the end at the top comes, too */
+	lv_draw_arc_get_area(at.x, at.y, (uint16_t)LV_MAX(radius, 0), TOP + from, TOP + to,
+			     LV_MIN(s->thickness, radius), true, &area);
 	return area;
 }
 

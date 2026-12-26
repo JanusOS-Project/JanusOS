@@ -24,7 +24,7 @@
 #include <string.h>
 
 /* Those of the groups after this one too, as the spy stays for good */
-#define PLAYS_MAX 128
+#define PLAYS_MAX 192
 
 /* A check of the test that failed, said at the test's line, as the checks of the harness say
  * theirs, with what was found */
@@ -100,6 +100,16 @@ int __wrap_dc_call(const struct dc_topic *c, const void *args, size_t size, dc_e
 
 unsigned int test_alerts;
 int test_alert_status = DC_OK;
+
+void test_plays_forget(void)
+{
+	s_play.count = 0;
+}
+
+unsigned int test_plays(void)
+{
+	return s_play.count;
+}
 
 static void on_play(dc_call_t call, const void *args, void *user)
 {

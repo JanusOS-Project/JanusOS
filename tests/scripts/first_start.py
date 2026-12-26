@@ -8,11 +8,12 @@
 #
 # The flash is one that JBM has just put JanusOS on: slot A on trial, and no /user that is
 # JanusOS's. With the watch face up the program confirms itself, then formats and mounts /user. From
-# that line of the log on, and not from a time, the script goes to Settings, opens every page of it,
-# each from the one it is on and back again, and the power menu over it. zh has the language changed
-# first. Each page has to open, with nothing that could not be staged. In what is staged after each
-# step (CONFIG_JANUS_PRELOAD_LEDGER) no font and no language pack may be there twice: what was loaded
-# before the format is as good as it was, and there is no room for two of each.
+# that line of the log on, and not from a time, the script opens each surface of the launcher, the
+# last of them Settings with every page of it, each from the one it is on and back again, and the
+# power menu over it. zh has the language changed first. Each page has to open, with nothing that
+# could not be staged. In what is staged after each step (CONFIG_JANUS_PRELOAD_LEDGER) no font and no
+# language pack may be there twice: what was loaded before the format is as good as it was, and there
+# is no room for two of each.
 #
 # The settings changed on the new /user are there at the next start.
 #
@@ -27,7 +28,8 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PAGES = os.path.join(HERE, '..', '..', 'assets', 'system', 'preferences')
+SYSTEM = os.path.join(HERE, '..', '..', 'assets', 'system')
+PAGES = os.path.join(SYSTEM, 'preferences')
 
 
 def module(name, path):
@@ -41,6 +43,11 @@ def module(name, path):
 user_files = module('user_files', os.path.join(HERE, 'user_files.py'))
 chain = user_files.chain
 Fail, expect = chain.Fail, chain.expect
+
+# Where the launcher has Settings, and the other surfaces, by their directories in assets/system and
+# their names in the foreground
+SETTINGS = (249, 209)
+SURFACES = {'steps': (205, 285)}
 
 # Settings' pages as a finger finds them: the page, where it taps the row, the pages it opens from
 # there, and lines for the script before the tap. Without a phone Date & Time has the pages to set
@@ -81,8 +88,10 @@ def tap(at):
 
 def shows(name, depth):
     """What "wm" says with that step's page, or the menu, on top."""
-    over = ' power' if name == 'power' else '' if name == 'root' else ' app'
-    return rf'^layers: root launcher launched{over}\n(?:.*\n)*?pm: depth {depth}$'
+    front = name if name in SURFACES else 'preferences'
+    over = ' power' if name == 'power' else '' if name in ('root', front) else ' app'
+    return (rf'^layers: root launcher launched{over}\n(?:.*\n)*?foreground: {front}\n'
+            rf'(?:.*\n)*?pm: depth {depth}$')
 
 
 def look(name, depth):
@@ -106,9 +115,12 @@ def names(rows):
 
 
 def tour():
-    """Settings beside the watch face in the launcher, all its pages, and the power menu over it."""
-    return ('x monitors hide\nwait 100\nx crown press\nuntil 3000 crown press: root taken\nwait 500\n'
-            + tap((249, 247)) + 'wait 1000\n' + look('root', 0) + visit(ROWS, 1)
+    """The launcher's surfaces, then Settings, all its pages, and the power menu over it."""
+    script = 'x monitors hide\nwait 100\nx crown press\nuntil 3000 crown press: root taken\nwait 500\n'
+    for name, at in SURFACES.items():
+        script += (tap(at) + 'wait 1000\n' + look(name, 0)
+                   + 'x crown press\nuntil 3000 crown press: launched taken\nwait 1000\n')
+    return (script + tap(SETTINGS) + 'wait 1000\n' + look('root', 0) + visit(ROWS, 1)
             + 'x power_menu\nuntil 3000 power: menu open\nwait 700\n' + look('power', 0) + DONE)
 
 
@@ -149,7 +161,7 @@ def check_tour(text):
         for path in sorted({f for f in files if files.count(f) > 1}):
             wrong.append(f'{name}: {path} is there {files.count(path)} times')
         most = max(most, (used, name))
-    for name in ('root', *names(ROWS), 'power'):
+    for name in (*SURFACES, 'root', *names(ROWS), 'power'):
         if name not in seen:
             wrong.append(f'{name} was not come to')
     return wrong, f'{most[0]} of {budget} bytes staged with {most[1]}, {peak} at most'
@@ -159,6 +171,9 @@ def test(a):
     # A page that comes to Settings gets its row above
     pages = {name[:-len('.xml')] for name in os.listdir(PAGES)}
     expect(pages == {'root', *names(ROWS)}, f'the pages are {sorted(pages)}')
+    # And one that comes to the launcher its place there
+    surfaces = {entry.name for entry in os.scandir(SYSTEM) if entry.is_dir()}
+    expect(surfaces == {'preferences', *SURFACES}, f'the surfaces are {sorted(surfaces)}')
     user_files.installed(a)
     saved = [what % a.language if '%' in what else what for what in SAVED]
 

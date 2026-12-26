@@ -153,7 +153,9 @@ hidden or in the dark: what changes there is at its end at once.
 
 A bar with `direction="column"` fills from the bottom. Its `radius` is that of its corners. By default it
 is a capsule, and what is filled ends round, too; with smaller corners it ends straight. Without
-`width` and `height` a shape is as large as its parent. A ring touches the sides of its element.
+`width` and `height` a shape is as large as its parent. A ring touches the sides of its element. The
+page draws only what a change of the value covers; the whole ring once as its first half
+fills or no longer is full.
 
 `Slider` is the bar for a value that is to be set. A finger anywhere on it moves the value by as much
 as the finger moves, and the crown moves it by `step`, 1 by default, for each detent if it is

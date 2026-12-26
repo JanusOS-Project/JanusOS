@@ -166,7 +166,7 @@ static void ends(void)
 
 	/* Down closes it, wherever the finger begins, on the button too; other ways do not */
 	goal(10000);
-	CHECK(alert("10000 steps today", __LINE__) != NULL);
+	CHECK(alert("10,000 steps today", __LINE__) != NULL);
 	swipe(200, 350, 0, -120, 6, 15, false);
 	swipe(100, 200, 150, 0, 6, 15, false);
 	turn(5);
@@ -307,10 +307,10 @@ static void several(void)
 	goal(10000);
 	sat(60);
 	pairing(false);
-	CHECK(alert("10000 steps today", __LINE__) != NULL);
+	CHECK(alert("10,000 steps today", __LINE__) != NULL);
 	CHECK_EQ(test_alerts, alerts + 1);
 	turn(200);
-	CHECK(alert("10000 steps today", __LINE__) != NULL);
+	CHECK(alert("10,000 steps today", __LINE__) != NULL);
 	key(WM_INPUT_CROWN_PRESS, 0);
 	CHECK(alert("1 hour without a walk", __LINE__) != NULL);
 	CHECK_EQ(test_alerts, alerts + 2);
@@ -395,7 +395,7 @@ void test_alert(void)
 		CHECK(alert("1 hour without a walk", __LINE__) != NULL);
 		key(WM_INPUT_CROWN_PRESS, 0);
 		goal(10000);
-		CHECK(alert("10000 steps today", __LINE__) != NULL);
+		CHECK(alert("10,000 steps today", __LINE__) != NULL);
 		later(SHOWN_MS + 100);
 		none(__LINE__);
 		lv_mem_monitor(&after);

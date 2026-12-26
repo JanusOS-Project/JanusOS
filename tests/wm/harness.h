@@ -112,6 +112,10 @@ void test_input_press(void);
 void test_launcher_haptics(void);
 /* The alerts asked for since its handler of haptics/play is there, which stays for good */
 extern unsigned int test_alerts;
+/* It keeps so many plays of all groups together: before one that turns the crown much */
+void test_plays_forget(void);
+/* How many it has */
+unsigned int test_plays(void);
 /* What that handler answers them */
 extern int test_alert_status;
 void test_launcher_press(void);
@@ -171,6 +175,11 @@ void test_phone(void);
 void test_alert(void);
 /* The pictures of Settings' pages at rest, ready for the slide back (test_still.c) */
 void test_still_pages(void);
+/* Quarters of an hour of steps as hours and days (wm/steps/buckets.c) */
+void test_buckets(void);
+/* The steps' controller and its page, staged by the runner (test_steps.c) */
+#define TEST_STEPS_ROOT "S:system/steps/root.xml"
+void test_steps(void);
 
 /*
  * A system surface and an application that need a phone which rings (test_need.c), registered after

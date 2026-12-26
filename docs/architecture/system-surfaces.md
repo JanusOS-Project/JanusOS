@@ -118,8 +118,9 @@ kinds in the `app` layer.
 
 The model places catalog entries in order after the watch face's icon
 ([The grid of the launcher](window-management.md#the-grid-of-the-launcher)).
-Surfaces are the last of the catalog: Settings is the last icon, and with no
-application the one beside the watch face's.
+Surfaces are the last of the catalog, in the order of `wm_system_surfaces()`:
+Settings first, then [Steps](steps.md). A new one goes to the end, so that it
+moves none of the others to another place.
 
 `icon` names a launcher symbol. [icons.c](../../wm/launcher/icons.c)
 replaces its conditions with a table of symbols, each with a name, a tile
@@ -634,8 +635,8 @@ shares with the battery panel:
 - App manager: a surface is never reclaimed, counts only as `registered`
   and `system`, and gets one `enter` and one `leave` per foreground period;
   a refused `enter` cancels navigation.
-- Launcher: Settings after the applications, or alone beside the watch face, an
-  unknown symbol drawn as a letter tile.
+- Launcher: Settings and Steps after the applications, or alone after the watch
+  face, an unknown symbol drawn as a letter tile.
 - Pages: `close` on a nested page and on a home page, `close` with `page`
   rejected; `Repeat` limits, unknown fields and nesting; string `When`.
 - `page_closed`: once, with the page gone, for each way a page closes and each
@@ -694,7 +695,7 @@ shares with the battery panel:
 The watch step table `launcher_settings` repeats the QEMU launcher test
 on the HK10 Pro Max+, through the watch's own crown, buttons and touch
 panel. A crown press on the face opens the launcher at rest, the watch face's
-and Settings' icons side by side in the middle. A tap on Settings' icon opens
+and Settings' icons side by side, Steps' under them. A tap on Settings' icon opens
 it: it is in front, and its root's `title` reads "Settings" in the image's
 English. A crown press returns to the launcher as it was. A turn of seven
 detents, the zoom's whole travel, requests one `detent` and opens the watch

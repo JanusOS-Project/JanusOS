@@ -8,10 +8,11 @@ wait 120
 wait 450
 x wm
 until 2000 pm: depth
-p 249 171
+# Above the icons, where no app has its place
+p 205 94
 wait 65
 r
-until 2000 sim_screen: release 249 171
+until 2000 sim_screen: release 205 94
 wait 500
 x wm
 until 2000 pm: depth

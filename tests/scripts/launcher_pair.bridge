@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# The launcher of the firmware given out: the watch face and Settings, seen whole in the middle of
-# the screen. A finger, a turn of the crown and a tap that is taken back each move the grid and let
-# it go back to its place, where it is drawn as it was. The crown opens the watch face, by a turn or
-# by one press, whatever the grid is doing.
+# The launcher of the firmware given out: the watch face, Settings and Steps, seen whole in the
+# middle of the screen. A finger, a turn of the crown and a tap that is taken back each move the grid
+# and let it go back to its place, where it is drawn as it was. The crown opens the watch face, by a
+# turn or by one press, whatever the grid is doing.
 
 x monitors hide
 wait 550
@@ -53,7 +53,7 @@ x echo pair 3 slide
 until 3000 pair 3 slide
 x launcher interrupt
 until 2000 interrupt armed
-p 249 247
+p 249 209
 wait 60
 r
 until 2000 interrupt at

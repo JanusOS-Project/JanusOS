@@ -7,9 +7,11 @@
 #include "wm/wm.h"
 
 #include "../settings/settings.h"
+#include "../steps/steps.h"
 
 static const struct apps_desc *const surfaces[] = {
 	&settings_desc,
+	&steps_desc,
 };
 
 const struct apps_desc *const *wm_system_surfaces(size_t *count)

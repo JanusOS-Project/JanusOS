@@ -157,5 +157,28 @@ alert.sat_hours.other = {n} hours without a walk
 alert.sat_minutes.one = {n} minute without a walk
 alert.sat_minutes.other = {n} minutes without a walk
 alert.goal = Goal Reached
-alert.goal_steps.one = {n} step today
-alert.goal_steps.other = {n} steps today
+alert.goal_steps.one = {n|group} step today
+alert.goal_steps.other = {n|group} steps today
+
+# The steps of the day. hours and days are topics of the page itself. steps.h<hour> is a mark
+# under the hours of the day, .0 on the 24 hour clock and .1 on the 12 hour one
+# (settings/locale.hour12). steps.today is the last of the days and has room for a weekday
+steps.title = Steps
+steps.goal = Goal {health/steps.goal|group}
+steps.reached = Goal Reached
+steps.hours = Today by Hour
+steps.most = Most from {hours.from|hour}:00 to {hours.to|hour}:00 {hours.to|ampm}
+steps.way = {health/steps.meters|div:1000:1} km
+steps.none = No steps yet
+steps.h0.0 = 0:00
+steps.h0.1 = 12 AM
+steps.h6.0 = 6:00
+steps.h6.1 = 6 AM
+steps.h12.0 = 12:00
+steps.h12.1 = 12 PM
+steps.h18.0 = 18:00
+steps.h18.1 = 6 PM
+steps.days = Last 7 Days
+steps.mean = {days.mean|group} a day on average
+steps.today = {days.day6|weekday}
+steps.unset = Set the time to see when you walked

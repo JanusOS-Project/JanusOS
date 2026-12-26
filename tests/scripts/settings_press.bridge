@@ -17,7 +17,7 @@ wait 500
 
 # Settings, right of the face: its root, and its row: About. A detent down, with room to move either
 # way, and the scroll indicator gone again
-p 249 247
+p 249 209
 wait 60
 r
 wait 1000
@@ -101,7 +101,7 @@ until 3000 clock running
 x echo press 3 clean
 until 3000 press 3 clean
 wait 500
-p 249 247
+p 249 209
 wait 60
 r
 wait 1000

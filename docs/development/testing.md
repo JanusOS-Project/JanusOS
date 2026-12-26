@@ -861,6 +861,16 @@ alert closed by the crown and one by its button, one that comes with the light, 
 phone's question between them, and one whose time runs out. It saves both pages in both languages
 as `alert_*.png`.
 
+`qemu_steps` opens [Steps](../architecture/steps.md) from the launcher, on a clock that nobody has set:
+the pages for the hours and the days must say so. Then it walks a week in a few seconds: it sets the
+clock to a day, has the simulated sensor count on by `x health`, and waits for the service, which reads
+that every 5 s. The labels must say what was walked. The crown goes from page to page and back, a
+detent each, and a finger the same way; at both ends nothing moves on. The screen goes off as a turn is
+on its way and must come back to the page the turn leads to. The goal is reached with the page in
+sight, below the alert that says so. `qemu_steps_*` compare the frames of a page that is reached again
+with its first one. The shots are `steps_*.png`, some in Chinese and by the 12 hour clock, and one of
+a watch that counts nothing.
+
 `qemu_page_motion` moves pages with a finger that goes by the board's clock, `x finger drag X0 Y0
 X1 Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loop, so a page that
 is late looks as if it followed. This finger makes a point every 5 ms whatever the loop does, and
@@ -1619,11 +1629,12 @@ leaves every file as it was.
 The CTests `qemu_first_start_en` and `qemu_first_start_zh`
 ([first_start.py](../../tests/scripts/first_start.py)) start the firmware as an
 install leaves it, on trial and with no `/user` of its own. Once the log says that
-`/user` is formatted they open each page of Settings and go back, then open the power
-menu. They fail on a page that does not open, on `cannot stage`, and on a font or
+`/user` is formatted they open each surface of the launcher and each page of Settings and
+go back, then open the power menu. They fail on a page that does not open, on `cannot stage`, and on a font or
 language pack that `gui staging` lists twice; for that command the QEMU board sets
 `CONFIG_JANUS_PRELOAD_LEDGER`. They print the bytes staged with the largest page
-and at most. A new page of Settings needs its row in the script. When storage
+and at most. A new page of Settings needs its row in the script, and a new surface its
+place in the launcher. When storage
 counts a resource revision, `test_trial.c` checks in `janus.services.user_later` and,
 in a build that reads resources on `/user`, `janus.services.user_later_overrides`.
 

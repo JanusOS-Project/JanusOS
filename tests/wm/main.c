@@ -18,6 +18,7 @@
 #include "osal/log.h"
 #include "runtime/app.h"
 #include "settings/settings.h"
+#include "steps/steps.h"
 
 #include "datacenter/datacenter.h"
 #include "datacenter/topics/topics.h"
@@ -156,7 +157,7 @@ static const char *const fixtures[] = {
 	"S:test/tpm/p4.xml",	    "S:apps/hello0/main.xml", "S:apps/hello0/second.xml",
 	"S:apps/hello1/main.xml",   "S:apps/hello2/main.xml", "S:apps/hello3/main.xml",
 	"S:apps/hello3/second.xml", TEST_SURFACE_ROOT,	      TEST_SURFACE_UNDER,
-	TEST_SETTINGS_ROOT,
+	TEST_SETTINGS_ROOT,	    TEST_STEPS_ROOT,
 };
 
 static __maybe_unused void stage_fixtures(unsigned first, unsigned end, bool release)
@@ -278,6 +279,7 @@ static void runner(void *arg)
 		stage_fixtures(11, 12, true);
 		check_fixtures(11, 12, false);
 		run("date limits", test_datemath);
+		run("steps by hour and day", test_buckets);
 		/* Settings' root; the pages over it are staged as they open */
 		lv_display_set_resolution(lv_display_get_default(), PANEL_W, PANEL_H);
 		stage_fixtures(12, 13, false);
@@ -288,6 +290,10 @@ static void runner(void *arg)
 		run("alerts", test_alert);
 		stage_fixtures(12, 13, true);
 		check_fixtures(12, 13, false);
+		stage_fixtures(13, 14, false);
+		run("steps", test_steps);
+		stage_fixtures(13, 14, true);
+		check_fixtures(13, 14, false);
 		/* The app the launcher opens */
 		stage_fixtures(4, 9, false);
 		run("launcher clock", test_launcher_clock);
@@ -318,19 +324,26 @@ static int register_catalog(void)
 	return apps_register(catalog, n);
 }
 
-/* The catalog's topics and those of Settings, whose controller and pages are tested without it in
- * the catalog, where it would take a cell from the launcher the tests count on */
+/* The catalog's topics and those of the firmware's surfaces, whose controllers and pages are tested
+ * without them in the catalog, where they would take cells from the launcher the tests count on */
 static const struct dc_topic **topic_table(size_t *n)
 {
+	static const struct apps_desc *const surfaces[] = { &settings_desc, &steps_desc };
 	const struct dc_topic **catalog = apps_topic_table(n), **table = NULL;
+	size_t more = 0;
 
+	for (size_t i = 0; i < DC_ARRAY_SIZE(surfaces); i++)
+		more += surfaces[i]->ntopics + 1;
 	if (catalog)
-		table = osal_malloc((*n + settings_desc.ntopics + 1) * sizeof(*table));
+		table = osal_malloc((*n + more) * sizeof(*table));
 	if (table) {
 		memcpy(table, catalog, *n * sizeof(*table));
-		for (size_t i = 0; i < settings_desc.ntopics; i++)
-			table[(*n)++] = settings_desc.topics[i];
-		table[(*n)++] = settings_desc.events;
+		for (size_t i = 0; i < DC_ARRAY_SIZE(surfaces); i++) {
+			for (size_t k = 0; k < surfaces[i]->ntopics; k++)
+				table[(*n)++] = surfaces[i]->topics[k];
+			if (surfaces[i]->events)
+				table[(*n)++] = surfaces[i]->events;
+		}
 	}
 	osal_free(catalog);
 	return table;

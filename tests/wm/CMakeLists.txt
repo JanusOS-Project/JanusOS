@@ -43,6 +43,8 @@ target_sources(app PRIVATE
 	test_phone.c
 	test_alert.c
 	test_still.c
+	test_buckets.c
+	test_steps.c
 	sys_page.c
 	../common/exit.c
 )
