@@ -43,6 +43,7 @@ target_sources(app PRIVATE
 	test_frame.c
 	test_trace.c
 	test_rgb565.c
+	test_blur.c
 	test_follow.c
 	test_honeycomb.c
 	test_transition.c

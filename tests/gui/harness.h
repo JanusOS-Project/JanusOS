@@ -103,6 +103,7 @@ void test_trace(void);
 void test_transition(void);
 void test_still(void);
 void test_rgb565(void);
+void test_blur(void);
 void test_follow(void);
 void test_ticks(void);
 void test_wheel(void);

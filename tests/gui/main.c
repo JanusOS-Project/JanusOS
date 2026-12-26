@@ -221,6 +221,7 @@ static void runner(void *arg)
 	run("app pages: close", test_page_close);
 	run("after a frame", test_frame);
 	run("rgb565 shrink", test_rgb565);
+	run("a picture made soft", test_blur);
 	run("follow", test_follow);
 	run("ticks", test_ticks);
 	run("honeycomb", test_honeycomb);
