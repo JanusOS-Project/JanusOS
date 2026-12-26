@@ -36,7 +36,7 @@ int dc_field_get_int(const struct dc_field *f, const void *data, int64_t *value)
 {
 	union dc_int v;
 
-	if (f == NULL || data == NULL || value == NULL || f->type == DC_STR)
+	if (f == NULL || data == NULL || value == NULL || f->type == DC_STR || f->type == DC_U16S)
 		return DC_EINVAL;
 
 	memcpy(&v, (const uint8_t *)data + f->offset, f->size);
@@ -61,6 +61,7 @@ int dc_field_get_int(const struct dc_field *f, const void *data, int64_t *value)
 		*value = v.s32;
 		break;
 	case DC_STR:
+	case DC_U16S:
 		/* Ruled out above; listed so that -Wswitch sees every type */
 		return DC_EINVAL;
 	}
@@ -111,6 +112,7 @@ int dc_field_set_int(const struct dc_field *f, void *data, int64_t value)
 		v.s32 = (int32_t)value;
 		break;
 	case DC_STR:
+	case DC_U16S:
 		return DC_EINVAL;
 	}
 	memcpy((uint8_t *)data + f->offset, &v, f->size);
@@ -135,6 +137,26 @@ int dc_field_set_str(const struct dc_field *f, void *data, const char *s)
 	return DC_OK;
 }
 
+/* The values with a comma between; the length it would have, as snprintf() */
+static int format_series(const struct dc_field *f, const void *data, char *buf, size_t size)
+{
+	const uint8_t *at = (const uint8_t *)data + f->offset;
+	size_t used = 0;
+	uint16_t v;
+
+	for (size_t i = 0; i < f->size / sizeof(v); i++) {
+		int n;
+
+		memcpy(&v, at + i * sizeof(v), sizeof(v));
+		n = snprintf(used < size ? buf + used : NULL, used < size ? size - used : 0,
+			     i == 0 ? "%u" : ",%u", (unsigned int)v);
+		if (n < 0)
+			return n;
+		used += (size_t)n;
+	}
+	return (int)used;
+}
+
 int dc_field_format(const struct dc_field *f, const void *data, char *buf, size_t size)
 {
 	int64_t v;
@@ -152,6 +174,8 @@ int dc_field_format(const struct dc_field *f, const void *data, char *buf, size_
 		int len = nul != NULL ? (int)(nul - s) : (int)f->size;
 
 		n = snprintf(buf, size, "%.*s", len, s);
+	} else if (f->type == DC_U16S) {
+		n = format_series(f, data, buf, size);
 	} else {
 		dc_field_get_int(f, data, &v);
 		n = snprintf(buf, size, "%lld", (long long)v);

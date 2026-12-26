@@ -78,7 +78,7 @@ static const struct dc_field event_fields[] = {
 DC_EVENT_DEFINE(tapp_ui, "tapp/ui", struct rtm_event, 16, event_fields);
 
 /* The system's topics, then the tests' own */
-static const struct dc_topic *s_table[64];
+static const struct dc_topic **s_table;
 
 static uint16_t s_buf[W * LINES];
 
@@ -242,6 +242,11 @@ int main(void)
 	size_t n = 0;
 
 	osal_kernel_init();
+	s_table = osal_malloc((dc_topic_count + 5) * sizeof(*s_table));
+	if (s_table == NULL) {
+		printf("no memory for the topics\n");
+		return 1;
+	}
 	for (size_t i = 0; i < dc_topic_count; i++)
 		s_table[n++] = dc_topics[i];
 	s_table[n++] = &test_count;

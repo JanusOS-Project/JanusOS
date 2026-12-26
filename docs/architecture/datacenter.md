@@ -52,6 +52,13 @@ caller's thread:
 A long answer is read in pages. Each names the key of the next one, so the owner
 keeps nothing for a reader that never comes back.
 
+## Series
+
+A field of a state can be a short row of values, `DC_U16S`: an array of `uint16_t` in the payload,
+as long as it is declared. It is for what is drawn as a whole, such as the steps of 24 hours. Scripts
+print it as numbers with commas between and do not set it. What is longer than fits a state, or has more to
+an entry than one number, is a query.
+
 ## Health topics
 
 The health service publishes `health/raise` as an event. Its `at_ms` field

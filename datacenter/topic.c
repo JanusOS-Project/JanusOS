@@ -66,6 +66,8 @@ static bool type_size_ok(const struct dc_field *f)
 	case DC_STR:
 		/* At least room for the terminator */
 		return f->size >= 1;
+	case DC_U16S:
+		return f->size >= 2 && f->size % 2 == 0;
 	}
 	return false;
 }
