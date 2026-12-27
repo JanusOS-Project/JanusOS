@@ -108,6 +108,16 @@ static void stepped(bool targeted)
 	gui_motion_stop(&motion);
 }
 
+static void turns_for(uint32_t ms)
+{
+	uint32_t began = osal_time_ms();
+
+	while (osal_time_ms() - began < ms) {
+		gui_step();
+		osal_sleep_ms(1);
+	}
+}
+
 struct ticks {
 	int32_t last;
 	unsigned int n, backwards, finals;
@@ -160,6 +170,49 @@ static void untargeted(void)
 	}
 	CHECK_EQ(ticks.n, n);
 	CHECK_EQ(ticks.finals, 0);
+}
+
+/* Held, a motion gets no frame but its last one and keeps no work waiting; let go, it is where the
+ * clock has it, and one can be started and stopped meanwhile */
+static void stands_still(void)
+{
+	struct ticks ends = { 0 }, runs = { 0 };
+	struct gui_motion a = { 0 }, b = { 0 };
+	unsigned int n;
+
+	gui_motion_to(&a, 1000, 300, count_ticks, &ends);
+	CHECK(gui_motion_run(&b, count_ticks, &runs));
+	turns_for(100);
+	CHECK(ends.n > 0 && runs.n > 0);
+	CHECK(gui_motion_busy());
+	gui_motion_hold(true);
+	CHECK(!gui_motion_busy());
+	n = ends.n + runs.n;
+	turns_for(100);
+	CHECK_EQ(ends.n + runs.n, n);
+	gui_motion_hold(false);
+	CHECK(gui_motion_busy());
+	n = runs.n;
+	turns_for(50);
+	CHECK(runs.n > n);
+	CHECK(a.value > 700);
+	CHECK(lv_tick_elaps((uint32_t)runs.last) < 50);
+
+	/* One comes to its end meanwhile, and that is told */
+	gui_motion_hold(true);
+	n = runs.n;
+	turns_for(200);
+	CHECK_EQ(ends.finals, 1);
+	CHECK_EQ(a.value, 1000);
+	CHECK(!a.active);
+	CHECK_EQ(runs.n, n);
+	gui_motion_stop(&b);
+	gui_motion_to(&a, 0, 300, count_ticks, &ends);
+	CHECK(!gui_motion_busy());
+	gui_motion_hold(false);
+	CHECK(gui_motion_busy());
+	gui_motion_stop(&a);
+	CHECK(!gui_motion_busy());
 }
 
 static void scheduled(void)
@@ -330,16 +383,6 @@ static void step_starved(void *data)
 		CHECK_EQ(gui_schedule(step_starved, data, true), 0);
 }
 
-static void turns_for(uint32_t ms)
-{
-	uint32_t began = osal_time_ms();
-
-	while (osal_time_ms() - began < ms) {
-		gui_step();
-		osal_sleep_ms(1);
-	}
-}
-
 /* Visible steps run all the same, a long one after every other frame or so and short ones together,
  * not before an input; what can wait does */
 static void starved(void)
@@ -432,6 +475,7 @@ void test_frame(void)
 	stepped(true);
 	stepped(false);
 	untargeted();
+	stands_still();
 	scheduled();
 	shared_turn();
 	starved();

@@ -178,16 +178,18 @@ static void check_empty(void)
 /*
  * The launcher of the firmware given out, by the places on its screen: what a user has learned to
  * find in one is there in the next version too. So a new surface goes to the end of
- * wm_system_surfaces(), and of this table. All of the group moves as it gets another row.
+ * wm_system_surfaces(), and of this table. All of the group moves as it gets another row, or a row
+ * another icon.
  */
 static const struct {
 	const char *name;
 	int x, y;
 } places[] = {
 	/* The watch face */
-	{ NULL, 161, 209 },
-	{ "preferences", 249, 209 },
-	{ "steps", 205, 285 },
+	{ NULL, 183, 209 },
+	{ "preferences", 271, 209 },
+	{ "steps", 227, 285 },
+	{ "breathe", 139, 285 },
 };
 
 static void check_places(const struct launcher_model *model)
@@ -201,9 +203,9 @@ static void check_places(const struct launcher_model *model)
 		CHECK(honey_cell_at(&model->grid, i, &c));
 		CHECK(LV_ABS(c.x - places[i].x) <= 1 && LV_ABS(c.y - places[i].y) <= 1);
 	}
-	/* Where the two there were in version 0.0.1 had their middle, a finger still finds them */
-	CHECK_EQ(honey_hit(&model->grid, 161, 247), 0);
-	CHECK_EQ(honey_hit(&model->grid, 249, 247), 1);
+	/* Where the two there were in version 0.0.1 had their middle a finger opens nothing else */
+	CHECK_EQ(honey_hit(&model->grid, 161, 247), -1);
+	CHECK_EQ(honey_hit(&model->grid, 249, 247), -1);
 }
 
 /*
@@ -213,13 +215,14 @@ static void check_places(const struct launcher_model *model)
  */
 static void check_destinations(size_t apps)
 {
-	const struct apps_desc *items[8];
+	const struct apps_desc *items[12];
 	struct apps_catalog c = { items, 0 };
 	struct launcher_model model = { 0 };
 	size_t nsys = 0;
 	const struct apps_desc *const *sys = wm_system_surfaces(&nsys);
 	const struct apps_desc *settings = NULL;
 
+	CHECK(apps <= apps_builtin_count && apps + nsys <= DC_ARRAY_SIZE(items));
 	if (apps > apps_builtin_count || apps + nsys > DC_ARRAY_SIZE(items))
 		return;
 	for (size_t i = 0; i < apps; i++)

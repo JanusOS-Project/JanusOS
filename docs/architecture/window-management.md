@@ -11,6 +11,7 @@
 | [Control center](../../wm/control/) | Whether the [control center](control-center.md) is over everything else, and what its buttons do | A screen of its own, built ahead and kept; the ground while it is open |
 | [Settings](../../wm/settings/) | What the Settings [system surface](system-surfaces.md) does while it is in front | Static descriptor; controller state from `enter` to `leave` |
 | [Steps](../../wm/steps/) | What the [steps](steps.md) of the hours and the days are, while it is in front | The same |
+| [Breathe](../../wm/breathe/) | Where a [session](breathing.md) is, until it is left | The same, and the minutes chosen last |
 
 The strip that [main](../../main/main.c) makes of the catalog places a system face alongside app
 entries. Root asks a provider for views. The honeycomb is a system view, so
@@ -300,7 +301,10 @@ asked for, and how many strips of it are drawn.
 
 The top layer can request `keep_visible` for an operation that requires
 a continuously visible screen. Removing or covering that layer releases
-the protection automatically. Modal input also takes priority over
+the protection automatically. A destination that is looked at for minutes
+without a touch says so with `wm_display_watch()` instead, which
+[leaves the wrist its say](power-management.md#what-counts-as-use).
+Modal input also takes priority over
 wrist dismissal. The GUI thread [resolves the display action](../../wm/display/)
 and leaves device changes to the port.
 

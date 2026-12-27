@@ -148,6 +148,12 @@ draws it: `gui_after_frame` then runs in that same turn.
 `gui_motion_to` takes a value to a target. A spring or a coast that its owner
 works out step by step runs with `gui_motion_run` instead of a timer of its own,
 so that a frame shows it where it is, too, and `gui_motion_busy` knows of it.
+A motion that goes on for minutes would keep work that waits for rest from ever running. While it
+moves so slowly that a late frame shows nowhere its owner says so with `gui_motion_calm`, and
+`gui_motion_busy` leaves it out.
+What is about to cover a page needs pictures of it, and would have to draw them again after each
+frame of a motion on it. `gui_motion_hold` has all motions stand still for the tens of milliseconds
+until then; the clock goes on, so that each is where it belongs once it is let go.
 
 - Advance `gui_capture_step` in row bands. On interruption cancel the capture
   job and discard completions that no longer match the view. A page that has a
@@ -418,6 +424,11 @@ memory. A device copies each band to the layer while the CPU composes the
 next, so the layer is written once. The CPU copies a band whose transfer
 failed, which is still whole. Without such memory the pass is composed in the
 layer.
+
+A picture that is worked out pixel by pixel, such as the [flower](breathing.md#drawn-in-one-pass)
+of `Breath`, goes the same way with `gui_rows_draw`: its painter is asked for a band of rows at a
+time and writes each pixel once. It hides what is below it, and it is a task among the others
+too.
 
 The firmware composes in the EPIC scratch memory and has EPIC copy
 (`epic_bands_open`): two bands of 39 rows on a 410 pixel wide screen. The draw

@@ -1423,7 +1423,7 @@ async def whole_automatic(rig):
     await watch.send('crown press')
     await watch.until('crown press: root taken')
     await asyncio.sleep(1)
-    await tap(249, 209)
+    await tap(271, 209)
     await tap(205, 220)
     await switch(True)
     await heard(True)
@@ -1490,7 +1490,7 @@ async def whole_language(rig):
             await rig.watch.send('crown press')
             taken = (await rig.watch.until('crown press: (.*)$'))[1]
         await asyncio.sleep(1)
-        await tap(249, 209)
+        await tap(271, 209)
         await tap(205, 314)
 
     def locale(language, automatic):
@@ -1646,7 +1646,7 @@ async def whole_features(rig):
     await watch.send('crown press')
     await watch.until('crown press: root taken')
     await asyncio.sleep(1)
-    await tap(249, 209)
+    await tap(271, 209)
     await tap(205, 408)
     for picture, name, ring, update, page in (
             ('released', 'the released app 0.0.1', 4, 0, ('Connected', 'Ring Phone')),

@@ -14,3 +14,4 @@ static const struct dc_field play_fields[] = {
 };
 
 DC_COMMAND_DEFINE_FIELDS(dc_haptics_play, "haptics/play", struct dc_haptics_play, 0, play_fields);
+DC_COMMAND_DEFINE(dc_haptics_score, "haptics/score", sizeof(struct dc_haptics_score), 0);

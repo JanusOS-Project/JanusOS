@@ -182,3 +182,21 @@ steps.days = 最近七天
 steps.mean = 平均每天 {days.mean|group} 步
 steps.today = 今天
 steps.unset = 设好时间后才有记录
+
+# Breathe: a session of slow breaths, by the phase it is in, and what is told after it
+breathe.title = 呼吸
+breathe.unit = 分钟
+breathe.start = 开始
+breathe.word.0 = 停下来，好好呼吸
+breathe.word.1 = 吸气
+breathe.word.2 = 呼气
+breathe.left.other = 还有 {n} 分钟
+breathe.end = 结束
+breathe.done = 完成
+breathe.minutes.other = {n} 分钟
+breathe.breaths.other = 呼吸 {n} 次
+breathe.sum_minutes = {session.done_minutes|plural:breathe.minutes}，{session.breaths|plural:breathe.breaths}
+breathe.sum_seconds = {session.done_seconds} 秒，{session.breaths|plural:breathe.breaths}
+breathe.sum_both = {session.done_minutes} 分钟 {session.done_seconds} 秒，{session.breaths|plural:breathe.breaths}
+breathe.again = 再来一次
+breathe.ok = 好的

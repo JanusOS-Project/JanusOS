@@ -2,10 +2,10 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # The side key and the control center (docs/architecture/control-center.md). It opens over the watch
-# face, the launcher at rest and as that opens, Settings and Steps, and closes by each way there is:
-# the key, the crown, a finger that pulls it down and the dark. Its buttons switch what the services
-# of the simulator have, and each page over them is opened and left. A question is there until it is
-# answered. The shots are to be looked at, in both languages.
+# face, the launcher at rest and as that opens, Settings, Steps and a session of Breathe, and closes
+# by each way there is: the key, the crown, a finger that pulls it down and the dark. Its buttons
+# switch what the services of the simulator have, and each page over them is opened and left. A
+# question is there until it is answered. The shots are to be looked at, in both languages.
 wait 550
 x monitors hide
 wait 3000
@@ -242,7 +242,7 @@ x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=9
 until 3000 time/set_local: status=0
 x crown press
 wait 900
-p 205 285
+p 227 285
 wait 60
 r
 wait 1000
@@ -276,6 +276,51 @@ x crown press
 wait 1200
 x crown press
 wait 1200
+
+# A session of Breathe goes on under it, and is over once Settings is opened from there
+x echo control breathe
+until 3000 control breathe
+x crown press
+wait 900
+p 139 285
+wait 60
+r
+wait 1500
+p 205 430
+wait 60
+r
+wait 4500
+x side press
+until 3000 side press: launched taken
+until 3000 control center opens
+wait 600
+x wm
+until 3000 layers: root
+shot control_breathe.png
+x side press
+until 3000 control center closed
+x dc get breathe/session
+until 3000 breathe/session:
+x side press
+until 3000 control center opens
+wait 600
+p 118 364
+wait 60
+r
+until 4000 wm: breathe: left
+until 4000 control center closed
+wait 9000
+x echo control silent
+until 3000 control silent
+x wm
+until 3000 foreground: preferences
+x crown press
+until 3000 crown press: launched taken
+wait 1200
+x crown press
+wait 1200
+x wm
+until 3000 layers: root
 
 # In Chinese, on the 12 hour clock
 x echo control chinese

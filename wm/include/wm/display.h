@@ -57,6 +57,19 @@ uint8_t wm_display_brightness(uint8_t wanted);
 void wm_display_used(void);
 
 /**
+ * @brief Tell that what is shown is being looked at, for minutes and without a touch.
+ *
+ * It holds back the time-out alone: an arm that goes down darkens the screen as ever, whoever is
+ * watching goes on in the dark, and it holds again on a screen that is lit. With a critical battery
+ * it holds back nothing. The time to the automatic dark starts at the end of it, which is no use of
+ * the watch otherwise. For the destination in front, which ends it at the latest as it leaves; a
+ * layer that has to be seen until it is answered has struct layer's keep_visible. GUI thread only.
+ *
+ * @param on Whether it is; the same again changes nothing.
+ */
+void wm_display_watch(bool on);
+
+/**
  * @brief Note that the screen was lit.
  *
  * For the time-out that is a use like any other. For the wrist it is none: an arm that goes down

@@ -273,8 +273,32 @@ void gui_scene_draw(const struct gui_scene *s, lv_layer_t *layer);
 void gui_scene_compose(const struct gui_scene *s, lv_layer_t *layer, lv_color_t ground);
 
 /**
- * Memory faster than a frame buffer, in which gui_scene_compose() draws one band of rows while
- * the one before is copied to the layer. All are called on the GUI thread.
+ * @brief Write the pixels of a picture that is worked out: every one of an area.
+ *
+ * @param user   The one gui_rows_draw() was given.
+ * @param to     The first pixel, RGB565.
+ * @param stride Pixels from one row to the next.
+ * @param area   Which pixels they are, in the layer's coordinates. A picture is asked for in as
+ *               many parts, from top to bottom, as suits the memory.
+ */
+typedef void (*gui_rows_fn)(void *user, uint16_t *to, unsigned stride, const lv_area_t *area);
+/**
+ * @brief Draw a picture that is worked out, in one pass, as gui_scene_compose() does a scene.
+ *
+ * It hides what is below it. LVGL draws it in its place among the other things of the layer, so
+ * @p user has to stay as it is until the frame has been drawn.
+ * @param layer Target of the current draw callback.
+ * @param area  Where it is; what is outside the layer's clip is not asked for.
+ * @param paint Writes the pixels.
+ * @param user  For @p paint.
+ * @return False if the layer takes none, being faded or of another color format, or if as many as
+ *         there is room for are waiting to be drawn: the caller draws it in some other way.
+ */
+bool gui_rows_draw(lv_layer_t *layer, const lv_area_t *area, gui_rows_fn paint, void *user);
+
+/**
+ * Memory faster than a frame buffer, in which gui_scene_compose() and gui_rows_draw() draw one
+ * band of rows while the one before is copied to the layer. All are called on the GUI thread.
  */
 struct gui_bands {
 	/** Take the memory, word aligned, for what is drawn now; its size in bytes. NULL if it
@@ -290,7 +314,7 @@ struct gui_bands {
 	int (*wait)(void);
 };
 /**
- * @brief Have scenes composed in bands from now on.
+ * @brief Have scenes and pictures that are worked out drawn in bands from now on.
  * @param with What to use, kept by the caller for good; NULL to draw into the layer directly.
  */
 void gui_scene_bands(const struct gui_bands *with);

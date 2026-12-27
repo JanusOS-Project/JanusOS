@@ -8,6 +8,10 @@
  * runs it, haptics_stop_output() stops it; a run nothing stops ends by itself after max-on-ms,
  * so that a caller that forgets the stop does not leave it running down the battery. The only
  * source is the GPIO itself, HAPTICS_SOURCE_CONTROL_PORT.
+ *
+ * A pulse may run while the display is off, and nothing says that the pin holds its level through
+ * a sleep that isolates the pads: for as long as the motor runs, and no longer, the power states
+ * the devicetree's zephyr,disabling-power-states names are kept out.
  */
 
 #define DT_DRV_COMPAT gpio_erm
@@ -17,6 +21,8 @@
 #include <zephyr/drivers/haptics.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/pm/policy.h>
+#include <zephyr/sys/atomic.h>
 
 LOG_MODULE_REGISTER(haptics, CONFIG_HAPTICS_LOG_LEVEL);
 
@@ -28,15 +34,33 @@ struct gpio_erm_config {
 struct gpio_erm_data {
 	const struct device *dev;
 	struct k_work_delayable cap;
+	/* The motor runs, and the constraint on the power states is held once */
+	atomic_t held;
 };
+
+/* A start may follow another, and a stop may meet the cap's: the constraint is held once */
+static void gpio_erm_hold(const struct device *dev, bool on)
+{
+	struct gpio_erm_data *data = dev->data;
+
+	if (atomic_set(&data->held, on) == (atomic_val_t)on)
+		return;
+	if (on)
+		pm_policy_device_power_lock_get(dev);
+	else
+		pm_policy_device_power_lock_put(dev);
+}
 
 static int gpio_erm_stop(const struct device *dev)
 {
 	const struct gpio_erm_config *config = dev->config;
 	struct gpio_erm_data *data = dev->data;
+	int rc;
 
 	(void)k_work_cancel_delayable(&data->cap);
-	return gpio_pin_set_dt(&config->gpio, 0);
+	rc = gpio_pin_set_dt(&config->gpio, 0);
+	gpio_erm_hold(dev, false);
+	return rc;
 }
 
 /* max-on-ms after a start nothing stopped */
@@ -48,16 +72,21 @@ static void gpio_erm_cap(struct k_work *work)
 
 	LOG_WRN("on for %u ms, not stopped: stopped", config->max_on_ms);
 	(void)gpio_pin_set_dt(&config->gpio, 0);
+	gpio_erm_hold(data->dev, false);
 }
 
 static int gpio_erm_start(const struct device *dev)
 {
 	const struct gpio_erm_config *config = dev->config;
 	struct gpio_erm_data *data = dev->data;
-	int rc = gpio_pin_set_dt(&config->gpio, 1);
+	int rc;
 
+	gpio_erm_hold(dev, true);
+	rc = gpio_pin_set_dt(&config->gpio, 1);
 	if (rc == 0)
 		(void)k_work_reschedule(&data->cap, K_MSEC(config->max_on_ms));
+	else
+		gpio_erm_hold(dev, false);
 	return rc;
 }
 

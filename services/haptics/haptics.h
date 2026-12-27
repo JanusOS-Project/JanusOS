@@ -15,8 +15,9 @@
 /*
  * Allow or suppress feedback, from the system work queue only, once services_start() has run:
  * the change is complete when the call returns. Suppressing cuts a running pulse at once and
- * cancels its delayed stop. Allowing starts nothing. Feedback starts allowed and the switch is
- * not kept across restarts.
+ * cancels its delayed stop; a score is then silent, but not over, and allowed again it goes on with
+ * the pulse that is due. Allowing starts nothing else. Feedback is allowed from the start; no
+ * setting changes that yet.
  */
 void haptics_set_enabled(bool on);
 

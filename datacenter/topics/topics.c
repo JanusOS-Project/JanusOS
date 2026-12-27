@@ -49,6 +49,7 @@ const struct dc_topic *const dc_topics[] = {
 	&dc_system_storage,
 	&dc_system_storage_refresh,
 	&dc_haptics_play,
+	&dc_haptics_score,
 	&dc_settings_display,
 	&dc_settings_keys,
 	&dc_settings_time,

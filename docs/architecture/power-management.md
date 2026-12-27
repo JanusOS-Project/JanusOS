@@ -80,6 +80,19 @@ inactivity is not asked. It takes a contact for use as long as it is there, and 
 that [only lies on the glass](graphics.md#contacts-at-rest) once kept a sleeping user's
 screen lit for 18 minutes. Such a contact does not cancel a wrist dismissal either.
 
+What is looked at for minutes without a touch, such as a [breathing](breathing.md) session, is not
+used but watched. The destination in front says so with `wm_display_watch()`, and ends it at the
+latest as it leaves. It holds back the time-out alone, and not even that with a critical battery. An
+arm that goes down darkens the screen as ever, and nothing is lit for it. With the end of it the time
+starts again, without that counting as use. Three things keep a screen lit, then, and each is for
+another case:
+
+| Mechanism | Time-out | Wrist | For |
+| --- | --- | --- | --- |
+| `wm_display_used()` | Starts again | An arm that went down before no longer darkens it | A touch, a key, the crown |
+| `wm_display_watch()` | Held back | Darkens | Something watched |
+| A layer's `keep_visible` | Held back | Darkens nothing | Something that must be seen until it is answered |
+
 ## Ownership at the sleep boundary
 
 The board policy in `ports/hk10promax/power.c` selects Zephyr states and
@@ -228,6 +241,11 @@ Starting advertising also holds
 the lock until the controller replies to all setup commands. The display
 and its controller must both be suspended, with no device busy or power
 state constraint active.
+The pads are isolated in retained idle, and nothing says that the
+vibration motor's pin keeps its level meanwhile. So its driver holds
+the constraint of its devicetree node from the start of a pulse to its
+stop. Between the pulses of a rhythm the watch may sleep as deeply as
+the time allows.
 I2C transactions and ADC conversions hold their devicetree constraints
 until completion. Their deadlines also rule out reprogramming the
 low-power timer for individual byte interrupts. A rejected deep interval
@@ -566,7 +584,8 @@ port checks input again when closing the gate. The display stays lit for 150 ms
 at least: the port needs 100 ms of that to [check the clock](#low-power-timekeeping)
 of its deep sleep. A modal or launcher animation prevents a
 wrist dismissal. A foreground layer with `keep_visible` also blocks
-the ordinary timeout until the layer is covered or removed. A rejected
+the ordinary timeout until the layer is covered or removed. Something
+[watched](#what-counts-as-use) blocks the timeout alone. A rejected
 gesture is consumed. A reversal before delivery cancels that specific
 lowering event.
 

@@ -164,6 +164,11 @@ for about 100 ms. If no press follows, as with a
 hold for the power menu, all of it is given up. Nothing is made ready while something moves or a
 finger is on the screen, as the ground would be of something that is not there any more.
 
+What never stops moving on the page, as the flower of Breathe, stands still from the press until
+the sheet starts, and in the same way before the sheet goes down again
+([graphics](graphics.md)). With it moving each step would wait for a frame, and find the picture
+out of date.
+
 The ground is 396 KB and there only while the center is.
 
 ## Verification
@@ -172,7 +177,8 @@ The ground is 396 KB and there only while the center is.
 starts all of window management and presses the key over each row of the table, with questions
 that come before, during and after the center is made ready; ends the center by every way out and
 by the dark from each state it can be in, after which the pages, the brightness and the memory are
-as before; and goes through each button and page with answers of the services that are good, bad,
+as before; has it come over something that moves as soon as over a page at rest; and goes through
+each button and page with answers of the services that are good, bad,
 late and missing. The blur is checked against a slow reference and by its time.
 
 `qemu_control_center` goes through the buttons and ways out on the whole firmware, with shots to

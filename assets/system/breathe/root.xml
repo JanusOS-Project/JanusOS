@@ -1,0 +1,94 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Breathe (docs/architecture/breathing.md). One page with three parts: the minutes and Start; a
+  session; and what was done. breathe/session.state says which of them is there, so that Start
+  builds nothing and the flower goes on from where it was at rest. There are two flowers, as it is
+  higher and smaller after a session; breathe/session.flower says which one it is. The element
+  Breath moves it and shows its word, by the start of the session.
+  A touch during a session offers the button that ends it, in the place of the word.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="0xffffff"/>
+    <Style id="pill" backgroundOpacity="255" borderWidth="0" padding="0" radius="36"/>
+    <Style id="tinted" background="0x1a3c3b" pressedBackground="0x285c5a" textColor="0x63e6e2"/>
+    <Style id="grey" background="0x2c2c2e" pressedBackground="0x3a3a3c" textColor="0xffffff"/>
+    <Style id="muted" textColor="0x8e8e93"/>
+  </Resources>
+  <Breath id="flower" width="410" height="494" petal="92" restPetal="48" restY="-51"
+      bind="session.start" minutesBind="session.length">
+    <When bind="session.flower" equals="1" hidden="true"/>
+    <Label id="word" text="{session.phase|enum:breathe.word}" y="436" width="100%"
+        textAlign="center" textStyle="title">
+      <When bind="session.offer" equals="1" hidden="true"/>
+    </Label>
+  </Breath>
+  <Breath id="flowerDone" width="410" height="494" petal="92" restPetal="34" restY="-119"
+      bind="session.start" minutesBind="session.length">
+    <When bind="session.flower" equals="0" hidden="true"/>
+    <Label id="wordAgain" text="{session.phase|enum:breathe.word}" y="436" width="100%"
+        textAlign="center" textStyle="title">
+      <When bind="session.offer" equals="1" hidden="true"/>
+    </Label>
+  </Breath>
+  <Container id="before" width="100%" height="100%" scrollable="false" style="bare">
+    <When bind="session.state" equals="1" hidden="true"/>
+    <When bind="session.state" equals="2" hidden="true"/>
+    <Label id="title" text="@breathe.title" x="54" y="30" textStyle="title" textColor="0x63e6e2"/>
+    <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+    <Picker id="minutes" x="99" y="288" width="160" height="96" min="1" max="5" crown="true"
+        crownDefault="true" bind="session.minutes" onChange="minutes" textAlign="center"
+        textStyle="numeralMedium" textColor="0xffffff" optionTextStyle="numeral"
+        optionTextColor="0x8e8e93" style="bare"/>
+    <Label id="unit" text="@breathe.unit" x="200" y="310" textStyle="numeralMedium"/>
+    <Row id="start" x="34" y="394" width="342" height="72" main="center" onTap="start"
+        style="pill tinted">
+      <Label text="@breathe.start" textStyle="button"/>
+    </Row>
+  </Container>
+  <Container id="during" width="100%" height="100%" scrollable="false" clickable="true"
+      onPress="offer" style="bare">
+    <When bind="session.state" equals="0" hidden="true"/>
+    <When bind="session.state" equals="2" hidden="true"/>
+    <Label id="left" text="{session.left|plural:breathe.left}" y="34" width="100%"
+        textAlign="center" textStyle="footnote" style="muted"/>
+    <Row id="end" x="135" y="422" width="140" height="56" main="center" onTap="end"
+        style="pill grey">
+      <When bind="session.offer" equals="0" hidden="true"/>
+      <Label text="@breathe.end" textStyle="button"/>
+    </Row>
+  </Container>
+  <Container id="after" width="100%" height="100%" scrollable="false" style="bare">
+    <When bind="session.state" equals="0" hidden="true"/>
+    <When bind="session.state" equals="1" hidden="true"/>
+    <Label id="done" text="@breathe.done" y="216" width="100%" textAlign="center"
+        textStyle="title"/>
+    <Label id="wholeMinutes" text="@breathe.sum_minutes" y="256" width="100%" textAlign="center"
+        style="muted">
+      <When bind="session.sum" equals="1" hidden="true"/>
+      <When bind="session.sum" equals="2" hidden="true"/>
+    </Label>
+    <Label id="seconds" text="@breathe.sum_seconds" y="256" width="100%" textAlign="center"
+        style="muted">
+      <When bind="session.sum" equals="0" hidden="true"/>
+      <When bind="session.sum" equals="2" hidden="true"/>
+    </Label>
+    <Label id="both" text="@breathe.sum_both" y="256" width="100%" textAlign="center"
+        style="muted">
+      <When bind="session.sum" equals="0" hidden="true"/>
+      <When bind="session.sum" equals="1" hidden="true"/>
+    </Label>
+    <Row id="again" x="34" y="312" width="342" height="72" main="center" onTap="start"
+        style="pill tinted">
+      <Label text="@breathe.again" textStyle="button"/>
+    </Row>
+    <Row id="ok" x="34" y="394" width="342" height="72" main="center" onTap="ready"
+        style="pill grey">
+      <Label text="@breathe.ok" textStyle="button"/>
+    </Row>
+  </Container>
+</Page>

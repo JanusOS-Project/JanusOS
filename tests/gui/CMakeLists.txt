@@ -46,6 +46,7 @@ target_sources(app PRIVATE
 	test_blur.c
 	test_follow.c
 	test_honeycomb.c
+	test_breath.c
 	test_transition.c
 	test_sheet.c
 	test_still.c
@@ -129,6 +130,8 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	test/xml/fonts_share_b.xml
 	test/xml/fonts_mixed.xml
 	test/xml/wrap.xml
+	test/xml/breath.xml
+	test/xml/breath_bad.xml
 	apps/tapp/main.xml
 	# Only the /user error check stages this page (test_source.c)
 	apps/tuser/main.xml

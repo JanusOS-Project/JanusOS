@@ -130,6 +130,22 @@ A registered Janus widget may add its own attributes and creation routine.
 Its name and declared attributes are checked before use. The resource may
 never name a renderer class or register its own code.
 
+### Registered widgets
+
+| Name | Attributes | What it is |
+| --- | --- | --- |
+| `Breath` | `bind`, `minutesBind`, `petal`, `restPetal`, `restY` | The flower of a [breathing](breathing.md) session |
+
+`Breath` runs by the uptime in ms at which the session began, the integer subject `bind`, for as
+many minutes as `minutesBind` says; at 0 it is at rest. `petal` is the radius of an open circle
+in px, and as far is its center from the middle. `restPetal` is the same for the flower at rest
+and `restY` how far below the middle of the element that lies. It paints black where the flower
+is not. Its children are the words: they are as opaque as the moment of the breath has it, and
+not seen at rest.
+
+An attribute that names a subject as `bind` does looks it up with `loader_attr_subject()`. A page
+that names one it does not have fails, as with `bind`.
+
 ### The switch
 
 A `Switch` is a capsule with a white disc that moves from the left end, off, to the

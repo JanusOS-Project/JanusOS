@@ -786,7 +786,7 @@ bool plan_apply(const struct page_plan *plan, const struct ui_node *n, lv_obj_t 
 		if (!make_row(plan, obj, n))
 			return false;
 	} else if (n->kind == UI_CUSTOM) {
-		if (!plan_apply_widget(n, obj))
+		if (!plan_apply_widget(n, obj, name))
 			return false;
 	} else if ((n->kind == UI_PICKER && !wheel_attach(obj, n)) || !picker_look(plan, n, obj) ||
 		   !bind_value(plan, obj, n)) {

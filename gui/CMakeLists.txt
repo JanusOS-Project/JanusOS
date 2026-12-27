@@ -27,6 +27,8 @@ target_include_directories(janus_gui_zephyr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 
 janus_add_layer(gui EXCLUDE "^(zephyr|watchface|loader/source|fonts)/" DEPS janus_gui_source janus_resources janus_gui_zephyr janus_abi
                 janus_datacenter janus_osal janus_lvgl)
+# Writes every pixel of the breathing flower in each frame: for speed, not for size
+set_source_files_properties(widgets/petals.c PROPERTIES COMPILE_OPTIONS -O2)
 # Sources include each other's internal headers as "<module>/<header>.h"
 target_include_directories(janus_gui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Its loops go over each pixel of a screen while a press waits: built for speed, not for size

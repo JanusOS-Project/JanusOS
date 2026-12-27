@@ -24,6 +24,7 @@
 #include "datacenter/topics/time.h"
 #include "gui/compositor.h"
 #include "gui/gui.h"
+#include "gui/motion.h"
 #include "gui/transition.h"
 #include "overlay/battery.h"
 #include "overlay/notice.h"
@@ -592,6 +593,89 @@ static int32_t ground_light(void)
 			sum += (row[x] >> 11) + (row[x] >> 6 & 31) + (row[x] & 31);
 	}
 	return sum;
+}
+
+/* Something of the page's that never stops, as the flower of Breathe */
+static struct {
+	lv_obj_t *obj;
+	struct gui_motion motion;
+	unsigned int frames;
+} s_turns;
+
+static void on_frame(void *unused, int32_t now, bool final)
+{
+	(void)unused;
+	(void) final;
+	s_turns.frames++;
+	lv_obj_set_y(s_turns.obj, now / 8 % 200);
+}
+
+/* It moves, and counts as that */
+static void turns_on(unsigned int line)
+{
+	unsigned int before = s_turns.frames;
+
+	go(200);
+	if (s_turns.frames < before + 4 || !gui_motion_busy()) {
+		printf("  FAIL %s:%u: the page stands still\n", __FILE__, line);
+		test_failures++;
+	}
+}
+
+/* What moves on the page stands still from the press to the first frame of the sheet, which comes
+ * as soon as over a page at rest, and goes on after each end that has */
+static void stands_still(void)
+{
+	uint32_t rests, moves;
+	unsigned int before;
+
+	go(2000);
+	rests = starts();
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	s_turns.obj = lv_obj_create(layer_screen());
+	lv_obj_remove_style_all(s_turns.obj);
+	lv_obj_set_size(s_turns.obj, 200, 200);
+	lv_obj_set_style_bg_opa(s_turns.obj, LV_OPA_COVER, 0);
+	CHECK(gui_motion_run(&s_turns.motion, on_frame, NULL));
+	turns_on(__LINE__);
+
+	before = s_turns.frames;
+	moves = starts();
+	CHECK_EQ(s_turns.frames, before);
+	printf("the sheet starts after %u ms, over what moves after %u ms\n", (unsigned)rests,
+	       (unsigned)moves);
+	CHECK(moves <= rests + 60);
+	opened(__LINE__);
+	turns_on(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	turns_on(__LINE__);
+	/* Closed before it has come */
+	CHECK(side());
+	CHECK(!gui_motion_busy());
+	CHECK(side());
+	gone("root", __LINE__);
+	turns_on(__LINE__);
+	/* Dark before it has come, and dark as it is about to go */
+	CHECK(side());
+	publish_screen(DC_SCREEN_OFF);
+	go(20);
+	publish_screen(DC_SCREEN_ON);
+	gone("root", __LINE__);
+	turns_on(__LINE__);
+	open_center();
+	CHECK(side());
+	publish_screen(DC_SCREEN_OFF);
+	go(20);
+	publish_screen(DC_SCREEN_ON);
+	gone("root", __LINE__);
+	turns_on(__LINE__);
+
+	gui_motion_stop(&s_turns.motion);
+	lv_obj_delete(s_turns.obj);
+	go(100);
 }
 
 /* While the key is down all is made ready unseen, for the press as it comes up to move at once. A
@@ -1458,6 +1542,7 @@ void test_control(void)
 	asked();
 	asked_early();
 	readies();
+	stands_still();
 	ways_out();
 	ways_back();
 	buttons();

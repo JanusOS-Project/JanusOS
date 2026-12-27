@@ -191,3 +191,24 @@ steps.days = Last 7 Days
 steps.mean = {days.mean|group} a day on average
 steps.today = {days.day6|weekday}
 steps.unset = Set the time to see when you walked
+
+# Breathe: a session of slow breaths, by the phase it is in, and what is told after it
+breathe.title = Breathe
+breathe.unit = min
+breathe.start = Start
+breathe.word.0 = Be still and breathe
+breathe.word.1 = Breathe in
+breathe.word.2 = Breathe out
+breathe.left.one = 1 minute left
+breathe.left.other = {n} minutes left
+breathe.end = End
+breathe.done = Done
+breathe.minutes.one = 1 minute
+breathe.minutes.other = {n} minutes
+breathe.breaths.one = 1 breath
+breathe.breaths.other = {n} breaths
+breathe.sum_minutes = {session.done_minutes|plural:breathe.minutes}, {session.breaths|plural:breathe.breaths}
+breathe.sum_seconds = {session.done_seconds} seconds, {session.breaths|plural:breathe.breaths}
+breathe.sum_both = {session.done_minutes} min {session.done_seconds} s, {session.breaths|plural:breathe.breaths}
+breathe.again = Again
+breathe.ok = OK

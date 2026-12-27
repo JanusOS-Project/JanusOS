@@ -211,3 +211,8 @@
 &nand_flash {
 	zephyr,disabling-power-states = <&retained_idle>, <&timer_idle>;
 };
+
+/* While the motor runs, in the dark too: the pads are isolated in retained idle. */
+&vibrator {
+	zephyr,disabling-power-states = <&retained_idle>;
+};

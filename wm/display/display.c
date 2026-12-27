@@ -25,6 +25,17 @@ static bool asked;
 static uint8_t override;
 /* When the watch was last used, and when its screen was lit, which counts as use */
 static uint32_t used, lit;
+/* What is shown is being looked at without a touch */
+static bool watched;
+
+/* The last of the battery is not for looking on: then the time-out is as ever */
+static bool watching(void)
+{
+	struct dc_power_battery battery;
+
+	return watched && (dc_read(&dc_power_battery, &battery, sizeof(battery)) != DC_OK ||
+			   battery.level != DC_BATTERY_CRITICAL);
+}
 
 #ifdef CONFIG_JANUS_MOTION
 static void gesture_received(const struct dc_topic *topic, const void *payload, void *user)
@@ -100,6 +111,19 @@ void wm_display_used(void)
 	used = osal_time_ms();
 }
 
+void wm_display_watch(bool on)
+{
+	if (watched && !on) {
+		bool untouched = used == lit;
+
+		/* The time starts again, and for the wrist nobody has used the watch */
+		used = osal_time_ms();
+		if (untouched)
+			lit = used;
+	}
+	watched = on;
+}
+
 void wm_display_lit(void)
 {
 	used = lit = osal_time_ms();
@@ -123,6 +147,7 @@ enum display_action wm_display_next(bool dark, bool interacting, uint32_t inacti
 		.interacting = interacting,
 		.asked = asked,
 		.keep_visible = top && top->keep_visible,
+		.watched = watching(),
 	};
 
 	asked = false;

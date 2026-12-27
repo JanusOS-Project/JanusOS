@@ -712,4 +712,6 @@ void test_power_curve(void)
 	CHECK_EQ(next_published(), 43);
 	CHECK_EQ(battery_now().charging, DC_CHARGE_NONE);
 	CHECK_ALERTS("");
+	/* Above that: it stays there, and does not run empty in the tests that follow */
+	set_battery(0, 3950, false, EMUL_ETA4662_CHARGING);
 }

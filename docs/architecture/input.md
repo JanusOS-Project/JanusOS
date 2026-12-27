@@ -29,7 +29,7 @@ launcher was therefore the only consumer of crown input:
 | `ports/` | Forward crown and key input to one WM entry, and say when either key goes down and comes up. No launcher calls. |
 | `wm/` | Tell a turn from what a press turns the crown by. Route each event to the top layer's handler alone. |
 | `gui/loader/` | Choose the active crown target of an XML page (`crown.c`), move what scrolls (`scroller.c`) and what a `Picker` offers (`wheel.c`), and have both felt. |
-| `services/haptics/` | Sole owner of the motor; handles `haptics/play`, enforces rate limits and suppression rules. |
+| `services/haptics/` | Sole owner of the motor; handles `haptics/play` and `haptics/score`, enforces rate limits and suppression rules. |
 
 ## Layer input routing
 
@@ -721,7 +721,7 @@ The initial values need confirmation on the watch.
 | `edge` | 40 ms on | Once for a whole detent blocked at a non-cyclic boundary. |
 | `alert` | 300 ms on | Something to be noticed without looking, such as a phone that looks for the watch. Whoever asks repeats it. Never for input. |
 
-The [command](../../datacenter/include/datacenter/topics/haptics.h) carries
+The [command](../../datacenter/include/datacenter/topics/haptics.h) `haptics/play` carries
 a NUL-terminated `pattern` in eight bytes and the sender's 32-bit
 `osal_time_ms()` in `at_ms`. Zero is a valid timestamp. The data center
 copies the request. Callers can omit the callback and continue at once.
@@ -736,7 +736,7 @@ at dispatch is at least one interval. Use unsigned differences across
 uptime wrap. A dropped request can neither extend a pulse nor start one
 later. A failed start consumes no interval.
 
-After stopping, reuse the delayed work item to forget the start once two
+After stopping, reuse the pulse's delayed work item to forget the start once two
 intervals have elapsed. By then even the youngest request from the blocked
 interval has expired. This prevents an old timestamp from suppressing a new
 pulse after a full 32-bit clock cycle of inactivity. A new start replaces
@@ -749,7 +749,7 @@ request gives `DC_EBUSY`. An unavailable motor or failed start gives
 `DC_ENOENT`. Only a successful start gives `DC_OK`.
 
 The system work queue serializes requests, state notifications and the
-delayed work. Only code running on that queue calls the private
+two delayed work items. Only code running on that queue calls the private
 `haptics_set_enabled()` switch. A disable cuts the pulse before the
 call returns, even if another callback enables feedback in the same
 executor run. The switch starts enabled and has no persisted setting or
@@ -758,12 +758,31 @@ UI. At dispatch, require
 to be normal or low. This leaves critical thresholds and hysteresis with
 the power service. Missing state prevents playback. Disabling feedback or
 receiving an off or critical state cuts a pulse short and cancels its
-stop. Restoring eligibility leaves the motor idle.
+stop. Restoring eligibility leaves the motor idle, unless a score plays.
+
+`haptics/score` plays a rhythm: the pulses of a round, each with its offset and its length, how
+many rounds, and the uptime at which the first one begins, which may lie ahead or in the past. The
+rules are those of [breathing](breathing.md#the-rhythm). [score.c](../../services/haptics/score.c)
+works out which pulse is next, and in how many ms, from the score, the number of the last pulse and
+the time now alone. So a pulse that comes late moves none after it, and one that would come more
+than 40 ms late is left out. One that is in time ends a late one that still runs, but not a pulse
+of `haptics/play`, which has the motor until it is over.
+
+A second delayed work item waits for that pulse. It is scheduled exactly while a score plays and
+its pulses may be felt: not without a score, nor with the switch off or a critical battery, and
+it does not wake for a pulse that is left out. The dark does not count, as a rhythm is for closed
+eyes. While a score plays, the start of a pulse is not forgotten in between, which would be a
+third wake for each; the next one takes its place, and the end of the score has it forgotten. A
+score without pulses ends the one that plays, and the pulse that runs if it is the score's. An
+invalid one changes nothing and gives `DC_EINVAL`.
 
 The service starts after the power profile and has no boot hold. An absent
 motor leaves other services available. The Zephyr backend uses the same
 `gpio-erm` driver on the watch and on QEMU, where the emulated GPIO makes
 the output observable. Log each successful start on the simulator.
+The driver keeps the pin's level through the watch's sleep by
+[a constraint](power-management.md#ownership-at-the-sleep-boundary) that it holds while the motor
+runs and at no other time.
 The driver's time limit guards a missed stop. A stop can itself fail after
 the driver has cancelled that limit. Retry once, then report a persistent
 fault and inhibit further starts for the rest of the boot.

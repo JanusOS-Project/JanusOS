@@ -48,4 +48,4 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}
                       system/preferences/datetime.xml system/preferences/date.xml
                       system/preferences/time.xml system/preferences/language.xml
                       system/preferences/phone.xml system/preferences/forget.xml
-                      system/steps/root.xml)
+                      system/steps/root.xml system/breathe/root.xml)

@@ -176,6 +176,10 @@ void test_settings(void);
 void test_phone(void);
 /* The gate for alerts (test_alert.c); after test_phone(), whose panels are in its way */
 void test_alert(void);
+/* Breathe's controller and its page, staged by the runner, with a clock that the test moves
+ * (test_breathe.c) */
+#define TEST_BREATHE_ROOT "S:system/breathe/root.xml"
+void test_breathe(void);
 /* The pictures of Settings' pages at rest, ready for the slide back (test_still.c) */
 void test_still_pages(void);
 /* Quarters of an hour of steps as hours and days (wm/steps/buckets.c) */

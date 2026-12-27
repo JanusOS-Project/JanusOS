@@ -45,6 +45,7 @@ target_sources(app PRIVATE
 	test_still.c
 	test_buckets.c
 	test_steps.c
+	test_breathe.c
 	sys_page.c
 	../common/exit.c
 )
@@ -64,6 +65,9 @@ zephyr_link_libraries(-Wl,--wrap=tr_start -Wl,--wrap=osal_vlog)
 # And for the step that builds a page and for whether its texts are there, so that
 # test_language.c can fail the one and hold the other back
 zephyr_link_libraries(-Wl,--wrap=gui_page_step -Wl,--wrap=gui_text_settled)
+# And for the clock and the timers, so that test_breathe.c can let minutes pass
+zephyr_link_libraries(-Wl,--wrap=osal_time_ms -Wl,--wrap=osal_timer_create
+                      -Wl,--wrap=osal_timer_delete)
 # The picture a turn of the crown opens, apart from the other groups (testcase.yaml): what the
 # launcher gives the compositor, and the time a page takes the watch to draw, through the linker
 if(TEST_TURN)

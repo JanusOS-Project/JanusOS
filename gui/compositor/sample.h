@@ -43,7 +43,7 @@ struct mosaic *mosaic_begin(const lv_layer_t *layer);
 /* Draw it over the whole clip of the layer */
 void mosaic_draw(lv_layer_t *layer);
 
-/* For the draw unit: whether a task is the mosaic, and its drawing */
+/* For the draw unit: whether a task is the mosaic or a gui_rows_draw() picture, and its drawing */
 bool mosaic_task(const lv_draw_task_t *task);
 void mosaic_paint(lv_layer_t *layer, lv_draw_task_t *task);
 

@@ -193,6 +193,18 @@ static void draw_steps(lv_layer_t *layer, const struct honey_cell *c, uint32_t b
 	}
 }
 
+/* Six circles around the middle, brighter where they overlap */
+static void draw_flower(lv_layer_t *layer, const struct honey_cell *c, uint32_t bg, lv_opa_t opa)
+{
+	int r = c->r, petal = r * 7 / 10;
+
+	(void)bg;
+	for (int angle = 0; angle < 360; angle += 60)
+		tile(layer, c->x + r * 7 / 20 * lv_trigo_sin(angle) / 32768,
+		     c->y - r * 7 / 20 * lv_trigo_sin(angle + 90) / 32768, petal, petal, r,
+		     0xffffff, (lv_opa_t)(opa * 2 / 5));
+}
+
 /*
  * The launcher's symbols, by the name a descriptor's icon gives: the tile's colour and what is
  * drawn on it, at a radius of 10 or more. A name not here draws the letter tile.
@@ -202,9 +214,10 @@ static const struct symbol {
 	uint32_t color;
 	void (*draw)(lv_layer_t *layer, const struct honey_cell *c, uint32_t bg, lv_opa_t opa);
 } symbols[] = {
-	{ "wave", 0xff3b5b, draw_wave }, { "music", 0x1897ff, draw_music },
-	{ "chat", 0x28c975, draw_chat }, { "clock", 0xff9226, draw_clock },
-	{ "gear", 0x8e8e93, draw_gear }, { "steps", 0xffd60a, draw_steps },
+	{ "wave", 0xff3b5b, draw_wave },     { "music", 0x1897ff, draw_music },
+	{ "chat", 0x28c975, draw_chat },     { "clock", 0xff9226, draw_clock },
+	{ "gear", 0x8e8e93, draw_gear },     { "steps", 0xffd60a, draw_steps },
+	{ "flower", 0x12a594, draw_flower },
 };
 
 /* The tile of a destination whose icon names no symbol */

@@ -47,8 +47,8 @@ Fail, expect = chain.Fail, chain.expect
 
 # Where the launcher has Settings, and the other surfaces, by their directories in assets/system and
 # their names in the foreground
-SETTINGS = (249, 209)
-SURFACES = {'steps': (205, 285)}
+SETTINGS = (271, 209)
+SURFACES = {'steps': (227, 285), 'breathe': (139, 285)}
 
 # Settings' pages as a finger finds them: the page, where it taps the row, the pages it opens from
 # there, and lines for the script before the tap. Without a phone Date & Time has the pages to set

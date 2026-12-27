@@ -228,9 +228,10 @@ with nothing left to release is final and `gui_preload_error()` reports
 "staging budget exceeded".
 
 So the budget has to hold what the live pages share and one private copy
-besides: 935 KB of 1 MiB in Chinese with the system's pages, a slide's
-neighbours and the control center. A new character in the packs takes 0.8 KB
-of that, in three weights and twice.
+besides: 942 KB of 1 MiB (1,049 KB) in Chinese with the system's pages, a slide's
+neighbours and the control center, as the language changes. `qemu_first_start_zh`
+says how much it is. A new character in the packs takes 1.9 KB of that, its
+outlines in three weights and twice.
 
 `gui_preload_stats` counts each staged file once. With
 `CONFIG_JANUS_PRELOAD_LEDGER`, `gui_preload_ledger()` and the simulator's

@@ -94,7 +94,7 @@ bool plan_styles(const struct page_plan *plan, const struct ui_node *node, lv_ob
  */
 bool plan_press_look(const struct page_plan *plan, const struct ui_node *node, lv_obj_t *obj);
 lv_obj_t *plan_widget(const char *tag, lv_obj_t *parent);
-bool plan_apply_widget(const struct ui_node *node, lv_obj_t *obj);
+bool plan_apply_widget(const struct ui_node *node, lv_obj_t *obj, const char *component);
 bool plan_events(const struct ui_node *node, lv_obj_t *obj, const char *component);
 bool plan_navigate(lv_obj_t *obj, const char *page);
 /*

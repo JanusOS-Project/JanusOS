@@ -557,6 +557,8 @@ and release through Zephyr input while the encoder is suspended.
 gauge, including an interrupted conversion and a failed resume. Check
 the real reference and pad states separately on hardware. Confirm that
 UART output and the first rotation after wake still work.
+`tests/haptics_pm` checks that the vibration motor keeps the watch out of
+retained idle while it runs, and at no other time.
 
 The watchdog tests cover a software deadline, a driver that refuses
 an extended timeout and a stalled client after an idle wait. Check
@@ -752,6 +754,23 @@ as the watch's. It turns the crown on the launcher at several paces and
 checks in every frame that the page to open is there, up to date, and grows
 without a jump.
 
+`qemu_breathe` runs the sessions of [Breathe](../architecture/breathing.md).
+The crown sets two minutes, and the session's shots must have as many lit
+pixels as the flower has at that moment. The screen is dark for two breaths,
+in which the motor goes on, and lights on the breath that is felt. A touch
+offers End, a crown press leaves, and no pulse may follow. A second session
+is over in the dark, and the page says so when it is lit. A session goes by
+the uptime, so its frames cannot be held: they are saved as `breathe_*.png`,
+in both languages, and compared with nothing. As scripts darken the watch by
+`system/screen` alone, the GUI's loop goes on there. That nothing of it runs
+in the dark is up to the `wm` suite.
+
+`qemu_breathe_among` has an alert, a phone's question, the power menu and the
+battery's panels come over a session, which goes on, on a screen that would go
+dark by itself.
+With a critical battery it must, and the motor be silent for more than a breath,
+as after a restart in the middle of a session.
+
 `qemu_settings_about` opens Settings, which must send exactly one
 `system/storage_refresh`, and its About page, whose labels must show what
 `system/device` and `system/storage` hold. The crown moves the list with a
@@ -882,8 +901,8 @@ the finger is drawn first. It runs with `--shift 4`, an instruction taking four 
 in the other tests, as drawing then takes about as long as on the watch. The times compare one
 firmware with another and are no measurement of the watch.
 
-`qemu_control_center` presses the side key with `x side press` over the face, the launcher, Settings
-and Steps, and goes through the buttons of the
+`qemu_control_center` presses the side key with `x side press` over the face, the launcher, Settings,
+Steps and a session of Breathe, and goes through the buttons of the
 [control center](../architecture/control-center.md) with the simulator's services and a question over
 it. Look at its shots `control_*.png` in the test directory, in English and Chinese.
 `qemu_control_center_steps` compares the second page of Steps before and after. In the build with the

@@ -25,6 +25,7 @@
 #include "gui/gesture.h"
 #include "gui/gui.h"
 #include "gui/measure.h"
+#include "gui/motion.h"
 #include "gui/preload.h"
 #include "gui/still.h"
 #include "gui/text.h"
@@ -117,6 +118,14 @@ static void moved(void *user, bool completed);
 static bool goes(void);
 static void dark(void);
 static void ready(bool down);
+
+/* From a press to the first frame of the sheet nothing on the pages' screen moves: each frame of it
+ * would have to be drawn into the pictures as well */
+static void enter(enum phase to)
+{
+	phase = to;
+	gui_motion_hold(to == PREPARING || to == LEAVING);
+}
 
 /* ---------------------------------------------------------------- pages */
 
@@ -346,7 +355,7 @@ static void closed(void)
 	lv_obj_t *list = built[0].box ? lv_obj_find_by_name(built[0].box, "list") : NULL;
 
 	gui_cancel(&step);
-	phase = CLOSED;
+	enter(CLOSED);
 	run = NULL;
 	app = NULL;
 	slides = false;
@@ -375,7 +384,7 @@ static void moved(void *user, bool completed)
 		closed();
 		return;
 	}
-	phase = OPEN;
+	enter(OPEN);
 	expect();
 }
 
@@ -383,7 +392,7 @@ static struct tr_run *move(bool up, unsigned int flags)
 {
 	struct tr_run *r;
 
-	phase = MOVING;
+	enter(MOVING);
 	r = tr_sheet(screen, layer_screen(), up, RADIUS, flags, moved, up ? &phase : NULL);
 	/* It may be over by now */
 	run = phase == MOVING ? r : NULL;
@@ -395,7 +404,7 @@ static struct tr_run *move(bool up, unsigned int flags)
 /* Go on to that, with nothing drawn for it yet */
 static void begin(enum phase to)
 {
-	phase = to;
+	enter(to);
 	bands = drawn = 0;
 }
 
@@ -611,7 +620,7 @@ static void ready(bool down)
 		go_on();
 	} else if (phase == AHEAD) {
 		gui_cancel(&step);
-		phase = CLOSED;
+		enter(CLOSED);
 		hide(0);
 		drop_ground();
 	}
@@ -634,7 +643,7 @@ static bool open(void)
 	}
 	asked = osal_time_ms();
 	if (phase == AHEAD) {
-		phase = PREPARING;
+		enter(PREPARING);
 		gui_cancel(&step);
 	} else {
 		begin(PREPARING);

@@ -230,7 +230,22 @@ void test_haptics_no_callback(void);
 void test_haptics_missing(void);
 void test_haptics_start_fails(void);
 void test_haptics_stop_retry(void);
+void test_haptics_score_topic(void);
+void test_haptics_score_plays(void);
+void test_haptics_score_past(void);
+void test_haptics_score_replaced(void);
+void test_haptics_score_invalid(void);
+void test_haptics_score_late(void);
+void test_haptics_score_and_play(void);
+void test_haptics_score_touching(void);
+void test_haptics_score_screen(void);
+void test_haptics_score_battery(void);
+void test_haptics_score_silenced(void);
+void test_haptics_score_missing(void);
 void test_haptics_stop_fault(void);
+void test_score_valid(void);
+void test_score_next(void);
+void test_score_longest(void);
 
 /*
  * Someone else's data on /user, for janus.services.user_later: TEST_VENDOR_SPAN bytes at the

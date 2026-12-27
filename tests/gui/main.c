@@ -225,6 +225,9 @@ static void runner(void *arg)
 	run("follow", test_follow);
 	run("ticks", test_ticks);
 	run("honeycomb", test_honeycomb);
+	run("breath: time", test_breath);
+	run("breath: picture", test_breath_picture);
+	run("breath: element", test_breath_element);
 	run("transition", test_transition);
 	run("sheet", test_sheet);
 	run("pictures of pages at rest", test_still);

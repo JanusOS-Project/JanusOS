@@ -17,7 +17,7 @@ until 3000 crown press: root taken
 wait 500
 x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
 until 3000 time/set_local: status=0
-p 249 209
+p 271 209
 wait 60
 r
 wait 1000

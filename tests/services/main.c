@@ -322,6 +322,21 @@ static void runner(void *arg)
 	run("haptics: missing motor", test_haptics_missing);
 	run("haptics: failed start", test_haptics_start_fails);
 	run("haptics: stop tried again", test_haptics_stop_retry);
+	run("score: valid", test_score_valid);
+	run("score: next pulse", test_score_next);
+	run("score: longest", test_score_longest);
+	run("haptics score: topic", test_haptics_score_topic);
+	run("haptics score: plays", test_haptics_score_plays);
+	run("haptics score: start in the past, uptime wrap", test_haptics_score_past);
+	run("haptics score: replaced and ended", test_haptics_score_replaced);
+	run("haptics score: invalid", test_haptics_score_invalid);
+	run("haptics score: late pulses", test_haptics_score_late);
+	run("haptics score: haptics/play during one", test_haptics_score_and_play);
+	run("haptics score: pulses that touch", test_haptics_score_touching);
+	run("haptics score: dark screen", test_haptics_score_screen);
+	run("haptics score: battery", test_haptics_score_battery);
+	run("haptics score: silenced", test_haptics_score_silenced);
+	run("haptics score: missing motor", test_haptics_score_missing);
 	run("haptics: stop fault", test_haptics_stop_fault);
 	/* Last: it erases what every group before it kept */
 	run("storage: erase", test_storage_erase);

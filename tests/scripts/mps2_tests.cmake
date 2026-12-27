@@ -29,7 +29,8 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         nand_cut watchdog power_menu battery smoke charge_screen bad_face
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
-        phone_panels alerts control_center control_motion night targets sim_keys sim_page steps)
+        phone_panels alerts control_center control_motion night targets sim_keys sim_page steps
+        breathe breathe_among)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -407,11 +408,47 @@ steps_same(today back down)
 steps_same(hours back woken)
 steps_same(days end up)
 
+# A session of Breathe: each of its shots with as many lit pixels as the flower has then, the breath
+# that is felt back on the screen after the dark, no tap of the motor once it was left, and one
+# that is over in the dark
+set(breathe_shot "[^\n]* lit pixels\n.*")
+set(check_breathe "breathe 1 opened\n.*foreground: breathe\n.*. .Breathe.\n.*. .min.\n.*. .Start.\n.*targets: [1-9][0-9]*, 0 bad\n.*breathe/session: start=0 length=0 minutes=2 state=0 .*shot: breathe_ready_en.png, 4${breathe_shot}")
+string(APPEND check_breathe "breathe 2 started\n.*wm: breathe: 2 min\n.*shot: breathe_still_en.png, [78][0-9][0-9][0-9] lit pixels\n.*svc_haptics: play score\n.*shot: breathe_in_en.png, 3${breathe_shot}shot: breathe_open.png, 98${breathe_shot}")
+string(APPEND check_breathe "breathe 3 dark\n.*the screen off\n.*svc_haptics: play score\n.*svc_haptics: play score\n.*the screen on\n.*shot: breathe_lit.png, 9${breathe_shot}breathe/session: start=[0-9]+ length=2 minutes=2 state=1 flower=0 phase=2 left=2 offer=0 ")
+string(APPEND check_breathe ".*breathe 4 offered\n.*. .2 minutes left.\n.*. .End.\n.*targets: 1, 0 bad\n.*shot: breathe_offer_en.png, ${breathe_shot}breathe/session: [^\n]* offer=0 .*crown press: launched taken\n.*wm: breathe: left\n.*breathe 5 left\n")
+string(APPEND check_breathe ".*breathe 6 again\n.*breathe/session: [^\n]* length=0 minutes=2 state=0 .*wm: breathe: 1 min\n.*svc_haptics: play score\nbreathe 7 over\n.*wm: breathe: over after 60000 ms\n.*breathe/session: [^\n]* state=2 [^\n]* done_minutes=1 done_seconds=0 breaths=7\n.*. .1 minute, 7 breaths.\n.*targets: 2, 0 bad\n")
+string(APPEND check_breathe ".*breathe 8 language\n.*. .1 分钟，呼吸 7 次.\n.*shot: breathe_ready_zh.png, 4${breathe_shot}shot: breathe_out_zh.png, ${breathe_shot}wm: breathe: over after [0-9]+ ms\n.*foreground: breathe\n.*crown press: launched taken\n.*breathe done")
+add_test(NAME qemu_breathe
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/breathe.bridge
+                 --flash ${breathe_flash} ${fw})
+set_tests_properties(qemu_breathe PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_breathe}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|not sent|no memory|no pulse|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|breathe 5 left\n.*play score.*breathe 6 again")
+# A session that keeps the screen lit, under an alert, a phone's question, the power menu and the
+# battery's panel; silent and in the dark with the last of the battery; and gone with a restart
+set(session_on "breathe/session: [^\n]* length=2 minutes=2 state=1 .*")
+set(check_among "among 1 alert\n.*alert_sat shown\n.*crown press: alert taken\n.*${session_on}among 2 question\n.*phone panel pairing\n.*crown press: phone taken\n.*${session_on}among 3 held\n.*power: menu open\n.*crown press: power taken\n.*${session_on}")
+string(APPEND check_among "among 4 low\n.*battery panel 2 at 20%\n.*crown press: battery taken\n.*svc_haptics: play score\n.*${session_on}among 5 critical\n.*battery panel 3 at 5%\n.*crown press: battery taken\n.*among 6 silent\n.*port: panel off\n.*among 7 charged\n.*svc_haptics: play score\n.*${session_on}")
+string(APPEND check_among "among 8 restart\n.*reboot: now\n.*Booting Zephyr.*breathe/session: no value\n.*layers: root\n.*among done")
+add_test(NAME qemu_breathe_among
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/breathe_among.bridge
+                 --flash ${breathe_among_flash} ${fw})
+set_tests_properties(qemu_breathe_among PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_among}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|not sent|no memory|no pulse|given up|did not come|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|breathe: 2 min\n.*panel off.*among 5 critical|among 6 silent\n.*play score.*among 7 charged|reboot: now\n.*play score.*among done")
+
 # The side key and the control center (docs/architecture/control-center.md): each way out over the
 # face; what a button switches, in the topics; a phone that is not there or cannot ring; a question
 # over it; the pages over the buttons; the launcher under it at rest, and moving as the key is
 # pressed, which is then open; Settings from its button; the second page of Steps, to the same frame;
-# and Chinese. An application under it is in mps2_app_tests.cmake
+# a session of Breathe, which goes on; and Chinese. An application under it is in
+# mps2_app_tests.cmake
 set(center_opens "wm: control center opens after [0-9]+ ms\n")
 set(center_closed "wm: control center closed\n")
 set(control_layers "layers: root control\n")
@@ -426,6 +463,7 @@ string(APPEND check_control ".*control light\n.*layers: root control control_lig
 string(APPEND check_control ".*control launcher\n.*side press: launcher taken\n.*${center_opens}.*layers: root launcher control\n.*${center_closed}.*layers: root launcher\n.*layers: root\n.*side press: launcher taken\n.*${center_opens}.*${center_closed}.*layers: root launcher\n")
 string(APPEND check_control ".*control settings\n.*${center_opens}.*${center_closed}.*foreground: preferences\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*crown press: launched taken\n.*layers: root launcher\n")
 string(APPEND check_control ".*control steps\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*foreground: steps\n")
+string(APPEND check_control ".*control breathe\n.*side press: launched taken\n.*${center_opens}.*layers: root launcher launched control\n.*${center_closed}breathe/session: [^\n]* state=1 .*wm: breathe: left\n.*${center_closed}.*control silent\n.*foreground: preferences\n.*crown press: launched taken\n.*layers: root\n")
 string(APPEND check_control ".*control chinese\n.*${center_opens}.*crown press: control_light taken\n.*${center_closed}.*control done")
 add_test(NAME qemu_control_center
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/control_center.bridge
@@ -434,7 +472,7 @@ set_tests_properties(qemu_control_center PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files FIXTURES_SETUP control_center_frames TIMEOUT 120
     PASS_REGULAR_EXPRESSION "${check_control}"
     FAIL_REGULAR_EXPRESSION
-        "unknown command|bad arguments|cannot|given up|does not build|did not come|no glyph|<err> gui:|<err> wm:|<wrn> wm: control|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+        "unknown command|bad arguments|cannot|given up|does not build|did not come|no glyph|<err> gui:|<err> wm:|<wrn> wm: control|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|breathe: left\n.*play score.*control silent")
 
 add_test(NAME qemu_control_center_steps
          COMMAND ${CMAKE_COMMAND} -E compare_files control_steps_before.png control_steps_after.png
@@ -718,8 +756,8 @@ set_tests_properties(qemu_targets PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|, bad\n")
 
-# The face alone on the strip, and Settings and Steps in the launcher: nothing of a test's
-set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*, steps [^\n,]*\n.*10:09.*bridge done")
+# The face alone on the strip, and Settings, Steps and Breathe in the launcher: nothing of a test's
+set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*, steps [^\n,]*, breathe [^\n,]*\n.*10:09.*bridge done")
 set(check_charge_screen "charger: unplugged, 8 mA.*charger: unplugged, 96 mA.*charger: unplugged, 8 mA.*bridge done")
 foreach(scenario smoke charge_screen)
     add_test(NAME qemu_${scenario}
@@ -740,7 +778,7 @@ set(check_settings "crown press: root taken\n.*grid 0 0 zoom 220 preview 0\n.*la
 set(pair_away "grid -[1-9][0-9]* [0-9-]+ zoom 220 preview 0\n.*")
 set(pair_home "grid 0 0 zoom 220 preview 0\n.*")
 set(pair_shot "[1-9][0-9]+ lit pixels\n.*")
-set(check_pair "icons used 38400 peak 38400 entries 3 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
+set(check_pair "icons used 51200 peak 51200 entries 4 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
 string(APPEND check_pair "pair 1 pull\n.*${pair_away}${pair_home}shot: launcher_pair_pulled.png, ${pair_shot}")
 string(APPEND check_pair "pair 2 turn\n.*grid [1-9][0-9]* [1-9][0-9]* zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
 string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* [1-9][0-9]*\n.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")

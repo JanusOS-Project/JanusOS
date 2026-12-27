@@ -8,6 +8,7 @@
  */
 #include "harness.h"
 
+#include "datacenter/topics/power.h"
 #include "datacenter/topics/system.h"
 #include "gui/gesture.h"
 #include "gui/gui.h"
@@ -245,6 +246,37 @@ static void check_used(void)
 	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
 }
 
+/* Something looked at without a touch keeps the screen lit, and the time starts as that ends */
+static void check_watched(void)
+{
+	struct dc_power_battery battery = { .percent = 50 };
+
+	wm_display_lit();
+	wm_display_watch(true);
+	osal_sleep_ms(60);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
+	/* To say so again is not to use the watch */
+	wm_display_watch(true);
+	CHECK(wm_display_idle() >= 60);
+	/* Nor is there anything to look on with the last of the battery */
+	battery.level = DC_BATTERY_LOW;
+	CHECK_EQ(dc_publish(&dc_power_battery, &battery, sizeof(battery)), DC_OK);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
+	battery.level = DC_BATTERY_CRITICAL;
+	CHECK_EQ(dc_publish(&dc_power_battery, &battery, sizeof(battery)), DC_OK);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_TIMEOUT);
+	battery.level = DC_BATTERY_OK;
+	CHECK_EQ(dc_publish(&dc_power_battery, &battery, sizeof(battery)), DC_OK);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
+	wm_display_watch(false);
+	CHECK(wm_display_idle() < 20);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
+	osal_sleep_ms(60);
+	/* Nor does the end of what was not there start the time */
+	wm_display_watch(false);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_TIMEOUT);
+}
+
 static void check_stack(void)
 {
 	static const struct layer operation = { .name = "operation", .keep_visible = true };
@@ -386,6 +418,7 @@ void test_layer(void)
 	check_stack();
 	check_dark();
 	check_used();
+	check_watched();
 	check_rules();
 	check_holds();
 	check_later();

@@ -58,6 +58,8 @@ int gui_init(lv_display_t *disp)
 	still_init(disp);
 	gui_sys_register();
 	loader_init();
+	if (flower_init() != 0)
+		return -1;
 	s_wake = osal_sem_create(0, 1);
 	if (s_wake == NULL)
 		return -1;

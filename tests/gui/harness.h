@@ -112,6 +112,9 @@ void test_wheel(void);
  * test_crown.c takes in the haptics service's place */
 unsigned test_pulses(uint32_t *at_ms, bool *edge, unsigned most);
 void test_honeycomb(void);
+void test_breath(void);
+void test_breath_picture(void);
+void test_breath_element(void);
 void test_gesture(void);
 void test_pointer(void);
 void test_crown(void);

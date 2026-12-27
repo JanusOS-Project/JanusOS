@@ -17,6 +17,7 @@
 #include "gui/preload.h"
 #include "osal/log.h"
 #include "runtime/app.h"
+#include "breathe/breathe.h"
 #include "settings/settings.h"
 #include "steps/steps.h"
 
@@ -157,7 +158,7 @@ static const char *const fixtures[] = {
 	"S:test/tpm/p4.xml",	    "S:apps/hello0/main.xml", "S:apps/hello0/second.xml",
 	"S:apps/hello1/main.xml",   "S:apps/hello2/main.xml", "S:apps/hello3/main.xml",
 	"S:apps/hello3/second.xml", TEST_SURFACE_ROOT,	      TEST_SURFACE_UNDER,
-	TEST_SETTINGS_ROOT,	    TEST_STEPS_ROOT,
+	TEST_SETTINGS_ROOT,	    TEST_STEPS_ROOT,	      TEST_BREATHE_ROOT,
 };
 
 static __maybe_unused void stage_fixtures(unsigned first, unsigned end, bool release)
@@ -296,6 +297,10 @@ static void runner(void *arg)
 		run("steps", test_steps);
 		stage_fixtures(13, 14, true);
 		check_fixtures(13, 14, false);
+		stage_fixtures(14, 15, false);
+		run("breathe", test_breathe);
+		stage_fixtures(14, 15, true);
+		check_fixtures(14, 15, false);
 		/* The app the launcher opens */
 		stage_fixtures(4, 9, false);
 		run("launcher clock", test_launcher_clock);
@@ -314,7 +319,7 @@ static int register_catalog(void)
 {
 #ifdef TEST_CONTROL
 	/* What the center opens, and what it lies over */
-	static const struct apps_desc *const own[] = { &settings_desc, &steps_desc };
+	static const struct apps_desc *const own[] = { &settings_desc, &steps_desc, &breathe_desc };
 #else
 	static const struct apps_desc *const own[] = { &test_surface_desc, &test_need_surface,
 						       &test_need_app };
@@ -338,7 +343,8 @@ static const struct dc_topic **topic_table(size_t *n)
 #ifdef TEST_CONTROL
 	return apps_topic_table(n);
 #else
-	static const struct apps_desc *const surfaces[] = { &settings_desc, &steps_desc };
+	static const struct apps_desc *const surfaces[] = { &settings_desc, &steps_desc,
+							    &breathe_desc };
 	const struct dc_topic **catalog = apps_topic_table(n), **table = NULL;
 	size_t more = 0;
 

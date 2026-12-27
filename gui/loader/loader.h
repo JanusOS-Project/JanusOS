@@ -42,6 +42,10 @@ int loader_add_widget(const char *name, lv_obj_t *(*create)(lv_obj_t *parent),
 		      const char *const *attrs,
 		      void (*attr)(lv_obj_t *obj, const char *name, const char *value));
 bool loader_is_widget(lv_obj_t *obj, const char *name);
+/* The subject that an attribute of a registered widget names as bind does: one of the page's own
+ * component, or a system one. From within attr only. NULL if there is none, with a warning that
+ * fails the page. */
+lv_subject_t *loader_attr_subject(const char *name);
 
 /*
  * Each font face (loader/fonts.h) remembers what a character followed by another is, kerning
