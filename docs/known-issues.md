@@ -1,6 +1,6 @@
 # Known issues
 
-What JanusOS 0.0.1 cannot do and what can go wrong, for whoever wears the watch. How to install, update and
+What JanusOS cannot do yet and what can go wrong, for whoever wears the watch. How to install, update and
 repair it is said by the [install page](https://github.com/JanusOS-Project/Janus-WebOTA#readme).
 
 ## Before you install

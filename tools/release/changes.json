@@ -1,5 +1,15 @@
 {
   "jbm": {
+    "0.0.2": {
+      "en": [
+        "The touch screen always answers after a start",
+        "A watch it does not know keeps its own charging settings"
+      ],
+      "zh": [
+        "每次启动后，触摸屏都有反应",
+        "遇到不认识的手表，不改动它的充电设置"
+      ]
+    },
     "0.0.1": {
       "en": [
         "New watch face: steps and battery stand out",
@@ -14,6 +24,18 @@
     }
   },
   "janusos": {
+    "0.0.2": {
+      "en": [
+        "Steps and wrist wake work again after the battery ran empty or the watch was off",
+        "The pages of Settings open from the first start on",
+        "The phone and the install page can see which boot manager the watch has"
+      ],
+      "zh": [
+        "电量耗尽或关机之后，计步和抬腕唤醒照常工作",
+        "第一次启动就能打开设置里的各个页面",
+        "手机和安装网页能看到手表上引导器（Janus Boot Manager）的版本"
+      ]
+    },
     "0.0.1": {
       "en": [
         "New watch face: steps and battery stand out",
