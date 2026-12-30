@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Exercise device power constraints on the virtual HCI transport.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: ztest
+tests:
+  janus.bluetooth_pm: {}
+  janus.bluetooth_pm.l2cap:
+    extra_configs:
+      - CONFIG_BT_PERIPHERAL_PREFER_L2CAP_CPUP=y
+      - CONFIG_BT_USER_CONN_PARAM_REJECTED=y
+  janus.bluetooth_pm.no_close:
+    extra_configs:
+      - CONFIG_TEST_DRIVER_NO_CLOSE=y
+  janus.bluetooth_pm.controller_stall:
+    extra_configs:
+      - CONFIG_TEST_CTLR_STOPS=y
+    ignore_faults: true
+  janus.bluetooth_pm.send_stall:
+    extra_configs:
+      - CONFIG_TEST_SEND_BLOCKS=y
+    ignore_faults: true

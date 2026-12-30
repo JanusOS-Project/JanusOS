@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The link to the web page, JBM's and JanusOS's (link/link.h).
+
+config JANUS_LINK
+	bool "Link to the web page"
+	select JANUS_DFU
+	select BT_PERIPHERAL_PREFER_L2CAP_CPUP if BT_PERIPHERAL
+	help
+	  Build janus_link: SiFli's DFU protocol (janus_dfu) to and from the
+	  phone's web page, over Bluetooth where the program has it
+	  (link_bt.c), with the log RAM and the crash record offered over
+	  it (link_log.c).
+
+if JANUS_LINK
+
+# A command to the controller takes a buffer until it is answered, and the thread that takes what
+# comes in has none to wait for: one for each it may have under way (what the other end can do, its
+# wish for another interval, its key), one for the link's thread, one for who stops the link, one for
+# who advertises again (docs/architecture/threading.md)
+configdefault BT_BUF_CMD_TX_COUNT
+	default 6 if BT
+
+config JANUS_LINK_LOG_LEVEL
+	int "link: the link to the web page"
+	range 0 4
+	default 3
+	help
+	  The level the log module link logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JANUS_LINK_SECOND_ADDRESS
+	bool "An address of its own while a phone has a bond"
+	depends on BT
+	help
+	  For JBM: be at the second of the watch's two Bluetooth addresses
+	  while a phone has a bond with JanusOS (link/client.h). The phone
+	  would come to the first by itself, find nobody who knows its key,
+	  and take its bond for lost.
+
+config JANUS_LINK_NEW_ADDRESS
+	bool "A new address at every start"
+	depends on BT && !JANUS_LINK_SECOND_ADDRESS
+	help
+	  For a program that runs from RAM beside the installed JanusOS and
+	  JBM (JANUS_RAM_IMAGE): be at neither of the watch's two Bluetooth
+	  addresses but at a random one, another at every start. It knows no
+	  phone, and at an address that a phone has a key for the phone would
+	  encrypt by itself, be refused, and maybe give up a key that the
+	  installed JanusOS still has.
+
+config JANUS_LINK_TEST_ANSWER
+	bool "TEST ONLY: whoever is at the console may let a client in"
+	depends on BT && SERIAL
+	help
+	  Print the question whether a client may use the watch, with its
+	  number, on the console, and take "y" or "n" from there for an
+	  answer, beside whoever else shows it. For scripts, and for a board
+	  without a screen or keys. Whoever reaches the console could write
+	  the flash anyway, but a watch that is worn has no reason to listen.
+	  A release refuses the option for the word TEST in its name.
+
+config JANUS_COMPANION
+	bool "A companion on a phone, over Bluetooth"
+	depends on JANUS_WEBLINK_IDLE_ADV
+	depends on BT_SMP && BT_SMP_SC_ONLY && BT_SMP_APP_PAIRING_ACCEPT
+	depends on BT_BONDING_REQUIRED && !BT_KEYS_OVERWRITE_OLDEST
+	depends on BT_SETTINGS && !BT_SETTINGS_CCC_LAZY_LOADING
+	select BT_CONN_PREEMPTIBLE_CALLERS
+	help
+	  Offer a phone the service of the Janus Companion Protocol
+	  (docs/architecture/companion-protocol.md) beside the web page's,
+	  and pairing with the numbers compared, which it takes
+	  (link/endpoint.h, link/pairing.h). The service answers nothing by
+	  itself: what a packet says is companion/'s. What it needs of
+	  Zephyr's Bluetooth is in main/companion.conf. Lazy loading of
+	  descriptors is refused because it reads the flash on Bluetooth's
+	  thread.
+
+config JANUS_COMPANION_PHONES
+	int "Phones the watch remembers"
+	depends on JANUS_COMPANION
+	range 1 16
+	default 4
+	help
+	  How many phones may be paired with at a time. One more takes the
+	  place of the one paired with longest ago. BT_MAX_PAIRED has to
+	  be larger: the new phone's keys need a place before the oldest
+	  one's are given up.
+
+endif # JANUS_LINK

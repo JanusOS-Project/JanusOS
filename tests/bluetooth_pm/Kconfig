@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Exercise device power constraints on the virtual HCI transport.
+
+config HAS_PM
+	default y
+
+source "$(ZEPHYR_BASE)/tests/bluetooth/host_disable/Kconfig"

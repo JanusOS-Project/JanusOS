@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Who may use the serial service, as the link sees to it, in JanusOS, in JBM and in a RAM image.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+  extra_configs:
+    - CONFIG_LOG=y
+    - CONFIG_JANUS_LOGRAM=y
+    - CONFIG_QEMU_ICOUNT=y
+tests:
+  janus.link: {}
+  janus.link.jbm:
+    extra_args:
+      - TEST_JBM=ON
+  janus.link.ram_image:
+    extra_args:
+      - TEST_RAM_IMAGE=ON
