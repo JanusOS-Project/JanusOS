@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The same program four times: without device power management, with it, with runtime power
+# management, and with that and the input thread and queue a watch has.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.crown: {}
+  janus.crown.pm:
+    extra_configs:
+      - CONFIG_PM_DEVICE=y
+      - CONFIG_GPIO_GET_CONFIG=y
+  janus.crown.runtime:
+    extra_configs:
+      - CONFIG_PM_DEVICE=y
+      - CONFIG_PM_DEVICE_RUNTIME=y
+      - CONFIG_GPIO_GET_CONFIG=y
+  janus.crown.queued:
+    extra_configs:
+      - CONFIG_INPUT_MODE_SYNCHRONOUS=n
+      - CONFIG_INPUT_MODE_THREAD=y
+      - CONFIG_INPUT_THREAD_PRIORITY_OVERRIDE=y
+      - CONFIG_INPUT_THREAD_PRIORITY=10
+      - CONFIG_INPUT_THREAD_STACK_SIZE=2048
+      - CONFIG_INPUT_QUEUE_MAX_MSGS=32
+      - CONFIG_PM_DEVICE=y
+      - CONFIG_PM_DEVICE_RUNTIME=y
+      - CONFIG_GPIO_GET_CONFIG=y

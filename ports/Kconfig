@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The ports' options, which JanusOS and JBM share (ports/port.h).
+
+menu "ports"
+
+config JANUS_CPU_FREQ
+	bool "Use performance states for latency-sensitive work"
+	depends on CPU_FREQ_POLICY_MANUAL && !CPU_FREQ_PSTATE_SET_STUB
+	depends on PM || PM_POLICY_LATENCY_STANDALONE
+	depends on !SMP
+	help
+	  Select the cpu-active P-state on a tight Zephyr latency request.
+	  A port may select cpu-idle at idle after device clocks are safe.
+	  Both devicetree aliases must point at enabled performance states.
+	  This requires a synchronous, nonblocking P-state setter.
+
+config JANUS_CPU_GOVERNOR
+	bool "Adapt CPU performance to load and interaction"
+	depends on JANUS_CPU_FREQ && ARCH_HAS_CPU_IDLE_HOOKS
+	select CPU_LOAD
+	help
+	  Sample Zephyr CPU load only while the interactive display is active.
+	  List enabled performance states in descending order with cpu-active
+	  first. The port must notify the governor when the display changes.
+	  Requires exclusive ownership of the idle-hook load measurement.
+
+if JANUS_CPU_GOVERNOR
+
+config JANUS_CPU_SAMPLE_MS
+	int "Load measurement period (ms)"
+	range 20 1000
+	default 100
+	help
+	  Sample active time at this interval. Blanking stops the timer.
+
+config JANUS_CPU_RAISE_PERCENT
+	int "Raise performance above this load (%)"
+	range 2 99
+	default 80
+	help
+	  Step up once above this percentage. Interaction bypasses this limit.
+
+config JANUS_CPU_DROP_PERCENT
+	int "Lower performance below this load (%)"
+	range 1 98
+	default 30
+	help
+	  Count a low window only below this value. Keep it below the raise threshold.
+
+config JANUS_CPU_DROP_SAMPLES
+	int "Consecutive low samples before stepping down"
+	range 1 50
+	default 3
+	help
+	  Require this many uninterrupted low windows for each downward step.
+
+config JANUS_CPU_BOOST_MS
+	int "Full performance after interaction (ms)"
+	range 20 5000
+	default 300
+	help
+	  Hold the fastest point for this long after the latest input or busy frame.
+
+endif # JANUS_CPU_GOVERNOR
+
+config JANUS_TOUCH_WAKE
+	bool "Wake the display on the first touch"
+	depends on (INPUT_FT3168 && PM_DEVICE) || QEMU_TARGET
+	help
+	  Keep the touch controller in monitor mode while the panel is off.
+	  Consume the waking contact until release. Disable this option to
+	  turn off its shared supply when the panel suspends. In QEMU the
+	  port of the simulator's screen reports the touch instead.
+
+config JANUS_PORT_LOG_LEVEL
+	int "port: the port: its display, touch panel and keys"
+	range 0 4
+	default 3
+	help
+	  The level the log module port logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JANUS_SIM_LOG_LEVEL
+	int "sim: the simulator's log and logram commands"
+	range 0 4
+	default 3
+	help
+	  The level the log module sim logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JANUS_SIM_SCREEN_LOG_LEVEL
+	int "sim_screen: the simulator's screen, keys and crown, as the host drives them"
+	range 0 4
+	default 3
+	help
+	  The level the log module sim_screen logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.
+
+endmenu

@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Use non-board IDs to verify that the port follows the aliases.
+ */
+
+/ {
+	aliases {
+		cpu-active = &test_interactive;
+		cpu-idle = &test_background;
+	};
+
+	performance-states {
+		test_interactive: fast {
+			compatible = "zephyr,generic-pstate";
+			load-threshold = <100>;
+			pstate-id = <9>;
+		};
+
+		medium {
+			compatible = "zephyr,generic-pstate";
+			load-threshold = <57>;
+			pstate-id = <25>;
+		};
+
+		reduced {
+			compatible = "zephyr,generic-pstate";
+			load-threshold = <21>;
+			pstate-id = <42>;
+		};
+
+		test_background: slow {
+			compatible = "zephyr,generic-pstate";
+			load-threshold = <0>;
+			pstate-id = <17>;
+		};
+	};
+};

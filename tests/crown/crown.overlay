@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A crown for the test board, and both keys, on its simulated GPIO port. The keys have the
+ * watch's polarities: the crown's is active low with a pull-up, the lower one's active high.
+ */
+
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	test_crown: test-crown {
+		compatible = "janus,gpio-crown";
+		gpios = <&sim_gpio 4 GPIO_PULL_UP>, <&sim_gpio 5 GPIO_PULL_UP>;
+		zephyr,axis = <INPUT_REL_WHEEL>;
+		phase-axis = <INPUT_REL_DIAL>;
+	};
+};
+
+&{/buttons} {
+	zephyr,suspend-action = "none";
+};
+
+&key_crown {
+	gpios = <&sim_gpio 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+};
+&key_down {
+	gpios = <&sim_gpio 2 GPIO_ACTIVE_HIGH>;
+};

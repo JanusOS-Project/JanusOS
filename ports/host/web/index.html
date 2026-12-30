@@ -1,0 +1,169 @@
+<!doctype html>
+<!--
+SPDX-License-Identifier: GPL-3.0-only
+Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+The simulator's page, of JanusOS and of JBM. serve.c serves it and the files beside it.
+
+What a control does is written on it, and page.js, which has no names of its own for them, does it:
+  data-send    the lines it sends, one after another with "; " between them (steps() in page.js).
+               {} is the control's value, which data-add="N" makes of data-of's, and {NAME} one
+               that data-fill gives
+  data-do      or what the page itself does with it, a function of DO in page.js
+  data-from    the watch's value it shows, "TOPIC.FIELD ...": read back, never what was clicked
+  data-when    the values it can be used with, "TOPIC.FIELD=VALUE|VALUE ..."
+  data-show    the same, and it is not there without them; data-next then gets the focus
+  data-stuck   it can be used with a firmware that does not answer, too
+  data-in      the program that has it, "janus" or "jbm", and what that one can do ("phone")
+  data-t, data-label, data-title   its texts (text.js)
+tests/scripts/sim_page.mjs holds every control to that, and the firmware to every line.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JanusOS</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.js"></script>
+</head>
+<body data-conn="wait">
+
+<header>
+	<h1 data-t="title"></h1>
+	<span id="who" data-in="jbm" data-t="helper" hidden></span>
+	<span id="conn" role="status"></span>
+	<span id="version" class="num"></span>
+	<div class="right">
+		<div class="seg" role="radiogroup" data-label="uilang">
+			<label><input type="radio" name="ui" value="zh" data-do="lang"><span lang="zh">中文</span></label>
+			<label><input type="radio" name="ui" value="en" data-do="lang"><span lang="en">EN</span></label>
+		</div>
+		<div class="seg" role="radiogroup" data-label="theme">
+			<label data-title="system_theme"><input type="radio" name="theme" value="system" data-do="theme" data-label="system_theme"><span class="i">&#xE1AE;</span></label>
+			<label data-title="light_theme"><input type="radio" name="theme" value="light" data-do="theme" data-label="light_theme"><span class="i">&#xE518;</span></label>
+			<label data-title="dark_theme"><input type="radio" name="theme" value="dark" data-do="theme" data-label="dark_theme"><span class="i">&#xE51C;</span></label>
+		</div>
+	</div>
+</header>
+
+<main id="stage">
+	<div id="watch">
+		<div class="strap top"></div><div class="strap bottom"></div>
+		<div id="stem"></div>
+		<button class="key" id="crown" data-do="crown" data-label="crown_label" data-title="crown_label"><canvas width="54" height="184"></canvas></button>
+		<button class="key" id="side" data-do="side" data-in="janus" data-label="side_label" data-title="side_label"></button>
+		<button class="key" id="side-jbm" data-do="side" data-in="jbm" data-label="side_label_jbm" data-title="side_label_jbm" hidden></button>
+		<div id="case"></div><div id="glass"></div>
+		<canvas id="screen" width="410" height="494" role="img" data-do="screen" data-label="screen_label"></canvas>
+		<div id="over" hidden><i hidden></i><b></b><span></span></div>
+	</div>
+	<svg id="leads" aria-hidden="true"></svg>
+	<div id="calls">
+		<div class="call">
+			<h2 data-t="crown"></h2>
+			<button class="act" data-send="k crown down; k crown up"><kbd>C</kbd><span data-t="press"></span><small data-in="janus" data-t="press_does"></small><small data-in="jbm" data-t="wakes" hidden></small></button>
+			<button class="act" data-send="c -1"><kbd>&uarr;</kbd><span data-t="up"></span></button>
+			<button class="act" data-send="c 1"><kbd>&darr;</kbd><span data-t="down"></span></button>
+		</div>
+		<div class="call">
+			<h2 data-t="side"></h2>
+			<button class="act" data-send="k side down; k side up"><kbd>S</kbd><span data-t="press"></span><small data-t="wakes"></small></button>
+			<button class="act" id="hold" data-in="janus" data-send="k side down; wait 3500; k side up"><kbd>P</kbd><span data-t="hold"></span><small data-t="hold_does"></small><span class="bar"></span></button>
+			<button class="act" id="both" data-in="jbm" data-send="k crown down; k side down; wait 1300; k side up; k crown up" hidden><kbd>C+S</kbd><span data-t="both"></span><small data-t="both_does"></small></button>
+		</div>
+		<div class="call wide">
+			<h2><span data-t="screen"></span> <small data-t="touch"></small></h2>
+			<button class="act" data-do="shot"><svg class="cut" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 6V4a2 2 0 0 1 2-2h2m6 0h2a2 2 0 0 1 2 2v2m0 6v2a2 2 0 0 1-2 2h-2m-6 0H4a2 2 0 0 1-2-2v-2"/><circle cx="9" cy="9" r="2.6"/></svg><span data-t="shot"></span></button>
+		</div>
+	</div>
+	<div id="say" role="status"></div>
+</main>
+
+<aside id="panel">
+	<div id="bad" hidden><span class="i"></span><div><b></b><span class="note"></span></div></div>
+	<section data-in="janus">
+		<h2 data-t="watch"></h2>
+		<!-- The dark watch puts a face on once it is lit: the side key lights it, and does nothing else -->
+		<div class="row"><span data-t="face"></span><div class="seg" role="radiogroup" data-label="face">
+			<label><input type="radio" name="face" value="modular" data-from="face/watchface.name" data-send="k side down; k side up; x dc call face/watchface_set name={}"><span data-t="face_modular"></span></label>
+			<label><input type="radio" name="face" value="minimal" data-from="face/watchface.name" data-send="k side down; k side up; x dc call face/watchface_set name={}"><span data-t="face_minimal"></span></label></div></div>
+		<div class="row"><span data-t="watch_lang"></span><div class="seg" role="radiogroup" data-label="watch_lang">
+			<label><input type="radio" name="lang" value="en" data-from="settings/locale.language" data-send="x dc call settings/locale_set language={}"><span lang="en">English</span></label>
+			<label><input type="radio" name="lang" value="zh" data-from="settings/locale.language" data-send="x dc call settings/locale_set language={}"><span lang="zh">简体中文</span></label></div></div>
+		<div class="row"><label for="steps" data-t="steps"></label><div class="step">
+			<button data-label="fewer" data-add="-500" data-of="steps" data-from="health/steps.steps" data-send="x steps {}"><span class="i">&#xE15B;</span></button>
+			<input id="steps" type="number" min="0" max="99999" inputmode="numeric" data-from="health/steps.steps" data-send="x steps {}">
+			<button data-label="more" data-add="500" data-of="steps" data-from="health/steps.steps" data-send="x steps {}"><span class="i">&#xE145;</span></button></div></div>
+		<div class="row"><span data-t="time"></span><div class="btns">
+			<button class="btn" data-fill="now" data-send="x dc call time/set_local year={year} month={month} day={day} hour={hour} minute={minute} second={second}" data-t="now"></button>
+			<button class="btn" id="pick" data-do="pick" aria-expanded="false" aria-controls="when" data-t="pick"></button></div></div>
+		<div class="when" id="when" hidden>
+			<input type="datetime-local" step="1" min="2000-01-01T00:00:00" max="2099-12-31T23:59:59" id="at" data-label="time">
+			<button class="btn solid" id="at-set" data-fill="at" data-send="x dc call time/set_local year={year} month={month} day={day} hour={hour} minute={minute} second={second}" data-t="set"></button></div>
+	</section>
+	<section>
+		<h2 data-t="battery"></h2>
+		<div class="row"><label for="level" data-t="level"></label><div class="slide">
+			<input type="range" id="level" min="0" max="100" data-from="power/battery.percent" data-send="x battery {} keep"><output for="level" id="level-text"></output></div></div>
+		<div class="row"><span data-t="charger"></span><div class="seg" role="radiogroup" data-label="charger">
+			<label><input type="radio" name="charger" value="0" data-from="power/battery.charging" data-send="x charger off"><span data-t="charger_off"></span></label>
+			<label><input type="radio" name="charger" value="1" data-from="power/battery.charging" data-send="x charger charging"><span data-t="charger_on"></span></label>
+			<label><input type="radio" name="charger" value="2" data-from="power/battery.charging" data-send="x charger full"><span data-t="charger_full"></span></label></div></div>
+	</section>
+	<section data-in="janus phone">
+		<h2><span data-t="phone"></span><span class="note" data-t="phone_note"></span></h2>
+		<div class="list" role="radiogroup" data-label="phone">
+			<label><input type="radio" name="phone" value="1" data-from="phone/features.ring" data-send="x phone none"><span data-t="phone_none"></span></label>
+			<label><input type="radio" name="phone" value="2" data-from="phone/features.ring" data-send="x phone away"><span data-t="phone_away"></span></label>
+			<label><input type="radio" name="phone" value="3" data-from="phone/features.ring" data-send="x phone old"><span data-t="phone_old"></span></label>
+			<label><input type="radio" name="phone" value="4" data-from="phone/features.ring" data-send="x phone ok"><span data-t="phone_ok"></span></label></div>
+		<div class="btns">
+			<button class="btn" id="ask" data-when="phone/link.state=1 phone/pairing.state=0|3|4" data-send="x phone ask" data-t="ask"></button>
+			<button class="btn" id="find" data-next="unfind" data-when="phone/link.state=3" data-show="phone/locate.on=0" data-send="x phone locate on" data-t="find"></button>
+			<button class="btn pressed" id="unfind" data-next="find" data-show="phone/locate.on=1" data-send="x phone locate off" data-t="unfind" hidden></button></div>
+		<div class="box asked" data-show="phone/pairing.state=1" hidden><b></b><button class="btn" data-next="ask" data-show="phone/pairing.state=1" data-send="x phone unask" data-t="unask"></button><p class="note" data-t="ask_note"></p></div>
+		<p class="note" data-show="phone/link.state=1 phone/pairing.state=0|2|3|4" data-t="why_none" hidden></p>
+		<p class="note" data-show="phone/link.state=2" data-t="why_away" hidden></p>
+		<p class="note" data-show="phone/link.state=3" data-t="why_ok" hidden></p>
+	</section>
+	<section data-in="jbm" hidden>
+		<h2><span data-t="site"></span><span class="note" data-t="site_note"></span></h2>
+		<div class="btns">
+			<button class="btn" id="ask-jbm" data-when="phone/pairing.state=0" data-send="x client ask" data-t="ask_site"></button></div>
+		<div class="box asked" data-show="phone/pairing.state=1" hidden><b></b><button class="btn" data-next="ask-jbm" data-show="phone/pairing.state=1" data-send="x client gone" data-t="unask"></button><p class="note" data-t="ask_site_note"></p></div>
+	</section>
+	<section>
+		<h2 data-t="system"></h2>
+		<div class="btns">
+			<button class="btn" data-in="janus" data-stuck data-send="x flush_user; wait 1500 flush_user: written; R"><span class="i">&#xF053;</span><span data-t="restart"></span></button>
+			<button class="btn" data-in="jbm" data-stuck data-send="R" hidden><span class="i">&#xF053;</span><span data-t="restart"></span></button>
+			<button class="btn red" id="erase" data-in="janus" data-do="erase" aria-expanded="false" aria-controls="erasing" data-t="erase"></button></div>
+		<div class="box" id="erasing" hidden><p data-t="erase_note"></p><div class="btns">
+			<button class="btn" id="keep" data-do="keep" data-t="keep"></button>
+			<button class="btn redfill" id="erase-yes" data-in="janus" data-send="x erase_user; until 10000 erase_user: /user erased; R" data-t="erase_yes"></button></div></div>
+	</section>
+	<section data-in="janus"><details><summary><span data-t="testing"></span><span class="i">&#xE5CF;</span></summary>
+		<div class="row"><span data-t="resources"></span><div class="seg" role="radiogroup" data-label="resources">
+			<label><input type="radio" name="resources" value="0" data-from="bridge.sys_broken" data-send="x flush_user; wait 1500 flush_user: written; sys_fix"><span data-t="resources_ok"></span></label>
+			<label><input type="radio" name="resources" value="1" data-from="bridge.sys_broken" data-send="x flush_user; wait 1500 flush_user: written; sys_break"><span data-t="resources_bad"></span></label></div></div>
+		<p class="note" data-t="resources_note"></p></details></section>
+</aside>
+
+<section id="dock">
+	<button id="fold" data-do="fold" aria-expanded="false" aria-controls="tray"><span class="i">&#xE5CF;</span><b data-t="log"></b><span id="last"></span></button>
+	<div id="tray" hidden>
+		<div id="tools">
+			<button class="btn" data-in="janus" data-send="x tree"><span data-t="tree"></span><code>tree</code></button>
+			<button class="btn" data-in="janus" data-send="x wm"><span data-t="windows"></span><code>wm</code></button>
+			<button class="btn" data-in="janus" data-send="x dc list"><span data-t="topics"></span><code>dc list</code></button>
+			<div class="gap"><label><input type="checkbox" id="follow" data-do="follow" checked><span data-t="follow"></span></label>
+			<button class="btn" data-do="clear" data-t="clear"></button></div>
+		</div>
+		<pre id="log" tabindex="0" data-label="log"></pre>
+		<form id="line" data-do="run"><label for="command" aria-hidden="true">&gt;</label><input id="command" data-do="command" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="250" data-label="command"><button class="btn" id="run" data-t="run"></button></form>
+	</div>
+</section>
+
+</body>
+</html>
