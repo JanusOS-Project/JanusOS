@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Input drivers: the watch's crown and its touch controller.
+
+config INPUT_GPIO_CROWN
+	bool "Interrupt-driven quadrature crown"
+	default y
+	depends on DT_HAS_JANUS_GPIO_CROWN_ENABLED && INPUT
+	select GPIO
+	help
+	  Decode a full cycle of a mechanical crown on both edges of its
+	  two GPIO inputs. Both signals are high at the detent.
+
+config INPUT_FT3168
+	bool "FocalTech FT3168 touch controller"
+	default y
+	depends on DT_HAS_FOCALTECH_FT3168_ENABLED && INPUT
+	select GPIO
+	select I2C
+	help
+	  Read the controller every 16 ms while the device is resumed, and
+	  report one contact in absolute coordinates: the first finger down,
+	  until it lifts, whatever else touches. Suspending the device stops
+	  the reads and lets its bus and supply go. A controller that stops
+	  answering is reset.
