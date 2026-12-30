@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The day's activity, inside services/health only: the one place that steps are counted into,
+ * whatever counted them, the motion stream or a sensor with a counter of its own. It publishes
+ * health/steps and keeps the history that health/history gives out.
+ */
+#ifndef SERVICES_HEALTH_ACTIVITY_H
+#define SERVICES_HEALTH_ACTIVITY_H
+
+#include <stdint.h>
+
+/* Called once by health_start(), before anything that counts: 0, or -1 */
+int activity_start(void);
+
+/*
+ * So many steps more were counted just now. From any thread but an interrupt. 0 says that there is
+ * something that counts: health/steps is published from then on.
+ */
+void activity_steps(uint32_t steps);
+
+/*
+ * What a sensor that counts by itself reads: the steps since the reading before are new, and all of
+ * them if it is a smaller one, as the sensor has started again then. The first reading of a session
+ * is compared with the last one stored: the sensor may have gone on counting while the system
+ * restarted. If it started again with the system, it has counted nothing yet that matters, and that
+ * reading is where it counts from. On the system work queue.
+ */
+void activity_counter(uint32_t count);
+
+#endif /* SERVICES_HEALTH_ACTIVITY_H */

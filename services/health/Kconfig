@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The health service's options: how often it reads the sensor, how long a measurement takes, the
+# daily step goal, and the history of the last days' steps.
+
+menu "health"
+
+config JANUS_HEALTH_POLL_S
+	int "Sensor read period, in seconds"
+	range 1 3600
+	default 5
+	help
+	  How often health reads the heart rate and step sensor, and
+	  publishes health/hr or health/steps when what it read changed.
+	  To be set again on the watch, by what the sensor costs in power.
+
+config JANUS_HEALTH_MEASURE_MS
+	int "Length of a heart rate measurement, in ms"
+	range 500 60000
+	default 3000
+	help
+	  How long health/hr_start takes, from health/hr_measure saying
+	  MEASURING to the reading it ends with.
+
+config JANUS_HEALTH_STEP_GOAL
+	int "Daily step goal"
+	range 100 100000
+	default 10000
+	help
+	  The goal while none is set: settings/health.step_goal, which
+	  health/steps carries.
+
+config JANUS_HEALTH_HISTORY_DAYS
+	int "Days of steps kept, at least"
+	range 7 31
+	default 8
+	help
+	  How many days health/history goes back: steps in quarters of an
+	  hour, for a phone that comes back after a while. A quarter
+	  without steps takes no room, so that they go back further
+	  than this. 768 bytes of RAM a day.
+
+config JANUS_HEALTH_HISTORY_SAVE
+	bool "Keep the history of steps across a restart"
+	select JANUS_STORAGE_LOG
+	help
+	  Store the history in /user/health/ now and then and before a
+	  restart, and read it back at boot, with the current day's steps
+	  among it. It writes the flash while the watch is worn. Without
+	  it a restart begins at 0 steps.
+
+if JANUS_HEALTH_HISTORY_SAVE
+
+config JANUS_HEALTH_HISTORY_SAVE_H
+	int "Hours between two stores"
+	range 1 24
+	default 2
+	help
+	  What was counted since the last store is appended after so many
+	  hours, if there is any. A restart the system knows of stores the
+	  rest; one it does not, such as a crash, loses up to this much.
+	  Each append costs the flash about a block's erase.
+
+config JANUS_HEALTH_HISTORY_FILE_KB
+	int "Size of each of the history's two files, in KB"
+	range 16 1024
+	default 32
+	help
+	  When one file is full the other is emptied and used, so one full
+	  file must hold the days of JANUS_HEALTH_HISTORY_DAYS. A day of
+	  walking takes about 2 KB, stored every 2 hours, and each restart
+	  about 50 bytes.
+
+endif # JANUS_HEALTH_HISTORY_SAVE
+
+config JANUS_MOTION
+	bool "Sample the wrist accelerometer"
+	depends on SENSOR && $(dt_alias_enabled,accel0)
+	default y if SENSOR_SC7A20H
+	help
+	  Consume the accel0 FIFO on one dedicated thread at 50 Hz. Requires
+	  FIFO watermark triggers, XYZ fetch and a configurable sample rate.
+	  Hardware batching is optional. Enable motion idle only with a
+	  latched motion interrupt that can wake the processor.
+
+config JANUS_MOTION_IDLE
+	bool "Wait for the accelerometer after four quiet seconds"
+	depends on JANUS_MOTION
+	default y if BOARD_HK10PROMAX
+	help
+	  Replace the FIFO interrupt with a latched motion interrupt while
+	  stationary. The interrupt line must remain a wake source during idle.
+
+config JANUS_MOTION_STATS
+	bool "Report motion capture counters once per second"
+	depends on JANUS_MOTION
+	help
+	  Record acquisition statistics and a single XYZ reading each second.
+
+config JANUS_MOTION_CAPTURE
+	bool "Record packed accelerometer batches for replay"
+	depends on JANUS_MOTION_STATS
+	select BASE64
+	help
+	  Development only. The log will contain wrist movements.
+
+config JANUS_MOTION_OUTCOME
+	bool
+	depends on JANUS_MOTION
+	help
+	  Tell each batch of samples and what the step counter and the
+	  wrist gestures make of it to those who write it down. Whatever
+	  does selects it.
+
+config JANUS_MOTION_REPLAY
+	bool "Replay recorded movement and report what it gives"
+	depends on JANUS_MOTION && SENSOR_ACCEL_REPLAY
+	select BASE64
+	select JANUS_MOTION_OUTCOME
+	select JANUS_TRACE_COMMANDS
+	help
+	  Development only: main/replay.conf and main/replay.overlay turn
+	  it on. The command "replay" loads samples in place of the
+	  accelerometer's, plays them and lists each step, wrist gesture
+	  and change of the screen with the time of its sample
+	  (docs/architecture/motion-recording.md).
+
+config JANUS_MOTION_REPLAY_ROWS
+	int "Rows of a replay's result kept in RAM"
+	depends on JANUS_MOTION_REPLAY
+	range 64 65536
+	default 4096
+	help
+	  Walking gives about two a second. The oldest go first, and the
+	  command tells how many. Each takes 12 bytes.
+
+endmenu # health
