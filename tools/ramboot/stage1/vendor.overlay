@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The first stage as the boot loader leaves the SoC when it starts an image (its
+ * dfu_flash_init(), board_psram.c): the system at 144 MHz, the PSRAM on DLL2 at 288 MHz, the
+ * watchdogs stopped. For trying that JBM takes the watch over from there: built with
+ * -DEXTRA_DTC_OVERLAY_FILE=vendor.overlay, and loaded by run.sh with STAGE1=.
+ */
+
+&cpu0 {
+	clock-frequency = <DT_FREQ_M(144)>;
+};
+
+&rcc_clk {
+	dll1 {
+		clock-frequency = <DT_FREQ_M(144)>;
+	};
+};

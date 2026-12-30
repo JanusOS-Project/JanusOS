@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The first stage in the SRAM, at sftool's stub address: from 0x2005a000 up to the mailbox at
+ * 0x2007fc00 for the code, as the stub's file is copied there whole and nothing else is loaded,
+ * and the SRAM below it for the data. The PSRAM is what this stage sets up and loads, not for
+ * its own use.
+ */
+
+/ {
+	chosen {
+		zephyr,flash = &ramboot_code;
+		zephyr,sram = &ramboot_data;
+	};
+
+	ramboot_data: memory@20000000 {
+		compatible = "mmio-sram";
+		reg = <0x20000000 0x5a000>;
+	};
+
+	ramboot_code: memory@2005a000 {
+		compatible = "mmio-sram";
+		reg = <0x2005a000 0x25c00>;
+	};
+};
+
+/*
+ * The log RAM is in this stage's code: no MPU region of its own, which would overlap the code's
+ * and fault every fetch from it (an ARMv8-M MPU faults where two regions overlap)
+ */
+&log_ram {
+	/delete-property/ zephyr,memory-attr;
+};

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# nandrestore's own options.
+
+config JANUS_NANDRESTORE_LOG_LEVEL
+	int "nandrestore: nandrestore, which writes a backup back to the NAND"
+	range 0 4
+	default 3
+	help
+	  The level the log module nandrestore logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.
+
+source "Kconfig.zephyr"

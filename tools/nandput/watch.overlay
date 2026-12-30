@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The raw NAND, which nandput may change in the spare area only, where sifli_bbm keeps its
+ * table and the blocks it swaps in: none before block 992, where it begins on a 1 Gbit chip,
+ * and main.c none before the chip's last 1/32, wherever that begins; and the flash device over
+ * it never started, whose sifli_bbm would start on the table that may be what is wrong
+ */
+&nand {
+	protected-blocks = <0 992>;
+};
+
+&nand_flash {
+	zephyr,deferred-init;
+};

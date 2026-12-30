@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The raw NAND, which nandrestore may change but for blocks 2 to 5, the boot loader;
+ * and the flash device over it never started, whose sifli_bbm would start on the table that may
+ * be what is wrong
+ */
+&nand {
+	protected-blocks = <2 4>;
+};
+
+&nand_flash {
+	zephyr,deferred-init;
+};

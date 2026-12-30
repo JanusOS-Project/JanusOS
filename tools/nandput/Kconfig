@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# nandput's own options.
+
+config JANUS_NANDPUT_LOG_LEVEL
+	int "nandput: nandput, which puts blocks of the NAND back"
+	range 0 4
+	default 3
+	help
+	  The level the log module nandput logs up to: 0 nothing, 1 errors,
+	  2 warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+source "Kconfig.zephyr"
