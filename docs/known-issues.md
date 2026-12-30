@@ -1,7 +1,7 @@
 # Known issues
 
 What JanusOS 0.0.1 cannot do and what can go wrong, for whoever wears the watch. How to install, update and
-repair it is said by the [install page](https://github.com/troy-mitchell/Janus-WebOTA#readme).
+repair it is said by the [install page](https://github.com/JanusOS-Project/Janus-WebOTA#readme).
 
 ## Before you install
 
@@ -21,7 +21,7 @@ repair it is said by the [install page](https://github.com/troy-mitchell/Janus-W
 - Notifications, calls, music and weather
 - Sound: neither the speaker nor the microphone is used
 - Languages other than English and Chinese
-- An app for the iPhone. The [one for Android](https://github.com/troy-mitchell/Janus-App) needs Android 12
+- An app for the iPhone. The [one for Android](https://github.com/JanusOS-Project/Janus-App) needs Android 12
 - Updates by the phone app. The install page brings them
 
 ## While it is installed or updated

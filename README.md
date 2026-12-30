@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/troy-mitchell/JanusOS/actions/workflows/ci.yml"><img src="https://github.com/troy-mitchell/JanusOS/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/troy-mitchell/JanusOS/releases/latest"><img src="https://img.shields.io/github/v/release/troy-mitchell/JanusOS" alt="Latest release"></a>
+  <a href="https://github.com/JanusOS-Project/JanusOS/actions/workflows/ci.yml"><img src="https://github.com/JanusOS-Project/JanusOS/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/JanusOS-Project/JanusOS/releases/latest"><img src="https://img.shields.io/github/v/release/JanusOS-Project/JanusOS" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="License: GPL-3.0-only"></a>
   <a href="manifest/west.yml"><img src="https://img.shields.io/badge/Zephyr-4.5-7929d2" alt="Zephyr 4.5"></a>
 </p>
@@ -19,7 +19,7 @@
 <p align="center">
   <a href="https://janus.troy-y.org/"><b>Install</b></a> ·
   <a href="#try-it-without-a-watch">Simulator</a> ·
-  <a href="https://github.com/troy-mitchell/Janus-App">Phone app</a> ·
+  <a href="https://github.com/JanusOS-Project/Janus-App">Phone app</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="docs/known-issues.md">Known issues</a>
 </p>
@@ -48,7 +48,7 @@ watch, and pair it with your Android phone. The same code runs in a simulator, s
 - **Made to last on a battery.** Deep sleep with the memory kept, a [processor clock](docs/architecture/power-management.md)
   that follows the load, and a Low Power Mode.
 - **Steps and raise to wake**, tuned on [recorded movement](docs/architecture/motion-recording.md).
-- **Your phone.** The [Android app](https://github.com/troy-mitchell/Janus-App) sets the time and the language, copies
+- **Your phone.** The [Android app](https://github.com/JanusOS-Project/Janus-App) sets the time and the language, copies
   the steps, and each finds the other. It has no permission to use the network.
 - **Nobody connects without you.** The watch and the other side show the same [six digits](docs/architecture/link-session.md),
   and everything after your yes is encrypted.
@@ -76,7 +76,7 @@ You need an HK10 Pro Max+, its charger, and Chrome or Edge on a computer or an A
 2. Open **[janus.troy-y.org](https://janus.troy-y.org/)** and follow the steps.
 
 The same page updates JanusOS and repairs a watch on which it does not start.
-All files are in the [releases](https://github.com/troy-mitchell/JanusOS/releases), and
+All files are in the [releases](https://github.com/JanusOS-Project/JanusOS/releases), and
 [which file is for what](docs/development/release.md#which-file-for-which-watch) says what each is.
 
 ## Try it without a watch
@@ -84,7 +84,7 @@ All files are in the [releases](https://github.com/troy-mitchell/JanusOS/release
 On Linux, with the tools that [Getting started](docs/development/getting-started.md) lists:
 
 ```sh
-git clone https://github.com/troy-mitchell/JanusOS.git
+git clone https://github.com/JanusOS-Project/JanusOS.git
 cd JanusOS
 tools/setup.sh                 # fetches Zephyr and the other dependencies, several gigabytes
 . .venv/bin/activate
@@ -164,7 +164,7 @@ The [architecture overview](docs/architecture/overview.md) goes on from here.
 
 Bug reports, watch faces, translations, code and new watches are welcome.
 
-- Say what your watch did in an [issue](https://github.com/troy-mitchell/JanusOS/issues), with the version from
+- Say what your watch did in an [issue](https://github.com/JanusOS-Project/JanusOS/issues), with the version from
   Settings, About.
 - Before a pull request, read the [rules of the code](AGENTS.md) and run the
   [tests](docs/development/testing.md) of what you changed.
@@ -175,8 +175,8 @@ Bug reports, watch faces, translations, code and new watches are welcome.
 | Project | What it is |
 | --- | --- |
 | **JanusOS** | The system of the watch, and its boot manager |
-| [Janus-App](https://github.com/troy-mitchell/Janus-App) | The Android app |
-| [Janus-WebOTA](https://github.com/troy-mitchell/Janus-WebOTA) | The web page that installs, updates and repairs a watch |
+| [Janus-App](https://github.com/JanusOS-Project/Janus-App) | The Android app |
+| [Janus-WebOTA](https://github.com/JanusOS-Project/Janus-WebOTA) | The web page that installs, updates and repairs a watch |
 
 ## License
 
