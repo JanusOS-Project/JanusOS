@@ -24,6 +24,10 @@ enum feature_setting {
 	FEATURE_STEP_GOAL = 1 << 6, /**< step_goal */
 	FEATURE_AUTO_TIME = 1 << 7, /**< auto_time */
 	FEATURE_AUTO_LANGUAGE = 1 << 8, /**< auto_language */
+	FEATURE_SIT = 1 << 9, /**< sit */
+	FEATURE_SIT_INTERVAL = 1 << 10, /**< sit_interval_min */
+	FEATURE_SIT_FROM = 1 << 11, /**< sit_from_min */
+	FEATURE_SIT_TO = 1 << 12, /**< sit_to_min */
 };
 
 /** @brief Values of settings: those whose bit is in has. The others are 0. */
@@ -38,6 +42,12 @@ struct feature_settings {
 	uint32_t timeout_s;
 	/** Steps to reach in a day, 100 to 100000. */
 	uint32_t step_goal;
+	/** Minutes without a walk until the reminder to get up, 15 to 240. */
+	uint32_t sit_interval_min;
+	/** Local minutes of the day between which it reminds. Not equal. */
+	uint32_t sit_from_min, sit_to_min;
+	/** There is a reminder to get up. */
+	bool sit;
 	/** Raising the wrist turns the screen on. */
 	bool raise_to_wake;
 	/** The 12-hour clock. */

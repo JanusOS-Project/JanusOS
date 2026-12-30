@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The settings a phone may see and change, from the settings service. They are in five of its
+ * The settings a phone may see and change, from the settings service. They are in six of its
  * states, each with a command of its own, so a change is checked here as a whole before the first
  * command goes out: the checks are those of services/settings/table.c, or stricter.
  */
@@ -51,17 +51,20 @@ int feature_settings(struct feature_settings *out)
 	struct dc_settings_device device;
 	struct dc_settings_health health;
 	struct dc_settings_time time;
+	struct dc_settings_sit sit;
 
 	if (dc_read(&dc_settings_display, &display, sizeof(display)) != DC_OK ||
 	    dc_read(&dc_settings_locale, &locale, sizeof(locale)) != DC_OK ||
 	    dc_read(&dc_settings_device, &device, sizeof(device)) != DC_OK ||
 	    dc_read(&dc_settings_health, &health, sizeof(health)) != DC_OK ||
-	    dc_read(&dc_settings_time, &time, sizeof(time)) != DC_OK)
+	    dc_read(&dc_settings_time, &time, sizeof(time)) != DC_OK ||
+	    dc_read(&dc_settings_sit, &sit, sizeof(sit)) != DC_OK)
 		return -EAGAIN;
 	memset(out, 0, sizeof(*out));
 	out->has = FEATURE_BRIGHTNESS | FEATURE_RAISE_TO_WAKE | FEATURE_TIMEOUT | FEATURE_LANGUAGE |
 		   FEATURE_HOUR12 | FEATURE_NAME | FEATURE_STEP_GOAL | FEATURE_AUTO_TIME |
-		   FEATURE_AUTO_LANGUAGE;
+		   FEATURE_AUTO_LANGUAGE | FEATURE_SIT | FEATURE_SIT_INTERVAL | FEATURE_SIT_FROM |
+		   FEATURE_SIT_TO;
 	/* The watch takes 0 for its own darkest, which is what a phone knows as 1 */
 	out->brightness = display.brightness != 0 ? display.brightness : 1;
 	out->raise_to_wake = display.raise_to_wake != 0;
@@ -72,6 +75,10 @@ int feature_settings(struct feature_settings *out)
 	out->step_goal = health.step_goal;
 	out->auto_time = time.automatic != 0;
 	out->auto_language = locale.automatic != 0;
+	out->sit = sit.on != 0;
+	out->sit_interval_min = sit.interval_min;
+	out->sit_from_min = sit.from_min;
+	out->sit_to_min = sit.to_min;
 	return 0;
 }
 
@@ -100,8 +107,25 @@ static bool is_installed(const char *code)
 	return false;
 }
 
-static bool is_valid(const struct feature_settings *in)
+/* A period of the day as it would be, the moments that in does not have being those of now */
+static bool is_period(const struct feature_settings *in, uint32_t from_bit, uint32_t from,
+		      uint32_t from_now, uint32_t to_bit, uint32_t to, uint32_t to_now)
 {
+	if (!(in->has & (from_bit | to_bit)))
+		return true;
+	from = in->has & from_bit ? from : from_now;
+	to = in->has & to_bit ? to : to_now;
+	return from < DC_DAY_MIN && to < DC_DAY_MIN && from != to;
+}
+
+static bool is_valid(const struct feature_settings *in, const struct feature_settings *now)
+{
+	if (!is_period(in, FEATURE_SIT_FROM, in->sit_from_min, now->sit_from_min, FEATURE_SIT_TO,
+		       in->sit_to_min, now->sit_to_min))
+		return false;
+	if ((in->has & FEATURE_SIT_INTERVAL) && (in->sit_interval_min < DC_SIT_INTERVAL_LEAST ||
+						 in->sit_interval_min > DC_SIT_INTERVAL_MOST))
+		return false;
 	if ((in->has & FEATURE_BRIGHTNESS) && (in->brightness < 1 || in->brightness > 100))
 		return false;
 	if ((in->has & FEATURE_TIMEOUT) && in->timeout_s > DC_DISPLAY_TIMEOUT_MAX_S)
@@ -191,6 +215,25 @@ static int set_time(const struct feature_settings *in)
 	return call(&dc_settings_time_set, &a, sizeof(a));
 }
 
+static int set_sit(const struct feature_settings *in)
+{
+	struct dc_settings_sit_set a = { 0 };
+
+	if (in->has & FEATURE_SIT)
+		a.mask |= 1u << DC_SIT_ON;
+	if (in->has & FEATURE_SIT_INTERVAL)
+		a.mask |= 1u << DC_SIT_INTERVAL_MIN;
+	if (in->has & FEATURE_SIT_FROM)
+		a.mask |= 1u << DC_SIT_FROM_MIN;
+	if (in->has & FEATURE_SIT_TO)
+		a.mask |= 1u << DC_SIT_TO_MIN;
+	a.v.on = in->sit;
+	a.v.interval_min = (uint16_t)in->sit_interval_min;
+	a.v.from_min = (uint16_t)in->sit_from_min;
+	a.v.to_min = (uint16_t)in->sit_to_min;
+	return call(&dc_settings_sit_set, &a, sizeof(a));
+}
+
 /*
  * The commands, and the settings each one changes. The locale's is the first: it goes out as
  * is_allowed() has just looked, and not after a wait in which the user could choose a language
@@ -204,6 +247,7 @@ static const struct {
 	{ FEATURE_NAME, set_device },
 	{ FEATURE_STEP_GOAL, set_health },
 	{ FEATURE_AUTO_TIME, set_time },
+	{ FEATURE_SIT | FEATURE_SIT_INTERVAL | FEATURE_SIT_FROM | FEATURE_SIT_TO, set_sit },
 };
 
 /* The next command: 1 if one is under way, 0 if none is left, or -EIO */
@@ -244,12 +288,12 @@ int feature_settings_set(const struct feature_settings *in, feature_settings_don
 	struct feature_settings now;
 	int rc;
 
-	if (!is_valid(in))
+	if (feature_settings(&now) != 0)
+		return -EAGAIN;
+	if (!is_valid(in, &now))
 		return -EINVAL;
 	if (s_op.busy)
 		return -EBUSY;
-	if (feature_settings(&now) != 0)
-		return -EAGAIN;
 	if (!is_allowed(in, &now))
 		return -EPERM;
 	s_op.left = *in;

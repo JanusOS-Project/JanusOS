@@ -865,6 +865,16 @@ void test_settings_languages(void)
 	phone_leave();
 }
 
+#define KEEP 5000000u
+
+static void set_sit(jcp_SitSettings *s, uint32_t from, uint32_t to)
+{
+	s->has_from_min = from != KEEP;
+	s->from_min = from != KEEP ? from : 0;
+	s->has_to_min = to != KEEP;
+	s->to_min = to != KEEP ? to : 0;
+}
+
 /* A setting set, as the services have it, and one that the phone sees */
 void test_settings(void)
 {
@@ -874,6 +884,7 @@ void test_settings(void)
 	struct dc_settings_device device;
 	struct dc_settings_health health;
 	struct dc_settings_time time;
+	struct dc_settings_sit sit;
 	char zone[sizeof(time.zone)];
 
 	snprintf(zone, sizeof(zone), "%s", zone_now());
@@ -883,6 +894,11 @@ void test_settings(void)
 	      now.display.has_timeout_s && now.locale.has_language && now.locale.has_hour12 &&
 	      now.device.has_name && now.goals.has_steps && now.time.has_automatic &&
 	      now.time.automatic && now.locale.has_automatic && now.locale.automatic);
+	/* The reminder to get up is off until somebody turns it on. What this watch does not have,
+	 * the phone does not hear of */
+	CHECK(now.sit.has_on && !now.sit.on && now.sit.interval_min == 60 &&
+	      now.sit.from_min == 540 && now.sit.to_min == 1260);
+	CHECK(!now.has_quiet && !now.has_haptics);
 
 	/* All at once */
 	all.has_display = true;
@@ -908,6 +924,12 @@ void test_settings(void)
 	all.has_time = true;
 	all.time.has_automatic = true;
 	all.time.automatic = false;
+	all.has_sit = true;
+	set_sit(&all.sit, 1439, 0);
+	all.sit.has_on = true;
+	all.sit.on = true;
+	all.sit.has_interval_min = true;
+	all.sit.interval_min = 240;
 	CHECK_EQ(set_settings(&all, &response), OK);
 	CHECK(same_settings(&response, &all));
 	CHECK(same_settings(get_settings(), &all));
@@ -927,6 +949,17 @@ void test_settings(void)
 	CHECK_EQ(dc_read(&dc_settings_time, &time, sizeof(time)), DC_OK);
 	CHECK_EQ(time.automatic, 0);
 	CHECK_STR(time.zone, zone);
+	CHECK_EQ(dc_read(&dc_settings_sit, &sit, sizeof(sit)), DC_OK);
+	CHECK(sit.on == 1 && sit.interval_min == 240 && sit.from_min == 1439 && sit.to_min == 0);
+
+	/* One moment of the period, the other one staying */
+	response = (jcp_Settings)jcp_Settings_init_zero;
+	response.has_sit = true;
+	response.sit.has_to_min = true;
+	response.sit.to_min = 420;
+	CHECK_EQ(set_settings(&response, &response), OK);
+	all.sit.to_min = 420;
+	CHECK(same_settings(&response, &all));
 
 	/* One alone, which is 0; none; and one of the watch's own that no phone can set */
 	response = (jcp_Settings)jcp_Settings_init_zero;
@@ -995,6 +1028,33 @@ void test_settings_refused(void)
 			bad.locale.has_language = true;
 			strcpy(bad.locale.language, i == 7 ? "" : "tlh");
 		}
+		CHECK_EQ(set_settings(&bad, &bad), INVALID);
+	}
+	/* A period from a moment until the same one, also with one of the two as it was */
+	for (int i = 0; i < 7; i++) {
+		/* KEEP leaves the watch's own */
+		const uint32_t periods[][2] = {
+			{ 600, 600 },
+			{ 1440, 600 },
+			{ 600, 1440 },
+			{ 70000, KEEP },
+			{ KEEP, UINT32_MAX },
+			{ before.sit.to_min, KEEP },
+			{ KEEP, before.sit.from_min },
+		};
+
+		bad = good;
+		bad.has_sit = true;
+		set_sit(&bad.sit, periods[i][0], periods[i][1]);
+		CHECK_EQ(set_settings(&bad, &bad), INVALID);
+	}
+	for (uint32_t i = 0; i < 3; i++) {
+		static const uint32_t intervals[] = { 0, 14, 241 };
+
+		bad = good;
+		bad.has_sit = true;
+		bad.sit.has_interval_min = true;
+		bad.sit.interval_min = intervals[i];
 		CHECK_EQ(set_settings(&bad, &bad), INVALID);
 	}
 	for (size_t i = 0; i < DC_ARRAY_SIZE(names); i++) {
