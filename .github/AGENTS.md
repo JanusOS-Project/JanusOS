@@ -26,13 +26,14 @@ is in a script that runs without GitHub: `ci.sh` here and those of
 - Keep from run to run only what `actions/setup` fetches (the toolchain, QEMU, Bumble, the west
   workspace and the example keys), each by the content of the files that pin it. The firmware is compiled
   anew every time.
-- Let publishing stay the last job and a draft until its files are compared.
+- Let the draft stay the last job. No job makes a release public: its owner does, by the command that
+  the job prints once the files on GitHub are compared.
 
 ## Verification
 
 Run both workflows with `act.sh` ([how](../docs/development/testing.md#on-your-own-machine)),
 the release in a clone with the tag in it. Look at what the last job lists. Artifacts, GitHub's
-cache and the publishing itself only run on GitHub: the tests of `publish.sh` use a stand-in for
+cache and the draft itself only run on GitHub: the tests of `publish.sh` use a stand-in for
 `gh`. Say so in a change to them.
 
 Review [Testing](../docs/development/testing.md#in-continuous-integration),

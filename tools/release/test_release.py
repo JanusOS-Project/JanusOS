@@ -992,7 +992,8 @@ echo "$1 $2 $3" >> "$FAKE/log"
 echo "$*" >> "$FAKE/whole"
 case "$1 $2" in
 "release view")
-	[[ -e $FAKE/state ]] || exit 1
+	[[ ! -e $FAKE/down ]] || { echo "error connecting to api.github.com" >&2; exit 1; }
+	[[ -e $FAKE/state ]] || { echo "release not found" >&2; exit 1; }
 	case $* in
 	*isDraft*) cat "$FAKE/state" ;;
 	*assets*) for f in "$FAKE"/up/*; do
@@ -1031,9 +1032,9 @@ class Publish(Quiet):
             (dist / n).write_text(n)
         package.write_sums(str(dist))
 
-    def publish(self, *args):
+    def publish(self, *args, **more):
         env = dict(os.environ, FAKE=str(self.fake),
-                   PATH='%s:%s' % (self.fake, os.environ['PATH']))
+                   PATH='%s:%s' % (self.fake, os.environ['PATH']), **more)
         return subprocess.run([os.path.join(release.HERE, 'publish.sh'), *args,
                                str(self.top / 'r')], env=env, capture_output=True, text=True)
 
@@ -1050,25 +1051,28 @@ class Publish(Quiet):
         self.assertIn('would have 3 files', r.stdout)
         self.assertIn('symbols-janusos-v0.0.2.tar.xz', r.stdout)
         self.assertIn('"JanusOS 0.0.2"', r.stdout)
+        self.assertIn('gh release edit janusos-v0.0.2 --draft=false --latest\n', r.stdout)
         self.assertEqual(self.calls(), [])
 
-    def test_public_at_the_end(self):
-        r = self.publish('janusos-v0.0.2')
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.state(), 'false')
-        self.assertEqual(self.calls()[1], 'release create janusos-v0.0.2')
-        self.assertEqual(self.calls()[-2], 'release edit janusos-v0.0.2')
-        self.assertEqual(len(list((self.fake / 'up').iterdir())), 3)
-        whole = (self.fake / 'whole').read_text()
-        self.assertIn(' --title JanusOS 0.0.2 ', whole)
-        self.assertIn('release edit janusos-v0.0.2 --draft=false --latest\n', whole)
-
-    def test_jbm_is_never_the_latest(self):
-        self.files_of('jbm-v0.0.2')
-        self.assertEqual(self.publish('jbm-v0.0.2').returncode, 0)
-        whole = (self.fake / 'whole').read_text()
-        self.assertIn(' --title Janus Boot Manager 0.0.2 ', whole)
-        self.assertIn('release edit jbm-v0.0.2 --draft=false --latest=false\n', whole)
+    def test_stops_at_a_draft(self):
+        # The command for its owner: JBM is never GitHub's latest, JanusOS is, neither by silence
+        for tag, title, latest in (('jbm-v0.0.2', 'Janus Boot Manager 0.0.2', '--latest=false'),
+                                   ('janusos-v0.0.2', 'JanusOS 0.0.2', '--latest')):
+            with self.subTest(tag=tag):
+                self.files_of(tag)
+                shutil.rmtree(self.fake / 'up', ignore_errors=True)
+                for name in ('log', 'whole', 'state'):
+                    (self.fake / name).unlink(missing_ok=True)
+                r = self.publish(tag, GH_REPO='an/owner')
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.state(), 'true')
+                self.assertEqual(self.calls(), ['release view ' + tag, 'release create ' + tag,
+                                                'release view ' + tag, 'release view ' + tag])
+                self.assertEqual(len(list((self.fake / 'up').iterdir())), 3)
+                self.assertIn('release create %s --draft --verify-tag --title %s ' % (tag, title),
+                              (self.fake / 'whole').read_text())
+                self.assertEqual(r.stdout.split('\n')[-2].strip(), 'gh release edit %s --repo '
+                                 'an/owner --draft=false %s' % (tag, latest))
 
     def test_not_a_program_s_tag(self):
         for tag in ('v0.0.2', 'janus-v0.0.2', 'jbm-0.0.2', 'jbm-v0.0.2-rc1'):
@@ -1087,9 +1091,22 @@ class Publish(Quiet):
     def test_draft_left_over(self):
         (self.fake / 'state').write_text('true')
         (self.fake / 'up').mkdir()
+        (self.fake / 'up' / 'old').write_text('of the run before')
         self.assertEqual(self.publish('janusos-v0.0.2').returncode, 0)
-        self.assertIn('release delete janusos-v0.0.2', self.calls())
-        self.assertEqual(self.state(), 'false')
+        self.assertEqual(self.calls()[1:3], ['release delete janusos-v0.0.2',
+                                             'release create janusos-v0.0.2'])
+        self.assertEqual(self.state(), 'true')
+        self.assertEqual(len(list((self.fake / 'up').iterdir())), 3)
+
+    def test_github_does_not_answer(self):
+        # There may be a release: a second draft beside it would be made public in its place
+        (self.fake / 'state').write_text('true')
+        (self.fake / 'down').write_text('')
+        r = self.publish('janusos-v0.0.2')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('error connecting', r.stdout)
+        self.assertIn('nothing was done', r.stdout)
+        self.assertEqual(self.calls(), ['release view janusos-v0.0.2'])
 
     def test_public_already(self):
         (self.fake / 'state').write_text('false')
@@ -1102,7 +1119,8 @@ class Publish(Quiet):
         (self.fake / 'spoil').write_text('')
         r = self.publish('janusos-v0.0.2')
         self.assertEqual(r.returncode, 1)
-        self.assertIn('stays a draft', r.stdout)
+        self.assertIn('do not publish the draft', r.stdout)
+        self.assertNotIn('--draft=false', r.stdout)
         self.assertEqual(self.state(), 'true')
 
     def test_changed_since(self):

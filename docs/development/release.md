@@ -13,8 +13,9 @@ Pushing a tag of the first two forms starts the
 [release workflow](../../.github/workflows/release.yml), which runs every check
 of the [continuous integration](testing.md#in-continuous-integration), for both
 programs whichever is released. It packages that program of the firmware the run
-built, verifies the packages and publishes them on GitHub. No other tag starts it.
-The workflow installs nothing on a watch.
+built, verifies the packages and puts them on GitHub as a draft. No other tag
+starts it. You make the draft public yourself. The workflow installs nothing on a
+watch.
 
 ## Which file for which watch
 
@@ -145,7 +146,7 @@ shorter.
 
 Set these once in the repository on GitHub. No secret is needed: the packages
 are signed with the example keys SiFli publishes, which the workflows fetch and
-[check](../../tools/release/keys.py), and publishing uses the run's own token.
+[check](../../tools/release/keys.py), and the draft is made with the run's own token.
 
 - Set `page` in [variants.json](../../tools/release/variants.json) to the address
   of the install page. The text of each release sends its users there. Until it
@@ -153,8 +154,8 @@ are signed with the example keys SiFli publishes, which the workflows fetch and
 - Protect `main` and require the checks of the CI workflow.
 - Restrict who may create, move and delete tags: `jbm-v*`, `janusos-v*` and,
   for the joint release, `v*`.
-- Leave the workflows' default permission at read. The publishing job asks for
-  the one it needs.
+- Leave the workflows' default permission at read. The job that makes the draft
+  asks for the one it needs.
 
 ## Make a release
 
@@ -206,15 +207,44 @@ commit.
    git push <github-remote> janusos-v0.0.2
    ```
 
-8. Follow the run. The release is a draft until every file is uploaded and has
-   the sum it was verified with. Then it becomes public. A release of JanusOS is
-   the one GitHub calls the latest, one of JBM never is. The install page finds
-   either by itself within a day. To have it there at once, start that project's
-   workflow by hand.
-9. Raise the number of that program in its Kconfig file to the next release's and
-   commit it. What is built after a release is then `0.0.3-<commit>` and does not
-   look older than the release. The program's next release would stop without it,
-   because its number has to be higher than that of its last tag.
+8. Follow the run. It ends with a draft, which only the repository's members see,
+   when every file is uploaded and has the sum it was verified with. Its last job,
+   Draft, prints the address of the draft and the command that publishes it.
+9. Look at the draft and [publish it](#publish-the-draft) with that command. The
+   install page finds the release by itself within a day. To have it there at once,
+   start that project's workflow by hand.
+10. Raise the number of that program in its Kconfig file to the next release's and
+    commit it. What is built after a release is then `0.0.3-<commit>` and does not
+    look older than the release. The program's next release would stop without it,
+    because its number has to be higher than that of its last tag.
+
+### Publish the draft
+
+JBM's draft and JanusOS's are published by different commands:
+
+```sh
+gh release edit jbm-v0.0.2 --repo JanusOS-Project/JanusOS --draft=false --latest=false
+gh release edit janusos-v0.0.2 --repo JanusOS-Project/JanusOS --draft=false --latest
+```
+
+GitHub calls one release of a repository the latest. The badge in the README and
+`releases/latest` lead there, so it has to be JanusOS's. Say it each time:
+
+- A draft cannot be the latest, and nothing in GitHub's documentation says that it
+  keeps what it was made with for later. What counts is what is said when it is
+  published.
+- Said nothing, a release that is published becomes the latest: `make_latest` of
+  GitHub's [REST API](https://docs.github.com/en/rest/releases/releases#update-a-release)
+  is `true` by default then. `gh release edit` sends it only if it is given
+  `--latest`. So JBM's needs `--latest=false`.
+- Both go out in one request, `draft` false and `make_latest`. `gh release create`
+  publishes a draft of its own with the same one, so the command needs no second step.
+- Do not publish JBM's on the website. Left without **Set as the latest release**
+  there, the label is given [by the version](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+  and can still go to JBM.
+
+If the wrong one is called the latest, `gh release edit janusos-v0.0.2 --latest`
+puts it right.
 
 ## What the workflow does
 
@@ -224,7 +254,7 @@ commit.
 | CI | All of `ci.yml`. It builds the watches' firmware with [build.py](../../tools/release/build.py), and that very firmware goes out | [ci.sh](../../.github/ci.sh) |
 | Package | Signs the program's packages, collects its symbols and the licenses, writes `about.json`, the sums and the release's text | [package.py](../../tools/release/package.py) |
 | Verify | Reads all of it back and installs it in QEMU | [verify.py](../../tools/release/verify.py), [install.py](../../tools/release/install.py) |
-| Publish | Only for a tag: draft, upload, comparison, public | [publish.sh](../../tools/release/publish.sh) |
+| Draft | Only for a tag that was pushed: draft, upload, comparison. It publishes nothing | [publish.sh](../../tools/release/publish.sh) |
 
 The scripts run on any machine with the [activated workspace](getting-started.md):
 
@@ -282,8 +312,9 @@ program into RAM are tested with JBM's QEMU builds by the
 
 ## When it stops
 
-Nothing is public until the last step of the last job. A release that stopped
-leaves at most a draft, which only the repository's members see.
+Nothing is public until you publish the draft. A run that stopped leaves at most a
+draft, which only the repository's members see. Do not publish the draft of a run
+that did not go to its end.
 
 | It says | What to do |
 | --- | --- |
@@ -306,7 +337,8 @@ leaves at most a draft, which only the repository's members see.
 | `is not the file SHA256SUMS has the sum of`, `not the file that was built` | A file changed after it was made. Run the workflow again and do not publish by hand |
 | `JBM did not install ...` | The artifact `failed-verify-<program>` has JBM's log |
 | `has not the files of ...` | The directory is of another release |
-| `what is on GitHub is not what was verified` | Run the publishing job again. It deletes the draft and starts over |
+| `what is on GitHub is not what was verified` | Run the job Draft again. It deletes the draft and starts over, and what you changed in the draft's text is lost |
+| `whether there is a release ... is not known` | GitHub did not answer. Run the job again |
 | `is public already` | It went out. Make a new release for a change |
 | A download failed, a job ran out of time | Run the failed jobs again from the run's page |
 

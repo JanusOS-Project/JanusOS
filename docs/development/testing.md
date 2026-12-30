@@ -202,8 +202,8 @@ of Janus-WebOTA.
 
 [act](https://nektosact.com) runs the workflows in containers like GitHub's, with
 docker and the image `ghcr.io/catthehacker/ubuntu:act-24.04`.
-[act.sh](../../.github/act.sh) gives it the options they need. Nothing is
-published, whatever the workflow:
+[act.sh](../../.github/act.sh) gives it the options they need. Nothing goes to
+GitHub, whatever the workflow:
 
 ```sh
 docker pull ghcr.io/catthehacker/ubuntu:act-24.04
@@ -226,7 +226,7 @@ Three things differ from GitHub:
   directory outside the containers, `build/act/handover`. What a failed job
   kept is there too.
 - `actions/checkout` copies the tree instead of fetching a commit.
-- The publishing job lists what it would upload and ends.
+- The job that makes the draft lists what it would upload and ends.
 
 ## Power controls
 
