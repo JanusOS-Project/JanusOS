@@ -144,14 +144,17 @@ static void music_ctl(dc_call_t call, const void *args, void *user)
 	case DC_MUSIC_NEXT:
 	case DC_MUSIC_PREV:
 		/* There is only the one track: start it over */
-		m.position_s = 0;
+		m.position_ms = 0;
 		break;
-	case DC_MUSIC_VOL_UP:
-		m.volume = m.volume > 90 ? 100 : m.volume + 10;
-		break;
-	case DC_MUSIC_VOL_DOWN:
-		m.volume = m.volume < 10 ? 0 : m.volume - 10;
-		break;
+	case DC_MUSIC_VOLUME:
+		if (ctl->value <= 100) {
+			m.volume = ctl->value;
+			break;
+		}
+		/* fall through */
+	default:
+		dc_reply(call, DC_EINVAL, NULL);
+		return;
 	}
 	dc_publish(&dc_phone_music, &m, sizeof(m));
 	dc_reply(call, DC_OK, NULL);
@@ -465,12 +468,18 @@ static int fake_phone_start(void)
 static void publish_initial(void)
 {
 	static const struct dc_phone_music music = {
+		.state = DC_MUSIC_TRACK,
 		.playing = 1,
+		.can_next = 1,
+		.can_prev = 1,
+		.can_volume = 1,
 		.volume = 60,
-		.position_s = 84,
-		.duration_s = 238,
+		.rate_percent = 100,
+		.position_ms = 84000,
+		.duration_ms = 238000,
 		.title = "Wind by the Sea",
 		.artist = "Sam Lee",
+		.player = "Music",
 	};
 	static const struct dc_system_screen screen = { .state = DC_SCREEN_ON };
 	dc_publish(&dc_phone_music, &music, sizeof(music));
