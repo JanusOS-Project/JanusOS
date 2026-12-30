@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of eta,eta4662, the HK10's charger.
+
+description: |
+  ETA4662, an I2C single-cell Li-ion charger with power path, behind Zephyr's charger
+  interface: input, charge state, faults, charging on and off. With
+  CONFIG_CHARGER_ETA4662_SETUP, set up at boot as the HK10's vendor firmware sets it up.
+
+compatible: "eta,eta4662"
+
+include: i2c-device.yaml
+
+properties:
+  int-gpios:
+    type: phandle-array
+    description: |
+      nINT, open drain, low-going at each change of the input or the charge: PA27 on the
+      HK10, active low. Without it, nothing tells the consumer of a change.

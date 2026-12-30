@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,sim-hci, a Bluetooth controller in files of the host.
+
+description: |
+  A Bluetooth controller on QEMU that a program of the host is: HCI in H4 packets through two
+  files in the directory QEMU runs in, by semihosting, in place of a serial line, which QEMU hands
+  over a byte at a time. The program appends to hci.in what is for the board, and reads hci.out, a
+  FIFO, for what the board sends (drivers/bluetooth/hci_sim_semihost.c).
+
+compatible: "janus,sim-hci"
+
+include: bt-hci.yaml
+
+properties:
+  bt-hci-name:
+    default: "sim"

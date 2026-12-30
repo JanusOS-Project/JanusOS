@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,mapped-partition, a partition that may run to the end of its
+# flash.
+
+description: |
+  A partition of a flash device, as zephyr,mapped-partition has it, which may run to the end of
+  the device whatever its size: a NAND chip larger than the one the board was laid out for gives
+  it the rest. Listed ahead of zephyr,mapped-partition, which Zephyr's flash map knows it by:
+
+    user_partition: partition@2ea0000 {
+      compatible = "janus,mapped-partition", "zephyr,mapped-partition";
+      label = "user";
+      reg = <0x02ea0000 0x04d60000>;
+      janus,to-end;
+    };
+
+compatible: "janus,mapped-partition"
+
+include: zephyr,mapped-partition.yaml
+
+properties:
+  janus,to-end:
+    type: boolean
+    description: |
+      The partition runs from its offset to the end of the flash device, its size set as the
+      device starts (drivers/flash/flash_map_to_end.c); the size in reg is the smallest chip's,
+      for the simulator and the checks done as the firmware is built.

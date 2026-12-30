@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,accel-replay, an accelerometer that replays a recording.
+
+description: |
+  An accelerometer without hardware for test images: recorded movement in RAM, read through
+  Zephyr's sensor interface with the triggers and attributes of the watch's, a FIFO watermark, a
+  movement interrupt, 50 Hz and a batch duration. Without a replay it reports a watch at rest.
+  Name it as the alias accel0 in place of the real one. One node at most
+  (janus/drivers/sensor/accel_replay.h).
+
+compatible: "janus,accel-replay"
+
+include: sensor-device.yaml

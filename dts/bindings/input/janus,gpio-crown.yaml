@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,gpio-crown, a mechanical crown on two GPIOs.
+
+description: Quadrature crown with both contacts high at each detent
+compatible: "janus,gpio-crown"
+include: [base.yaml, pinctrl-device.yaml]
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true
+    min-len: 2
+    max-len: 2
+    description: A and B inputs on one GPIO port, both with edge interrupts.
+
+  zephyr,axis:
+    type: int
+    required: true
+    description: Relative input axis reported once per complete cycle.
+
+  phase-axis:
+    type: int
+    description: |
+      Optional relative axis for signed quarter-detent motion. Reversing
+      cancels partial movement. A lost phase withdraws the incomplete cycle.
+      The normal axis continues to report whole detents.

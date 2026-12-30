@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What every raw NAND's devicetree binding includes.
+
+description: |
+  Properties every raw NAND (janus/drivers/nand.h) takes, included by the bindings of its
+  drivers: which of its blocks are never to be changed.
+
+properties:
+  protected-blocks:
+    type: array
+    description: |
+      The physical blocks the driver never writes, erases or marks bad, as pairs of the first
+      block and how many, 0 for every block from the first on, whatever the chip's size: a
+      change of one is refused (-EACCES), whatever asks, the bad block layer too; reads are not
+      refused. Every other block of the chip, whatever its size, may be changed. Without it,
+      every block may.

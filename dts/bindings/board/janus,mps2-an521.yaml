@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,mps2-an521, the root node of the QEMU board.
+
+description: |
+  The root node of mps2/an521/cpu0/janus, QEMU's MPS2-AN521 with the watch's parts
+  (boards/janus/mps2/). Zephyr generates no root property that no binding declares, so this one
+  declares model: DT_PROP(DT_ROOT, model) then gives the board's name, which the system service
+  publishes in system/device.
+
+compatible: "janus,mps2-an521"
+
+properties:
+  model:
+    type: string
+    required: true
+    description: The board's name. system/device holds 31 bytes of it.

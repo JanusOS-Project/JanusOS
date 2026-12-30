@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of sifli,sf32lb-mpi-nand, an SPI NAND on the MPI2 controller.
+
+description: |
+  An SPI NAND on the SF32LB52's MPI2, the chip found by its ID in hal_sifli's table of the NAND
+  chips the boot ROM knows (nand_table.c), as the HK10's HSESYHDSW1G. A
+  raw NAND (janus/drivers/nand.h), which never changes its protected-blocks. A child
+  of the mpi2 node, which has no compatible of its own: MPI2's clock is given here, its
+  registers and window are the parent's. On the boot ROM's pads.
+
+compatible: "sifli,sf32lb-mpi-nand"
+
+include: [base.yaml, pinctrl-device.yaml, "janus,nand-common.yaml"]
+
+properties:
+  reg:
+    required: true
+    description: The chip select, 0.
+
+  clocks:
+    required: true
+    description: MPI2's clock.
+
+  clock-frequency:
+    type: int
+    required: true
+    description: |
+      The most the chip's clock may be, at most 100 MHz, above which the controller would
+      need its read clock inverted; MPI2's is divided down to it.
+
+  block-size:
+    type: int
+    required: true
+    description: |
+      The bytes of the chip's blocks, which protected-blocks counts and the board lays its
+      flash out in. A chip of other blocks is read but never changed, as one not in the table.
+
+  pinctrl-0:
+    required: true
+
+  pinctrl-names:
+    required: true

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,sim-nand, the simulator's fake NAND.
+
+description: |
+  QEMU models a raw NAND in flash.bin through semihosting. Each block has
+  64 pages of 2048 data bytes and 128 spare bytes. The default geometry
+  matches the Pro Max. Tests can select the larger chip with an overlay.
+
+compatible: "janus,sim-nand"
+
+include: [base.yaml, "janus,nand-common.yaml"]
+
+properties:
+  block-count:
+    type: int
+    default: 1024
+    enum: [1024, 2048]
+    description: Number of physical blocks, including the spare area.
+
+  factory-bad-blocks:
+    type: array
+    description: |
+      Blocks bad from the factory, marked as the board starts if they are not yet: the file
+      keeps them. None by default; not in /sys, whose image the host writes page for page.

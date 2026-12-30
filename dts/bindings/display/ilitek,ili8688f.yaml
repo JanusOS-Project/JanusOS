@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of ilitek,ili8688f, an AMOLED panel's driver IC.
+
+description: |
+  Ilitek ILI8688F, a QSPI AMOLED driver IC, on an MSPI bus: QSPI at 48 MHz, its registers written at 24 MHz. Its
+  commands go as opcode 0x02 or 0x03 and a 24-bit address on one line, its pixels with 0x32
+  on four (mspi-io-mode is the pixels', "MSPI_IO_MODE_QUAD_1_1_4"); mspi-max-frequency is the
+  pixels' rate. Pixels are RGB565 as the CPU stores them, which the IC takes most significant
+  byte first: mspi-endian = "MSPI_BIG_ENDIAN".
+
+  The driver reads the IC's ID before it sends it anything else, and fails with -ENODEV if
+  it is not this IC: a board whose panel may have one of a few ICs lists a node for each, on
+  the same chip select, deferred, and uses the first that comes up.
+
+  The panel only takes areas whose corners are on even pixels: pixel-align tells the user of
+  the display, which rounds what it redraws to it.
+
+compatible: "ilitek,ili8688f"
+
+include: [mspi-device.yaml, display-controller.yaml, power.yaml]
+
+properties:
+  iovcc-supply:
+    type: phandle
+    description: Shared IO rail enabled after the panel supply switches.
+
+  reset-gpios:
+    type: phandle-array
+    required: true
+    description: The IC's reset line, active low.
+
+  te-gpios:
+    type: phandle-array
+    description: |
+      The IC's tearing effect signal: once the display is on, each write waits for it.
+
+  default-brightness:
+    type: int
+    default: 255
+    description: The brightness, 0 to 255, set as the display first comes on.
+
+  pixel-align:
+    type: int
+    default: 1
+    description: |
+      What an area written must be aligned to, in pixels: its corners on multiples of it, its
+      width and height too.

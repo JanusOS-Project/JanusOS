@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# I2C and interrupt wiring for the SC7A20H.
+
+description: Silan SC7A20H three-axis accelerometer
+compatible: "silan,sc7a20h"
+include: [sensor-device.yaml, i2c-device.yaml]
+
+properties:
+  int-gpios:
+    type: phandle-array
+    required: true
+    description: INT1 output used for FIFO watermarks and motion detection.

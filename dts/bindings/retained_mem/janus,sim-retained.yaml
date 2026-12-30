@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,sim-retained, the simulator's retained memory.
+
+description: |
+  Retained memory on QEMU that outlives the program, as the watch's RTC backup registers and
+  SRAM outlive a reset: retained.bin, a file of the host in the directory QEMU runs in, through
+  semihosting. The program started next, the same one after a reset or another one, reads what
+  the last one left there. A new file, or what a shorter one does not have, reads as zeros, as
+  after a power-on. Its children are zephyr,retention areas.
+
+compatible: "janus,sim-retained"
+
+include: base.yaml
+
+properties:
+  size:
+    type: int
+    required: true
+    description: Bytes of retained memory.

@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of sifli,sf32lb-lcdc-mspi, the LCDC as an MSPI controller.
+
+description: |
+  The SF32LB52x's LCDC as an MSPI controller, for QSPI panels, as the SoC's lcdc node's own
+  compatible: its single transfers carry a command, an address and up to a few bytes on one
+  line, its layer engine an area of pixels from memory on four lines, by its own reads, at
+  single or double data rate. Its mipi-dbi child is deleted.
+
+  A device's command and address go together as one word of at most four bytes
+  (command-length 1, address-length 3 as a QSPI panel has them). A transfer in
+  MSPI_IO_MODE_QUAD_1_1_4 is pixels, RGB565, an even number of bytes from memory the LCDC
+  reads; mspi-endian MSPI_BIG_ENDIAN sends each pixel most significant byte first, little
+  endian as they are in memory. Reads are of at most four bytes, on the data line
+  sifli,read-data-lines gives the device. The children have one chip select between them:
+  their reg only says which read line is theirs.
+
+compatible: "sifli,sf32lb-lcdc-mspi"
+
+include: [mspi-controller.yaml, pinctrl-device.yaml, reset-device.yaml]
+
+properties:
+  interrupts:
+    required: true
+
+  reg:
+    required: true
+
+  clocks:
+    required: true
+
+  sifli,read-data-lines:
+    type: array
+    default: [0, 0, 0, 0]
+    description: |
+      The data line each device answers reads on, D0 to D3, by its reg (0 to 3): which line
+      an IC sends its registers back on is the IC's.
+
+  read-gpios:
+    type: phandle-array
+    description: |
+      The chip select, the clock and D0 to D3 as GPIOs, six of them: a read on a line other
+      than D0 is clocked by the CPU on them, the command on D0 and the bytes on the device's
+      line, pulled up, rather than by the LCDC's own read select, which reads only zeros on D3
+      on the Pro Max+. Without it, every read is the LCDC's.
+
+  pinctrl-0:
+    required: true
+
+  pinctrl-names:
+    required: true

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of hk,hk10promax, the root node of the HK10 Pro Max watches.
+
+description: |
+  The root node of the HK10 Pro Max watches (boards/hk/hk10promax/). Zephyr generates no root
+  property that no binding declares, so this one declares model: DT_PROP(DT_ROOT, model) then
+  gives the variant's name, which the system service publishes in system/device.
+
+compatible: "hk,hk10promax"
+
+properties:
+  model:
+    type: string
+    required: true
+    description: |
+      The variant's name as its owner knows it, as "HK10 Pro Max+". system/device holds 31 bytes
+      of it.

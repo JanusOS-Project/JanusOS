@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of focaltech,ft3168, a touch controller on I2C.
+
+description: FocalTech FT3168 touch controller, of which one contact is reported
+compatible: "focaltech,ft3168"
+include: [i2c-device.yaml, touchscreen-common.yaml, power.yaml]
+properties:
+  reset-gpios:
+    type: phandle-array
+    required: true
+  int-gpios:
+    type: phandle-array

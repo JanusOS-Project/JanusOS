@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,nand-bbm, a NAND chip with its bad blocks swapped for spare ones.
+
+description: |
+  A NAND chip as a Zephyr flash device, its bad blocks swapped for spare ones by hal_sifli's
+  sifli_bbm, in the table format the SiFli ROM and bootloader use. The chip's last 1/32 are
+  the spare blocks; the device has the blocks before them, none of them bad. The chip itself
+  is the raw NAND node "nand" points to (janus/drivers/nand.h).
+
+  Its one child is the flash, a "soc-nv-flash" node at 0 with the device's size, page and
+  block, whose partitions are offsets on the device:
+
+    flashcontroller0: nand-flash-controller {
+      compatible = "janus,nand-bbm";
+      nand = <&nand0>;
+      #address-cells = <1>;
+      #size-cells = <1>;
+
+      flash0: flash@0 {
+        compatible = "soc-nv-flash";
+        reg = <0x0 0x7c00000>;
+        erase-block-size = <DT_SIZE_K(128)>;
+        write-block-size = <2048>;
+        partitions { ... };
+      };
+    };
+
+compatible: "janus,nand-bbm"
+
+include: base.yaml
+
+properties:
+  nand:
+    type: phandle
+    required: true
+    description: The raw NAND chip underneath.
+
+  "#address-cells":
+    const: 1
+
+  "#size-cells":
+    const: 1

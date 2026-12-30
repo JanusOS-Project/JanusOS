@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of gpio-erm, a vibration motor switched by a GPIO.
+
+description: |
+  A vibration motor, an ERM, switched by a GPIO: running while it is active, with no driver
+  chip and no level, behind Zephyr's haptics interface (drivers/haptics/haptics_gpio_erm.c).
+
+compatible: "gpio-erm"
+
+include: base.yaml
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true
+    description: |
+      The pin that runs the motor while active: PA20 on the HK10, active high.
+
+  max-on-ms:
+    type: int
+    default: 2000
+    description: |
+      How long a start that nothing stops runs, in ms, before the driver stops it.

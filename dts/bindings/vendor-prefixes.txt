@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The vendor prefixes of our own devicetree bindings, beside Zephyr's: "<prefix><tab><name>".
+
+janus	JanusOS (its own software and simulator devices)
+hk	HK (watches)
+eta	ETA Solutions (ETA Semiconductor)
+silan	Hangzhou Silan Microelectronics Co., Ltd.

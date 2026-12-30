@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of sifli,sf32lb-mpi-psram, the PSRAM on an MPI controller.
+
+description: |
+  The OPI PSRAM in an SF32LB52x's package (APS6408 or APS12808) on one of its MPI controllers,
+  as the controller's own compatible, which the SoC's devicetree leaves to the board. Its
+  memory window is the controller's second reg ("nor"), at its code bus address; the system
+  bus has it 0x50000000 higher. The pin state is the package's: the 64 Mbit and the 128 Mbit
+  parts have their pads in different functions.
+
+    &mpi1 {
+            compatible = "sifli,sf32lb-mpi-psram";
+            size = <DT_SIZE_M(64)>;
+            pinctrl-0 = <&mpi1_default>;
+            pinctrl-names = "default";
+            vdd-supply = <&ldo1_1v8>;
+            status = "okay";
+    };
+
+compatible: "sifli,sf32lb-mpi-psram"
+
+include: [base.yaml, pinctrl-device.yaml]
+
+properties:
+  reg:
+    required: true
+
+  reg-names:
+    required: true
+
+  clocks:
+    required: true
+
+  size:
+    type: int
+    required: true
+    description: The PSRAM's size, in bits.
+
+  vdd-supply:
+    type: phandle
+    description: |
+      The PSRAM's 1.8 V supply, the PMU's LDO1, turned on before the PSRAM is set up.
+
+  pinctrl-0:
+    required: true
+
+  pinctrl-names:
+    required: true
