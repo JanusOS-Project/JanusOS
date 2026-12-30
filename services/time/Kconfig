@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The time service's options: the time and zone it starts with when it has none.
+
+menu "time"
+
+config JANUS_TIME_DEFAULT_EPOCH
+	int "Time written to an RTC that was never set, in UTC seconds"
+	range 0 4294967295
+	default 1793700540
+	help
+	  When the RTC reads as never set, as on a new board or in the
+	  QEMU runs, the time service sets it to this.
+	  The default is 2026-11-03 10:09 UTC, which London, in winter
+	  time then, also shows as 10:09.
+
+config JANUS_TIME_DEFAULT_ZONE
+	string "Time zone without a valid setting"
+	default "Europe/London"
+	help
+	  The IANA name of the zone the time service uses when no zone is
+	  set yet, or settings/time names one its zone table does not
+	  have. It must be in the table, services/time/zones.c.
+
+endmenu # time

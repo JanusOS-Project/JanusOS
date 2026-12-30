@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The settings service's options: the defaults of the settings that boards may want otherwise.
+
+menu "settings"
+
+config JANUS_SETTINGS_DEFAULT_LANG
+	string "Language while none is set"
+	default "en"
+	help
+	  The name of a language pack, such as "en" or "zh", that
+	  settings/locale holds while no language was set, or the stored
+	  one is not of the right form. It must be a language the system
+	  has a pack for: one without a pack shows English.
+
+config JANUS_SETTINGS_DEFAULT_HOUR12
+	bool "12-hour clock while none is set"
+	default y
+	help
+	  Whether settings/locale says the 12-hour clock while the clock
+	  format was never set.
+
+config JANUS_SETTINGS_DEFAULT_BRIGHTNESS
+	int "Screen brightness while none is set (percent)"
+	range 0 100
+	default 62
+	help
+	  The brightness settings/display holds while none was set. A test
+	  image takes a low one, to spare the screen of the watch it runs on.
+
+config JANUS_DEVICE_NAME
+	string "Device name while none is set"
+	default "Janus Watch"
+	help
+	  The name settings/device holds while no name was set, or the
+	  stored one is not valid. UTF-8, 1 to 31 bytes, without control
+	  characters, which the build checks for its length.
+
+endmenu # settings
