@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The power recorder and its optional history.
+
+menu "Power measurements"
+	depends on !SMP
+
+config JANUS_POWER_STATS
+	bool "Measure CPU idle, display residency and wake latency"
+	help
+	  Collect cumulative counts and times in RAM. On Cortex-M the JanusOS
+	  application can measure CPU idle through the architecture hooks.
+	  This does not change the system sleep policy.
+
+config JANUS_POWER_TRACE
+	bool "Record power transitions and battery samples"
+	help
+	  Store events and battery readings in separate bounded RAM rings.
+	  Samples reuse the power service's reads. With power statistics
+	  enabled each sample also captures cumulative residency.
+
+config JANUS_POWER_HISTORY_INTERVAL_S
+	int "Minimum spacing of stable battery history rows (seconds)"
+	depends on JANUS_POWER_TRACE
+	range 0 86400
+	default 0
+	help
+	  Keep all gauge reads at zero. Positive values space out the
+	  history only. Changes of charge state or validity are always
+	  retained. The latest reading and error counts remain current.
+
+config JANUS_POWER_SAMPLE_COUNT
+	int "Battery samples retained in RAM"
+	depends on JANUS_POWER_TRACE
+	range 4 4096
+	default 1024
+	help
+	  Oldest readings are overwritten first. At one reading per minute
+	  the default covers 17 hours without extra charger notifications.
+
+config JANUS_POWER_EVENT_COUNT
+	int "Display and policy events retained in RAM"
+	depends on JANUS_POWER_TRACE
+	range 4 1024
+	default 128
+	help
+	  Keep this history separate so frequent input cannot evict the
+	  overnight battery readings.
+
+config JANUS_POWER_MONITOR
+	bool
+	default y if JANUS_POWER_STATS || JANUS_POWER_TRACE
+	help
+	  Build the common recorder and its read-only diagnostics.
+
+config JANUS_USAGE
+	bool "Keep a diary of what the watch did with its battery"
+	select JANUS_POWER_STATS
+	select THREAD_RUNTIME_STATS
+	select SCHED_THREAD_USAGE
+	select THREAD_RUNTIME_STATS_USE_TIMING_FUNCTIONS if CPU_CORTEX_M_HAS_DWT
+	select THREAD_NAME
+	help
+	  Count for how long the panel, the CPU, the graphics unit, the
+	  radio and the other consumers work, in each hour and for each
+	  destination in front, count what wakes the CPU in the dark, and
+	  keep a timeline of what turned the screen on. The command
+	  "usage" reads it. For development: it adds a few calls to each
+	  switch of a consumer, a walk over the threads to each wait in
+	  the dark and the kernel's accounting of threads.
+	  docs/architecture/power-usage.md.
+
+if JANUS_USAGE
+
+config JANUS_USAGE_HOURS
+	int "Hours kept in RAM"
+	range 2 1024
+	default 400
+	help
+	  The records of one hour each; an hour in which the watch
+	  restarted takes more than one. 400 are over two weeks.
+
+config JANUS_USAGE_ROWS
+	int "Rows of destinations, threads and wakes kept in RAM, for each table"
+	range 16 16384
+	default 4096
+	help
+	  A row is one destination, one thread, or one source that woke the
+	  CPU, in one hour. The oldest go first, so a busy watch keeps
+	  fewer hours of these tables.
+
+config JANUS_USAGE_EVENTS
+	int "Events of the timeline kept in RAM"
+	range 16 16384
+	default 4096
+	help
+	  Each time the screen was on, each stay of a destination in front
+	  and each change of the supply takes one.
+
+config JANUS_USAGE_NAMES
+	int "Names kept"
+	range 8 128
+	default 96
+	help
+	  The names the tables refer to: destinations, threads, sources of
+	  a wake and versions. Those that come once the table is full are
+	  counted together as "other".
+
+endif # JANUS_USAGE
+
+config JANUS_RECORD
+	bool "Record movement, touches and changes of the screen"
+	depends on JANUS_MOTION
+	select JANUS_MOTION_OUTCOME
+	select JANUS_TRACE_COMMANDS
+	select BASE64
+	select CRC
+	help
+	  For development: main/record.conf turns it on. Keep the samples
+	  of the accelerometer, what the step counter and the wrist
+	  gestures make of them, the touches, the crown, the keys and the
+	  panel, in memory or in a window of the flash that nothing else
+	  uses. The command "record" starts it and reads it out
+	  (docs/architecture/motion-recording.md).
+
+if JANUS_RECORD
+
+choice JANUS_RECORD_LEVEL
+	prompt "What the recorder may do to the flash"
+	default JANUS_RECORD_CHECK
+
+config JANUS_RECORD_CHECK
+	bool "Look at it"
+	help
+	  Tell whether the window can be used. No code that writes or
+	  erases is built, and main/record_check.overlay has the driver
+	  refuse every block. A recording stays in memory.
+
+config JANUS_RECORD_TRIAL
+	bool "Try one block"
+	help
+	  Write, read and erase the first block of the window by a
+	  command. main/record_trial.overlay leaves only that one open. A
+	  recording stays in memory.
+
+config JANUS_RECORD_DAY
+	bool "Record to it"
+	help
+	  A recording goes to the window, which main/record.overlay leaves
+	  open, and goes on after a restart.
+
+endchoice
+
+config JANUS_RECORD_WRITES
+	bool
+	default y if JANUS_RECORD_TRIAL || JANUS_RECORD_DAY
+	help
+	  Build what writes and erases.
+
+config JANUS_RECORD_BLOCK
+	int "The window's first block"
+	range 1 65535
+	default 704
+	help
+	  A physical block of the NAND. The window is inside the user
+	  partition, whose file system must not use a block of it. The
+	  recorder looks at every start.
+
+config JANUS_RECORD_BLOCKS
+	int "The window's blocks"
+	range 1 1024
+	default 90
+	help
+	  90 blocks of 128 KB hold some 21 hours of movement without a
+	  rest.
+
+config JANUS_RECORD_PAGES
+	int "Pages in memory"
+	range 8 4096
+	default 128
+	help
+	  Each has 2 KB, about 13 seconds of movement. They wait here for
+	  the flash. Without the flash they are the recording, the oldest
+	  overwritten first.
+
+config JANUS_RECORD_PRIO
+	int "Priority of the recorder's queue"
+	range 17 30
+	default 28
+	help
+	  The osal priority of the thread that writes to the flash: below
+	  the gui (16) and the storage.
+
+config JANUS_RECORD_STACK_SIZE
+	int "Stack size of the recorder's queue"
+	range 2048 32768
+	default 4096
+	help
+	  The stack, in bytes, of the thread that writes to the flash and
+	  walks the file system of the user partition.
+
+endif # JANUS_RECORD
+
+config JANUS_TRACE_REPORT
+	bool
+	default y if JANUS_POWER_MONITOR || JANUS_GUI_PROFILE || JANUS_USAGE || JANUS_TRACE_COMMANDS
+	help
+	  Build the one entry through which the link reads the
+	  measurements of a development image and gives it commands.
+
+config JANUS_TRACE_COMMANDS
+	bool
+	help
+	  Let a layer above add a command to that entry. Whatever has one
+	  selects it.
+
+endmenu

@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Power recorder tests with independent and combined options.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.power_monitor.endurance:
+    extra_configs:
+      - CONFIG_JANUS_POWER_STATS=y
+      - CONFIG_JANUS_POWER_TRACE=y
+      - CONFIG_JANUS_POWER_SAMPLE_COUNT=4096
+      - CONFIG_JANUS_POWER_HISTORY_INTERVAL_S=900
+  janus.power_monitor.both:
+    extra_configs:
+      - CONFIG_JANUS_POWER_STATS=y
+      - CONFIG_JANUS_POWER_TRACE=y
+      - CONFIG_JANUS_POWER_SAMPLE_COUNT=4
+      - CONFIG_JANUS_POWER_EVENT_COUNT=4
+  janus.power_monitor.stats:
+    extra_configs:
+      - CONFIG_JANUS_POWER_STATS=y
+  janus.power_monitor.trace:
+    extra_configs:
+      - CONFIG_JANUS_POWER_TRACE=y
+      - CONFIG_JANUS_POWER_SAMPLE_COUNT=4
+      - CONFIG_JANUS_POWER_EVENT_COUNT=4
