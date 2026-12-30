@@ -27,3 +27,4 @@ add_custom_target(janus_check_prints ALL
     VERBATIM)
 
 # ---- Layers, bottom up ----
+add_subdirectory(osal)

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Supervisor deadline and explicit sleeps.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.watchdog:
+    extra_configs:
+      - CONFIG_JANUS_WDT_CHECK_MS=240
+  janus.watchdog.hardware:
+    extra_configs:
+      - CONFIG_JANUS_WDT_CHECK_MS=240
+      - CONFIG_JANUS_WDT_TIMEOUT_MS=1000
+      - CONFIG_JANUS_WDT_IDLE_TIMEOUT_MS=4000
+      - CONFIG_JANUS_WDT_STATS=y
+      - CONFIG_WATCHDOG=y
+      - CONFIG_WDOG_CMSDK_APB=n
+  janus.watchdog.reboot:
+    extra_configs:
+      - CONFIG_JANUS_WDT_CHECK_MS=240
+      - CONFIG_JANUS_WDT_TIMEOUT_MS=1000
+      - CONFIG_JANUS_WDT_IDLE_TIMEOUT_MS=4000
+      - CONFIG_JANUS_WDT_STATS=y
+      - CONFIG_WATCHDOG=y
+      - CONFIG_WDOG_CMSDK_APB=y

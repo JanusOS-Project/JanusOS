@@ -35,6 +35,7 @@ config JANUS_RAM_IMAGE
 	  main/ram_image.conf, with -DJANUS_RAM_IMAGE=ON, which also puts
 	  /user in RAM and protects every block of the flash; not by itself.
 
+rsource "osal/Kconfig"
 endif # JANUS
 
 # Zephyr's own options, where JanusOS needs other defaults; set before Zephyr's own (modules

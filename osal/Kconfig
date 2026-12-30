@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# osal's options, and what its Zephyr backend needs of Zephyr.
+
+menu "osal"
+
+config JANUS_OSAL
+	bool "osal"
+	select THREAD_STACK_INFO
+	select DYNAMIC_THREAD
+	select DYNAMIC_THREAD_ALLOC
+	select THREAD_NAME
+	select THREAD_MONITOR
+	select SYS_HEAP_RUNTIME_STATS
+	help
+	  osal, the layer every other is built on, and what osal/zephyr
+	  needs of Zephyr; the heaps' statistics are for
+	  osal_heap_stats(). It also needs a kernel heap
+	  (HEAP_MEM_POOL_SIZE), small, a 1000 Hz tick
+	  (SYS_CLOCK_TICKS_PER_SEC) and at least 33 preemptible priorities
+	  (NUM_PREEMPT_PRIORITIES); osal/zephyr checks them at build time.
+
+if JANUS_OSAL
+
+config JANUS_WDT_TIMEOUT_MS
+	int "Watchdog timeout, in ms"
+	range 1000 60000
+	default 8000
+	help
+	  How long after its last feed the board's watchdog0 resets it,
+	  once a program has started it (osal_wdog_start()). Its
+	  supervisor feeds it while every thread it watches checks in.
+
+config JANUS_WDT_IDLE_TIMEOUT_MS
+	int "Hardware timeout while all clients are idle, in ms"
+	default 0
+	range 0 600000
+	help
+	  Zero keeps the ordinary timeout. Set only on a board whose
+	  watchdog can be reinstalled at runtime with bounded latency.
+	  Every supervised client must be idle for a full check interval,
+	  or go idle again soon after such a quiet period. Starting work
+	  requests the ordinary timeout immediately. A failed change must
+	  restore that timeout or reset the system.
+
+config JANUS_WDT_STATS
+	bool "Collect supervisor intervals and watchdog changes"
+	default y if JANUS_POWER_STATS
+	help
+	  Store check counts, interval maxima and hardware reconfiguration
+	  results in RAM. Reading statistics does not feed the watchdog.
+
+config JANUS_WDT_CHECK_MS
+	int "How often a watched thread checks in, in ms"
+	range 100 30000
+	default 4000
+	help
+	  A thread the watchdog's supervisor watches that has not checked
+	  in for longer, and is not waiting, is taken as hung: the board
+	  resets. It must leave room for the supervisor to look before
+	  the watchdog's own timeout.
+
+config JANUS_WDT_THREADS
+	int "Threads the watchdog's supervisor watches at most"
+	range 4 64
+	default 16
+	help
+	  The size of the supervisor's table of watched threads: a thread
+	  asking to be watched when it is full gets OSAL_ENOMEM
+	  (osal/wdog.h). Bigger takes an entry of RAM more for each.
+
+config JANUS_WATCHDOG_LOG_LEVEL
+	int "watchdog: the watchdog and the threads it watches"
+	range 0 4
+	default 3
+	help
+	  The level the log module watchdog logs up to: 0 nothing, 1 errors,
+	  2 warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JANUS_HEAP_LOG_LEVEL
+	int "heap: the one heap everything is allocated from"
+	range 0 4
+	default 3
+	help
+	  The level the log module heap logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endif # JANUS_OSAL
+
+endmenu
