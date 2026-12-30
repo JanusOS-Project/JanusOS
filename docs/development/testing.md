@@ -239,7 +239,9 @@ Run `tests/touch_wake` and `tests/display_pm` for the input handoff.
 Verify scanning with device PM disabled, explicit actions and runtime
 references. A second client must keep a runtime input active. Check both
 touch wake settings with PM and check a fully powered-down panel and a
-blank panel that retains power on the board.
+blank panel that retains power on the board. `janus.touch_wake.late` has the
+controller as JBM does. It resets it before its supply is on, which has to leave it asleep, then starts
+the driver, breaks the controller in each way and mends it.
 
 Run `tests/panel` after a change to a panel's driver or to `screen/`. It takes the screen dark and
 back with JBM's draw buffer and with JanusOS's. Each time the panel has to show the frame that was

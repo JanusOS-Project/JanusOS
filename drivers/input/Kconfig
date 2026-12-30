@@ -24,3 +24,14 @@ config INPUT_FT3168
 	  until it lifts, whatever else touches. Suspending the device stops
 	  the reads and lets its bus and supply go. A controller that stops
 	  answering is reset.
+
+config EMUL_FT3168
+	bool "Emulated FT3168"
+	default y
+	depends on DT_HAS_FOCALTECH_FT3168_ENABLED && EMUL && I2C_EMUL && GPIO_EMUL
+	help
+	  The chip on Zephyr's emulated I2C bus, for the QEMU board and
+	  the tests of its driver and of JBM's start: its supply and its
+	  reset, without which it answers as one asleep, the fingers on it
+	  and what is broken about it, changed from code
+	  (janus/drivers/emul_ft3168.h).

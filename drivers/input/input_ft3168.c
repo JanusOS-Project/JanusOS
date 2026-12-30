@@ -8,11 +8,16 @@
  * move it. Once it lifts, the other one, if still there, is a press of its own from the next read
  * on. A contact that is there as the device resumes lay there while nobody looked, and is not
  * reported until it lifts. From the third read in a row that fails, the controller is reset, and
- * the bus recovered if that is what failed.
+ * the bus recovered if that is what failed; that is logged once, until it answers again, and tried
+ * again ever more seldom (retry_ms()).
  *
  * Suspended, the controller is held in reset, with the bus and the supply let go. With
  * CONFIG_JANUS_TOUCH_WAKE it stays powered instead, and its interrupt reports the next touch as
  * INPUT_KEY_WAKEUP; that contact itself is not reported.
+ *
+ * A reset does nothing without the supply: one that no vin-supply names, as in JBM, is to be on
+ * before device_init(). De-initialized, the controller is as when suspended, and the bus still, for
+ * a program that starts another.
  */
 #define DT_DRV_COMPAT focaltech_ft3168
 #include <zephyr/drivers/gpio.h>
@@ -197,6 +202,16 @@ static int park(struct state *s)
 	return 0;
 }
 
+/*
+ * How long the reset is held before the next try, by the reads that failed: soon at first, then for
+ * half a minute once a second, then twice a minute. A controller that is not there never answers,
+ * and on a bus held low each try takes the work queue some 90 ms and the I2C driver logs it.
+ */
+static unsigned int retry_ms(unsigned int failures)
+{
+	return failures <= 5 ? 5 : failures <= 30 ? 1000 : 30000;
+}
+
 /* Keep the work queue available during the pulse and startup delay. */
 static void scan(struct state *s)
 {
@@ -237,13 +252,13 @@ static void scan(struct state *s)
 	} else if (++s->failures >= 3) {
 		release(s);
 		s->ready = false;
-		if (s->failures == 3 || s->failures % 30 == 0)
+		if (s->failures == 3)
 			LOG_WRN("invalid scan %d, recovering", rc);
 		gpio_pin_set_dt(&c->reset, 1);
 		s->resetting = true;
 		if (rc != -EBADMSG)
 			(void)i2c_recover_bus(c->bus.bus);
-		delay = s->failures > 5 ? 1000 : 5;
+		delay = retry_ms(s->failures);
 	}
 	k_work_schedule(&s->work, K_MSEC(delay));
 }
@@ -332,6 +347,16 @@ static int init(const struct device *dev)
 	 * its shared rail has become available. */
 	return pm_device_driver_init(dev, touch_pm);
 }
+
+/* Held in reset, and nothing scanned any more: with device power management, once suspended only */
+static __maybe_unused int deinit(const struct device *dev)
+{
+	/* Suspended, its interrupt is still armed there, which nothing yet needs undone */
+	if (IS_ENABLED(CONFIG_JANUS_TOUCH_WAKE))
+		return -ENOTSUP;
+	return pm_device_driver_deinit(dev, touch_pm);
+}
+
 static struct state state;
 static const struct config config = { .bus = I2C_DT_SPEC_INST_GET(0),
 				      .vin = DEVICE_DT_GET_OR_NULL(DT_INST_PHANDLE(0, vin_supply)),
@@ -342,5 +367,5 @@ static const struct config config = { .bus = I2C_DT_SPEC_INST_GET(0),
 				      .width = DT_INST_PROP(0, screen_width),
 				      .height = DT_INST_PROP(0, screen_height) };
 PM_DEVICE_DT_INST_DEFINE(0, touch_pm);
-DEVICE_DT_INST_DEFINE(0, init, PM_DEVICE_DT_INST_GET(0), &state, &config, POST_KERNEL,
-		      CONFIG_INPUT_INIT_PRIORITY, NULL);
+DEVICE_DT_INST_DEINIT_DEFINE(0, init, deinit, PM_DEVICE_DT_INST_GET(0), &state, &config,
+			     POST_KERNEL, CONFIG_INPUT_INIT_PRIORITY, NULL);

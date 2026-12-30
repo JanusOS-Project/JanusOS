@@ -212,7 +212,12 @@ instead would make the touch jump across the screen when the hand beside
 the finger is seen too, or a second finger comes down as the first lifts.
 Once the followed contact is gone the touch is released, and another that is still
 there is a new press. Two contacts are not an error; only a frame
-that makes no sense three times in a row resets the controller.
+that makes no sense three times in a row resets the controller. The log says that
+once. The driver tries again at once, then every second for half a minute, and then twice a
+minute until the controller answers: a bus held low takes the system work queue some 90 ms each
+time. A suspend and a resume start afresh. The
+[emulated FT3168](../../drivers/input/emul_ft3168.c) has the supply and the reset
+as the chip does: it answers `0xFE` until it was reset with its supply on.
 
 A contact that is there as the driver resumes lay on the glass while the screen was
 dark. It is not reported until it lifts, as it is no one's answer to what the screen

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Touch wake and standby traffic.
+# Touch wake and standby traffic; and a controller started late, as in JBM.
 
 common:
   platform_allow:
@@ -31,3 +31,9 @@ tests:
     extra_configs:
       - CONFIG_PM_DEVICE=y
       - CONFIG_JANUS_TOUCH_WAKE=y
+  janus.touch_wake.late:
+    extra_args:
+      - TOUCH_LATE=1
+    extra_configs:
+      - CONFIG_DEVICE_DEINIT_SUPPORT=y
+      - CONFIG_LOG=y
