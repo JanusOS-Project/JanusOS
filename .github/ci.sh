@@ -173,7 +173,10 @@ phone() {
 	local companion="$conf;$root/main/companion.conf" more=() support="$root/tests/support"
 	local overlay="$root/main/boards/mps2_radio.overlay"
 	case $name in
-	web) conf="$conf;$support/link_test.conf" overlay="$overlay;$support/log_ram.overlay" ;;
+	web)
+		# And a JBM that takes the watch over and updates itself, for the page to be told which
+		conf="$conf;$support/link_test.conf" overlay="$overlay;$support/log_ram.overlay"
+		more=(-DJANUS_CHAIN_JBM_BUILD="$root/build/ci/phone-chain") ;;
 	link)
 		conf="$companion;$support/companion_echo.conf;$support/link_test.conf"
 		overlay="$overlay;$support/log_ram.overlay" ;;
@@ -192,6 +195,9 @@ phone() {
 	"${JANUS_BUMBLE_PYTHON:?is not set: the Python that has Bumble}" -c 'import bumble, google.protobuf'
 	[ "$name" != ram ] || build phone-jbm jbm "-DEXTRA_DTC_OVERLAY_FILE=$overlay" \
 		"-DEXTRA_CONF_FILE=$root/jbm/boards/mps2_chain.conf;$root/jbm/boards/mps2_radio.conf;$root/tests/e2e/jbm.conf"
+	[ "$name" != web ] || build phone-chain jbm \
+		"-DEXTRA_CONF_FILE=$root/jbm/boards/mps2_chain.conf" \
+		"-DEXTRA_DTC_OVERLAY_FILE=$root/jbm/boards/mps2_chain.overlay"
 	build "phone-$name" main "-DEXTRA_CONF_FILE=$conf" "${more[@]}" \
 		"-DEXTRA_DTC_OVERLAY_FILE=$overlay"
 	# Most of the time they wait, each for its own

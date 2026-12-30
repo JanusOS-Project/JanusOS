@@ -12,6 +12,10 @@
  * work queue, where the reboot's handler runs. The link is ended before (link_stop()): the page
  * then finds JBM, or JanusOS again, as soon as it is up.
  *
+ * Which JBM is beside this JanusOS is known only once the UI is up (system/boot_manager), later
+ * than the link. The page's answer does not wait for it: it goes out without, and the page, which
+ * asks again once it is trusted, hears it from then on.
+ *
  * With CONFIG_JANUS_COMPANION it ends before any other restart too, on the same thread, which the
  * system work queue waits for (weblink_stopping()): a phone is to hear why the watch goes.
  */
@@ -33,6 +37,7 @@
 
 #include <errno.h>
 #include <stdbool.h>
+#include <string.h>
 
 LOG_MODULE_DECLARE(weblink, CONFIG_JANUS_WEBLINK_LOG_LEVEL);
 
@@ -43,7 +48,7 @@ LOG_MODULE_DECLARE(weblink, CONFIG_JANUS_WEBLINK_LOG_LEVEL);
 #define START_PRIO	 20
 
 /* Only development images advertise the resource editor. */
-static struct dfu_device_info s_info = {
+static const struct dfu_device_info s_info = {
 	.model = CONFIG_JANUS_MODEL,
 	.version = "JanusOS " JANUS_VERSION_FULL,
 	.program = DFU_INFO_JANUS,
@@ -51,6 +56,10 @@ static struct dfu_device_info s_info = {
 	.flags = DFU_INFO_RESOURCES,
 #endif
 };
+/* The same with the JBM beside it, told in its place once that is known */
+static struct dfu_device_info s_info_jbm;
+_Static_assert(sizeof(((struct dc_system_boot_manager *)0)->version) <= DFU_INFO_VERSION_FULL,
+	       "DEVICE_INFO holds JBM's version");
 
 /* Where the page asked to restart into, set before s_go is posted */
 static volatile bool s_recovery;
@@ -146,6 +155,20 @@ static void on_screen(const struct dc_topic *topic, const void *data, void *user
 }
 #endif
 
+/* Published once per start. The one told is not to change: a second time is passed over */
+static void on_boot_manager(const struct dc_topic *topic, const void *data, void *user)
+{
+	const struct dc_system_boot_manager *jbm = data;
+
+	(void)topic;
+	(void)user;
+	if (jbm->version[0] == '\0' || s_info_jbm.boot_manager[0] != '\0')
+		return;
+	s_info_jbm = s_info;
+	memcpy(s_info_jbm.boot_manager, jbm->version, sizeof(jbm->version));
+	dfu_set_device_info(&s_info_jbm);
+}
+
 /*
  * The menu not to be had: the link is down by now, so the watch restarts all the same, for the page
  * to find it again
@@ -196,7 +219,6 @@ static void run(void *arg)
 	int rc;
 
 	(void)arg;
-	dfu_set_device_info(&s_info);
 	dfu_control_set(&s_control);
 #ifdef CONFIG_JANUS_COMPANION
 	phone_wait_storage();
@@ -233,6 +255,10 @@ static void run(void *arg)
 
 int weblink_start(void)
 {
+	/* Before the link starts, and before the one that takes its place can come */
+	dfu_set_device_info(&s_info);
+	if (!dc_subscribe(&dc_system_boot_manager, svc_system_ex(), on_boot_manager, NULL))
+		LOG_WRN("the page is not told which JBM there is");
 #ifdef CONFIG_JANUS_WEBLINK_IDLE_ADV
 	if (!dc_subscribe(&dc_power_profile, svc_system_ex(), on_screen, NULL))
 		LOG_WRN("power profile subscription failed");

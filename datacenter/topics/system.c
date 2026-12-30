@@ -29,6 +29,13 @@ static const struct dc_field device_fields[] = {
 
 DC_STATE_DEFINE(dc_system_device, "system/device", struct dc_system_device, device_fields);
 
+static const struct dc_field boot_manager_fields[] = {
+	DC_FIELD(struct dc_system_boot_manager, version, DC_STR),
+};
+
+DC_STATE_DEFINE(dc_system_boot_manager, "system/boot_manager", struct dc_system_boot_manager,
+		boot_manager_fields);
+
 static const struct dc_field storage_fields[] = {
 	DC_FIELD(struct dc_system_storage, state, DC_U8),
 	DC_FIELD(struct dc_system_storage, total_kib, DC_U32),

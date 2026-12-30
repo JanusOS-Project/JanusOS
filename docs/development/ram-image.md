@@ -13,6 +13,7 @@ It is JanusOS as it is, with the same options, the same brightness and the same 
 | System files | `/sys` | On `/user`, over whatever `/sys` there is |
 | Flash | Written | Only read |
 | Boot record | Confirms its slot | Confirms nothing and clears no count of failed starts |
+| Version of JBM | [Read from its slot](../architecture/device-info.md#systemboot_manager) and told to the page | Not known: the partition tables are not read |
 | Bluetooth address | The watch's | [Another one at each start](../architecture/link-session.md#three-addresses) |
 | Version | `0.0.1-1a2b3c4` | `0.0.1-1a2b3c4+ram` |
 

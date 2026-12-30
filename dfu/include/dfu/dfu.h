@@ -325,18 +325,24 @@ struct dfu_device_info {
 		uint32_t base;
 		uint32_t size;
 	} part[DFU_INFO_PARTS];
+	/**
+	 * The version of the JBM beside the JanusOS that answers, the version alone ("0.0.2"); ""
+	 * where it is not known, or not yet, and from JBM, whose own is in version
+	 */
+	char boot_manager[DFU_INFO_VERSION_FULL];
 };
 
 /**
  * @brief Say what the receiver tells of the watch when the sender asks (DEVICE_INFO).
  *
- * Until it is called the sender is told to wait. Call it while the receiver is stopped, or on
- * the link's thread.
+ * Until it is called the sender is told to wait. Call it while the receiver is stopped, on the
+ * link's thread, or, to put another one in the place of the one told so far, on any thread: an
+ * answer that is being made then is all of the one before, which has to stay as it was.
  *
  * @param info  The watch; kept until the next call. NULL to tell nothing again.
  *
  * @retval 0       Kept.
- * @retval -EINVAL A name or the version has no NUL, an ID or the ftab is too long, or the
+ * @retval -EINVAL A name or a version has no NUL, an ID or the ftab is too long, or the
  *                 program is none of DFU_INFO_*.
  */
 int dfu_set_device_info(const struct dfu_device_info *info);

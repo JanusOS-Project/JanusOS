@@ -526,7 +526,7 @@ static void test_device_info(void)
 
 /* What the receiver sent, its fragments put together, as at an mtu of 244 */
 static struct {
-	uint8_t msg[8][1000];
+	uint8_t msg[8][1024];
 	size_t len[8];
 	size_t n;
 	/* Of the message whose fragments are coming: its length, and how much of it came */
@@ -727,7 +727,8 @@ static void test_remote(void)
  * DEVICE_INFO_RSP's byte 69 says which program answers: 0 JBM, 1 JanusOS; the
  * geometry past the ftab, version 4's, is 0 where the program reads no chip; the flags past it,
  * version 5's, what the program takes; past them, version 6's, the whole version, what the
- * JBM read of the watch's own firmware, and its partitions
+ * JBM read of the watch's own firmware, and its partitions; past those, version 7's, the version of
+ * the JBM beside a JanusOS
  */
 static void test_device_program(void)
 {
@@ -745,8 +746,8 @@ static void test_device_program(void)
 	cap_input(0x88, NULL, 0);
 	CHECK_EQ(cap.n, 2);
 	CHECK_EQ(le16(cap.msg[0]), 0x89);
-	CHECK_EQ(le16(cap.msg[0] + 2), 962);
-	CHECK_EQ(le16(cap.msg[0] + 6), 6);
+	CHECK_EQ(le16(cap.msg[0] + 2), 1010);
+	CHECK_EQ(le16(cap.msg[0] + 6), 7);
 	CHECK_EQ(cap.msg[0][4 + 69], 1);
 	for (size_t i = 332; i < 349; i++)
 		CHECK_EQ(cap.msg[0][4 + i], 0);
@@ -803,6 +804,87 @@ static void test_device_program(void)
 	CHECK_EQ(dfu_set_device_info(&info), -EINVAL);
 	dfu_rx_stop();
 	CHECK_EQ(dfu_set_device_info(NULL), 0);
+}
+
+/* Where DEVICE_INFO_RSP has version 7's field, in the messages captured: past version 6's 962 */
+#define AT_JBM (4 + 962)
+
+/*
+ * The version of the JBM beside a JanusOS, 48 bytes at the end: padded with NULs, and none of what
+ * a reader of version 6 knows changed by it. JBM says none beside it, as its own is its version
+ */
+static void test_device_boot_manager(void)
+{
+	/* 47 characters, the most there is room for with the NUL */
+	static const char longest[] = "10.10.10-1a2b3c4-dirty+debug.0123456789.0123456";
+	static struct dfu_device_info none = { .model = "hk10promax",
+					       .version = "JanusOS 0.0.2",
+					       .program = DFU_INFO_JANUS,
+					       .parts = DFU_INFO_PARTS };
+	static struct dfu_device_info known;
+
+	printf("device boot manager\n");
+	CHECK_EQ(sizeof(longest), DFU_INFO_VERSION_FULL);
+	/* The last partition of the most there are ends where the field begins */
+	none.part[DFU_INFO_PARTS - 1].size = 0xa5a5a5a5;
+	known = none;
+	strcpy(known.boot_manager, "0.0.1-1a2b3c4+debug");
+	memset(&cap, 0, sizeof(cap));
+	CHECK_EQ(dfu_rx_start(&cap_link_big, &sink), 0);
+	CHECK_EQ(dfu_set_device_info(&none), 0);
+	cap_input(0x88, NULL, 0);
+	/* Known only later: from then on every answer has it */
+	CHECK_EQ(dfu_set_device_info(&known), 0);
+	cap_input(0x88, NULL, 0);
+	CHECK_EQ(cap.n, 2);
+	for (int i = 0; i < 2; i++) {
+		CHECK_EQ(le16(cap.msg[i] + 2), 1010);
+		CHECK_EQ(le16(cap.msg[i] + 6), 7);
+	}
+	CHECK_EQ(le16(cap.msg[0] + AT_JBM - 2), 0xa5a5);
+	CHECK(!memcmp(cap.msg[0], cap.msg[1], AT_JBM));
+	for (int i = 0; i < DFU_INFO_VERSION_FULL; i++) {
+		CHECK_EQ(cap.msg[0][AT_JBM + i], 0);
+		CHECK_EQ(cap.msg[1][AT_JBM + i], known.boot_manager[i]);
+	}
+	CHECK(!strcmp((const char *)&cap.msg[1][AT_JBM], "0.0.1-1a2b3c4+debug"));
+
+	/*
+	 * All of its characters but one: whole, and its NUL the message's last byte. In its place
+	 * however few partitions there are before it
+	 */
+	known.parts = 1;
+	strcpy(known.boot_manager, longest);
+	CHECK_EQ(dfu_set_device_info(&known), 0);
+	cap.n = 0;
+	cap_input(0x88, NULL, 0);
+	CHECK(!strcmp((const char *)&cap.msg[0][AT_JBM], longest));
+	CHECK_EQ(cap.msg[0][4 + 1009], 0);
+	/* One more, without room for the NUL: refused, and the one before goes on being told */
+	CHECK_EQ(dfu_set_device_info(&none), 0);
+	memset(known.boot_manager, '1', sizeof(known.boot_manager));
+	CHECK_EQ(dfu_set_device_info(&known), -EINVAL);
+	cap.n = 0;
+	cap_input(0x88, NULL, 0);
+	CHECK_EQ(cap.n, 1);
+	CHECK_EQ(cap.msg[0][AT_JBM], 0);
+
+	/* JBM, whose own version is in the version's field alone */
+	none.program = DFU_INFO_JBM;
+	strcpy(none.version, "Janus Boot Manager 0.0.2");
+	cap.n = 0;
+	cap_input(0x88, NULL, 0);
+	CHECK_EQ(le16(cap.msg[0] + 2), 1010);
+	CHECK(!strcmp((const char *)&cap.msg[0][4 + 349], "Janus Boot Manager 0.0.2"));
+	for (int i = 0; i < DFU_INFO_VERSION_FULL; i++)
+		CHECK_EQ(cap.msg[0][AT_JBM + i], 0);
+	/* Not said yet, by neither program: nothing past the version, as ever */
+	CHECK_EQ(dfu_set_device_info(NULL), 0);
+	cap.n = 0;
+	cap_input(0x88, NULL, 0);
+	CHECK_EQ(le16(cap.msg[0] + 4), DFU_ERR_NOT_READY);
+	CHECK_EQ(cap.msg[0][4 + 349], 0);
+	dfu_rx_stop();
 }
 
 /* ---------------------------------------------------------------- restarting the program */
@@ -1173,6 +1255,7 @@ int main(void)
 	test_device_info();
 	test_remote();
 	test_device_program();
+	test_device_boot_manager();
 	test_backup_range();
 	test_reboot();
 	test_log();

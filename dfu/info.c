@@ -30,7 +30,11 @@
  * the first 31 bytes of it in the field of 32 before; what the watch's own firmware says of the
  * watch, as JBM read it: its name (32), its number of the model (4) and its version
  * (16), "" and 0 if nothing was read; and its partitions: their count (1), then 16 of the name
- * (24, NUL-padded), offset and size in the NAND (4 each), those past the count all 0.
+ * (24, NUL-padded), offset and size in the NAND (4 each), those past the count all 0. Version 7,
+ * 1010 bytes, adds past them the version of the JBM beside the JanusOS that answers (48,
+ * NUL-padded), the version alone: "0.0.2". It is "" where JanusOS does not know it, which it does
+ * not in the first seconds after its start either: the answer does not wait, and who asks again
+ * later hears it. From JBM it is always "", as its own is the program's version.
  *
  * It is the one question a client may ask that the watch's user has not allowed (session.c), and
  * the flags say that there is a session to be had.
@@ -41,17 +45,19 @@
 #include <errno.h>
 #include <string.h>
 
-#define INFO_VERSION 6
+#define INFO_VERSION 7
 #define RSP_V5	     (4 + DFU_INFO_NAME + DFU_INFO_VERSION + 1 + 8 + 1 + 2 + DFU_INFO_FTAB + 16 + 1)
 #define PART_SIZE    (DFU_INFO_PART_NAME + 8)
-#define RSP_SIZE                                                                                   \
+#define RSP_V6                                                                                     \
 	(RSP_V5 + DFU_INFO_VERSION_FULL + DFU_INFO_VENDOR_NAME + 4 + DFU_INFO_VENDOR_VERSION + 1 + \
 	 DFU_INFO_PARTS * PART_SIZE)
+#define RSP_SIZE (RSP_V6 + DFU_INFO_VERSION_FULL)
 
-_Static_assert(RSP_SIZE == 962, "DEVICE_INFO_RSP of version 6");
+_Static_assert(RSP_V6 == 962 && RSP_SIZE == 1010, "DEVICE_INFO_RSP of versions 6 and 7");
 
 static struct {
-	const struct dfu_device_info *info;
+	/* Another thread may replace it while an answer is made: read once for each */
+	const struct dfu_device_info *_Atomic info;
 	char peer[DFU_INFO_NAME];
 } s;
 
@@ -105,6 +111,8 @@ static void on_info(const uint8_t *body, size_t len)
 			put_le32(p + DFU_INFO_PART_NAME, i->part[n].base);
 			put_le32(p + DFU_INFO_PART_NAME + 4, i->part[n].size);
 		}
+		/* Past the room for all of the partitions, however many there are */
+		memcpy(&r[RSP_V6], i->boot_manager, DFU_INFO_VERSION_FULL);
 	}
 	/* Anybody may ask: sealed to who asked so, and in the plain to all others */
 	if (dfu_session_trusted())
@@ -133,6 +141,7 @@ int dfu_set_device_info(const struct dfu_device_info *info)
 	     memchr(info->version, '\0', sizeof(info->version)) == NULL ||
 	     memchr(info->vendor_name, '\0', sizeof(info->vendor_name)) == NULL ||
 	     memchr(info->vendor_version, '\0', sizeof(info->vendor_version)) == NULL ||
+	     memchr(info->boot_manager, '\0', sizeof(info->boot_manager)) == NULL ||
 	     info->parts > DFU_INFO_PARTS || info->nand_id_len > sizeof(info->nand_id) ||
 	     info->ftab_len > sizeof(info->ftab) || info->program > DFU_INFO_JANUS))
 		return -EINVAL;

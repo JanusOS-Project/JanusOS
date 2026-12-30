@@ -50,6 +50,9 @@ message of every connection. Its flag 0x04 decides the rest:
   which gives a link of the same kind whose messages are sealed. It asks DEVICE_INFO again over that
   one. Nothing above the link knows which of the two it has.
 
+From version 7 of the answer on JanusOS says in it [which JBM](link-session.md#device_info) is beside it, so
+that a page can tell that JBM is out of date without a restart into it.
+
 K is in the browser's IndexedDB ([store.js](../../tools/webota/src/store.js)) as a key no script can read
 out, for as long as [keep.js](../../tools/webota/src/keep.js) says, and Disconnect and Cancel throw it
 away. So an update asks for one number, over the watch's restarts and a reload of the page.
