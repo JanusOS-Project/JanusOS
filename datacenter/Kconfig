@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The datacenter's options. It needs nothing of Zephyr but osal.
+
+menu "datacenter"
+
+config JANUS_DC_LOG_LEVEL
+	int "dc: the data center"
+	range 0 4
+	default 3
+	help
+	  The level the log module dc logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endmenu

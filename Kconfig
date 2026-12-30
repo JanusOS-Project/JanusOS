@@ -36,6 +36,7 @@ config JANUS_RAM_IMAGE
 	  /user in RAM and protects every block of the flash; not by itself.
 
 rsource "osal/Kconfig"
+rsource "datacenter/Kconfig"
 endif # JANUS
 
 # Zephyr's own options, where JanusOS needs other defaults; set before Zephyr's own (modules
