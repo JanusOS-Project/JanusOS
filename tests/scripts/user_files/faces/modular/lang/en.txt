@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Modular watch face: English.
+
+face.opt.color = Colour
+face.slot.left = Bottom Left
+face.slot.middle = Bottom Middle
+face.slot.right = Bottom Right
+color.orange = Orange
+color.red = Red
+color.yellow = Yellow
+color.cyan = Cyan
+color.purple = Purple
+color.white = White
+face.slot.top = Top Right

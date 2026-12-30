@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The board's clock against the machine's: the board's uptime and the machine's time, then both
+# again 4 s later. clock_rate.cmake checks that both counted the same.
+x uptime
+until 3000 machine:
+wait 4000
+x uptime
+until 3000 machine:

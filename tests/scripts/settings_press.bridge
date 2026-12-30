@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A crown press with the contacts a finger makes as it presses, on Settings' About page, a list the
+# crown moves: before the press, while the key is down and after it has come up. The list does not
+# move, the press leaves for the launcher, and its grid stays as it is: the frames are those of a
+# press alone. A lone contact with no press moves the list all the same, once it has waited for one.
+# The contacts are placed with the GUI's clock held. Commands go one at a time: the board takes one
+# per turn.
+
+wait 550
+x monitors hide
+wait 100
+x crown press
+until 3000 crown press: root taken
+wait 500
+
+# Settings, right of the face: its root, and its row: About. A detent down, with room to move either
+# way, and the scroll indicator gone again
+p 249 247
+wait 60
+r
+wait 1000
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 2300
+
+# One contact: nothing for as long as a press may come, then its quarter of a detent; and back
+x echo press 1 alone
+until 3000 press 1 alone
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_press_rest.png
+x tree
+x crown phase 1
+until 3000 crown turn 0 1: app ignored
+x clock step 60
+until 10000 clock stepped 60
+shot settings_press_waiting.png
+x clock step 600
+until 20000 clock stepped 600
+x tree
+x crown phase -1
+until 3000 crown turn 0 -1: app ignored
+x clock step 2500
+until 30000 clock stepped 2500
+shot settings_press_returned.png
+
+# Two before the press, 20 ms apart, eight and more while the key is down, two as it is let go
+x echo press 2 finger
+until 3000 press 2 finger
+x crown phase 1
+until 3000 crown turn 0 1: app ignored
+x clock step 20
+until 10000 clock stepped 20
+x crown phase 1
+until 3000 crown turn 0 1: app ignored
+x clock step 20
+until 10000 clock stepped 20
+shot settings_press_before.png
+x crown down
+until 3000 crown press: app taken
+x crown phase 3
+until 3000 crown turn 0 3:
+x clock step 30
+until 10000 clock stepped 30
+x crown phase -9
+until 3000 crown turn 0 -9:
+x clock step 30
+until 10000 clock stepped 30
+x crown up
+until 3000 crown up
+x crown phase -1
+until 3000 crown turn 0 -1:
+x clock step 40
+until 10000 clock stepped 40
+x crown phase -1
+until 3000 crown turn 0 -1:
+# The launcher as it comes to show, before a zoom would have gone back by itself
+x clock step 400
+until 20000 clock stepped 400
+shot settings_press_finger.png
+x clock step 1100
+until 30000 clock stepped 1100
+x launcher viewport
+until 3000 grid
+x wm
+until 3000 pm: depth
+x clock run
+until 3000 clock running
+
+# The same press with no contact at all
+x echo press 3 clean
+until 3000 press 3 clean
+wait 500
+p 249 247
+wait 60
+r
+wait 1000
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+wait 1000
+x clock hold
+until 3000 clock held
+x crown press
+until 3000 crown press: app taken
+x clock step 500
+until 20000 clock stepped 500
+shot settings_press_clean.png
+x clock step 1100
+until 30000 clock stepped 1100
+x launcher viewport
+until 3000 grid
+x wm
+until 3000 pm: depth
+x clock run
+until 3000 clock running
+x echo press done
+until 3000 press done

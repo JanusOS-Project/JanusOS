@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A crown press comes with a contact or two of the crown's turn, before it, while the key is down
+# and after it. It does its work all the same, to the clock from the clock's place, and back to that
+# place from another, and the contacts do nothing.
+
+wait 550
+x crown press
+until 3000 crown press: root taken
+wait 600
+# A contact before the press, and one after it
+x crown phase 1
+wait 30
+x crown press
+wait 40
+x crown phase 1
+wait 700
+x wm
+until 3000 pm: depth
+x echo press one
+until 3000 press one
+x crown press
+wait 600
+p 293 247
+wait 40
+m 260 247
+wait 40
+m 205 247
+wait 140
+r
+wait 600
+x launcher viewport
+until 3000 grid -88 0 zoom 220
+# Away from the clock: the slide goes on through what the crown turns around the press
+x crown phase -1
+wait 30
+x crown down
+wait 20
+x crown phase 5
+wait 40
+x crown up
+x crown phase 1
+wait 40
+x crown phase -1
+wait 500
+x launcher viewport
+until 3000 grid 0 0 zoom 220
+x wm
+until 3000 pm: depth
+x echo press two
+until 3000 press two
+p 293 247
+wait 40
+m 260 247
+wait 40
+m 205 247
+wait 140
+r
+wait 600
+# In the middle of a zoom: back to the clock's place, and to the size it rests at
+x crown -3
+wait 150
+x crown press
+wait 500
+x launcher viewport
+until 3000 grid 0 0 zoom 220
+x crown 2
+wait 100
+x crown press
+wait 700
+x wm
+until 3000 pm: depth
+x echo press done
+until 3000 press done

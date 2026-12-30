@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Exercise launcher input ownership during a touch.
+
+# Open the menu while holding Next on the underlying root page.
+wait 550
+p 300 250
+wait 50
+m 260 250
+wait 50
+m 220 250
+wait 50
+m 180 250
+wait 50
+m 140 250
+wait 50
+m 100 250
+wait 50
+m 60 250
+r
+wait 800
+x wm
+until 3000 pm: depth
+p 254 372
+wait 70
+x crown press
+r
+wait 650
+x wm
+until 3000 pm: depth
+x crown press
+wait 650
+x wm
+until 3000 pm: depth
+p 300 250
+wait 50
+m 260 250
+wait 50
+m 220 250
+wait 50
+m 180 250
+wait 50
+m 140 250
+wait 50
+m 100 250
+wait 50
+m 60 250
+r
+wait 800
+x wm
+until 3000 pm: depth
+# Repeat with an empty cache.
+x launcher reclaim
+p 254 372
+wait 70
+x crown press
+r
+wait 650
+x wm
+until 3000 pm: depth
+x crown press
+wait 650
+x wm
+until 3000 pm: depth
+p 300 250
+wait 50
+m 260 250
+wait 50
+m 220 250
+wait 50
+m 180 250
+wait 50
+m 140 250
+wait 50
+m 100 250
+wait 50
+m 60 250
+r
+wait 800
+x wm
+until 3000 pm: depth
+# Start a new touch before the hidden grid has finished capturing.
+x launcher reclaim
+x crown press
+p 254 372
+wait 12
+r
+wait 650
+x wm
+until 3000 pm: depth
+x crown press
+wait 650
+x wm
+until 3000 pm: depth
+p 300 250
+wait 50
+m 260 250
+wait 50
+m 220 250
+wait 50
+m 180 250
+wait 50
+m 140 250
+wait 50
+m 100 250
+wait 50
+m 60 250
+r
+wait 800
+x wm
+until 3000 pm: depth
+# The same button should work again once the menu has gone.
+p 254 372
+wait 60
+r
+wait 650
+x wm
+until 3000 pm: depth
+x echo contact done
+until 3000 contact done

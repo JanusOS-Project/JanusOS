@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Open Settings, a system surface, from the launcher as an application opens, twice by a tap on its
+# icon beside the watch face's. Each time its root shows its title, and a crown press returns to the
+# launcher as it was, drawn the same both times.
+
+wait 550
+x crown press
+until 3000 crown press: root taken
+wait 500
+x launcher viewport
+p 249 247
+wait 60
+r
+wait 1000
+x wm
+x launcher viewport
+x tree
+x crown press
+until 3000 crown press: launched taken
+wait 800
+x wm
+x launcher viewport
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot launcher_settings_tapped.png
+x clock run
+until 3000 clock running
+p 249 247
+wait 60
+r
+wait 1000
+x wm
+x tree
+x crown press
+until 3000 crown press: launched taken
+wait 800
+x wm
+x launcher viewport
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot launcher_settings_again.png
+x clock run
+until 3000 clock running
+x echo settings done
+until 3000 settings done

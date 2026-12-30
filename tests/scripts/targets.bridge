@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What a finger finds on every system page and panel (gui/target.h): "targets" on each lists what
+# takes a tap, how large it is and from how far a finger gets it, and says what is too small, too
+# close to another or covered. On the way the pages open and close by taps as a finger makes them:
+# with a wobble that scrolls the list by a few px, in the gap beside a row, and in the corner of
+# the screen for the back chevron. A finger that goes on scrolls and opens nothing, nor does one on
+# a title.
+# Commands go one at a time: the board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+x dc set phone/link state=3 name=Pixel
+wait 300
+x crown press
+until 3000 crown press: root taken
+wait 500
+
+# An icon, by a finger that pulls the grid along as it rolls by 14 px
+x echo page root
+until 3000 page root
+p 249 247
+wait 16
+m 255 251
+wait 16
+m 259 257
+wait 16
+r
+wait 1000
+x targets
+until 9000 targets:
+
+# A finger that scrolls: 40 px, and the list is back at its start after it has been let go
+p 205 220
+wait 20
+m 205 230
+wait 20
+m 205 245
+wait 20
+m 205 260
+wait 20
+r
+wait 1200
+x wm
+until 3000 pm: depth 0
+
+# The page's title is no row: a tap on it, where the pages below have their back chevron, or below it
+# as long as it is nearer than the row, opens nothing. It ends at 72, and the row begins at 84, from
+# where on it opens
+x echo page title
+until 3000 page title
+p 70 40
+wait 60
+r
+wait 700
+p 70 69
+wait 60
+r
+wait 700
+p 70 77
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
+p 70 84
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+p 3 3
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
+
+# About, by a tap whose finger rolls up by 14 px, 1.2 mm
+x echo page about
+until 3000 page about
+p 205 136
+wait 16
+m 205 131
+wait 16
+m 205 126
+wait 16
+m 206 122
+wait 16
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+
+# Back, in the corner of the screen
+p 3 3
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
+
+# Date & Time, in the gap above its row, nearer to it than to About
+x echo page datetime
+until 3000 page datetime
+p 205 175
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+x crown 3
+until 3000 crown turn 3 12: app taken
+wait 1200
+x targets
+until 9000 targets:
+x crown -9
+until 3000 crown turn -9 -36: app taken
+wait 1500
+x dc set phone/link state=1 name=
+wait 600
+x targets
+until 9000 targets:
+
+x echo page date
+until 3000 page date
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+
+x echo page time
+until 3000 page time
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+p 3 3
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
+
+x echo page language
+until 3000 page language
+p 205 314
+wait 60
+r
+wait 1000
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+
+x echo page phone
+until 3000 page phone
+x dc set phone/link state=3 name=Pixel
+wait 300
+p 205 408
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+x crown 4
+until 3000 crown turn 4 16: app taken
+wait 1500
+x targets
+until 9000 targets:
+x tree
+
+x echo page forget
+until 3000 page forget
+p 205 400
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth
+x targets
+until 9000 targets:
+x crown press
+until 3000 crown press:
+wait 1500
+
+x echo panel power
+until 3000 panel power
+x power_menu
+wait 1200
+x targets
+until 9000 targets:
+# The battery's text is 25 px high: a finger just above it gets it
+p 335 20
+wait 60
+r
+wait 1200
+x echo panel battery
+until 3000 panel battery
+x wm
+until 3000 pm: depth
+x targets
+until 9000 targets:
+x dc set system/screen state=0
+wait 300
+x dc set system/screen state=1
+wait 300
+
+x echo panel pairing
+until 3000 panel pairing
+x dc set phone/pairing state=1 number=4829
+until 8000 phone panel pairing
+wait 400
+x targets
+until 9000 targets:
+x dc set phone/pairing state=0
+until 3000 phone panel pairing closed
+
+x echo panel locate
+until 3000 panel locate
+x dc set phone/locate on=1 until_ms=1
+until 8000 phone panel locate
+wait 600
+x targets
+until 9000 targets:
+x dc set phone/locate on=0
+wait 200
+x wm
+until 3000 pm: depth
+x echo bridge done
+until 3000 bridge done

@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# For the mps2 bridge's --script (ports/mps2/bridge/bridge.c), in the lines the web page sends:
+# the face picker opened by a hold on the face, Minimal scrolled to the middle, live, drawn again
+# as its second goes on while the strip is held scrolling, and put on from it, the picker opened
+# again and dragged from the left edge, as on the web page, which only scrolls the strip, and
+# closed by a tap on the face in use, back to the root layer.
+
+wait 3000
+# Held on the face: the picker zooms open
+p 205 247
+wait 900
+r
+until 5000 picker: cards live
+x echo picker opened
+until 5000 picker opened
+# The frame of the card in the middle, whole round its picture once the zoom is over: the middle
+# of each side, and a point of each rounded corner
+x pixel 205 51
+until 5000 pixel 205 51:
+x pixel 205 381
+until 5000 pixel 205 381:
+x pixel 67 217
+until 5000 pixel 67 217:
+x pixel 341 217
+until 5000 pixel 341 217:
+x pixel 80 64
+until 5000 pixel 80 64:
+x pixel 329 64
+until 5000 pixel 329 64:
+x pixel 80 369
+until 5000 pixel 80 369:
+x pixel 329 369
+until 5000 pixel 329 369:
+x echo frame
+until 5000 frame
+# Minimal, beside the middle, scrolled there: live. Held half way through a drag, the strip
+# scrolling, it is drawn again as its second goes on; back where it was, then tapped: it is put on
+p 390 250
+r
+wait 1500
+p 300 250
+wait 16
+m 280 250
+wait 16
+m 260 250
+wait 16
+m 240 250
+wait 16
+m 220 250
+wait 2100
+m 240 250
+wait 16
+m 260 250
+wait 16
+m 280 250
+wait 16
+m 300 250
+wait 300
+r
+wait 800
+x echo minimal live
+until 5000 minimal live
+p 205 247
+r
+until 5000 minimal on
+x echo put on
+until 5000 put on
+# Open again, with Minimal in use
+p 205 247
+wait 900
+r
+until 5000 picker: cards live
+x echo picker opened again
+until 5000 picker opened again
+# From the left edge, right past the other edge: the strip scrolls, the picker stays
+p 5 247
+wait 16
+m 21 247
+wait 16
+m 37 247
+wait 16
+m 53 247
+wait 16
+m 69 247
+wait 16
+m 85 247
+wait 16
+m 101 247
+wait 16
+m 117 247
+wait 16
+m 133 247
+wait 16
+m 149 247
+wait 16
+m 165 247
+wait 16
+m 181 247
+wait 16
+m 197 247
+wait 16
+m 213 247
+wait 16
+m 229 247
+wait 16
+m 245 247
+wait 16
+m 261 247
+wait 16
+m 277 247
+wait 16
+m 293 247
+wait 16
+m 309 247
+wait 16
+m 325 247
+wait 16
+m 341 247
+wait 16
+m 357 247
+wait 16
+m 373 247
+wait 16
+m 389 247
+wait 16
+m 405 247
+wait 16
+r
+wait 1500
+x wm
+until 5000 pm: depth
+x echo edge kept
+until 5000 edge kept
+# Minimal, scrolled away, tapped back to the middle; the face in use, tapped, zooms back
+p 390 250
+r
+wait 1500
+p 205 247
+r
+until 5000 minimal on
+x wm
+until 5000 pm: depth
+x echo bridge done
+until 5000 bridge done

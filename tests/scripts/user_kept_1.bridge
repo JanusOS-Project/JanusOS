@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# qemu_user_kept, first run on a new flash file: change the brightness, set Modular, the face in
+# use, to its second colour and put Minimal on, and have storage write them into /user at once
+# (flush_user) rather than wait its delay; each step waits for the board's line that says it is
+# done, however slow the host is
+
+x dc call settings/display_set brightness=30
+until 30000 settings/display_set: status=0
+x dc call face/watchface_set opt0=1
+until 30000 face/watchface_set: status=0
+x dc call face/watchface_set name=minimal
+until 30000 face/watchface_set: status=0
+x flush_user
+until 30000 flush_user: written
+x dc get settings/display
+until 30000 settings/display: brightness=30
+x echo bridge done
+until 30000 bridge done

@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The system's text on the volatile volume (main/ram_image.cmake), its Chinese family
+# cut down to that text, over a /sys without the current families: in Chinese, then in English,
+# the watch face, the launcher, the power menu and the face picker, each listed with its labels
+# and captured, and the font statistics after each language. Every label is drawn with no
+# missing glyph, and in English as high as with the whole family.
+
+wait 3000
+x monitors hide
+wait 200
+
+x dc call settings/locale_set language=zh
+until 15000 settings/locale_set: status=0
+wait 1500
+x tree
+shot ram_image_zh_face.png
+
+x crown press
+until 2000 crown press: root taken
+wait 1500
+x wm
+x tree
+shot ram_image_zh_launcher.png
+x crown press
+until 2000 crown press: launcher taken
+wait 1500
+
+x power_menu
+until 15000 power: menu open
+wait 400
+x tree
+shot ram_image_zh_power.png
+p 205 355
+wait 100
+r
+wait 500
+
+p 205 247
+wait 900
+r
+until 15000 picker: cards live
+x tree
+shot ram_image_zh_picker.png
+x crown press
+until 2000 crown press: picker taken
+wait 1000
+x mem
+until 2000 mem: lvgl:
+
+x dc call settings/locale_set language=en
+until 15000 settings/locale_set: status=0
+wait 1500
+x tree
+shot ram_image_en_face.png
+
+x crown press
+until 2000 crown press: root taken
+wait 1500
+x wm
+x tree
+shot ram_image_en_launcher.png
+x crown press
+until 2000 crown press: launcher taken
+wait 1500
+
+x power_menu
+until 15000 power: menu open
+wait 400
+x tree
+shot ram_image_en_power.png
+p 205 355
+wait 100
+r
+wait 500
+
+p 205 247
+wait 900
+r
+until 15000 picker: cards live
+x tree
+shot ram_image_en_picker.png
+x crown press
+until 2000 crown press: picker taken
+wait 1000
+x mem
+until 2000 mem: lvgl:
+
+x echo bridge done
+until 2000 bridge done

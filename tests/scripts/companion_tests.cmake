@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The tests of a build with a radio (main/boards/mps2_radio.conf), in QEMU with a phone beside it
+# (docs/development/testing.md, "A phone for QEMU"), added to the build's ctest in place of
+# mps2_tests.cmake's: those go by the board's clock, which a Bluetooth controller cannot.
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+if(DEFINED ENV{JANUS_BUMBLE_PYTHON})
+    set(bumble_python $ENV{JANUS_BUMBLE_PYTHON})
+else()
+    set(bumble_python ${Python3_EXECUTABLE})
+endif()
+set(JANUS_BUMBLE_PYTHON ${bumble_python} CACHE FILEPATH
+    "A Python that has Bumble (pip install bumble), for the tests with a phone; skipped without")
+
+if(CONFIG_JANUS_RAM_IMAGE)
+    # Its addresses alone, which are what sets its link apart. A JBM starts it, one with a radio, and
+    # both keep what a watch does over a reset (docs/development/testing.md, "The RAM image")
+    set(JANUS_RAM_IMAGE_JBM_BUILD "" CACHE PATH
+        "Build directory of a JBM that starts programs from RAM, for the tests of the RAM image")
+    if(NOT JANUS_RAM_IMAGE_JBM_BUILD)
+        message(STATUS "RAM image: no JANUS_RAM_IMAGE_JBM_BUILD: no test of its link")
+        return()
+    endif()
+    dt_nodelabel(ram_record NODELABEL boot_record_partition)
+    dt_reg_addr(ram_record_at PATH ${ram_record})
+    add_test(NAME qemu_link_ram_image
+             COMMAND ${JANUS_BUMBLE_PYTHON} ${janus_root}/tests/scripts/ram_image_link.py
+                     --bridge ${bridge} --jbm ${JANUS_RAM_IMAGE_JBM_BUILD}/zephyr/zephyr.elf
+                     --image ${fw} --dir ${CMAKE_BINARY_DIR} --record ${ram_record_at})
+    set_tests_properties(qemu_link_ram_image PROPERTIES
+        LABELS companion TIMEOUT 240 SKIP_RETURN_CODE 77)
+    return()
+endif()
+if(CONFIG_JANUS_COMPANION_ECHO)
+    # Each in a run of its own; those that wait for 20 or 30 s limits take that long. The timeout
+    # is for one that hangs: a busy computer makes them slower and has to change nothing else
+    set(link_scenarios advertise refusals pair pair_private no_on_watch no_on_phone nobody_answers
+        phone_never_answers lost key_lost forget forget_one many mtu window overrun goodbye unheard
+        restart web_page page_asked one_question session script)
+elseif(CONFIG_JANUS_COMPANION AND NOT CONFIG_JANUS_COMPANION_HOST)
+    # The service, and nobody who has taken it
+    set(link_scenarios no_owner)
+elseif(CONFIG_JANUS_COMPANION)
+    # JanusOS as it is. The phone reads the messages with the schemas as protoc describes them, and
+    # not with code made from them, which would have to fit that Python's version of protobuf
+    set(link_scenarios whole whole_automatic whole_language whole_features
+        whole_forget whole_update)
+    set(proto_dir ${janus_root}/companion/proto)
+    set(proto_desc ${CMAKE_BINARY_DIR}/companion.desc)
+    file(GLOB protos CONFIGURE_DEPENDS ${proto_dir}/janus/companion/v1/*.proto)
+    add_custom_command(OUTPUT ${proto_desc}
+                       COMMAND ${PYTHON_EXECUTABLE} -m grpc_tools.protoc -I ${proto_dir}
+                               --include_imports --descriptor_set_out=${proto_desc} ${protos}
+                       DEPENDS ${protos}
+                       VERBATIM)
+    add_custom_target(companion_desc ALL DEPENDS ${proto_desc})
+    set(link_schemas --schemas ${proto_desc})
+else()
+    # The web page's link as it is without the companion
+    set(link_scenarios page_alone page_asked page_panel page_untrusted page_phy page_flood page_deaf
+        page_gone)
+endif()
+foreach(scenario IN LISTS link_scenarios)
+    add_test(NAME qemu_link_${scenario}
+             COMMAND ${JANUS_BUMBLE_PYTHON} ${janus_root}/tests/scripts/companion_link.py
+                     ${scenario} --bridge ${bridge} --firmware ${fw} --dir ${CMAKE_BINARY_DIR}
+                     ${link_schemas})
+    set_tests_properties(qemu_link_${scenario} PROPERTIES
+        LABELS companion TIMEOUT 240 SKIP_RETURN_CODE 77)
+endforeach()

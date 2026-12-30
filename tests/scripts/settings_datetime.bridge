@@ -1,0 +1,442 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Settings' Date & Time page and its two pages for a new date and a new time, without a phone, on a
+# clock the script sets. The page has the date and the time it is, going on with the clock, and no
+# switch. Each of the two opens on the clock's time with a value chosen, the day or the hour, and
+# follows the clock until a value is changed. The hour goes round past midnight; the month and the
+# year, each chosen by a tap, take the day down to the month's last; and the clock then leaves the
+# edit alone. Set closes the page with the clock on the edit (settings_time_set.bridge has more of
+# it); every other way out drops the edit: Cancel, the chevron, a swipe from the left edge and a
+# crown press. The shots are drawn with the GUI's clock held, the same frame each run. Commands go
+# one at a time: the board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+x crown press
+until 3000 crown press: root taken
+wait 500
+
+# Settings, right of the face: its root, then its Date & Time row. The board's own phone is one too many here
+x echo datetime 1 opened
+until 3000 datetime 1 opened
+x dc set phone/link state=1 name=
+wait 300
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
+until 3000 time/set_local: status=0
+p 249 247
+wait 60
+r
+wait 1000
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_datetime_root_en.png
+x clock run
+until 3000 clock running
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get preferences/clock
+until 3000 preferences/clock: mode=
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_datetime_en.png
+x clock run
+until 3000 clock running
+
+# The values go on with the clock: over midnight, to a new year
+x echo datetime 2 follows
+until 3000 datetime 2 follows
+x dc call time/set 1798761597
+until 3000 time/set: status=0
+wait 300
+x tree
+wait 100
+wait 3000
+x tree
+wait 100
+
+# The page for the date, on the day it is; and a date that changes under it, to the end of a January
+x echo datetime 3 date
+until 3000 datetime 3 date
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
+until 3000 time/set_local: status=0
+wait 300
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x tree
+wait 100
+x pixel 338 181
+wait 60
+x pixel 230 181
+wait 60
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_date_en.png
+x clock run
+until 3000 clock running
+x dc call time/set_local year=2028 month=1 day=31 hour=10 minute=29
+until 3000 time/set_local: status=0
+wait 300
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+
+# The month, chosen by a tap, to a February
+x echo datetime 4 month
+until 3000 datetime 4 month
+p 230 220
+wait 60
+r
+wait 300
+x pixel 338 181
+wait 60
+x pixel 230 181
+wait 60
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_date_chosen.png
+x clock run
+until 3000 clock running
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_date_clamped.png
+x clock run
+until 3000 clock running
+
+# The year: February goes from 29 days to 28
+x echo datetime 5 year
+until 3000 datetime 5 year
+p 96 220
+wait 60
+r
+wait 300
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+
+# Changed, the edit stays as it is while the clock goes on
+x echo datetime 6 kept
+until 3000 datetime 6 kept
+x dc call time/set_local year=2029 month=7 day=14 hour=8 minute=5
+until 3000 time/set_local: status=0
+wait 300
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+
+# Cancel, and the page again on the clock's date
+x echo datetime 7 cancel
+until 3000 datetime 7 cancel
+p 119 390
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+
+# Set: the clock goes to the new date, and the page before shows it
+x echo datetime 8 set
+until 3000 datetime 8 set
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+p 290 390
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x dc get time/clock
+until 3000 time/clock: epoch=
+x tree
+wait 100
+
+# The page for the time: the hour, chosen as the page opened, back past midnight, and the minute
+x echo datetime 9 time
+until 3000 datetime 9 time
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x tree
+wait 100
+x pixel 105 181
+wait 60
+x pixel 304 181
+wait 60
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_time_en.png
+x clock run
+until 3000 clock running
+x crown phase -67
+until 3000 crown turn 0 -67: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+p 304 220
+wait 60
+r
+wait 300
+x pixel 105 181
+wait 60
+x pixel 304 181
+wait 60
+x crown phase -37
+until 3000 crown turn 0 -37: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_time_chosen.png
+x clock run
+until 3000 clock running
+p 290 390
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x dc get time/clock
+until 3000 time/clock: epoch=
+
+# In Chinese, all three; back by the chevron, from each
+x echo datetime 10 chevron
+until 3000 datetime 10 chevron
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 800
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
+until 3000 time/set_local: status=0
+wait 300
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_datetime_zh.png
+x clock run
+until 3000 clock running
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_date_zh.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/date.xml
+wait 700
+x wm
+until 3000 pm: depth 1
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_time_zh.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/time.xml
+wait 700
+x wm
+until 3000 pm: depth 1
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/datetime.xml
+wait 700
+x wm
+until 3000 pm: depth 0
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_datetime_root_zh.png
+x clock run
+until 3000 clock running
+x dc call settings/locale_set language=en
+until 3000 settings/locale_set: status=0
+wait 800
+
+# A swipe from the left edge
+x echo datetime 11 swipe
+until 3000 datetime 11 swipe
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+p 20 250
+m 36 250
+wait 16
+m 52 250
+wait 16
+m 68 250
+wait 16
+m 84 250
+wait 16
+m 100 250
+wait 16
+m 116 250
+wait 16
+m 132 250
+wait 16
+m 148 250
+wait 16
+m 164 250
+wait 16
+m 180 250
+wait 16
+m 196 250
+wait 16
+m 212 250
+wait 16
+m 228 250
+wait 16
+m 380 250
+r
+wait 1500
+x wm
+until 3000 pm: depth 1
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+
+# A crown press to the launcher, and Settings again, whose icon is where it was: the page as it
+# was first
+x echo datetime 12 press
+until 3000 datetime 12 press
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x crown press
+until 3000 crown press: app taken
+wait 1000
+x wm
+until 3000 pm: depth 0
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
+until 3000 time/set_local: status=0
+p 249 247
+wait 60
+r
+wait 1000
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_datetime_back.png
+x clock run
+until 3000 clock running
+x echo datetime done
+until 3000 datetime done

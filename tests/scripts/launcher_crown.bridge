@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Exercise launcher zoom, reversal and selection with the crown.
+
+wait 550
+# On the root a turn is nobody's; the press opens the menu
+x crown 3
+until 3000 crown turn 3 12: root ignored
+x crown press
+until 3000 crown press: root taken
+wait 500
+shot launcher_crown_initial.png
+x crown 3
+wait 230
+shot launcher_crown_face_preview.png
+x launcher viewport
+x crown -3
+wait 900
+x launcher viewport
+p 293 247
+wait 40
+m 205 247
+wait 140
+r
+wait 500
+shot launcher_crown_rest.png
+x crown 1
+wait 370
+shot launcher_crown_first.png
+x crown 1
+wait 310
+shot launcher_crown_second.png
+x crown 1
+wait 360
+shot launcher_crown_third.png
+x launcher viewport
+x wm
+wait 450
+shot launcher_crown_recoil.png
+wait 450
+shot launcher_crown_reset.png
+x launcher viewport
+x wm
+x launcher at 290
+x crown 3
+until 3000 zoom 29
+shot launcher_crown_threshold.png
+x crown -2
+wait 1100
+shot launcher_crown_reversed.png
+x wm
+x crown -6
+wait 720
+shot launcher_crown_overview.png
+x crown 6
+wait 720
+shot launcher_crown_normal.png
+x crown 2
+wait 90
+x crown 2
+wait 120
+shot launcher_crown_midway.png
+x launcher viewport
+x crown 3
+wait 130
+shot launcher_crown_committing.png
+wait 50
+shot launcher_crown_expanding.png
+wait 650
+shot launcher_crown_app.png
+x wm
+# Under a launched app a turn is nobody's; the press returns to the menu
+x crown -1
+until 3000 crown turn -1 -4: launched ignored
+x crown press
+until 3000 crown press: launched taken
+wait 135
+shot launcher_crown_shrinking.png
+wait 500
+shot launcher_crown_returned.png
+x wm
+p 117 247
+wait 60
+r
+wait 500
+x crown press
+wait 500
+shot launcher_crown_reopened.png
+p 205 247
+wait 60
+r
+wait 600
+x wm
+x crown press
+wait 600
+x crown press
+wait 350
+x crown press
+wait 600
+x launcher reclaim
+x crown press
+wait 500
+shot launcher_crown_cold.png
+x crown 6
+wait 250
+shot launcher_crown_contact.png
+p 350 247
+wait 60
+r
+wait 550
+x wm
+x echo detents done
+until 3000 detents done

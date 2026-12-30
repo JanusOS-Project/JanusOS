@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the default face shows of the steps and the battery, in English and Chinese: nothing that
+# counts steps, some, the goal reached, none yet, a low and a charging battery, Low Power Mode.
+# The sensor, the goal and Low Power Mode are real ones; what they do not give is set here. The
+# lines of "tree" tell what is on the face, the pixels in which colour.
+
+wait 3000
+x monitors hide
+x dc watch health/steps
+until 15000 health/steps: steps=8432 goal=10000
+wait 1200
+x echo face some
+x tree
+x pixel 50 404
+x pixel 236 404
+x pixel 279 372
+shot face_some_en.png
+
+x dc call power/saver_set on=1
+until 15000 power/saver_set: status=0
+wait 1200
+x echo face saver
+x tree
+x pixel 279 372
+shot face_saver_en.png
+x dc call power/saver_set on=0
+until 15000 power/saver_set: status=0
+
+x health 72 12345
+until 15000 health/steps: steps=12345 goal=10000
+wait 1200
+x echo face goal
+x tree
+x pixel 236 404
+shot face_goal_en.png
+
+x dc call settings/health_set step_goal=20000
+until 15000 health/steps: steps=12345 goal=20000
+x dc set power/battery percent=15 millivolts=3600
+x dc call settings/locale_set language=zh
+until 15000 settings/locale_set: status=0
+wait 1200
+x echo face low zh
+x tree
+x pixel 351 326
+x pixel 381 372
+shot face_low_zh.png
+
+x dc set power/battery percent=64 charging=1 millivolts=3900
+x dc set health/steps steps=20000 goal=20000
+wait 1200
+x echo face charging zh
+x tree
+x pixel 330 423
+x pixel 279 372
+shot face_goal_charging_zh.png
+
+x dc set health/steps steps=0 goal=8000
+x dc set power/battery percent=100 charging=2 millivolts=4200
+wait 1200
+x echo face zero zh
+x tree
+x pixel 50 404
+shot face_zero_zh.png
+
+x dc set health/steps steps=0 goal=0
+wait 1200
+x echo face none zh
+x tree
+shot face_none_zh.png
+x dc call settings/locale_set language=en
+until 15000 settings/locale_set: status=0
+wait 1200
+x echo face none
+x tree
+x pixel 50 404
+shot face_none_en.png
+x echo bridge done
+until 15000 bridge done

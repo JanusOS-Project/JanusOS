@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Settings' Language page with the phone the board makes up: the first row is the phone's language,
+# and as the watch has it from the start, the mark is on that one alone. A tap on English, the
+# language in use, takes it from the phone, and one on the first row gives it back. The phone then
+# sets Chinese, as the companion does it, and the mark stays; Chinese by its own row, and the
+# phone's again. A phone that is forgotten leaves the page without its row, the mark on the language
+# in use. The shots are drawn with the GUI's clock held, the same frame each run. Commands go one at
+# a time: the board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+x crown press
+until 3000 crown press: root taken
+wait 500
+p 249 247
+wait 60
+r
+wait 1000
+
+# The phone's, as a new watch has it
+x echo own 1 english
+until 3000 own 1 english
+p 205 314
+wait 60
+r
+wait 800
+x dc get preferences/language
+until 3000 preferences/language: mode=
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x pixel 346 313
+until 3000 pixel 346 313:
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_phone_en.png
+x clock run
+until 3000 clock running
+
+# English by its row: the user's now, and nothing else on the page changes
+x echo own 2 chosen
+until 3000 own 2 chosen
+p 205 220
+wait 60
+r
+wait 800
+x dc get preferences/language
+until 3000 preferences/language: mode=
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x pixel 346 313
+until 3000 pixel 346 313:
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_chosen_en.png
+x clock run
+until 3000 clock running
+
+# The phone's again: the watch goes on in English until the phone says its own
+x echo own 3 back
+until 3000 own 3 back
+p 205 126
+wait 60
+r
+wait 800
+x dc get preferences/language
+until 3000 preferences/language: mode=
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x pixel 346 313
+until 3000 pixel 346 313:
+
+# The phone's user goes over to Chinese
+x echo own 4 chinese
+until 3000 own 4 chinese
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 800
+x dc get preferences/language
+until 3000 preferences/language: mode=
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x pixel 346 313
+until 3000 pixel 346 313:
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_phone_zh.png
+x clock run
+until 3000 clock running
+
+# The same language, but the user's
+x echo own 5 chosen
+until 3000 own 5 chosen
+p 205 314
+wait 60
+r
+wait 800
+x dc get preferences/language
+until 3000 preferences/language: mode=
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x pixel 346 313
+until 3000 pixel 346 313:
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_chosen_zh.png
+x clock run
+until 3000 clock running
+
+# The phone's, and that is forgotten: a page as without one, in the language the watch has
+x echo own 6 forgotten
+until 3000 own 6 forgotten
+p 205 126
+wait 60
+r
+wait 800
+x dc get preferences/language
+until 3000 preferences/language: mode=
+x dc set phone/link state=1 name=
+wait 300
+x dc get preferences/language
+until 3000 preferences/language: mode=
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x pixel 346 313
+until 3000 pixel 346 313:
+
+# A phone that is away is one as well
+x echo own 7 away
+until 3000 own 7 away
+x dc set phone/link state=2 name=Pixel_10
+wait 300
+x dc get preferences/language
+until 3000 preferences/language: mode=
+x echo own done
+until 3000 own done

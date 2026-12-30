@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# System language pack: Chinese, simplified. The words templates and their filters use, and
+# those every watch face shares, the names and values of what slots show; a face's own words
+# are in its lang/. A value may be a template, see gui/include/gui/text.h.
+
+lang.name = 简体中文
+
+# Dates and times
+weekday.0 = 周日
+weekday.1 = 周一
+weekday.2 = 周二
+weekday.3 = 周三
+weekday.4 = 周四
+weekday.5 = 周五
+weekday.6 = 周六
+month.1 = 1月
+month.2 = 2月
+month.3 = 3月
+month.4 = 4月
+month.5 = 5月
+month.6 = 6月
+month.7 = 7月
+month.8 = 8月
+month.9 = 9月
+month.10 = 10月
+month.11 = 11月
+month.12 = 12月
+time.am = 上午
+time.pm = 下午
+time.hm = {time/clock.hour|hour}:{time/clock.minute:02}
+time.date = {time/clock.month}月{time/clock.day}日
+time.weekday_date = {time/clock.weekday|weekday} {time/clock.month}月{time/clock.day}日
+ago.now = 刚刚
+ago.minutes.other = {n} 分钟前
+ago.hours.other = {n} 小时前
+ago.days.other = {n} 天前
+
+# What the watch face engine's slots show, for every face: a thing's name, and its value
+slot.none = 无
+slot.date = 日期
+slot.date.value = {time/clock.day}
+slot.hr = 心率
+slot.hr.value = {health/hr.bpm}
+slot.steps = 步数
+slot.steps.value = {health/steps.steps}
+slot.battery = 电量
+slot.battery.value = {power/battery.percent}
+slot.weather = 天气

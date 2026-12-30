@@ -1,0 +1,16 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  A dot for each face in the picker; the one showing is checked.
+-->
+<component>
+	<consts>
+		<px name="d" value="8"/>
+		<color name="dim" value="0x484848"/>
+		<color name="on" value="0xFFFFFF"/>
+	</consts>
+	<view extends="lv_obj" width="#d" height="#d" scrollable="false" clickable="false" style_radius="#d"
+	      style_bg_color="#dim" style_bg_opa="255" style_border_width="0" style_pad_all="0"
+	      style_bg_color:checked="#on"/>
+</component>

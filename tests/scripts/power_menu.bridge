@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A partial drag springs back, Cancel returns to the root, and only
+# releasing a full slide confirms. The port takes the answer, as on a watch, and a
+# simulator stays on.
+wait 350
+x power_menu
+wait 1200
+shot power_menu.png
+x wm
+until 3000 pm: depth
+p 78 215
+wait 60
+m 170 215
+wait 120
+r
+wait 550
+x wm
+until 3000 pm: depth
+p 205 355
+wait 100
+r
+wait 450
+x wm
+until 3000 pm: depth
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+x battery 92 charging
+wait 500
+x power_menu
+wait 650
+p 78 215
+wait 50
+m 210 215
+wait 60
+m 328 215
+wait 100
+r
+until 3000 power off confirmed: a simulator stays on
+wait 300
+x wm
+until 3000 pm: depth
+x echo bridge done
+until 3000 bridge done

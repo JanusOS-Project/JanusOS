@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The crown and the side key by the lines of the simulator's page, "c" and "k": they move the
+# emulated board's pins (ports/mps2/keys.c), so what happens is what a watch does with them. The
+# crown pressed opens the launcher, turned there it moves the grid, and pressed again it goes back
+# to the face. The side key opens the power menu once it is held, and nothing when it is pressed.
+# Then the screen left alone, as on a watch once "idle on": it goes dark; a key lights it and does
+# nothing else, a turn leaves it dark, and a finger lights it and opens nothing.
+wait 550
+x echo keys 1 crown
+until 3000 keys 1 crown
+k crown down
+k crown up
+wait 1000
+x wm
+until 3000 pm: depth
+x launcher viewport
+until 3000 grid
+c 1
+until 3000 svc_haptics: play detent
+wait 200
+x launcher viewport
+until 3000 grid
+k crown down
+k crown up
+wait 1000
+x wm
+until 3000 pm: depth
+
+x echo keys 2 side
+until 3000 keys 2 side
+k side down
+wait 500
+k side up
+wait 500
+x wm
+until 3000 pm: depth
+k side down
+until 5000 power: menu open
+k side up
+wait 500
+x wm
+until 3000 pm: depth
+k crown down
+k crown up
+wait 800
+x wm
+until 3000 pm: depth
+
+x echo keys 3 both
+until 3000 keys 3 both
+k crown down
+wait 100
+k side down
+wait 300
+k side up
+k crown up
+wait 1000
+x wm
+until 3000 pm: depth
+k crown down
+k crown up
+wait 1000
+
+x echo keys 4 dark
+until 3000 keys 4 dark
+x idle on
+until 15000 port: panel off
+wait 300
+shot keys_dark.png
+c 1
+wait 500
+shot keys_turned.png
+k side down
+k side up
+until 3000 port: panel wake
+wait 800
+shot keys_side.png
+x wm
+until 3000 pm: depth
+until 15000 port: panel off
+wait 300
+p 205 247
+until 3000 port: panel wake
+# Longer than what opens the face picker on a lit face
+wait 1000
+r
+wait 500
+shot keys_touched.png
+x wm
+until 3000 pm: depth
+x echo bridge done
+until 3000 bridge done

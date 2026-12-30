@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What somebody outside the watch brings to the screen: the question whether they may connect, over the
+# watch face, as the pretended phone asks it, with its seconds, in each of its states and in every way
+# it ends, a tap on either button, the crown, which goes to the panel and no further, the time and the
+# phone itself, with a word only where a yes came to nothing; and over the launcher, which is still
+# open after it. The search for the watch, under a question and after it, ended by a tap, its topic set
+# by hand. And Settings' Phone page by each state and by what the phone can do, and the page to unpair,
+# left by Cancel. The shots are to be looked at, in both languages.
+wait 550
+x monitors hide
+wait 100
+x phone none
+x phone ask 482913 29
+until 8000 phone panel pairing
+wait 400
+x wm
+until 3000 pm: depth
+shot ask_28_en.png
+p 205 296
+wait 60
+r
+wait 300
+shot ask_done_en.png
+until 5000 phone panel pairing closed
+x dc get phone/link
+until 3000 phone/link: state=3
+
+x echo ask refused
+until 3000 ask refused
+x phone none
+x phone ask 4829 9
+until 8000 phone panel pairing
+wait 400
+shot ask_8_en.png
+p 205 378
+wait 60
+r
+until 3000 phone panel pairing closed
+wait 300
+shot ask_refused_en.png
+x wm
+until 3000 pm: depth
+x phone ask 482913
+until 8000 phone panel pairing
+wait 300
+x crown press
+until 3000 crown press: phone taken
+
+x echo ask not answered
+until 3000 ask not answered
+x phone ask 482913 3
+until 8000 phone panel pairing
+until 5000 phone panel pairing closed
+x phone ask 482913
+until 8000 phone panel pairing
+x phone unask
+until 3000 phone panel pairing closed
+x phone ok
+
+x echo ask in vain
+until 3000 ask in vain
+x dc set phone/pairing state=1 number=482913
+until 8000 phone panel pairing
+x dc set phone/pairing state=2 number=482913
+wait 300
+shot ask_wait_en.png
+x dc set phone/pairing state=4
+until 3000 phone panel pairing closed
+until 3000 notice: @phone.pair_failed
+x dc set phone/pairing state=0
+wait 100
+x wm
+until 3000 pm: depth
+
+x dc set phone/locate on=1 until_ms=1
+until 8000 phone panel locate
+wait 600
+shot phone_locate_en.png
+x dc set phone/pairing state=1 number=7
+until 8000 phone panel pairing
+x dc set phone/pairing state=4
+until 3000 phone panel pairing closed
+until 8000 phone panel locate
+wait 300
+p 205 418
+wait 60
+r
+until 3000 phone panel locate closed
+x dc set phone/locate on=0
+wait 200
+
+x echo phone page
+until 3000 phone page
+x crown press
+until 3000 crown press: root taken
+wait 500
+x echo ask over the launcher
+until 3000 ask over the launcher
+x dc set phone/pairing state=1 number=5
+until 8000 phone panel pairing
+wait 300
+x crown press
+until 3000 crown press: phone taken
+wait 100
+x wm
+until 3000 pm: depth
+x dc set phone/pairing state=0
+p 249 247
+wait 60
+r
+wait 1000
+x dc set phone/link state=1 name=
+x dc set phone/features ring=1 update=0
+wait 100
+shot phone_root_en.png
+p 205 408
+wait 60
+r
+wait 1000
+shot phone_none_en.png
+x dc set phone/link state=3 name=Pixel_10
+x dc set phone/features ring=3 update=1
+wait 300
+shot phone_update_en.png
+x dc set phone/features ring=5 update=0
+wait 300
+shot phone_never_en.png
+x dc set phone/features ring=4 update=0
+wait 300
+shot phone_connected_en.png
+p 205 336
+wait 60
+r
+wait 1000
+shot phone_forget_en.png
+x wm
+until 3000 pm: depth 2
+p 205 430
+wait 60
+r
+until 3000 pm: close S:system/preferences/forget.xml
+wait 700
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 500
+shot phone_connected_zh.png
+x dc set phone/features ring=3 update=1
+wait 300
+shot phone_update_zh.png
+x dc set phone/link state=2 name=Pixel_10
+x dc set phone/features ring=2 update=0
+wait 300
+shot phone_away_zh.png
+x dc set phone/link state=1 name=
+x dc set phone/features ring=1 update=0
+wait 300
+shot phone_none_zh.png
+x dc set phone/link state=0 name=
+x dc set phone/features ring=0 update=0
+wait 300
+shot phone_nolink_zh.png
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/phone.xml
+wait 700
+x phone none
+x phone ask 482913 29
+until 8000 phone panel pairing
+wait 400
+shot ask_28_zh.png
+x phone ask 482913 9
+wait 400
+shot ask_8_zh.png
+x dc set phone/pairing state=2
+wait 300
+shot ask_wait_zh.png
+x dc set phone/pairing state=3
+wait 300
+shot ask_done_zh.png
+x dc set phone/pairing state=0
+until 3000 phone panel pairing closed
+wait 300
+shot ask_closed_zh.png
+x dc set phone/locate on=1 until_ms=2
+until 8000 phone panel locate
+wait 600
+shot phone_locate_zh.png
+x crown press
+until 3000 crown press: phone taken
+x echo phone done
+until 3000 phone done

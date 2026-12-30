@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Modular watch face: Chinese.
+
+face.opt.color = 颜色
+face.slot.left = 左下
+face.slot.middle = 中下
+face.slot.right = 右下
+color.orange = 橙色
+color.red = 红色
+color.yellow = 黄色
+color.cyan = 青色
+color.purple = 紫色
+color.white = 白色
+face.slot.top = 右上

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The watchdog JanusOS starts first thing, on mps2's CMSDK watchdog in QEMU: fed by the gui
+# thread, it lets a JanusOS that keeps going run well past its timeout, 8 s, without a reset;
+# once the gui thread hangs, it resets the board, QEMU and all, and JanusOS comes up again. The
+# script starts once the screen is still, after "watchdog: on": the test's pattern checks that.
+wait 20000
+x uptime
+until 30000 uptime:
+x hang
+until 60000 Booting Zephyr
+until 60000 threads:
+x echo bridge done
+until 30000 bridge done

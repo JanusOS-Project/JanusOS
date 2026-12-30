@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Open the face picker on Modular, scroll to Minimal, and dismiss without selecting.
+# Modular must remain the active face.
+
+wait 3000
+x dc get face/watchface
+until 2000 face/watchface:
+
+# Hold on face to open picker
+p 205 247
+wait 900
+r
+until 5000 picker: cards live
+x wm
+until 2000 pm: depth
+
+# Tap right edge to scroll to Minimal without selecting it
+p 390 250
+r
+wait 1500
+
+# Dismiss picker with crown press: the picker's own handler closes it
+x crown press
+until 2000 crown press: picker taken
+wait 1500
+x wm
+until 2000 pm: depth
+x dc get face/watchface
+until 2000 face/watchface:
+x echo bridge done
+until 2000 bridge done

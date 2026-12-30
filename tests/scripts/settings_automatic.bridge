@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The switch on Settings' Date & Time page, with the phone the board makes up. While the phone sets
+# the clock the page says so and has nothing to set by hand; a tap on the row turns the switch, in
+# settings/time as well, and the date and the time are there, each with its page. Turned on from
+# elsewhere, as the phone can, it closes the page a time is just being set on, and drops the edit;
+# so does a phone that is forgotten leave the page without its switch. The shots are drawn with the
+# GUI's clock held, the same frame each run. Commands go one at a time: the board takes one per
+# turn.
+
+wait 550
+x monitors hide
+wait 100
+x crown press
+until 3000 crown press: root taken
+wait 500
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
+until 3000 time/set_local: status=0
+p 249 247
+wait 60
+r
+wait 1000
+
+# On, as a new watch has it
+x echo automatic 1 on
+until 3000 automatic 1 on
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get preferences/clock
+until 3000 preferences/clock: mode=
+x dc get settings/time
+until 3000 settings/time: 
+x tree
+wait 100
+x pixel 300 126
+wait 60
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_automatic_en.png
+x clock run
+until 3000 clock running
+
+# A tap on the row, beside the switch: off, and the page's two rows come back
+x echo automatic 2 off
+until 3000 automatic 2 off
+p 120 126
+wait 60
+r
+wait 1000
+x dc get preferences/clock
+until 3000 preferences/clock: mode=
+x dc get settings/time
+until 3000 settings/time: 
+x tree
+wait 100
+x pixel 356 126
+wait 60
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_by_hand_en.png
+x clock run
+until 3000 clock running
+
+# The time set by hand; and the switch on again, by a tap on it
+x echo automatic 3 by hand
+until 3000 automatic 3 by hand
+p 205 314
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+p 290 390
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get time/clock
+until 3000 time/clock: epoch=
+p 328 126
+wait 60
+r
+wait 1000
+x dc get preferences/clock
+until 3000 preferences/clock: mode=
+x dc get settings/time
+until 3000 settings/time: 
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_automatic_again.png
+x clock run
+until 3000 clock running
+
+# In Chinese; and on from elsewhere while a new time is being set: its page goes, and so does the
+# edit
+x echo automatic 4 taken
+until 3000 automatic 4 taken
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 800
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_automatic_zh.png
+x clock run
+until 3000 clock running
+p 205 126
+wait 60
+r
+wait 1000
+x dc get preferences/clock
+until 3000 preferences/clock: mode=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_by_hand_zh.png
+x clock run
+until 3000 clock running
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
+until 3000 time/set_local: status=0
+p 205 314
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x dc call settings/time_set automatic=1
+until 3000 pm: close S:system/preferences/time.xml
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get preferences/clock
+until 3000 preferences/clock: mode=
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+x dc call settings/locale_set language=en
+until 3000 settings/locale_set: status=0
+wait 800
+
+# The phone forgotten: no switch, and the date and the time whatever the setting says
+x echo automatic 5 forgotten
+until 3000 automatic 5 forgotten
+x dc set phone/link state=1 name=
+wait 300
+x wm
+until 3000 pm: depth 1
+x dc get preferences/clock
+until 3000 preferences/clock: mode=
+x dc get settings/time
+until 3000 settings/time: 
+x tree
+wait 100
+
+# A phone that is away is one as well
+x echo automatic 6 away
+until 3000 automatic 6 away
+x dc set phone/link state=2 name=Pixel_10
+wait 300
+x dc get preferences/clock
+until 3000 preferences/clock: mode=
+x echo automatic done
+until 3000 automatic done

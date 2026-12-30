@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The power diary in a whole image: the face, the launcher and Settings, opened from it by a tap
+# on its icon as in launcher_settings.bridge, come to the front under their names.
+
+wait 550
+x crown press
+until 3000 crown press: root taken
+wait 500
+p 249 247
+wait 60
+r
+wait 1000
+x wm
+x crown press
+until 3000 crown press: launched taken
+wait 800
+x usage
+x usage names
+x usage apps 0
+x usage threads 0
+x usage wakes 0
+x usage hours 0
+x usage events 0
+x echo usage done
+until 3000 usage done

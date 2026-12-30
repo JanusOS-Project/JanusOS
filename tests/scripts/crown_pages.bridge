@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# For the mps2 bridge's --script (ports/mps2/bridge/bridge.c), in the lines the web page sends:
+# a crown turn from the face, which has no crown target and leaves it; four swipes across the
+# root strip, face to hello3, whose home page takes a turn; a tap on "next" that opens hello3's
+# second page, a list the crown scrolls, with a shot before and after the turn; its end and a tap
+# on "pickers", with a shot of the captions of the pickers page and one of the day once a tap has
+# made it the crown's target and a turn has moved it; and a crown press, which leaves the app for
+# the menu. Commands go one at a time: the board takes one per turn. Before each crown event the
+# script echoes a marker and waits for it, so that the wrapper (crown_pages.cmake) reads the
+# console from that marker to the next as the event's window: the board's echo of the event and
+# the pulse the haptics service plays for it belong there.
+
+wait 550
+# From the face: the root is on top, and the face leaves the turn
+x echo crown pages 1 face
+until 3000 crown pages 1 face
+x crown 1
+until 3000 crown turn 1 4: root ignored
+
+# Across the strip, face to hello0: down at 300, left 30 px every 16 ms to 90, let go
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+
+# hello0 to hello1
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+
+# hello1 to hello2
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+
+# hello2 to hello3
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+
+x wm
+until 3000 [hello3]
+# hello3's home page has a crown target: its root is a Scroll whose content fits the screen, so
+# the turn is taken and pulls the content past its end, which is felt, and it comes back
+x echo crown pages 2 home end
+until 3000 crown pages 2 home end
+x crown 1
+until 3000 crown turn 1 4: root taken
+# Another pull at the same end says nothing: it is felt once
+wait 100
+x echo crown pages 3 home end again
+until 3000 crown pages 3 home end again
+x crown 1
+until 3000 crown turn 1 4: root taken
+
+# Its second page, down and up at once, with the content back where it was
+wait 900
+p 254 372
+r
+wait 1500
+x wm
+until 3000 pm: depth 1
+
+shot crown_pages_before.png
+# Two steps down the list, 112 px, at rest for the shot
+x echo crown pages 4 list
+until 3000 crown pages 4 list
+x crown 2
+until 3000 crown turn 2 8: app taken
+wait 700
+shot crown_pages_after.png
+
+# On past its end and back to it, and the pickers page: the hour is the target, so the month and
+# the day show their values over their captions
+x echo crown pages 5 list end
+until 3000 crown pages 5 list end
+x crown 40
+until 3000 crown turn 40 80: app taken
+wait 1100
+p 205 447
+r
+wait 1500
+x wm
+until 3000 pm: depth 2
+shot crown_pages_captions.png
+# A tap where the day's next option comes to show makes the day the target and changes nothing:
+# one detent takes it from 28 to 29, between its two neighbours
+p 283 379
+r
+wait 400
+x echo crown pages 6 day
+until 3000 crown pages 6 day
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+shot crown_pages_target.png
+
+# The press is the menu's back: the app leaves for the menu
+x echo crown pages 7 press
+until 3000 crown pages 7 press
+x crown press
+until 3000 crown press: app taken
+wait 900
+x wm
+until 3000 layers: root launcher
+# The launcher's turns and their feedback: two phases, which wait at first as they may be a
+# press's, then two more, one detent; a turn to the overview's end, one detent; a turn on into it,
+# one edge; another, nothing; a turn back, one detent. So four pulses in all: detent, detent,
+# edge, detent
+wait 100
+x echo crown pages 8 launcher zoom
+until 3000 crown pages 8 launcher zoom
+x crown phase 2
+until 3000 crown turn 0 2: launcher ignored
+wait 100
+x echo crown pages 9 launcher zoom
+until 3000 crown pages 9 launcher zoom
+x crown phase 2
+until 3000 crown turn 0 2: launcher taken
+wait 100
+x echo crown pages 10 launcher overview
+until 3000 crown pages 10 launcher overview
+x crown -9
+until 3000 crown turn -9 -36: launcher taken
+wait 100
+x echo crown pages 11 launcher stop
+until 3000 crown pages 11 launcher stop
+x crown -1
+until 3000 crown turn -1 -4: launcher taken
+wait 100
+x echo crown pages 12 launcher stop
+until 3000 crown pages 12 launcher stop
+x crown -1
+until 3000 crown turn -1 -4: launcher taken
+wait 100
+x echo crown pages 13 launcher back
+until 3000 crown pages 13 launcher back
+x crown 1
+until 3000 crown turn 1 4: launcher taken
+wait 100
+x echo crown pages done
+until 3000 crown pages done

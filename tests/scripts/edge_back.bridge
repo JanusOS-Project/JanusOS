@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# For the mps2 bridge's --script (ports/mps2/bridge/bridge.c), in the lines the web page sends:
+# hello0's second page opened by a tap that goes down and up at once, then back from it with the
+# finger down at 20 px from the left edge and on to 36 at once.
+# The drag ends past the right edge. Commands go one at a time: the board takes one per turn.
+
+wait 300
+# To hello0
+p 300 250
+wait 16
+m 284 250
+wait 16
+m 268 250
+wait 16
+m 252 250
+wait 16
+m 236 250
+wait 16
+m 220 250
+wait 16
+m 204 250
+wait 16
+m 188 250
+wait 16
+m 172 250
+wait 16
+m 156 250
+wait 16
+m 140 250
+wait 16
+m 124 250
+wait 16
+m 108 250
+wait 16
+m 92 250
+wait 16
+m 76 250
+wait 16
+m 60 250
+r
+wait 1500
+
+# Its second page, down and up at once
+p 254 372
+r
+wait 1500
+x echo opened
+until 3000 opened
+x wm
+until 3000 pm: depth
+
+# Back: down at 20, on to 36 at once, then right 16 px every 16 ms and past the edge
+p 20 250
+m 36 250
+wait 16
+m 52 250
+wait 16
+m 68 250
+wait 16
+m 84 250
+wait 16
+m 100 250
+wait 16
+m 116 250
+wait 16
+m 132 250
+wait 16
+m 148 250
+wait 16
+m 164 250
+wait 16
+m 180 250
+wait 16
+m 196 250
+wait 16
+m 212 250
+wait 16
+m 228 250
+wait 16
+m 600 250
+r
+wait 1500
+x echo case 1
+until 3000 case 1
+x wm
+until 3000 pm: depth
+x echo bridge done
+until 3000 bridge done

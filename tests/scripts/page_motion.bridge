@@ -1,0 +1,292 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# How pages follow a finger, for page_motion.cmake, which holds each line of the board's finger
+# (ports/mps2/finger.c) against its limits. Settings' three pages and hello3's second one go back by
+# a swipe from the left edge and by a tap on their own control, after a rest, as does the page for a
+# new date with a finger that goes down on one of its fields, and the root strip moves to a
+# neighbour. The finger goes by the board's clock, so that a page that is late is seen to be.
+
+wait 550
+x monitors hide
+wait 100
+# Across the strip to hello3: from hello0 on at the board's own pace
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+wait 16
+r
+wait 1500
+x echo page motion 1 strip slow
+until 3000 page motion 1 strip slow
+x finger drag 300 250 120 250 150
+until 5000 finger: drag
+wait 900
+x echo page motion 2 strip
+until 3000 page motion 2 strip
+x finger drag 300 250 60 250 600
+until 5000 finger: drag
+wait 900
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+wait 16
+r
+wait 1500
+x wm
+until 3000 [hello3]
+
+# Its second page
+p 254 372
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 3 hello3 slow
+until 3000 page motion 3 hello3 slow
+x finger drag 5 250 205 250 150
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 254 372
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 4 hello3
+until 3000 page motion 4 hello3
+x finger drag 5 250 305 250 600
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 254 372
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 5 hello3 tap
+until 3000 page motion 5 hello3 tap
+x finger tap 205 171 80
+until 5000 finger: tap
+x wm
+until 3000 pm: depth 0
+
+# Settings, the last icon of the launcher, right of the first ring
+x crown press
+until 3000 crown press: root taken
+wait 700
+x crown press
+until 3000 crown press: launcher taken
+wait 900
+x wm
+until 3000 pm: depth 0
+x crown press
+until 3000 crown press: root taken
+wait 700
+x launcher viewport
+until 3000 grid
+p 371 247
+wait 60
+r
+wait 1500
+x wm
+until 3000 foreground: preferences
+
+# about
+p 205 126
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 6 about slow
+until 3000 page motion 6 about slow
+x finger drag 5 250 205 250 150
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 126
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 7 about
+until 3000 page motion 7 about
+x finger drag 5 250 305 250 600
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 126
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 8 about fast
+until 3000 page motion 8 about fast
+x finger drag 5 250 155 250 1500
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 126
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 9 about tap
+until 3000 page motion 9 about tap
+x finger tap 60 51 80
+until 5000 finger: tap
+x wm
+until 3000 pm: depth 0
+
+# datetime, with a row for the date and one for the time: no phone is known
+x dc set phone/link state=1 name=
+wait 300
+p 205 220
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 10 datetime slow
+until 3000 page motion 10 datetime slow
+x finger drag 5 250 205 250 150
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 220
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 11 datetime
+until 3000 page motion 11 datetime
+x finger drag 5 250 305 250 600
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 220
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 12 datetime fast
+until 3000 page motion 12 datetime fast
+x finger drag 5 250 155 250 1500
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 220
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 13 datetime tap
+until 3000 page motion 13 datetime tap
+x finger tap 60 51 80
+until 5000 finger: tap
+x wm
+until 3000 pm: depth 0
+
+# language
+p 205 314
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 14 language slow
+until 3000 page motion 14 language slow
+x finger drag 5 250 205 250 150
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 314
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 15 language
+until 3000 page motion 15 language
+x finger drag 5 250 305 250 600
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 314
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 16 language fast
+until 3000 page motion 16 language fast
+x finger drag 5 250 155 250 1500
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 314
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 17 language tap
+until 3000 page motion 17 language tap
+x finger tap 60 51 80
+until 5000 finger: tap
+x wm
+until 3000 pm: depth 0
+
+# On the field of the year, which takes long to draw when it is chosen
+p 205 220
+wait 60
+r
+wait 2200
+p 205 126
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 2
+x echo page motion 18 field
+until 3000 page motion 18 field
+x finger drag 25 220 325 220 600
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 1
+x echo page motion done
+until 3000 page motion done

@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Exercise launcher centering from a different root page.
+
+wait 550
+p 350 247
+wait 50
+m 298 247
+wait 50
+m 246 247
+wait 50
+m 195 247
+wait 50
+m 143 247
+wait 50
+m 91 247
+wait 50
+m 40 247
+r
+wait 500
+p 350 247
+wait 50
+m 298 247
+wait 50
+m 246 247
+wait 50
+m 195 247
+wait 50
+m 143 247
+wait 50
+m 91 247
+wait 50
+m 40 247
+r
+wait 500
+x wm
+until 3000 pm: depth
+x crown press
+wait 500
+p 205 247
+wait 60
+r
+wait 550
+x wm
+until 3000 pm: depth
+shot launcher_home_home.png
+x crown press
+wait 500
+x crown 12
+wait 60
+x crown -3
+wait 850
+x wm
+until 3000 pm: depth
+x crown 12
+wait 900
+x wm
+until 3000 pm: depth
+x crown press
+wait 500
+p 293 247
+wait 50
+m 205 247
+wait 130
+r
+wait 450
+shot launcher_home_centered.png
+x crown 12
+wait 900
+x wm
+until 3000 pm: depth
+# Under a launched app the crown's turn is nobody's; its press returns to the menu
+x crown press
+wait 500
+x wm
+until 3000 pm: depth
+x echo center done
+until 3000 center done

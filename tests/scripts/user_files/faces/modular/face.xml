@@ -1,0 +1,142 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Modular watch face: the date, slot 3 top right (the weather), the time, and slots 0 to 2 round
+  along the bottom (the date, heart rate, battery). It brings its own fonts and colours; a round
+  slot's icon and ring take the colour face.txt gives the thing it shows. Option 0 is the accent:
+  the weekday's colour, and the top right slot's, which is cyan with the default orange; never
+  the time's or the round slots'. The element spot<i> is where slot i is.
+-->
+<component>
+	<consts>
+		<color name="ink" value="0xFFFFFF"/>
+		<!-- #2C2C2E of the design, as RGB565 shows it without a tint -->
+		<color name="face_track" value="0x282828"/>
+		<color name="wx" value="0x64D2FF"/>
+		<color name="acc0" value="0xFF9F0A"/>
+		<color name="acc1" value="0xFF375F"/>
+		<color name="acc2" value="0xFFD60A"/>
+		<color name="acc3" value="0x64D2FF"/>
+		<color name="acc4" value="0xBF5AF2"/>
+		<color name="acc5" value="0xFFFFFF"/>
+		<px name="margin" value="34"/>
+		<px name="date_y" value="35"/>
+		<px name="date_gap" value="5"/>
+		<px name="time_x" value="30"/>
+		<px name="time_y" value="75"/>
+		<!-- -0.035em of 136 -->
+		<int name="time_space" value="-5"/>
+		<!--
+		  The seconds under the time, their right edge on the time's: the time leaves no room
+		  beside it. In the secondary grey, #8E8E93 of the design as RGB565 shows it
+		-->
+		<color name="sec" value="0x888888"/>
+		<px name="sec_x" value="-40"/>
+		<px name="sec_y" value="212"/>
+		<!-- Slot 3 top right: the box its frame goes round, the content at the margin -->
+		<px name="top_x" value="280"/>
+		<px name="top_y" value="30"/>
+		<px name="top_w" value="104"/>
+		<px name="top_h" value="38"/>
+		<px name="top_pad" value="8"/>
+		<!-- The content 2 below the middle of the box, where the design has it -->
+		<px name="top_pad_top" value="4"/>
+		<px name="top_gap" value="4"/>
+		<px name="comps_y" value="316"/>
+		<px name="comps_x" value="24"/>
+		<px name="comp_d" value="112"/>
+		<!-- The rings 1 inside the slot, on a solid track as the design's single rings have -->
+		<px name="ring_d" value="110"/>
+		<px name="ring_w" value="8"/>
+		<int name="ring_track_opa" value="255"/>
+		<px name="comp_icon_y" value="17"/>
+		<px name="comp_num_y" value="43"/>
+		<int name="num_space" value="-1"/>
+	</consts>
+	<fonts>
+		<tiny_ttf name="f_time" src_path="S:fonts/InstrumentSans-w600-tnum.ttf" size="136" as_file="true"/>
+		<tiny_ttf name="f_date" src_path="S:fonts/InstrumentSans-w550.ttf" size="26" as_file="true"/>
+		<tiny_ttf name="f_date_fallback" src_path="S:fonts/NotoSansSC-w500-gb2312.ttf" size="26" as_file="true"/>
+		<tiny_ttf name="f_num" src_path="S:fonts/InstrumentSans-w600-tnum.ttf" size="30" as_file="true"/>
+		<tiny_ttf name="f_icon" src_path="S:fonts/MaterialSymbolsRounded-janus.ttf" size="22" as_file="true"/>
+		<tiny_ttf name="f_top_icon" src_path="S:fonts/MaterialSymbolsRounded-janus.ttf" size="28" as_file="true"/>
+		<tiny_ttf name="f_sec" src_path="S:fonts/InstrumentSans-w600-tnum.ttf" size="44" as_file="true"/>
+	</fonts>
+	<styles>
+		<!-- The text colour too: LVGL's theme gives each lv_obj its own dark one -->
+		<style name="bare" bg_opa="0" border_width="0" pad_all="0" radius="0" text_color="#ink"/>
+		<style name="accent" text_color="#acc0"/>
+		<style name="wx" text_color="#wx"/>
+		<style name="accent_1" text_color="#acc1"/>
+		<style name="accent_2" text_color="#acc2"/>
+		<style name="accent_3" text_color="#acc3"/>
+		<style name="accent_4" text_color="#acc4"/>
+		<style name="accent_5" text_color="#acc5"/>
+	</styles>
+	<view extends="lv_obj" width="100%" height="100%" scrollable="false" clickable="false"
+	      style_text_color="#ink">
+		<style name="bare"/>
+		<lv_obj x="#margin" y="#date_y" width="content" height="content" flex_flow="row" scrollable="false"
+		        clickable="false" style_pad_column="#date_gap">
+			<style name="bare"/>
+			<janus_label name="weekday" text="{time/clock.weekday|weekday}" style_text_font="f_date">
+				<style name="accent"/>
+				<bind_style name="accent_1" subject="face.opt0" ref_value="1"/>
+				<bind_style name="accent_2" subject="face.opt0" ref_value="2"/>
+				<bind_style name="accent_3" subject="face.opt0" ref_value="3"/>
+				<bind_style name="accent_4" subject="face.opt0" ref_value="4"/>
+				<bind_style name="accent_5" subject="face.opt0" ref_value="5"/>
+			</janus_label>
+			<janus_label name="date" text="@time.date" style_text_font="f_date"/>
+		</lv_obj>
+		<lv_obj name="spot3" x="#top_x" y="#top_y" width="#top_w" height="#top_h" flex_flow="row" scrollable="false"
+		        clickable="false" style_pad_right="#top_pad" style_pad_top="#top_pad_top" style_pad_column="#top_gap"
+		        style_flex_main_place="end" style_flex_cross_place="center" style_flex_track_place="center">
+			<style name="bare"/>
+			<style name="wx"/>
+			<bind_style name="accent_1" subject="face.opt0" ref_value="1"/>
+			<bind_style name="accent_2" subject="face.opt0" ref_value="2"/>
+			<bind_style name="accent_3" subject="face.opt0" ref_value="3"/>
+			<bind_style name="accent_4" subject="face.opt0" ref_value="4"/>
+			<bind_style name="accent_5" subject="face.opt0" ref_value="5"/>
+			<janus_complication name="top_icon" slot="3" show="icon" style_text_font="f_top_icon"/>
+			<janus_complication name="top_value" slot="3" style_text_font="f_date"/>
+		</lv_obj>
+		<janus_label name="time" text="@time.hm" x="#time_x" y="#time_y" style_text_font="f_time"
+		             style_text_letter_space="#time_space"/>
+		<janus_label name="sec" text="{face/clock.second:02}" align="top_right" x="#sec_x" y="#sec_y"
+		             style_text_font="f_sec" style_text_color="#sec" style_text_letter_space="#num_space"/>
+		<lv_obj width="100%" height="#comp_d" y="#comps_y" flex_flow="row" scrollable="false" clickable="false"
+		        style_pad_left="#comps_x" style_pad_right="#comps_x" style_flex_main_place="space_between">
+			<style name="bare"/>
+			<lv_obj name="spot0" width="#comp_d" height="#comp_d" scrollable="false" clickable="false">
+				<style name="bare"/>
+				<janus_ring slot="0" width="#ring_d" height="#ring_d" align="center" ring_width="#ring_w" track="#face_track"
+				            track_opa="#ring_track_opa"/>
+				<janus_complication slot="0" show="icon" color="thing" align="top_mid" y="#comp_icon_y"
+				                    style_text_font="f_icon"/>
+				<janus_complication name="slot0" slot="0" align="top_mid" y="#comp_num_y" style_text_font="f_num"
+				                    style_text_letter_space="#num_space"/>
+			</lv_obj>
+			<lv_obj name="spot1" width="#comp_d" height="#comp_d" scrollable="false" clickable="false">
+				<style name="bare"/>
+				<janus_ring slot="1" width="#ring_d" height="#ring_d" align="center" ring_width="#ring_w" track="#face_track"
+				            track_opa="#ring_track_opa"/>
+				<janus_complication slot="1" show="icon" color="thing" align="top_mid" y="#comp_icon_y"
+				                    style_text_font="f_icon"/>
+				<janus_complication name="slot1" slot="1" align="top_mid" y="#comp_num_y" style_text_font="f_num"
+				                    style_text_letter_space="#num_space"/>
+			</lv_obj>
+			<lv_obj name="spot2" width="#comp_d" height="#comp_d" scrollable="false" clickable="false">
+				<style name="bare"/>
+				<janus_ring slot="2" width="#ring_d" height="#ring_d" align="center" ring_width="#ring_w" track="#face_track"
+				            track_opa="#ring_track_opa"/>
+				<janus_complication slot="2" show="icon" color="thing" align="top_mid" y="#comp_icon_y"
+				                    style_text_font="f_icon"/>
+				<janus_complication name="slot2" slot="2" align="top_mid" y="#comp_num_y" style_text_font="f_num"
+				                    style_text_letter_space="#num_space"/>
+			</lv_obj>
+		</lv_obj>
+	</view>
+</component>

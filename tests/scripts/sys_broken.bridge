@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A missing filesystem or face page should leave the recovery screen visible.
+
+x tree
+x echo bridge done
+until 30000 bridge done

@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# System language pack: English, also the fallback for keys another language lacks. The
+# words templates and their filters use, and those every watch face shares, the names and
+# values of what slots show; a face's own words are in its lang/. A value may be a template,
+# see gui/include/gui/text.h.
+
+lang.name = English
+
+# Dates and times
+weekday.0 = Sun
+weekday.1 = Mon
+weekday.2 = Tue
+weekday.3 = Wed
+weekday.4 = Thu
+weekday.5 = Fri
+weekday.6 = Sat
+month.1 = Jan
+month.2 = Feb
+month.3 = Mar
+month.4 = Apr
+month.5 = May
+month.6 = Jun
+month.7 = Jul
+month.8 = Aug
+month.9 = Sep
+month.10 = Oct
+month.11 = Nov
+month.12 = Dec
+time.am = AM
+time.pm = PM
+time.hm = {time/clock.hour|hour}:{time/clock.minute:02}
+time.date = {time/clock.month|month} {time/clock.day}
+time.weekday_date = {time/clock.weekday|weekday} {time/clock.month|month} {time/clock.day}
+ago.now = now
+ago.minutes.one = 1 minute ago
+ago.minutes.other = {n} minutes ago
+ago.hours.one = 1 hour ago
+ago.hours.other = {n} hours ago
+ago.days.one = yesterday
+ago.days.other = {n} days ago
+
+# What the watch face engine's slots show, for every face: a thing's name, and its value
+slot.none = None
+slot.date = Date
+slot.date.value = {time/clock.day}
+slot.hr = Heart Rate
+slot.hr.value = {health/hr.bpm}
+slot.steps = Steps
+slot.steps.value = {health/steps.steps}
+slot.battery = Battery
+slot.battery.value = {power/battery.percent}
+slot.weather = Weather

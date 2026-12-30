@@ -1,0 +1,42 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+-->
+<component>
+	<fonts>
+		<tiny_ttf name="clock" src_path="S:fonts/InstrumentSans-w600-tnum.ttf" size="27" as_file="true"/>
+		<tiny_ttf name="small" src_path="S:fonts/InstrumentSans-w550.ttf" size="23" as_file="true"/>
+		<tiny_ttf name="small_zh" src_path="S:fonts/NotoSansSC-w500-gb2312.ttf" size="22" as_file="true"/>
+		<tiny_ttf name="title" src_path="S:fonts/InstrumentSans-w550.ttf" size="24" as_file="true"/>
+		<tiny_ttf name="title_zh" src_path="S:fonts/NotoSansSC-w500-gb2312.ttf" size="28" as_file="true"/>
+		<tiny_ttf name="icons" src_path="S:fonts/MaterialSymbolsRounded-janus.ttf" size="54" as_file="true"/>
+		<tiny_ttf name="cross" src_path="S:fonts/MaterialSymbolsRounded-janus.ttf" size="40" as_file="true"/>
+		<tiny_ttf name="bolt" src_path="S:fonts/MaterialSymbolsRounded-janus.ttf" size="25" as_file="true"/>
+	</fonts>
+	<styles>
+		<style name="pill" bg_opa="255" border_width="0" pad_all="0" radius="60" text_color="0xffffff"/>
+	</styles>
+	<view extends="lv_obj" width="100%" height="100%" clickable="true" scrollable="false" style_bg_color="0x000000"
+	      style_bg_opa="255" style_border_width="0" style_pad_all="0" style_radius="0" style_text_color="0xffffff">
+		<janus_label text="@time.hm" x="54" y="38" style_text_font="clock"/>
+		<lv_label name="battery" text="" align="top_right" x="-54" y="40" style_text_font="small" style_text_color="0x32d74b" style_text_color:checked="0xffd60a"/>
+		<janus_label name="charging" text="&#xEA0B;" y="40" style_text_font="bolt" style_text_color="0x32d74b"/>
+		<lv_obj name="track" x="29" y="163" width="352" height="104" scrollable="false" style_bg_color="0x242426">
+			<style name="pill"/>
+			<lv_label name="prompt" text="slide to power off" align="center" x="46" style_text_font="title" clickable="false"/>
+			<lv_label name="prompt_zh" text="滑动关机" align="center" x="46" style_text_font="title_zh" clickable="false"/>
+			<lv_obj name="thumb" x="7" y="7" width="90" height="90" clickable="true" scrollable="false" style_bg_color="0xff453a">
+				<style name="pill"/>
+				<janus_label text="&#xE8AC;" align="center" style_text_font="icons" clickable="false"/>
+			</lv_obj>
+		</lv_obj>
+		<lv_obj name="cancel" x="133" y="326" width="144" height="120" scrollable="false" clickable="true" style_pad_all="0" style_border_width="0" style_bg_opa="0">
+			<lv_obj align="top_mid" width="72" height="72" scrollable="false" clickable="false" style_bg_color="0x29292b">
+				<style name="pill"/>
+				<janus_label text="&#xE14C;" align="center" style_text_font="cross" clickable="false"/>
+			</lv_obj>
+			<lv_label name="back" text="Cancel" align="top_mid" y="80" style_text_color="0xffffff" style_text_font="small" clickable="false"/>
+			<lv_label name="back_zh" text="取消" align="top_mid" y="80" style_text_color="0xffffff" style_text_font="small_zh" clickable="false"/>
+		</lv_obj>
+	</view>
+</component>

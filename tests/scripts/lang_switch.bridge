@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Runtime language switch (en -> zh -> en): verify face picker title and power menu
+# overlay labels update on screen. In each language also capture both watch faces and the
+# battery panel. Minimal is put on with face/watchface_set, as user_kept_1.bridge does, and
+# Modular put back before the picker. The battery panel is opened from the power menu's
+# level as battery.bridge does, and closed by its Cancel.
+
+wait 3000
+x monitors hide
+wait 200
+
+# Switch to Chinese
+x dc call settings/locale_set language=zh
+until 15000 settings/locale_set: status=0
+wait 500
+
+# Both watch faces: Modular, the default, then Minimal, then Modular again
+wait 1000
+x tree
+shot lang_zh_face.png
+x dc call face/watchface_set name=minimal
+until 15000 face/watchface_set: status=0
+wait 2000
+x tree
+shot lang_zh_face_minimal.png
+x dc call face/watchface_set name=modular
+until 15000 face/watchface_set: status=0
+wait 2000
+
+# Open face picker and inspect title
+p 205 247
+wait 900
+r
+until 15000 picker: cards live
+x tree
+shot lang_zh_picker.png
+x crown press
+until 2000 crown press: picker taken
+wait 1000
+
+# Open power menu and inspect labels
+x power_menu
+until 15000 power: menu open
+wait 400
+x tree
+shot lang_zh_power.png
+p 205 355
+wait 100
+r
+wait 500
+
+# Battery panel, from the power menu's battery level
+x power_menu
+until 15000 power: menu open
+wait 240
+p 338 52
+wait 100
+r
+until 15000 battery panel 1
+wait 300
+x tree
+shot lang_zh_battery.png
+p 205 390
+wait 100
+r
+wait 450
+
+# Switch back to English
+x dc call settings/locale_set language=en
+until 15000 settings/locale_set: status=0
+wait 500
+
+# Both watch faces: Modular, the default, then Minimal, then Modular again
+wait 1000
+x tree
+shot lang_en_face.png
+x dc call face/watchface_set name=minimal
+until 15000 face/watchface_set: status=0
+wait 2000
+x tree
+shot lang_en_face_minimal.png
+x dc call face/watchface_set name=modular
+until 15000 face/watchface_set: status=0
+wait 2000
+
+# Open face picker and inspect title
+p 205 247
+wait 900
+r
+until 15000 picker: cards live
+x tree
+shot lang_en_picker.png
+x crown press
+until 2000 crown press: picker taken
+wait 1000
+
+# Open power menu and inspect labels
+x power_menu
+until 15000 power: menu open
+wait 400
+x tree
+shot lang_en_power.png
+p 205 355
+wait 100
+r
+wait 500
+
+# Battery panel, from the power menu's battery level
+x power_menu
+until 15000 power: menu open
+wait 240
+p 338 52
+wait 100
+r
+until 15000 battery panel 1
+wait 300
+x tree
+shot lang_en_battery.png
+p 205 390
+wait 100
+r
+wait 450
+
+x echo bridge done
+until 15000 bridge done

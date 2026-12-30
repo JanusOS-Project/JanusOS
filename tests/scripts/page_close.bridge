@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# For the mps2 bridge's --script (ports/mps2/bridge/bridge.c), in the lines the web page sends:
+# four swipes across the root strip, face to hello3; a tap on "next" that opens hello3's second
+# page; a tap on its "back" button, whose close="true" takes the page off by the edge swipe's
+# slide; then a system notice, through the simulator's command, saved as a shot with the GUI's
+# clock held, and gone 1.2 s of that clock after it was shown. Commands go one at a time: the
+# board takes one per turn.
+
+wait 550
+# Across the strip, face to hello0, then hello1, hello2 and hello3: down at 300, left 30 px
+# every 16 ms to 90, let go
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+
+x wm
+until 3000 [hello3]
+
+# Its second page, down and up at once
+p 254 372
+r
+wait 1500
+x wm
+until 3000 pm: depth 1
+
+# Its back button, [152,145 106x52] in the page's tree, down and up at once in its middle: the
+# page slides back off, and hello3's home page is left, with the root's layer alone on top
+x echo page close 1 back
+until 3000 page close 1 back
+p 205 171
+r
+until 3000 pm: close S:apps/hello3/second.xml
+wait 1000
+x wm
+until 3000 pm: depth 0
+
+# A notice over the home page, drawn and saved with the GUI's clock held, so that it is the same
+# frame each run; once the clock runs on, it goes by itself
+x echo page close 2 notice
+until 3000 page close 2 notice
+x notice @settings.title
+until 3000 notice: @settings.title
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot page_close_notice.png
+x clock run
+until 3000 clock running
+until 3000 notice: gone
+x wm
+until 3000 pm: depth 0
+x echo page close done
+until 3000 page close done

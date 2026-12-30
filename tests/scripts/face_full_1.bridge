@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# qemu_face_full, first run on a new flash file: storage turns down the values the watch face
+# engine posts (post_full on) while Modular's colour is set twice and Minimal put on. Once it
+# takes them again (post_full off), the engine's retry timer posts the last of each, nothing
+# else does, and storage writes them into /user at once (flush_user). Each step waits for the
+# board's line that says it is done, however slow the host is.
+
+x post_full on
+until 30000 post_full: on
+x dc call face/watchface_set opt0=1
+until 30000 face/watchface_set: status=0
+x dc call face/watchface_set opt0=3
+until 30000 face/watchface_set: status=0
+x dc call face/watchface_set name=minimal
+until 30000 face/watchface_set: status=0
+x post_full off
+until 30000 post_full: off
+until 30000 face: the values that waited are taken
+x flush_user
+until 30000 flush_user: written
+x echo bridge done
+until 30000 bridge done

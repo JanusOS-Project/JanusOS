@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The way the web page's input takes, by the host's clock and over the UART: commands and a touch
+# arrive, in their order. On a busy host the board may still be starting, so nothing here depends
+# on what is on the screen, and the limits are long.
+x echo first
+until 30000 first
+p 205 100
+r
+until 30000 sim_screen: release 205 100
+x echo last
+until 30000 last

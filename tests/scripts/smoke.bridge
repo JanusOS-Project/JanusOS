@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Check the initial watch face and foreground without opening any apps.
+
+x wm
+until 10000 foreground: none
+x tree
+until 10000 10:09
+x echo bridge done
+until 10000 bridge done

@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Exercise launcher retention across a pan, app return, screen blanking and a new language.
+# Wait for each complete UART reply before the bridge can print a screenshot line.
+
+x monitors hide
+wait 750
+x launcher standby
+until 3000 standby built
+x wm
+until 3000 pm: depth
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+shot launcher_standby_initial.png
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+p 293 247
+wait 40
+m 205 247
+wait 140
+r
+wait 550
+shot launcher_standby_panned.png
+p 117 247
+wait 60
+r
+wait 550
+x launcher standby
+until 3000 standby built
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+shot launcher_standby_restored.png
+p 117 247
+wait 60
+r
+wait 550
+x dc set time/clock hour=22
+wait 150
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+shot launcher_standby_changed.png
+p 117 247
+wait 60
+r
+wait 550
+x launcher reclaim
+x launcher standby
+until 3000 standby built
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+shot launcher_standby_cold.png
+p 293 247
+wait 40
+m 205 247
+wait 140
+r
+wait 550
+shot launcher_standby_before_sleep.png
+p 117 247
+wait 60
+r
+wait 550
+x dc set system/screen state=0
+wait 60
+x launcher standby
+until 3000 standby built
+x dc set system/screen state=1
+wait 700
+x launcher standby
+until 3000 standby built
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+shot launcher_standby_after_wake.png
+x dc set time/clock hour=7
+wait 310
+shot launcher_standby_new_time.png
+
+# Kept as the launcher closes, and gone with the language: the letters of titles are drawn anew
+x crown press
+wait 550
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 350
+x launcher standby
+until 3000 standby built
+x crown press
+wait 550
+x launcher standby
+until 3000 standby built
+x echo standby done
+until 3000 standby done

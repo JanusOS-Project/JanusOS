@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The strip's home pages in another language. They stay built, so the root builds them again:
+# hello0 while it is in the middle, to Chinese and back, and while it is beside the face. Each
+# time in English it must be drawn as it was after the start in English. The GUI's clock need not
+# be held for that: hello0 has nothing that moves, and the run is over within the first minute of
+# the board's clock, which it shows. Commands go one at a time: the board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+
+# Face to hello0
+x echo strip 1 english
+until 3000 strip 1 english
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+wait 16
+r
+wait 1500
+x wm
+until 3000 pm: depth 0
+shot strip_language_en.png
+
+# In the middle: it, then hello1 beside it
+x echo strip 2 chinese
+until 3000 strip 2 chinese
+x dc call settings/locale_set language=zh
+until 5000 root: slot 2 built again
+wait 200
+x wm
+until 3000 pm: depth 0
+shot strip_language_zh.png
+x echo strip 3 english
+until 3000 strip 3 english
+x dc call settings/locale_set language=en
+until 5000 root: slot 2 built again
+wait 200
+shot strip_language_middle.png
+
+# Beside the face: hello0 alone, in Chinese as it goes there
+x echo strip 4 beside
+until 3000 strip 4 beside
+x dc call settings/locale_set language=zh
+until 5000 root: slot 2 built again
+wait 200
+p 110 250
+wait 16
+m 140 250
+wait 16
+m 170 250
+wait 16
+m 200 250
+wait 16
+m 230 250
+wait 16
+m 260 250
+wait 16
+m 290 250
+wait 16
+m 320 250
+wait 16
+r
+wait 1500
+x dc call settings/locale_set language=en
+until 5000 root: slot 1 built again
+wait 200
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+wait 16
+r
+wait 1500
+x wm
+until 3000 pm: depth 0
+shot strip_language_beside.png
+x echo strip done
+until 3000 strip done

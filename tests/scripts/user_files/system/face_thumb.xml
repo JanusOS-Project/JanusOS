@@ -1,0 +1,28 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  A watch face to pick: its picture, put in by the picker, in a rounded frame, two thirds of the
+  screen as the design has it; the one in the middle (checked) has the brighter frame. The
+  picture fills the content, inside the frame, and rounds its own corners, black beyond them:
+  clipping them here would draw them through a layer of their own on every frame the strip
+  scrolls. So the frame is a border drawn after the picture (border_post), which LVGL keeps the
+  content inside of, not an outline, which is drawn first and which the picture's corners would
+  cover.
+-->
+<component>
+	<consts>
+		<color name="bg" value="0x000000"/>
+		<!-- The picture is 270 by 326, rounded by 40, as the design has it; the frame is round it -->
+		<px name="frame_w" value="4"/>
+		<px name="w" value="278"/>
+		<px name="h" value="334"/>
+		<px name="r" value="44"/>
+		<!-- #2C2C2E and #3A3A3C of the design, as RGB565 shows them without a tint -->
+		<color name="frame" value="0x282828"/>
+		<color name="frame_on" value="0x383838"/>
+	</consts>
+	<view extends="lv_obj" width="#w" height="#h" scrollable="false" style_radius="#r"
+	      style_bg_color="#bg" style_bg_opa="255" style_pad_all="0" style_border_width="#frame_w"
+	      style_border_post="true" style_border_color="#frame" style_border_color:checked="#frame_on"/>
+</component>

@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The launcher of the firmware given out: the watch face and Settings, seen whole in the middle of
+# the screen. A finger, a turn of the crown and a tap that is taken back each move the grid and let
+# it go back to its place, where it is drawn as it was. The crown opens the watch face, by a turn or
+# by one press, whatever the grid is doing.
+
+x monitors hide
+wait 550
+x crown press
+until 3000 crown press: root taken
+wait 700
+x launcher cache
+until 3000 icons used
+x launcher viewport
+until 3000 grid
+shot launcher_pair_rest.png
+
+x echo pair 1 pull
+until 3000 pair 1 pull
+p 300 330
+wait 40
+m 260 320
+wait 40
+m 200 310
+wait 40
+m 140 310
+wait 40
+x launcher viewport
+until 3000 grid
+r
+wait 900
+x launcher viewport
+until 3000 grid
+shot launcher_pair_pulled.png
+
+# Far enough for the face to be seen, and left there
+x echo pair 2 turn
+until 3000 pair 2 turn
+x crown 3
+wait 230
+x launcher viewport
+until 3000 grid
+shot launcher_pair_growing.png
+wait 2000
+x launcher viewport
+until 3000 grid
+shot launcher_pair_turned.png
+
+# A tap on Settings, and the crown pressed while its icon slides
+x echo pair 3 slide
+until 3000 pair 3 slide
+x launcher interrupt
+until 2000 interrupt armed
+p 249 247
+wait 60
+r
+until 2000 interrupt at
+wait 700
+x launcher viewport
+until 3000 grid
+x wm
+until 3000 pm: depth
+shot launcher_pair_interrupted.png
+
+x echo pair 4 overview
+until 3000 pair 4 overview
+x crown -8
+wait 600
+x launcher viewport
+until 3000 grid
+shot launcher_pair_overview.png
+x crown press
+until 3000 crown press: launcher taken
+wait 900
+x wm
+until 3000 pm: depth
+
+# With a finger on the grid, which it has pulled aside
+x echo pair 5 finger
+until 3000 pair 5 finger
+x crown press
+until 3000 crown press: root taken
+wait 700
+p 300 330
+wait 40
+m 250 330
+wait 40
+m 180 330
+wait 40
+x launcher viewport
+until 3000 grid
+x crown press
+until 3000 crown press: launcher taken
+wait 100
+r
+wait 900
+x wm
+until 3000 pm: depth
+
+x echo pair 6 open
+until 3000 pair 6 open
+x crown press
+until 3000 crown press: root taken
+wait 700
+x crown 7
+until 3000 crown turn 7 28: launcher taken
+wait 1200
+x wm
+until 3000 pm: depth
+
+x echo pair 7 press
+until 3000 pair 7 press
+x crown press
+until 3000 crown press: root taken
+wait 700
+x launcher viewport
+until 3000 grid
+x crown press
+until 3000 crown press: launcher taken
+wait 900
+x wm
+until 3000 pm: depth
+x echo pair done
+until 3000 pair done

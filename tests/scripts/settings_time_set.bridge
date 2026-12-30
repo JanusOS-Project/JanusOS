@@ -1,0 +1,212 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Set on Settings' pages for the date and for the time. Each part sets the clock, opens one of the
+# two on it, turns a field and taps Set, then reads the clock: the last minute of a year, which goes
+# over into the next one; February 29; the last of a month, which the day is brought down to; and a
+# date in summer, set in winter and in Chinese. A new time starts its minute, and a new date leaves
+# the time of day going, in the middle of a minute too. Cancel, and Set on an edit nobody changed,
+# leave the clock as it was. The shots are of the notice, drawn with the GUI's clock held, the same
+# frame each run. Commands go one at a time: the board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+x crown press
+until 3000 crown press: root taken
+wait 500
+x dc set phone/link state=1 name=
+wait 300
+p 249 247
+wait 60
+r
+wait 1000
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+
+# The hour, chosen as the page opens, to the year's last minute; and a minute on
+x echo time set 1 new year
+until 3000 time set 1 new year
+x dc call time/set_local year=2026 month=12 day=31 hour=22 minute=59
+until 3000 time/set_local: status=0
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+p 290 390
+wait 60
+r
+until 3000 notice: @settings.time_set
+wait 500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_time_set_en.png
+x clock run
+until 3000 clock running
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get time/clock
+until 3000 time/clock: epoch=
+wait 30000
+wait 30000
+x dc get time/clock
+until 3000 time/clock: epoch=
+
+# The day, chosen as the page opens, late in a minute
+x echo time set 2 leap day
+until 3000 time set 2 leap day
+x dc call time/set 1835346583
+until 3000 time/set: status=0
+wait 100
+x dc get time/clock
+until 3000 time/clock: epoch=
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+p 290 390
+wait 60
+r
+until 3000 notice: @settings.time_set
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get time/clock
+until 3000 time/clock: epoch=
+
+# The month, from one of 31 days to one of 30
+x echo time set 3 clamped
+until 3000 time set 3 clamped
+x dc call time/set_local year=2026 month=8 day=31 hour=10 minute=29
+until 3000 time/set_local: status=0
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+p 230 220
+wait 60
+r
+wait 300
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+p 290 390
+wait 60
+r
+until 3000 notice: @settings.time_set
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get time/clock
+until 3000 time/clock: epoch=
+
+# The month, back from December to July: the time stays, the offset is the summer's
+x echo time set 4 summer
+until 3000 time set 4 summer
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
+until 3000 time/set_local: status=0
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 800
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+p 230 220
+wait 60
+r
+wait 300
+x crown phase -31
+until 3000 crown turn 0 -31: app taken
+wait 1000
+p 290 390
+wait 60
+r
+until 3000 notice: @settings.time_set
+wait 500
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_time_set_zh.png
+x clock run
+until 3000 clock running
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get time/clock
+until 3000 time/clock: epoch=
+x dc call settings/locale_set language=en
+until 3000 settings/locale_set: status=0
+wait 800
+
+# Cancel sets nothing: the clock's last word is still from the middle of its minute
+x echo time set 5 cancel
+until 3000 time set 5 cancel
+x dc call time/set 1797503370
+until 3000 time/set: status=0
+wait 100
+x dc get time/clock
+until 3000 time/clock: epoch=
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1000
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+p 119 390
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get time/clock
+until 3000 time/clock: epoch=
+
+# Nor does Set on an edit nobody changed
+x echo time set 6 unchanged
+until 3000 time set 6 unchanged
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x dc get preferences/edit
+until 3000 preferences/edit: year=
+p 290 390
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get time/clock
+until 3000 time/clock: epoch=
+x echo time set done
+until 3000 time set done

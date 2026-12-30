@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# qemu_user_kept, second run on the first run's flash file: the brightness it changed is back,
+# read from /user at boot, Minimal is the face in use, and Modular, put back on, has its colour;
+# the run fails if they are not
+
+x dc get settings/display
+until 30000 settings/display: brightness=30
+x dc get face/watchface
+until 30000 face/watchface: name=minimal
+x dc call face/watchface_set name=modular
+until 30000 face/watchface_set: status=0
+x dc get face/watchface
+until 30000 face/watchface: name=modular opt0=1
+x echo bridge done
+until 30000 bridge done

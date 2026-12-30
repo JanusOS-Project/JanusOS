@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Exercise launcher navigation across an app, its detail page and the power menu.
+
+# Keep the entire page in the comparison, including pixels under the live counters.
+x monitors hide
+wait 550
+p 205 247
+wait 650
+r
+wait 500
+p 260 250
+m 190 250
+x crown press
+r
+wait 400
+x wm
+until 2000 pm: depth
+x crown press
+wait 500
+p 293 247
+wait 60
+r
+wait 600
+p 254 372
+x power_menu
+wait 550
+r
+wait 500
+x wm
+until 2000 pm: depth
+x crown press
+wait 350
+x wm
+until 2000 pm: depth
+p 254 372
+wait 60
+r
+wait 600
+shot launcher_nested_detail.png
+x wm
+until 2000 pm: depth
+x power_menu
+wait 600
+x wm
+until 2000 pm: depth
+# Under the power menu the crown's turn is nobody's
+x crown -2
+until 2000 crown turn -2 -8: power ignored
+wait 500
+# The power menu closes by its own handler
+x crown press
+until 2000 crown press: power taken
+wait 400
+x wm
+until 2000 pm: depth
+# A nested page's press is the menu's back, as a launched app's is: the app leaves for the menu.
+# The page stays on top while it leaves, so a second press is the menu's press again and brings
+# the app back. The reversing shot is a keepsake of the middle of the leave; nothing compares it.
+x crown press
+until 2000 crown press: app taken
+wait 95
+shot launcher_nested_reversing.png
+x crown press
+until 2000 crown press: app taken
+wait 500
+# The page is back, as the detail shot has it
+shot launcher_nested_resumed.png
+x wm
+until 2000 pm: depth
+# The next press leaves for the menu for good
+x crown press
+until 2000 crown press: app taken
+wait 900
+x wm
+until 2000 pm: depth
+# Back in the menu, on the app's tile: a press centers the grid, the next closes it
+x crown press
+until 2000 crown press: launcher taken
+wait 700
+x crown press
+until 2000 crown press: launcher taken
+wait 700
+x wm
+until 2000 pm: depth
+x echo nested done
+until 3000 nested done

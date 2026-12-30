@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Pin the test GUI clock's commands, error replies, held time exclusion and
+# held loop (main/sim/clock.c, main/sim/mps2.c).
+
+# Before any hold, and verbs rejected while running
+x clock
+until 3000 clock running
+x clock step 1
+until 3000 clock: cannot step while running
+x clock redraw
+until 3000 clock: cannot redraw while running
+x clock run
+until 3000 clock: cannot run while running
+
+# Hold, reject a second hold and bad step arguments, redraw, step, check held time
+x clock hold
+until 3000 clock held
+x clock hold
+until 3000 clock: cannot hold while held
+x clock
+until 3000 clock held at 0
+x clock step 0
+until 3000 clock: bad arguments
+x clock step abc
+until 3000 clock: bad arguments
+x clock redraw
+until 3000 clock redrawn
+x clock step 5
+until 5000 clock stepped 5
+x clock
+until 3000 clock held at 5
+
+# Held wall time (>1500 ms) must not count once the clock runs again
+wait 1600
+x clock run
+until 3000 clock running
+x clock
+until 3000 clock running at
+
+# Held loop (opening): set up charging above low while running, then drop to 20% while held.
+# Wait >800 ms for the power service to publish; the battery layer must not appear until run.
+x battery 35 charging
+until 15000 battery 35%
+x dc set system/screen state=1
+wait 100
+x wm
+until 3000 pm: depth 0
+
+x clock hold
+until 3000 clock held
+x battery 20
+until 15000 battery 20%
+wait 850
+x wm
+until 3000 pm: depth 0
+
+x clock run
+until 3000 clock running
+until 15000 battery panel 2 at 20%
+x wm
+until 3000 pm: depth 0
+
+# Held loop (closing via gui_dc_exec): wm_poll() gates opening on a 40 ms LVGL tick, so
+# also plug the charger back in while held; battery.c's changed() closes the panel directly
+# on gui_dc_exec() if gui_step() runs during a hold, which catches a missing held loop (M6).
+x clock hold
+until 3000 clock held
+x battery 35 charging
+until 15000 battery 35%
+wait 850
+x wm
+until 3000 pm: depth 0
+
+x clock step 5
+until 5000 clock stepped 5
+x wm
+until 3000 pm: depth 0
+
+x clock run
+until 3000 clock running
+
+# A touch once the clock runs again counts from when it came: a short one on the face is no hold,
+# however long the clock was held, and one of 700 ms is
+x echo gui clock short
+until 3000 gui clock short
+p 205 247
+wait 100
+r
+wait 100
+x wm
+until 3000 pm: depth 0
+x echo gui clock long
+until 3000 gui clock long
+p 205 247
+wait 700
+r
+until 3000 picker: cards live
+x wm
+until 3000 pm: depth 0
+x echo gui clock done
+until 3000 gui clock done

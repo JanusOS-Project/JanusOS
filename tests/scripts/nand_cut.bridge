@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The power cut in the middle of a write to /user, on mps2: the brightness 30 written; the power
+# goes in the fake NAND's next write or erase, as storage writes the brightness 70, and the board
+# starts over, QEMU and all; /user mounts with the brightness 30, the last one written whole, and
+# takes the next write
+x dc call settings/display_set brightness=30
+x flush_user
+until 30000 flush_user: written
+x nand cut 1
+x dc call settings/display_set brightness=70
+x flush_user
+until 30000 nand: power cut
+until 60000 threads:
+x dc get settings/display
+until 30000 settings/display: brightness=30
+x dc call settings/display_set brightness=55
+x flush_user
+until 30000 flush_user: written
+x dc get settings/display
+until 30000 settings/display: brightness=55
+x echo bridge done
+until 30000 bridge done

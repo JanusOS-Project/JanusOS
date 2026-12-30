@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# qemu_face_full, second run on the first run's flash file: what the engine reads back at boot
+# is the last of each value storage turned down, Minimal in use, and Modular, put on again, at
+# the colour it was set to last; the run fails if they are not
+
+x dc get face/watchface
+until 30000 face/watchface: name=minimal
+x dc call face/watchface_set name=modular
+until 30000 face/watchface_set: status=0
+x dc get face/watchface
+until 30000 face/watchface: name=modular opt0=3
+x echo bridge done
+until 30000 bridge done

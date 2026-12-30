@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A warning while dark waits for the next interactive screen. Charging cancels
+# the saver, a second warning asks for a charge and a manual exit is explicit.
+x monitors hide
+wait 300
+x dc call settings/display_set brightness=78 timeout_s=38
+until 15000 settings/display_set: status=0
+x battery 35 charging
+until 15000 battery 35%
+x dc set system/screen state=0
+wait 350
+x battery 20
+until 15000 battery 20%
+wait 800
+x wm
+until 15000 pm: depth
+x dc set system/screen state=1
+until 15000 battery panel 2
+wait 300
+shot low.png
+x wm
+until 15000 pm: depth
+p 205 305
+wait 120
+r
+wait 450
+x dc get power/saver
+until 15000 power/saver:
+x dc get power/profile
+until 15000 power/profile:
+x dc call settings/display_set brightness=56
+until 15000 settings/display_set: status=0
+x power_menu
+until 15000 power: menu open
+wait 240
+p 338 52
+wait 100
+r
+until 15000 battery panel 1
+wait 300
+shot saver.png
+p 205 305
+wait 100
+r
+wait 400
+x dc get power/saver
+until 15000 power/saver:
+x dc get power/profile
+until 15000 power/profile:
+x dc call power/saver_set on=1
+until 15000 power/saver_set: status=0
+x battery 25 charging
+until 15000 battery 25%
+wait 300
+x dc get power/saver
+until 15000 power/saver:
+x dc call settings/locale_set language=zh
+until 15000 settings/locale_set: status=0
+x battery 5
+until 15000 battery panel 3
+wait 300
+shot critical.png
+p 205 345
+wait 120
+r
+wait 450
+x wm
+until 15000 pm: depth
+x dc get power/saver
+until 15000 power/saver:
+x power_menu
+until 15000 power: menu open
+wait 240
+p 338 52
+wait 100
+r
+until 15000 battery panel 1
+wait 300
+shot controls.png
+p 205 390
+wait 100
+r
+wait 450
+x dc get settings/display
+until 15000 settings/display:
+x dc get power/profile
+until 15000 power/profile:
+x wm
+until 15000 pm: depth
+x echo battery done
+until 15000 battery done

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Charging current follows the simulated display.
+
+x charger
+until 10000 charger: unplugged, 8 mA
+x dc set system/screen state=0
+until 10000 charge current set to 96 mA
+x charger
+until 10000 charger: unplugged, 96 mA
+x dc set system/screen state=1
+until 10000 charge current set to 8 mA
+x charger
+until 10000 charger: unplugged, 8 mA
+x echo bridge done
+until 10000 bridge done

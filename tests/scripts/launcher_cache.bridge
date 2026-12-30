@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Exercise launcher icon reuse and compare the grid at rest.
+
+x monitors hide
+x crown press
+wait 700
+shot launcher_cache_uncached.png
+x launcher cache
+until 3000 icons used
+x crown 2
+wait 350
+x crown -2
+# The grid is at rest once it no longer waits for another turn, after
+# 1400 ms. Until then its icons are those of a motion.
+wait 2000
+x launcher cache
+until 3000 icons used
+shot launcher_cache_cached.png
+x crown -8
+wait 1000
+x launcher cache
+until 3000 icons used
+shot launcher_cache_overview.png
+x crown 8
+wait 1000
+x launcher viewport
+until 3000 grid 0 0 zoom 220 preview 0
+p 300 250
+wait 50
+m 258 250
+wait 50
+m 216 250
+wait 50
+m 175 250
+wait 50
+m 133 250
+wait 50
+m 91 250
+wait 50
+m 50 250
+wait 140
+r
+wait 1000
+x launcher viewport
+until 3000 grid -176 0 zoom 220 preview 0
+shot launcher_cache_panned.png
+x launcher cache
+until 3000 icons used
+x crown press
+wait 350
+x crown press
+wait 500
+x launcher cache
+until 3000 icons used
+x echo cache done
+until 3000 cache done

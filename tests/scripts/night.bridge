@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# For the mps2 bridge's --script (ports/mps2/bridge/bridge.c), in the lines the web page sends:
+# what a sleeping user's arm does to the watch. A contact rests on the lit face and opens the face
+# picker; the screen goes dark and lights again with the contact still there, which then opens
+# nothing; and once it has lifted a finger held on the face opens the picker as ever. The power
+# menu goes with the light as the picker does.
+
+wait 3000
+p 205 247
+until 5000 picker: cards live
+x wm
+until 5000 layers: root picker
+x dc set system/screen state=0
+until 5000 layer: picker goes with the light
+x wm
+until 5000 layers: root
+x dc set system/screen state=1
+wait 1500
+m 215 260
+wait 800
+x echo still there
+until 5000 still there
+x wm
+until 5000 layers: root
+r
+wait 200
+p 205 247
+until 5000 picker: cards live
+r
+x wm
+until 5000 layers: root picker
+x dc set system/screen state=0
+until 5000 layer: picker goes with the light
+x dc set system/screen state=1
+x power_menu
+wait 600
+x wm
+until 5000 layers: root power
+x dc set system/screen state=0
+until 5000 layer: power goes with the light
+x dc set system/screen state=1
+x wm
+until 5000 layers: root
+x echo bridge done
+until 5000 bridge done

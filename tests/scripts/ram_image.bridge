@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A RAM image as JBM has just started it (ram_image.py): the watch face from /user alone; a setting
+# saved and written; /user made anew, with the system's files on it again; and long enough after the
+# first frame that an installed JanusOS would have confirmed itself
+# (CONFIG_JANUS_BOOT_TRIAL_SETTLE_MS).
+
+x wm
+until 20000 foreground: none
+x tree
+until 10000 10:09
+x dc call settings/locale_set language=zh
+until 15000 settings/locale_set: status=0
+x flush_user
+until 10000 flush_user: written
+x erase_user
+until 15000 volatile user volume ready
+until 10000 erase_user: /user erased
+x flush_user
+until 10000 flush_user: written
+wait 6000
+x wm
+until 10000 layers: root
+x echo bridge done
+until 10000 bridge done

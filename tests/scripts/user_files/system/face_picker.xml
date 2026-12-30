@@ -1,0 +1,44 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Changing the watch face: the name of the face in the middle, a picture of each face side by
+  side (the one in use live), swiped through sideways, and a dot for each. The picker fills in
+  the name, the faces and the dots. Black and opaque: it covers the root strip.
+-->
+<component>
+	<consts>
+		<color name="bg" value="0x000000"/>
+		<color name="ink" value="0xFFFFFF"/>
+		<px name="title_y" value="21"/>
+		<!-- The cards' frames, 4 px above their pictures, which the design has at 54 -->
+		<px name="strip_y" value="50"/>
+		<px name="strip_h" value="334"/>
+		<!-- (410 - 278) / 2: the card in the middle is centred, its picture 70 px in -->
+		<px name="side" value="66"/>
+		<!-- 30 px between the pictures, less the two frames -->
+		<px name="gap" value="22"/>
+		<px name="dots_y" value="398"/>
+		<px name="dot_gap" value="8"/>
+	</consts>
+	<fonts>
+		<tiny_ttf name="f_title" src_path="S:fonts/InstrumentSans-w600.ttf" size="30" as_file="true"/>
+		<tiny_ttf name="f_title_fallback" src_path="S:fonts/NotoSansSC-w600-gb2312.ttf" size="30" as_file="true"/>
+	</fonts>
+	<styles>
+		<style name="bare" bg_opa="0" border_width="0" pad_all="0" radius="0" text_color="#ink"/>
+	</styles>
+	<view extends="lv_obj" width="100%" height="100%" scrollable="false" style_bg_color="#bg" style_bg_opa="255"
+	      style_border_width="0" style_pad_all="0" style_radius="0" style_text_color="#ink">
+		<lv_label name="title" text="" width="100%" y="#title_y" style_text_align="center" style_text_font="f_title"/>
+		<lv_obj name="faces" width="100%" height="#strip_h" y="#strip_y" flex_flow="row" scroll_snap_x="center"
+		        scroll_one="true" scrollbar_mode="off" scroll_elastic="false" style_pad_left="#side"
+		        style_pad_right="#side" style_pad_column="#gap">
+			<style name="bare"/>
+		</lv_obj>
+		<lv_obj name="dots" width="100%" height="content" y="#dots_y" flex_flow="row" scrollable="false"
+		        clickable="false" style_pad_column="#dot_gap" style_flex_main_place="center">
+			<style name="bare"/>
+		</lv_obj>
+	</view>
+</component>

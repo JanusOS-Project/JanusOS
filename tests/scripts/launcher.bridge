@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+# Check launcher gestures, crown previews and interrupted navigation.
+wait 500
+x crown press
+until 2000 crown press: root taken
+wait 120
+wait 450
+x wm
+until 2000 pm: depth
+p 249 171
+wait 65
+r
+until 2000 sim_screen: release 249 171
+wait 500
+x wm
+until 2000 pm: depth
+x crown 2
+wait 120
+wait 240
+x crown -2
+wait 1250
+x launcher viewport
+until 2000 grid 0 0 zoom 220 preview 0
+# Interrupt a slide on a resting grid and on both sides of the same scale.
+x launcher interrupt
+until 2000 interrupt armed
+p 293 247
+wait 60
+r
+until 2000 interrupt at
+wait 500
+x launcher viewport
+until 2000 grid 0 0 zoom 220 preview 0
+x crown -1
+wait 500
+x launcher viewport
+until 2000 grid 0 0 zoom 207 preview 0
+x launcher interrupt
+until 2000 interrupt armed
+p 293 247
+wait 60
+r
+until 2000 interrupt at
+wait 500
+x launcher viewport
+until 2000 grid 0 0 zoom 220 preview 0
+x crown 1
+wait 500
+x launcher viewport
+until 2000 grid 0 0 zoom 246 preview 0
+x launcher interrupt
+until 2000 interrupt armed
+p 293 247
+wait 60
+r
+until 2000 interrupt at
+wait 500
+x launcher viewport
+until 2000 grid 0 0 zoom 220 preview 0
+x wm
+until 2000 pm: depth
+p 293 247
+wait 60
+r
+until 2000 sim_screen: release 293 247
+wait 600
+x wm
+until 2000 pm: depth
+x crown press
+until 2000 crown press: launched taken
+wait 120
+wait 500
+x wm
+until 2000 pm: depth
+x launcher viewport
+until 2000 grid
+# A press in the large preview belongs to that app, never the clock.
+x crown 6
+wait 250
+x crown press
+wait 650
+x launcher viewport
+until 2000 grid
+x wm
+until 2000 pm: depth
+# Center first, enter only on the next press.
+x crown press
+wait 400
+x launcher viewport
+until 2000 grid
+x wm
+until 2000 pm: depth
+x crown press
+wait 550
+x wm
+until 2000 pm: depth
+x crown press
+wait 600
+p 293 247
+wait 65
+m 205 247
+wait 140
+r
+until 2000 sim_screen: release 205 247
+wait 600
+x launcher viewport
+until 2000 grid
+p 117 247
+wait 80
+r
+until 2000 sim_screen: release 117 247
+wait 650
+x wm
+until 2000 pm: depth
+x crown press
+until 2000 crown press: root taken
+wait 600
+x crown 3
+wait 180
+x launcher viewport
+wait 60
+x crown 2
+wait 240
+x launcher viewport
+wait 1100
+x wm
+until 2000 pm: depth
+x frames
+until 2000 used_peak
+x echo launcher done
+until 2000 launcher done

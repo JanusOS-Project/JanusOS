@@ -1,0 +1,249 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Settings' Language page: opened by its row in the root, it marks English, the language in use. A
+# change the settings service refuses, for a language of no form it takes, sent as the page sends
+# one, says so in a notice and changes nothing. A tap on the other row changes the page in place,
+# and the root under it, and one back does too, the page then as it was. In Chinese to the
+# launcher and into Settings again, and to English from the page as it opens there. The shots are
+# drawn with the GUI's clock held, the same frame each run. Commands go one at a time: the board
+# takes one per turn. The board makes up a phone, which would add its row to the page
+# (settings_language_phone.bridge): it is forgotten first.
+
+wait 550
+x monitors hide
+wait 100
+x dc set phone/link state=1 name=
+wait 300
+x crown press
+until 3000 crown press: root taken
+wait 500
+
+# Settings, right of the face: its root, then its Language row
+x echo language 1 opened
+until 3000 language 1 opened
+p 249 247
+wait 60
+r
+wait 1000
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_root_en.png
+x clock run
+until 3000 clock running
+p 205 314
+wait 60
+r
+wait 1000
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_en.png
+x clock run
+until 3000 clock running
+
+# Refused by the service: the notice, and all as it was
+x echo language 2 refused
+until 3000 language 2 refused
+x dc set preferences/ui callback=language user_data=ZZ
+until 3000 notice: @settings.language_failed
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_failed.png
+x clock run
+until 3000 clock running
+wait 1300
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+
+# A swipe back that begins at 30 px, past the edge it is to begin at, over the row of Chinese: the
+# finger lets go 300 px further on, still on the row, and nothing is changed
+x echo language 2b missed
+until 3000 language 2b missed
+p 30 220
+m 60 220
+wait 16
+m 110 220
+wait 16
+m 170 220
+wait 16
+m 230 220
+wait 16
+m 290 220
+wait 16
+m 330 220
+wait 16
+r
+wait 800
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+
+# Chinese by its row, in place
+x echo language 3 chinese
+until 3000 language 3 chinese
+p 205 220
+wait 60
+r
+wait 800
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_zh.png
+x clock run
+until 3000 clock running
+
+# and English by its own: the page as it was
+x echo language 4 english
+until 3000 language 4 english
+p 205 126
+wait 60
+r
+wait 800
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_back.png
+x clock run
+until 3000 clock running
+
+# Chinese again: the root by the chevron, the launcher by the crown
+x echo language 5 around
+until 3000 language 5 around
+p 205 220
+wait 60
+r
+wait 800
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/language.xml
+wait 700
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_root_zh.png
+x clock run
+until 3000 clock running
+x crown press
+until 3000 crown press: launched taken
+wait 700
+x wm
+until 3000 pm: depth 0
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_launcher_zh.png
+x clock run
+until 3000 clock running
+
+# Settings, whose icon is where it was, and Language built in Chinese; to English from there
+x echo language 6 again
+until 3000 language 6 again
+p 249 247
+wait 60
+r
+wait 1000
+x tree
+p 205 314
+wait 60
+r
+wait 1000
+p 205 126
+wait 60
+r
+wait 800
+x dc get settings/locale
+until 3000 settings/locale: language=
+x wm
+until 3000 pm: depth 1
+x tree
+x pixel 346 125
+until 3000 pixel 346 125:
+x pixel 346 219
+until 3000 pixel 346 219:
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_again.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/language.xml
+wait 700
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_root_again.png
+x clock run
+until 3000 clock running
+x crown press
+until 3000 crown press: launched taken
+wait 700
+x wm
+until 3000 pm: depth 0
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_launcher_en.png
+x clock run
+until 3000 clock running
+x echo language done
+until 3000 language done
