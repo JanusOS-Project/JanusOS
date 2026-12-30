@@ -1,0 +1,62 @@
+Subject: [PATCH] dts: arm: sifli: describe the SF32LB52x composition engine
+
+Expose the EPIC registers, interrupt and existing RCC clock and reset
+IDs together. Leave the accelerator disabled until a board opts in.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/dts/arm/sifli/sf32lb52x.dtsi b/dts/arm/sifli/sf32lb52x.dtsi
+index 88842de..b350893 100644
+--- a/dts/arm/sifli/sf32lb52x.dtsi
++++ b/dts/arm/sifli/sf32lb52x.dtsi
+@@ -10,6 +10,7 @@
+ 
+ #include <zephyr/dt-bindings/clock/sf32lb52x-clocks.h>
+ #include <zephyr/dt-bindings/pinctrl/sf32lb52x-pinctrl.h>
++#include <zephyr/dt-bindings/reset/sf32lb_reset.h>
+ 
+ / {
+ 	cpus {
+@@ -121,6 +122,15 @@
+ 			};
+ 		};
+ 
++		epic: gpu@50007000 {
++			compatible = "sifli,sf32lb-epic";
++			reg = <0x50007000 0x1000>;
++			interrupts = <62 3>;
++			clocks = <&rcc_clk SF32LB52X_CLOCK_EPIC>;
++			resets = <&rcc_rst SF32LB_RESET_EPIC>;
++			status = "disabled";
++		};
++
+ 		lcdc: lcdc@50008000 {
+ 			compatible = "sifli,sf32lb-lcdc";
+ 			reg = <0x50008000 0x1000>;
+diff --git a/dts/bindings/display/sifli,sf32lb-epic.yaml b/dts/bindings/display/sifli,sf32lb-epic.yaml
+new file mode 100644
+index 0000000..247fda5
+--- /dev/null
++++ b/dts/bindings/display/sifli,sf32lb-epic.yaml
+@@ -0,0 +1,21 @@
++# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++# SPDX-License-Identifier: Apache-2.0
++
++description: SiFli SF32LB enhanced picture composition engine
++
++compatible: "sifli,sf32lb-epic"
++
++include: [base.yaml, reset-device.yaml]
++
++properties:
++  reg:
++    required: true
++
++  interrupts:
++    required: true
++
++  clocks:
++    required: true
++
++  resets:
++    required: true

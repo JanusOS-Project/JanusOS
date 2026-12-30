@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Fri, 27 Nov 2026 02:00:00 +0000
+Subject: [PATCH] sifli_bbm: put every table into a fresh block
+
+The first table written after a start goes to page 0 of a freshly erased
+block; every one after it is appended to the current block's next page.
+SiFli's boot loader reads a table's block page by page up to the first
+erased one and stops for good at a page that does not read: a power cut
+while an appended table is written leaves such a page, and the watch
+never starts again.
+
+Treat every table as the first after a start: each goes to page 0 of the
+other block of its pair, erased first. A write cut off is then only ever
+a block's first page, and the boot loader passes over a block whose
+first page does not read, going by the block of the table before.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+--- a/hal/src/sifli_bbm.c
++++ b/hal/src/sifli_bbm.c
+@@ -336,6 +336,10 @@
+     bbm_write_talbe(1, nblk2);
+     bbm_ctx.cur_blk[0] = nblk1;
+     bbm_ctx.cur_blk[1] = nblk2;
++    // The next table goes to a fresh block's first page as well, as the first after a start
++    // does: SiFli's boot loader stops at a page of a table's block that does not read, which a
++    // table appended to the block and cut off as it was written leaves
++    bbm_ctx.boot_flag = 0;
+ 
+     return (int)(bbm_local[0].stru_tbl[cnt].physical_blk); // 0;
+ }
+-- 
+2.47.0
+

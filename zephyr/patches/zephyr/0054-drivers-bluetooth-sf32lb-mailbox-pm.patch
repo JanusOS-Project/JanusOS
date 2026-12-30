@@ -1,0 +1,229 @@
+From 1b290d4a366d8f5bf1d6bdec125c0da083de9956 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 17:05:02 +0800
+Subject: [PATCH] drivers: bluetooth: constrain sleep until SF32LB IPC drains
+
+Use the mailbox's device power constraints during startup and
+transport activity. Check both queues, partial H4 state and the
+host's copy of inbound byte counts before release. Reuse the IPC
+sender's TX ring and doorbell check without reading remote SRAM.
+
+Only pending local progress or TX acknowledgement prompts bounded
+retries. Await incoming fragments by interrupt. Release the constraint
+and residual buffers when the transport is closed.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/bluetooth/hci/hci_sf32lb.c      | 89 ++++++++++++++++++++++++-
+ drivers/bluetooth/hci/hci_sf32lb_flow.h | 44 ++++++++++++
+ 2 files changed, 130 insertions(+), 3 deletions(-)
+ create mode 100644 drivers/bluetooth/hci/hci_sf32lb_flow.h
+
+diff --git a/drivers/bluetooth/hci/hci_sf32lb.c b/drivers/bluetooth/hci/hci_sf32lb.c
+index 5f70ec1988c..e67e1d9b71a 100644
+--- a/drivers/bluetooth/hci/hci_sf32lb.c
++++ b/drivers/bluetooth/hci/hci_sf32lb.c
+@@ -26,6 +26,9 @@
+ #include <zephyr/drivers/bluetooth.h>
+ #include <zephyr/drivers/watchdog.h>
+ #include <zephyr/logging/log.h>
++#include <zephyr/pm/policy.h>
++
++#include "hci_sf32lb_flow.h"
+ 
+ #include <common/bt_str.h>
+ #include <bf0_hal.h>
+@@ -51,9 +54,16 @@ LOG_MODULE_REGISTER(hci_sf32lb, CONFIG_BT_HCI_DRIVER_LOG_LEVEL);
+ #define IPC_RETRIES 8
+ #define BT_HCI_EXT_SF32LB52_BT_READY BT_OP(BT_OGF_VS, 0x11)
+ 
++#define HCI_CONSTRAINED (IS_ENABLED(CONFIG_PM_POLICY_DEVICE_CONSTRAINTS) && \
++			 DT_INST_NODE_HAS_PROP(0, zephyr_disabling_power_states))
++
+ struct bt_sf32lb_data {
+ 	/* bt_hci_driver_data must be first */
+ 	struct bt_hci_driver_data common;
++#if HCI_CONSTRAINED
++	struct k_spinlock lock;
++	bool held;
++#endif
+ 	struct {
+ 		uint8_t type;
+ 		struct net_buf *buf;
+@@ -151,12 +161,69 @@ static inline void process_tx(const struct device *dev);
+ static inline void process_rx(const struct device *dev);
+ static inline void read_payload(const struct device *dev);
+ 
++#if HCI_CONSTRAINED
++/* The RX worker owns packet state. Producers take a constraint before
++ * signalling. Check for a concurrent signal before dropping the constraint.
++ */
++static void ipc_hold(const struct device *dev, bool hold)
++{
++	struct bt_sf32lb_data *hci = dev->data;
++	k_spinlock_key_t key = k_spin_lock(&hci->lock);
++
++	if (hci->held != hold) {
++		hci->held = hold;
++		if (hold) {
++			pm_policy_device_power_lock_get(dev);
++		} else {
++			pm_policy_device_power_lock_put(dev);
++		}
++	}
++	k_spin_unlock(&hci->lock, key);
++}
++
++static bool ipc_retry(const struct device *dev)
++{
++	struct bt_sf32lb_data *hci = dev->data;
++	/* The sender owns the TX ring and doorbell. RX size is cached by
++	 * the mailbox ISR. Do not probe the sleeping remote SRAM.
++	 */
++	struct sf32lb_hci_flow flow = {
++		.tx_idle = ipc_queue_check_idle(),
++		.ready = hci->rx.ready,
++		.rx_buf = hci->rx.buf != NULL,
++		.tx_buf = hci->tx.buf != NULL,
++		.have_hdr = hci->rx.have_hdr,
++		.type = hci->rx.type,
++		.remaining = hci->rx.remaining,
++		.discard = hci->rx.discard,
++	};
++	enum sf32lb_hci_wait wait;
++	k_spinlock_key_t key = k_spin_lock(&hci->lock);
++
++	flow.signalled = k_sem_count_get(&hci->sem) != 0;
++	flow.rx_fifo = !k_fifo_is_empty(&hci->rx.fifo);
++	flow.tx_fifo = !k_fifo_is_empty(&hci->tx.fifo);
++	flow.unread = ipc_queue_get_rx_size(hci->ipc_port);
++	wait = sf32lb_hci_wait(&flow);
++	if (wait == SF32LB_HCI_CLEAR && hci->held) {
++		hci->held = false;
++		pm_policy_device_power_lock_put(dev);
++	}
++	k_spin_unlock(&hci->lock, key);
++	return wait == SF32LB_HCI_RETRY;
++}
++#else
++#define ipc_hold(dev, hold) do { } while (0)
++#define ipc_retry(dev) false
++#endif
++
+ static int32_t mbox_rx_ind(ipc_queue_handle_t handle, size_t size)
+ {
+ 	const struct device *dev = DEVICE_DT_GET(DT_NODELABEL(mailbox));
+ 	struct bt_sf32lb_data *hci = dev->data;
+ 
+-	k_sem_give(&(hci->sem));
++	ipc_hold(dev, true);
++	k_sem_give(&hci->sem);
+ 	return 0;
+ }
+ 
+@@ -445,7 +512,7 @@ static void rx_thread(void *p1, void *p2, void *p3)
+ 			len = ipc_queue_get_rx_size(hci->ipc_port);
+ 		}
+ 		process_tx(dev);
+-		if (stalled || hci->tx.buf) {
++		if (stalled || hci->tx.buf || ipc_retry(dev)) {
+ 			if (retries < IPC_RETRIES) {
+ 				delay = K_MSEC(BIT(retries));
+ 				retries++;
+@@ -634,7 +701,8 @@ static int bt_hci_sf32lb_send(const struct device *dev, struct net_buf *buf)
+ 	LOG_DBG("buf %p type %u len %u", (void *)buf, buf->data[0], buf->len);
+ 
+ 	k_fifo_put(&hci->tx.fifo, buf);
+-	k_sem_give(&(hci->sem));
++	ipc_hold(dev, true);
++	k_sem_give(&hci->sem);
+ 	return 0;
+ }
+ 
+@@ -734,7 +802,18 @@ static void hci_stop(const struct device *dev, bool thread)
+ 	}
+ 	ipc_queue_close(hci->ipc_port);
+ 	ipc_queue_deinit(hci->ipc_port);
++	net_buf_drop(&hci->rx.buf);
++	net_buf_drop(&hci->tx.buf);
++	while (!k_fifo_is_empty(&hci->rx.fifo)) {
++		net_buf_unref(k_fifo_get(&hci->rx.fifo, K_NO_WAIT));
++	}
++	while (!k_fifo_is_empty(&hci->tx.fifo)) {
++		net_buf_unref(k_fifo_get(&hci->tx.fifo, K_NO_WAIT));
++	}
++	hci->rx.discard = 0;
++	reset_rx(hci);
+ 	hci->rx.ready = false;
++	ipc_hold(dev, false);
+ }
+ 
+ /*
+@@ -754,13 +833,17 @@ static int bt_hci_sf32lb_open(const struct device *dev)
+ 	LOG_DBG("hci open %p", (void *)dev);
+ 	k_sem_init(&hci->ready, 0, 1);
+ 	hci->rx.ready = false;
++	ipc_hold(dev, true);
+ 	r = lpsys_halt();
+ 	if (r != 0) {
+ 		lpsys_release();
++		ipc_hold(dev, false);
+ 		return r;
+ 	}
+ 	r = zbt_config_mailbox(dev);
+ 	if (r != 0) {
++		lpsys_release();
++		ipc_hold(dev, false);
+ 		return r;
+ 	}
+ 	if (lcpu_power_on() != 0) {
+diff --git a/drivers/bluetooth/hci/hci_sf32lb_flow.h b/drivers/bluetooth/hci/hci_sf32lb_flow.h
+new file mode 100644
+index 00000000000..188b854d7bb
+--- /dev/null
++++ b/drivers/bluetooth/hci/hci_sf32lb_flow.h
+@@ -0,0 +1,44 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++#ifndef ZEPHYR_DRIVERS_BLUETOOTH_HCI_SF32LB_FLOW_H_
++#define ZEPHYR_DRIVERS_BLUETOOTH_HCI_SF32LB_FLOW_H_
++
++#include <stdbool.h>
++#include <stdint.h>
++
++/* An interrupt completes an RX fragment. Only local backpressure and
++ * pending peer acknowledgement of a TX ring need bounded retries.
++ */
++enum sf32lb_hci_wait {
++	SF32LB_HCI_CLEAR,
++	SF32LB_HCI_EVENT,
++	SF32LB_HCI_RETRY,
++};
++
++struct sf32lb_hci_flow {
++	bool ready;
++	bool signalled;
++	bool rx_fifo;
++	bool tx_fifo;
++	bool rx_buf;
++	bool tx_buf;
++	bool have_hdr;
++	bool tx_idle;
++	uint8_t type;
++	uint16_t remaining;
++	uint16_t discard;
++	uint32_t unread;
++};
++
++static inline enum sf32lb_hci_wait sf32lb_hci_wait(const struct sf32lb_hci_flow *flow)
++{
++	if (flow->tx_buf || !flow->tx_idle || flow->unread) {
++		return SF32LB_HCI_RETRY;
++	}
++	if (!flow->ready || flow->signalled || flow->rx_fifo || flow->tx_fifo ||
++	    flow->rx_buf || flow->have_hdr || flow->type || flow->remaining || flow->discard) {
++		return SF32LB_HCI_EVENT;
++	}
++	return SF32LB_HCI_CLEAR;
++}
++
++#endif

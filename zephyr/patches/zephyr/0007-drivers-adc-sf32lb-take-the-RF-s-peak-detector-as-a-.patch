@@ -1,0 +1,408 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 09:16:29 +0000
+Subject: [PATCH] drivers: adc: sf32lb: take the RF's peak detector as a
+ configurable input
+
+SiFli's Bluetooth RF calibration (hal_sifli's bt_rf_fulcal.c) reads the
+GPADC as the LCPU is started: the RF's peak detector, which
+ANAU_GPADC_P_INT_EN puts on the P input, in single-ended mode, with its
+own sample delay and conversion widths, in slot 0 alone. It has done so
+behind the driver's back, which then raced it for the conversions.
+
+Make that input one a channel can take, as other drivers take inputs
+that are not pads: select ADC_CONFIGURABLE_INPUTS, and a channel whose
+zephyr,input-positive is SF32LB_ADC_INPUT_RF reads the peak detector,
+in the default settings only, alone, its value returned raw, without
+the factory's calibration, as the calibration compares it with its own
+readings only. Any other input, or none, is the channel's own pad, as
+before.
+
+The calibration's amplitude step, between its reads, compares the peak
+detector's output without a conversion, and needs the GPADC set up so
+then too: the first read of the RF channel sets it up and holds the
+GPADC, other reads and channel set-ups waiting, until
+adc_sf32lb_rf_release() puts it back as it was, slots included.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/Kconfig.sf32lb                  |   1 +
+ drivers/adc/adc_sf32lb.c                    | 178 +++++++++++++++++++-
+ include/zephyr/drivers/adc/adc_sf32lb.h     |  31 ++++
+ include/zephyr/dt-bindings/adc/sf32lb-adc.h |  17 ++
+ 4 files changed, 220 insertions(+), 7 deletions(-)
+ create mode 100644 include/zephyr/drivers/adc/adc_sf32lb.h
+ create mode 100644 include/zephyr/dt-bindings/adc/sf32lb-adc.h
+
+diff --git a/drivers/adc/Kconfig.sf32lb b/drivers/adc/Kconfig.sf32lb
+index ab70d38e224..4b92758d6bc 100644
+--- a/drivers/adc/Kconfig.sf32lb
++++ b/drivers/adc/Kconfig.sf32lb
+@@ -7,6 +7,7 @@ config ADC_SF32LB
+ 	bool "ADC driver for SF32LB family of MCUs"
+ 	default y
+ 	depends on DT_HAS_SIFLI_SF32LB_GPADC_ENABLED
++	select ADC_CONFIGURABLE_INPUTS
+ 	select NVMEM if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_GPADC),nvmem-cells)
+ 	help
+ 	  Enable ADC driver for SF32LB series of MCUs
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+index b743f3a67e7..ba53659fdeb 100644
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -7,6 +7,8 @@
+ 
+ #include <zephyr/kernel.h>
+ #include <zephyr/drivers/adc.h>
++#include <zephyr/drivers/adc/adc_sf32lb.h>
++#include <zephyr/dt-bindings/adc/sf32lb-adc.h>
+ #include <zephyr/drivers/clock_control/sf32lb.h>
+ #include <zephyr/drivers/pinctrl.h>
+ #include <zephyr/logging/log.h>
+@@ -20,15 +22,18 @@ LOG_MODULE_REGISTER(adc_sf32lb, CONFIG_ADC_LOG_LEVEL);
+ #define ADC_CONTEXT_USES_KERNEL_TIMER
+ #include "adc_context.h"
+ 
+-#define ADC_CFG_REG1 offsetof(GPADC_TypeDef, ADC_CFG_REG1)
+-#define ADC_SLOT_REG offsetof(GPADC_TypeDef, ADC_SLOT0_REG)
+-#define ADC_RDATA    offsetof(GPADC_TypeDef, ADC_RDATA0)
+-#define ADC_CTRL_REG offsetof(GPADC_TypeDef, ADC_CTRL_REG)
+-#define GPADC_IRQ    offsetof(GPADC_TypeDef, GPADC_IRQ)
++#define ADC_CFG_REG1  offsetof(GPADC_TypeDef, ADC_CFG_REG1)
++#define ADC_SLOT_REG  offsetof(GPADC_TypeDef, ADC_SLOT0_REG)
++#define ADC_RDATA     offsetof(GPADC_TypeDef, ADC_RDATA0)
++#define ADC_CTRL_REG  offsetof(GPADC_TypeDef, ADC_CTRL_REG)
++#define ADC_CTRL_REG2 offsetof(GPADC_TypeDef, ADC_CTRL_REG2)
++#define GPADC_IRQ     offsetof(GPADC_TypeDef, GPADC_IRQ)
+ 
+ #define SYS_CFG_ANAU_CR offsetof(HPSYS_CFG_TypeDef, ANAU_CR)
+ 
+ #define ADC_MAX_CH       (8U)
++/* No channel has the RF's peak detector for its input */
++#define ADC_RF_NONE      0xffU
+ /* The input that is not a pad's: the chip's VBAT through the monitor's divider of about 2 */
+ #define ADC_VBAT_CH      (7U)
+ #define ADC_RDATAX(n)    (ADC_RDATA + (((n) >> 1) * 4U))
+@@ -69,6 +74,24 @@ struct adc_sf32lb_data {
+ 	uint16_t *buffer;
+ 	uint16_t *repeat_buffer;
+ 	uint32_t channels;
++	/*
++	 * Whether the GPADC is set up for the RF channel, and how it was before: CFG_REG1, CTRL_REG,
++	 * CTRL_REG2, the slots
++	 */
++	bool rf_set_up;
++	/*
++	 * The channel whose input is the RF's peak detector (SF32LB_ADC_INPUT_RF), which
++	 * ANAU_GPADC_P_INT_EN puts on the P input of every slot, for the Bluetooth RF
++	 * calibration; or ADC_RF_NONE
++	 */
++	uint8_t rf_ch;
++	uint32_t rf_saved[3 + ADC_MAX_CH];
++	/*
++	 * Held from the first read of the RF channel until it is released, so that no other user sets
++	 * a channel up or reads one in between: the RF calibration's amplitude step needs the
++	 * GPADC left set up for it between its reads
++	 */
++	struct k_sem rf_hold;
+ 	/* The factory's calibration, read at the first read; and whether there is one */
+ 	bool cal_read;
+ 	bool cal_valid;
+@@ -131,6 +154,14 @@ static void adc_sf32lb_isr(const struct device *dev)
+ 	sys_set_bits(config->base + GPADC_IRQ,
+ 		     GPADC_GPADC_IRQ_GPADC_IMR | GPADC_GPADC_IRQ_GPADC_ICR);
+ 
++	/* The RF channel is read alone, in slot 0, as the RF calibration has it read: as it is */
++	if (data->rf_ch != ADC_RF_NONE && data->channels == BIT(data->rf_ch)) {
++		*data->buffer++ = FIELD_GET(GPADC_ADC_RDATA0_SLOT0_RDATA,
++					    sys_read32(config->base + ADC_RDATAX(0)));
++		adc_context_on_sampling_done(&data->ctx, dev);
++		return;
++	}
++
+ 	channels = data->channels;
+ 	while (channels) {
+ 		channel = find_lsb_set(channels) - 1;
+@@ -153,6 +184,7 @@ static int adc_sf32lb_channel_setup(const struct device *dev,
+ 				    const struct adc_channel_cfg *channel_cfg)
+ {
+ 	const struct adc_sf32lb_config *config = dev->config;
++	struct adc_sf32lb_data *data = dev->data;
+ 	uint8_t channel_id;
+ 	uint32_t adc_slot = 0;
+ 
+@@ -163,6 +195,26 @@ static int adc_sf32lb_channel_setup(const struct device *dev,
+ 		return -EINVAL;
+ 	}
+ 
++	if (channel_cfg->input_positive == SF32LB_ADC_INPUT_RF) {
++		/* Its timing and input are the RF calibration's, set as it is read */
++		if (channel_cfg->acquisition_time != ADC_ACQ_TIME_DEFAULT ||
++		    channel_cfg->gain != ADC_GAIN_1 || channel_cfg->reference != ADC_REF_INTERNAL ||
++		    channel_cfg->differential) {
++			return -ENOTSUP;
++		}
++		if (data->rf_ch != ADC_RF_NONE && data->rf_ch != channel_id) {
++			LOG_ERR("The RF's peak detector is channel %u's already", data->rf_ch);
++			return -EBUSY;
++		}
++		data->rf_ch = channel_id;
++		return 0;
++	}
++
++	/* Any other input is the channel's own pad, as before configurable inputs */
++	if (channel_id == data->rf_ch) {
++		data->rf_ch = ADC_RF_NONE;
++	}
++
+ 	if (channel_cfg->acquisition_time != ADC_ACQ_TIME_DEFAULT) {
+ 		LOG_ERR("Acquisition time is not supported");
+ 		return -ENOTSUP;
+@@ -189,7 +241,9 @@ static int adc_sf32lb_channel_setup(const struct device *dev,
+ 	}
+ 
+ 	adc_slot |= GPADC_ADC_SLOT0_REG_SLOT_EN;
++	k_sem_take(&data->rf_hold, K_FOREVER);
+ 	sys_write32(adc_slot, config->base + ADC_SLOT_REGX(channel_id));
++	k_sem_give(&data->rf_hold);
+ 
+ 	/* Channel 7 reads VBAT once its monitor connects it */
+ 	if (channel_id == ADC_VBAT_CH) {
+@@ -303,12 +357,76 @@ static void adc_sf32lb_read_calibration(const struct device *dev)
+ #endif
+ }
+ 
++/*
++ * The GPADC set up for the RF channel as SiFli's RF calibration sets it up (bt_rf_fulcal.c):
++ * the peak detector on the P input, single ended, a sample delay of 7 and conversion and
++ * sample widths of 252 and 239 clocks, slot 0 alone, whichever the channel. It stays so
++ * between the calibration's reads, as its amplitude calibration, which compares the peak
++ * detector's output without converting it, needs it so too, and no other read comes in
++ * between (rf_hold); it is put back as it was, slots included, by adc_sf32lb_rf_release().
++ */
++static void adc_sf32lb_rf_setup(const struct device *dev)
++{
++	const struct adc_sf32lb_config *config = dev->config;
++	struct adc_sf32lb_data *data = dev->data;
++	uint32_t value;
++
++	if (data->rf_set_up) {
++		return;
++	}
++	data->rf_set_up = true;
++	data->rf_saved[0] = sys_read32(config->base + ADC_CFG_REG1);
++	data->rf_saved[1] = sys_read32(config->base + ADC_CTRL_REG);
++	data->rf_saved[2] = sys_read32(config->base + ADC_CTRL_REG2);
++	for (uint8_t i = 0; i < ADC_MAX_CH; i++) {
++		data->rf_saved[3 + i] = sys_read32(config->base + ADC_SLOT_REGX(i));
++		sys_clear_bit(config->base + ADC_SLOT_REGX(i), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
++	}
++	sys_set_bits(config->base + ADC_CFG_REG1, GPADC_ADC_CFG_REG1_ANAU_GPADC_P_INT_EN |
++							  GPADC_ADC_CFG_REG1_ANAU_GPADC_SE |
++							  GPADC_ADC_CFG_REG1_ANAU_GPADC_LDOREF_EN);
++	value = data->rf_saved[1] & ~GPADC_ADC_CTRL_REG_DATA_SAMP_DLY_Msk;
++	value |= FIELD_PREP(GPADC_ADC_CTRL_REG_DATA_SAMP_DLY_Msk, 7);
++	sys_write32(value, config->base + ADC_CTRL_REG);
++	sys_write32(FIELD_PREP(GPADC_ADC_CTRL_REG2_CONV_WIDTH_Msk, 252) |
++			    FIELD_PREP(GPADC_ADC_CTRL_REG2_SAMP_WIDTH_Msk, 239),
++		    config->base + ADC_CTRL_REG2);
++	sys_set_bit(config->base + ADC_SLOT_REGX(0), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
++}
++
++static void adc_sf32lb_rf_restore(const struct device *dev)
++{
++	const struct adc_sf32lb_config *config = dev->config;
++	struct adc_sf32lb_data *data = dev->data;
++
++	if (!data->rf_set_up) {
++		return;
++	}
++	data->rf_set_up = false;
++	sys_write32(data->rf_saved[0], config->base + ADC_CFG_REG1);
++	/* Not a conversion started again by the bits that start one */
++	sys_write32(data->rf_saved[1] & ~(GPADC_ADC_CTRL_REG_ADC_START | GPADC_ADC_CTRL_REG_ADC_STOP),
++		    config->base + ADC_CTRL_REG);
++	sys_write32(data->rf_saved[2], config->base + ADC_CTRL_REG2);
++	for (uint8_t i = 0; i < ADC_MAX_CH; i++) {
++		sys_write32(data->rf_saved[3 + i], config->base + ADC_SLOT_REGX(i));
++	}
++}
++
+ static int start_read(const struct device *dev, const struct adc_sequence *sequence)
+ {
+ 	struct adc_sf32lb_data *data = dev->data;
+ 	uint8_t num_active_channels;
++	bool rf = data->rf_ch != ADC_RF_NONE && (sequence->channels & BIT(data->rf_ch)) != 0;
+ 	int error;
+ 
++	if (rf && sequence->channels != BIT(data->rf_ch)) {
++		LOG_ERR("The RF channel is read alone");
++		return -EINVAL;
++	}
++	if ((sequence->channels & ~BIT_MASK(ADC_MAX_CH)) != 0) {
++		return -EINVAL;
++	}
+ 	data->channels = sequence->channels;
+ 
+ 	num_active_channels = sys_count_bits(&data->channels, sizeof(data->channels));
+@@ -321,16 +439,40 @@ static int start_read(const struct device *dev, const struct adc_sequence *seque
+ 	data->buffer = sequence->buffer;
+ 	data->repeat_buffer = sequence->buffer;
+ 
++	if (rf) {
++		adc_sf32lb_rf_setup(dev);
++	}
+ 	adc_context_start_read(&data->ctx, sequence);
+ 
+-	error = adc_context_wait_for_completion(&data->ctx);
++	return adc_context_wait_for_completion(&data->ctx);
++}
+ 
+-	return error;
++/*
++ * The hold on the GPADC for a read: a read of the RF channel takes it, if it does not have it
++ * yet, and keeps it; any other read takes it for itself and gives it back. Whether it was
++ * taken.
++ */
++static bool rf_hold_take(struct adc_sf32lb_data *data, const struct adc_sequence *sequence)
++{
++	if (data->rf_set_up && (sequence->channels & BIT(data->rf_ch)) != 0U) {
++		return false;
++	}
++	k_sem_take(&data->rf_hold, K_FOREVER);
++	return true;
++}
++
++/* After the read: kept only by a read of the RF channel that set the GPADC up for it */
++static void rf_hold_done(struct adc_sf32lb_data *data, bool taken)
++{
++	if (taken && !data->rf_set_up) {
++		k_sem_give(&data->rf_hold);
++	}
+ }
+ 
+ static int adc_sf32lb_read(const struct device *dev, const struct adc_sequence *sequence)
+ {
+ 	struct adc_sf32lb_data *data = dev->data;
++	bool held;
+ 	int error;
+ 
+ 	if (sequence->resolution != 12U) {
+@@ -345,18 +487,35 @@ static int adc_sf32lb_read(const struct device *dev, const struct adc_sequence *
+ 
+ 	/* What calibration there is, the factory's, is applied to every read */
+ 
++	held = rf_hold_take(data, sequence);
+ 	adc_context_lock(&data->ctx, false, NULL);
+ 	error = start_read(dev, sequence);
+ 	adc_context_release(&data->ctx, error);
++	rf_hold_done(data, held);
+ 
+ 	return error;
+ }
+ 
++void adc_sf32lb_rf_release(const struct device *dev)
++{
++	struct adc_sf32lb_data *data = dev->data;
++	bool held;
++
++	adc_context_lock(&data->ctx, false, NULL);
++	held = data->rf_set_up;
++	adc_sf32lb_rf_restore(dev);
++	adc_context_release(&data->ctx, 0);
++	if (held) {
++		k_sem_give(&data->rf_hold);
++	}
++}
++
+ #ifdef CONFIG_ADC_ASYNC
+ static int adc_sf32lb_read_async(const struct device *dev, const struct adc_sequence *sequence,
+ 				 struct k_poll_signal *async)
+ {
+ 	struct adc_sf32lb_data *data = dev->data;
++	bool held;
+ 	int error;
+ 
+ 	if (sequence->resolution != 12U) {
+@@ -371,9 +530,11 @@ static int adc_sf32lb_read_async(const struct device *dev, const struct adc_sequ
+ 
+ 	/* What calibration there is, the factory's, is applied to every read */
+ 
++	held = rf_hold_take(data, sequence);
+ 	adc_context_lock(&data->ctx, true, async);
+ 	error = start_read(dev, sequence);
+ 	adc_context_release(&data->ctx, error);
++	rf_hold_done(data, held);
+ 
+ 	return error;
+ }
+@@ -433,6 +594,9 @@ static int adc_sf32lb_init(const struct device *dev)
+ 	int ret;
+ 	uint32_t value;
+ 
++	k_sem_init(&data->rf_hold, 1, 1);
++	data->rf_ch = ADC_RF_NONE;
++
+ 	if (!sf32lb_clock_is_ready_dt(&config->clock)) {
+ 		return -ENODEV;
+ 	}
+diff --git a/include/zephyr/drivers/adc/adc_sf32lb.h b/include/zephyr/drivers/adc/adc_sf32lb.h
+new file mode 100644
+index 00000000000..67d78dbcfe1
+--- /dev/null
++++ b/include/zephyr/drivers/adc/adc_sf32lb.h
+@@ -0,0 +1,31 @@
++/*
++ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#ifndef ZEPHYR_INCLUDE_DRIVERS_ADC_ADC_SF32LB_H_
++#define ZEPHYR_INCLUDE_DRIVERS_ADC_ADC_SF32LB_H_
++
++#include <zephyr/device.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/**
++ * @brief Put the SF32LB GPADC back as it was before reads of its SF32LB_ADC_INPUT_RF channel.
++ *
++ * A read of the RF channel sets the GPADC up for the Bluetooth RF calibration, and leaves it so
++ * for the calibration's next reads and its amplitude calibration: until this is called, other
++ * reads and channel set-ups wait. The calibration calls it once it is done. Nothing is done if
++ * the GPADC is not set up for the RF channel.
++ *
++ * @param dev The GPADC.
++ */
++void adc_sf32lb_rf_release(const struct device *dev);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* ZEPHYR_INCLUDE_DRIVERS_ADC_ADC_SF32LB_H_ */
+diff --git a/include/zephyr/dt-bindings/adc/sf32lb-adc.h b/include/zephyr/dt-bindings/adc/sf32lb-adc.h
+new file mode 100644
+index 00000000000..685259fd82f
+--- /dev/null
++++ b/include/zephyr/dt-bindings/adc/sf32lb-adc.h
+@@ -0,0 +1,17 @@
++/*
++ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#ifndef ZEPHYR_INCLUDE_DT_BINDINGS_ADC_SF32LB_ADC_H_
++#define ZEPHYR_INCLUDE_DT_BINDINGS_ADC_SF32LB_ADC_H_
++
++/**
++ * An input of the SF32LB52 GPADC that is not a pad's, for a channel's zephyr,input-positive:
++ * the RF's peak detector, which the Bluetooth RF calibration reads. A channel with this input
++ * is read alone, in the calibration's own timing, and returned as read, without the factory's
++ * calibration. Any other value, or none, is the channel's own pad.
++ */
++#define SF32LB_ADC_INPUT_RF 0x80
++
++#endif /* ZEPHYR_INCLUDE_DT_BINDINGS_ADC_SF32LB_ADC_H_ */

@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 08:12:45 +0000
+Subject: [PATCH] drivers: adc: sf32lb: connect the VBAT monitor for channel 7
+
+The GPADC's channel 7 is not a pad's: it is the chip's VBAT through a
+divider of about 2, which HPSYS_CFG's EN_VBAT_MON connects. The driver
+never set it, so channel 7 read nothing, and a user had to set it
+behind the driver's back. Set it when channel 7 is set up.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/adc_sf32lb.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+index 58e3d62cb58..dc1c8c7996c 100644
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -28,6 +28,8 @@ LOG_MODULE_REGISTER(adc_sf32lb, CONFIG_ADC_LOG_LEVEL);
+ #define SYS_CFG_ANAU_CR offsetof(HPSYS_CFG_TypeDef, ANAU_CR)
+ 
+ #define ADC_MAX_CH       (8U)
++/* The input that is not a pad's: the chip's VBAT through the monitor's divider of about 2 */
++#define ADC_VBAT_CH      (7U)
+ #define ADC_RDATAX(n)    (ADC_RDATA + (((n) >> 1) * 4U))
+ #define ADC_SLOT_REGX(n) (ADC_SLOT_REG + (n) * 4U)
+ 
+@@ -135,6 +137,11 @@ static int adc_sf32lb_channel_setup(const struct device *dev,
+ 	adc_slot |= GPADC_ADC_SLOT0_REG_SLOT_EN;
+ 	sys_write32(adc_slot, config->base + ADC_SLOT_REGX(channel_id));
+ 
++	/* Channel 7 reads VBAT once its monitor connects it */
++	if (channel_id == ADC_VBAT_CH) {
++		sys_set_bit(config->cfg_base + SYS_CFG_ANAU_CR, HPSYS_CFG_ANAU_CR_EN_VBAT_MON_Pos);
++	}
++
+ 	return 0;
+ }
+ 

@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 03:43:00 +0000
+Subject: [PATCH] drivers: i2c: sf32lb: reset the controller before use
+
+A preceding image may leave a transfer active on warm handoff. In
+that case the first access can return -EBUSY before issuing a START.
+
+Support an optional reset specifier. Toggle the controller reset after
+enabling its clock and before configuring the peripheral. Enable DMA
+interrupts after the reset so the reset cannot clear them.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/i2c/Kconfig.sf32lb b/drivers/i2c/Kconfig.sf32lb
+index d3956fb64b5..c0668339ef3 100644
+--- a/drivers/i2c/Kconfig.sf32lb
++++ b/drivers/i2c/Kconfig.sf32lb
+@@ -5,6 +5,7 @@ config I2C_SF32LB
+ 	bool "SiFli SF32LB I2C driver"
+ 	default y
+ 	depends on DT_HAS_SIFLI_SF32LB_I2C_ENABLED
++	select RESET if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_I2C),resets)
+ 	select DMA if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_I2C),dmas)
+ 	help
+ 	  Enable I2C driver for SiFli SF32LB.
+diff --git a/drivers/i2c/i2c_sf32lb.c b/drivers/i2c/i2c_sf32lb.c
+index d9f2e38f930..ec5ac43bafd 100644
+--- a/drivers/i2c/i2c_sf32lb.c
++++ b/drivers/i2c/i2c_sf32lb.c
+@@ -14,6 +14,7 @@
+ #include <zephyr/drivers/clock_control/sf32lb.h>
+ #include <zephyr/drivers/i2c.h>
+ #include <zephyr/drivers/pinctrl.h>
++#include <zephyr/drivers/reset.h>
+ #include <zephyr/logging/log.h>
+ #include <zephyr/drivers/dma/sf32lb.h>
+ 
+@@ -48,6 +49,7 @@ struct i2c_sf32lb_config {
+ 	uintptr_t base;
+ 	const struct pinctrl_dev_config *pincfg;
+ 	struct sf32lb_clock_dt_spec clock;
++	struct reset_dt_spec reset;
+ 	uint32_t bitrate;
+ 	void (*irq_cfg_func)(void);
+ 	bool dma_used;
+@@ -758,14 +760,28 @@ static int i2c_sf32lb_init(const struct device *dev)
+ 			LOG_ERR("Rx DMA channel not ready");
+ 			return -ENODEV;
+ 		}
+-
+-		sys_set_bit(config->base + I2C_IER, I2C_IER_DMADONEIE_Pos);
+ 	}
++
+ 	ret = sf32lb_clock_control_on_dt(&config->clock);
+ 	if (ret < 0) {
+ 		return ret;
+ 	}
+ 
++	/* A chain-loaded image may inherit an unfinished controller transfer. */
++	if (config->reset.dev != NULL) {
++		if (!device_is_ready(config->reset.dev)) {
++			return -ENODEV;
++		}
++		ret = reset_line_toggle_dt(&config->reset);
++		if (ret < 0) {
++			return ret;
++		}
++	}
++
++	if (config->dma_used) {
++		sys_set_bit(config->base + I2C_IER, I2C_IER_DMADONEIE_Pos);
++	}
++
+ 	ret = i2c_sf32lb_configure(dev, I2C_MODE_CONTROLLER | i2c_map_dt_bitrate(config->bitrate));
+ 	if (ret < 0) {
+ 		return ret;
+@@ -796,6 +812,7 @@ static int i2c_sf32lb_init(const struct device *dev)
+ 		.base = DT_INST_REG_ADDR(n),                                                       \
+ 		.pincfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n),                                       \
+ 		.clock = SF32LB_CLOCK_DT_INST_SPEC_GET(n),                                         \
++		.reset = RESET_DT_SPEC_INST_GET_OR(n, {0}),                                        \
+ 		.bitrate = DT_INST_PROP_OR(n, clock_frequency, 100000),                            \
+ 		.irq_cfg_func = i2c_sf32lb_irq_config_func_##n,                                    \
+ 		.dma_used = DT_INST_NODE_HAS_PROP(n, dmas),                                        \
+diff --git a/dts/bindings/i2c/sifli,sf32lb-i2c.yaml b/dts/bindings/i2c/sifli,sf32lb-i2c.yaml
+index 542c833598e..1c19ee05243 100644
+--- a/dts/bindings/i2c/sifli,sf32lb-i2c.yaml
++++ b/dts/bindings/i2c/sifli,sf32lb-i2c.yaml
+@@ -5,7 +5,7 @@ description: Sifli SF32LB I2C controller
+ 
+ compatible: "sifli,sf32lb-i2c"
+ 
+-include: [i2c-controller.yaml, pinctrl-device.yaml]
++include: [i2c-controller.yaml, pinctrl-device.yaml, reset-device.yaml]
+ 
+ properties:
+   reg:

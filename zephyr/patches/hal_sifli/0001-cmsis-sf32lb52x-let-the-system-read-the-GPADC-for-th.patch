@@ -1,0 +1,187 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 09:12:18 +0000
+Subject: [PATCH] cmsis: sf32lb52x: let the system read the GPADC for the RF
+ calibration
+
+bt_rf_cal()'s OSLO calibration takes the GPADC over: it saves three of its
+registers, sets its own up, polls its conversions, and puts the three
+back. A system whose GPADC has a driver of its own, as Zephyr's, then
+has the calibration and the driver racing for it: the driver's interrupt
+takes the calibration's conversions, and a reading made meanwhile
+changes the calibration's set-up. The slots it leaves disabled are not
+put back either, so the driver's channels other than 0 read nothing
+afterwards.
+
+Move the GPADC's part out into three weak functions, declared in
+ble_rf_cal.h: bt_rf_cal_adc_open(), bt_rf_cal_adc_read(), one conversion,
+and bt_rf_cal_adc_close(). Their defaults do what the calibration did,
+the slots now saved and put back too; a system may give its own, which
+read the GPADC through its driver.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ cmsis/Include/ble_rf_cal.h     |   9 +++
+ cmsis/sf32lb52x/bt_rf_fulcal.c | 102 ++++++++++++++++++++-------------
+ 2 files changed, 70 insertions(+), 41 deletions(-)
+
+diff --git a/cmsis/Include/ble_rf_cal.h b/cmsis/Include/ble_rf_cal.h
+index 2f3646d..3e71238 100644
+--- a/cmsis/Include/ble_rf_cal.h
++++ b/cmsis/Include/ble_rf_cal.h
+@@ -34,4 +34,13 @@
+ 
+ extern void bt_rf_cal(void);
+ 
++/*
++ * The GPADC as bt_rf_cal()'s OSLO calibration reads it: the RF's peak detector on its P input,
++ * one conversion at a time, between open and close. Weak, in bt_rf_fulcal.c: a system whose
++ * GPADC has a driver of its own reads it through that driver instead.
++ */
++extern void bt_rf_cal_adc_open(void);
++extern uint16_t bt_rf_cal_adc_read(void);
++extern void bt_rf_cal_adc_close(void);
++
+ #endif
+\ No newline at end of file
+diff --git a/cmsis/sf32lb52x/bt_rf_fulcal.c b/cmsis/sf32lb52x/bt_rf_fulcal.c
+index 59c1a25..49cf2f2 100644
+--- a/cmsis/sf32lb52x/bt_rf_fulcal.c
++++ b/cmsis/sf32lb52x/bt_rf_fulcal.c
+@@ -14,6 +14,64 @@
+ #include "ble_rf_cal.h"
+ #include "math.h"
+ #include "lcpu_config_type.h"
++
++/*
++ * The GPADC as the OSLO calibration reads it (ble_rf_cal.h): the RF's peak detector on its P
++ * input (ANAU_GPADC_P_INT_EN), single ended, slot 0 alone. The defaults take the GPADC over
++ * and give it back as it was, its slots too.
++ */
++static uint32_t gpadc_saved[3 + 8];
++
++__WEAK void bt_rf_cal_adc_open(void)
++{
++    volatile uint32_t *slot = &hwp_gpadc->ADC_SLOT0_REG;
++
++    //save gpadc setting
++    gpadc_saved[0] = hwp_gpadc->ADC_CFG_REG1;
++    gpadc_saved[1] = hwp_gpadc->ADC_CTRL_REG;
++    gpadc_saved[2] = hwp_gpadc->ADC_CTRL_REG2;
++    for (int i = 0; i < 8; i++)
++        gpadc_saved[3 + i] = slot[i];
++
++    hwp_hpsys_cfg->ANAU_CR |= HPSYS_CFG_ANAU_CR_EN_BG;
++    hwp_gpadc->ADC_CFG_REG1 |= GPADC_ADC_CFG_REG1_ANAU_GPADC_P_INT_EN   | \
++                               GPADC_ADC_CFG_REG1_ANAU_GPADC_SE         | \
++                               GPADC_ADC_CFG_REG1_ANAU_GPADC_LDOREF_EN ;
++
++    hwp_gpadc->ADC_CTRL_REG  &= ~GPADC_ADC_CTRL_REG_DATA_SAMP_DLY;
++    hwp_gpadc->ADC_CTRL_REG  |= 7 << GPADC_ADC_CTRL_REG_DATA_SAMP_DLY_Pos;
++
++    hwp_gpadc->ADC_CTRL_REG2 = (252 << GPADC_ADC_CTRL_REG2_CONV_WIDTH_Pos) | (239 << GPADC_ADC_CTRL_REG2_SAMP_WIDTH_Pos);
++    hwp_gpadc->ADC_SLOT0_REG |= GPADC_ADC_SLOT0_REG_SLOT_EN;
++    hwp_gpadc->ADC_SLOT1_REG &= ~(GPADC_ADC_SLOT1_REG_SLOT_EN | GPADC_ADC_SLOT2_REG_SLOT_EN |
++                                  GPADC_ADC_SLOT3_REG_SLOT_EN | GPADC_ADC_SLOT4_REG_SLOT_EN |
++                                  GPADC_ADC_SLOT5_REG_SLOT_EN | GPADC_ADC_SLOT6_REG_SLOT_EN |
++                                  GPADC_ADC_SLOT7_REG_SLOT_EN);
++}
++
++__WEAK uint16_t bt_rf_cal_adc_read(void)
++{
++    uint16_t value;
++
++    hwp_gpadc->ADC_CTRL_REG |= GPADC_ADC_CTRL_REG_ADC_START;
++    while (!(hwp_gpadc->GPADC_IRQ & GPADC_GPADC_IRQ_GPADC_IRSR));
++
++    value = hwp_gpadc->ADC_RDATA0 & 0xFFF;
++    hwp_gpadc->GPADC_IRQ |= GPADC_GPADC_IRQ_GPADC_ICR ;
++    return value;
++}
++
++__WEAK void bt_rf_cal_adc_close(void)
++{
++    volatile uint32_t *slot = &hwp_gpadc->ADC_SLOT0_REG;
++
++    //restore gpadc setting
++    hwp_gpadc->ADC_CFG_REG1  = gpadc_saved[0];
++    hwp_gpadc->ADC_CTRL_REG  = gpadc_saved[1];
++    hwp_gpadc->ADC_CTRL_REG2 = gpadc_saved[2];
++    for (int i = 0; i < 8; i++)
++        slot[i] = gpadc_saved[3 + i];
++}
+ //#include "rtthread.h"
+ //#include "rtdef.h"
+ //#include "rthw.h"
+@@ -3345,7 +3403,6 @@ uint32_t bt_rfc_edrlo_3g_cal(uint32_t rslt_start_addr)
+     }
+ 
+     //oslo calibration
+-    uint32_t gpadc_cfg, gpadc_ctrl1, gpadc_ctrl2;
+     uint16_t adc_value;
+     uint16_t max_adc_value = 0;
+     uint8_t  fc[79];
+@@ -3381,35 +3438,7 @@ uint32_t bt_rfc_edrlo_3g_cal(uint32_t rslt_start_addr)
+     hwp_bt_rfc->EDR_CAL_REG1 &= ~BT_RFC_EDR_CAL_REG1_BRF_OSLO_BM_LV ;
+     hwp_bt_rfc->EDR_CAL_REG1 |= 0x10 << BT_RFC_EDR_CAL_REG1_BRF_OSLO_BM_LV_Pos ;
+ 
+-    //save gpadc setting
+-    gpadc_cfg   = hwp_gpadc->ADC_CFG_REG1;
+-    gpadc_ctrl1 = hwp_gpadc->ADC_CTRL_REG;
+-    gpadc_ctrl2 = hwp_gpadc->ADC_CTRL_REG2;
+-
+-    hwp_hpsys_cfg->ANAU_CR |= HPSYS_CFG_ANAU_CR_EN_BG;
+-    hwp_gpadc->ADC_CFG_REG1 |= GPADC_ADC_CFG_REG1_ANAU_GPADC_P_INT_EN   | \
+-                               GPADC_ADC_CFG_REG1_ANAU_GPADC_SE         | \
+-                               GPADC_ADC_CFG_REG1_ANAU_GPADC_LDOREF_EN ;
+-
+-    hwp_gpadc->ADC_CTRL_REG  &= ~GPADC_ADC_CTRL_REG_DATA_SAMP_DLY;
+-    hwp_gpadc->ADC_CTRL_REG  |= 7 << GPADC_ADC_CTRL_REG_DATA_SAMP_DLY_Pos;
+-
+-    //hwp_gpadc->ADC_CTRL_REG2 &= ~GPADC_ADC_CTRL_REG2_CONV_WIDTH;
+-    //hwp_gpadc->ADC_CTRL_REG2 |= 252 << GPADC_ADC_CTRL_REG2_CONV_WIDTH_Pos;
+-    //hwp_gpadc->ADC_CTRL_REG2 &= ~GPADC_ADC_CTRL_REG2_SAMP_WIDTH;
+-    //hwp_gpadc->ADC_CTRL_REG2 |= 239 << GPADC_ADC_CTRL_REG2_SAMP_WIDTH_Pos;
+-    hwp_gpadc->ADC_CTRL_REG2 = (252 << GPADC_ADC_CTRL_REG2_CONV_WIDTH_Pos) | (239 << GPADC_ADC_CTRL_REG2_SAMP_WIDTH_Pos);
+-    hwp_gpadc->ADC_SLOT0_REG |= GPADC_ADC_SLOT0_REG_SLOT_EN;
+-    hwp_gpadc->ADC_SLOT1_REG &= ~(GPADC_ADC_SLOT1_REG_SLOT_EN | GPADC_ADC_SLOT2_REG_SLOT_EN |
+-                                  GPADC_ADC_SLOT3_REG_SLOT_EN | GPADC_ADC_SLOT4_REG_SLOT_EN |
+-                                  GPADC_ADC_SLOT5_REG_SLOT_EN | GPADC_ADC_SLOT6_REG_SLOT_EN |
+-                                  GPADC_ADC_SLOT7_REG_SLOT_EN);
+-//    hwp_gpadc->ADC_SLOT2_REG &= ~GPADC_ADC_SLOT2_REG_SLOT_EN;
+-//    hwp_gpadc->ADC_SLOT3_REG &= ~GPADC_ADC_SLOT3_REG_SLOT_EN;
+-//    hwp_gpadc->ADC_SLOT4_REG &= ~GPADC_ADC_SLOT4_REG_SLOT_EN;
+-//    hwp_gpadc->ADC_SLOT5_REG &= ~GPADC_ADC_SLOT5_REG_SLOT_EN;
+-//    hwp_gpadc->ADC_SLOT6_REG &= ~GPADC_ADC_SLOT6_REG_SLOT_EN;
+-//    hwp_gpadc->ADC_SLOT7_REG &= ~GPADC_ADC_SLOT7_REG_SLOT_EN;
++    bt_rf_cal_adc_open();
+ 
+     //NVIC_EnableIRQ(GPADC_IRQn);
+ 
+@@ -3440,13 +3469,7 @@ uint32_t bt_rfc_edrlo_3g_cal(uint32_t rslt_start_addr)
+             hwp_bt_rfc->EDR_CAL_REG1  &= ~BT_RFC_EDR_CAL_REG1_BRF_OSLO_FC_LV;
+             hwp_bt_rfc->EDR_CAL_REG1  |= j << BT_RFC_EDR_CAL_REG1_BRF_OSLO_FC_LV_Pos;
+             _HAL_Delay_us(40);
+-            //adc1_sw_start_gpadc(  );
+-            hwp_gpadc->ADC_CTRL_REG |= GPADC_ADC_CTRL_REG_ADC_START;
+-            //__WFI(  );
+-            while (!(hwp_gpadc->GPADC_IRQ & GPADC_GPADC_IRQ_GPADC_IRSR));
+-
+-            adc_value =  hwp_gpadc->ADC_RDATA0 & 0xFFF;
+-            hwp_gpadc->GPADC_IRQ |= GPADC_GPADC_IRQ_GPADC_ICR ;
++            adc_value = bt_rf_cal_adc_read();
+             if (max_adc_value < adc_value)
+             {
+                 max_adc_value = adc_value ;
+@@ -3529,10 +3552,7 @@ uint32_t bt_rfc_edrlo_3g_cal(uint32_t rslt_start_addr)
+     hwp_bt_phy->TX_CTRL &= ~BT_PHY_TX_CTRL_MOD_METHOD_BLE & ~BT_PHY_TX_CTRL_MOD_METHOD_BR ;
+ 
+     hwp_bt_rfc->OSLO_REG &= ~BT_RFC_OSLO_REG_BRF_OSLO_FCAL_EN_LV ;
+-    //restore gpadc setting
+-    hwp_gpadc->ADC_CFG_REG1  = gpadc_cfg   ;
+-    hwp_gpadc->ADC_CTRL_REG  = gpadc_ctrl1 ;
+-    hwp_gpadc->ADC_CTRL_REG2 = gpadc_ctrl2 ;
++    bt_rf_cal_adc_close();
+     //hwp_hpsys_cfg->ANAU_CR &= ~HPSYS_CFG_ANAU_CR_EN_BG;
+ 
+     /*

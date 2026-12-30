@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 05:07:00 +0000
+Subject: [PATCH] soc: sifli: park memory clocks before suspending the DLLs
+
+The external memory controllers can select DLL2 even when the core
+uses the crystal. Move the selectors off the DLLs while executing
+from SRAM. Check both directions and wait for both sources to lock
+before returning to the original mux configuration.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.c b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+index bf23a0ef6bd..f352f48f0b9 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.c
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+@@ -15,6 +15,7 @@
+ #define REQ (HPSYS_AON_ISSR_HP2LP_REQ | HPSYS_AON_ISSR_LP2HP_REQ)
+ #define LP_WAKE (HPSYS_AON_WER_LP2HP_REQ | HPSYS_AON_WER_LP2HP_IRQ)
+ #define MODE_DEEP 2U
++#define SLEEP_MUX (HPSYS_RCC_CSR_SEL_SYS | HPSYS_RCC_CSR_SEL_MPI1 | HPSYS_RCC_CSR_SEL_MPI2)
+ #define BANKS DIV_ROUND_UP(CONFIG_NUM_IRQS, 32U)
+ 
+ static bool ready;
+@@ -93,9 +94,16 @@ SF32LB_RETAIN uint32_t sf32lb_sleep_core(void)
+ 	}
+ 
+ 	__DSB();
+-	RCC->CSR = clock & ~HPSYS_RCC_CSR_SEL_SYS;
++	/* Both memory controllers can still select DLL2 when the core
++	 * runs from HXT48. Park them on source zero before removing
++	 * their clock. No external memory access until both DLLs lock.
++	 */
++	RCC->CSR = clock & ~SLEEP_MUX;
+ 	__DSB();
+ 	__ISB();
++	if (RCC->CSR & SLEEP_MUX) {
++		goto restore_mux;
++	}
+ 	RCC->DLL1CR = dll1 & ~HPSYS_RCC_DLL1CR_EN;
+ 	RCC->DLL2CR = dll2 & ~HPSYS_RCC_DLL2CR_EN;
+ 	__DSB();
+@@ -132,14 +140,18 @@ SF32LB_RETAIN uint32_t sf32lb_sleep_core(void)
+ 	    !wait_for((uintptr_t)&RCC->DLL1CR, HPSYS_RCC_DLL1CR_READY)) {
+ 		reset_from_sram();
+ 	}
+-	RCC->CSR = clock;
+-	__DSB();
+-	__ISB();
+ 	RCC->DLL2CR = dll2;
+ 	if ((dll2 & HPSYS_RCC_DLL2CR_EN) &&
+ 	    !wait_for((uintptr_t)&RCC->DLL2CR, HPSYS_RCC_DLL2CR_READY)) {
+ 		reset_from_sram();
+ 	}
++restore_mux:
++	RCC->CSR = clock;
++	__DSB();
++	__ISB();
++	if ((RCC->CSR ^ clock) & SLEEP_MUX) {
++		reset_from_sram();
++	}
+ 	AON->ACR = active;
+ 	__DSB();
+ 	if (sf32lb_memory_resume(context)) {

@@ -1,0 +1,282 @@
+Subject: [PATCH] misc: make the step counter independent of the interpreter
+
+The watch collector resets a filter on discontinuities and can interleave
+multiple independent streams. Move filter and cadence state to the caller,
+including the activity gate. Use an unsigned integer root so that no
+interpreter utilities are required. Preserve the taps, thresholds, cadence
+state machine and 12.5 Hz input contract.
+
+---
+diff --git a/libs/misc/stepcount.c b/libs/misc/stepcount.c
+index 17c68cb..f9a9999 100644
+--- a/libs/misc/stepcount.c
++++ b/libs/misc/stepcount.c
+@@ -16,7 +16,17 @@
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include "stepcount.h"
+-#include "jsutils.h"
++
++/* Standalone unsigned integer root. Include the upper half of uint32_t. */
++static int int_sqrt32(uint32_t squared) {
++  uint32_t root = 0;
++  for (uint32_t bit = 1U << 15; bit; bit >>= 1) {
++    uint32_t next = root | bit;
++    if (next * next <= squared)
++      root = next;
++  }
++  return (int)root;
++}
+ 
+ // a1bc34f9a9f5c54b9d68c3c26e973dba195e2105   HughB-walk-1834.csv  1446
+ // oxford filter                                                   1584
+@@ -37,13 +47,6 @@ data.
+ 
+ */
+ 
+-#define ACCELFILTER_TAP_NUM 7
+-
+-typedef struct {
+-  int8_t history[ACCELFILTER_TAP_NUM];
+-  unsigned int last_index;
+-} AccelFilter;
+-
+ static const int8_t filter_taps[ACCELFILTER_TAP_NUM] = {
+     -11, -15, 44, 68, 44, -15, -11
+ };
+@@ -72,18 +75,15 @@ static int AccelFilter_get(AccelFilter* f) {
+   return acc >> 2;
+ }
+ 
+-AccelFilter accelFilter;
+ 
+ /* =============================================================
+ *  DC Filter
+ */
+ #define NSAMPLE 12 //Exponential Moving Average DC removal filter alpha = 1/NSAMPLE
+ 
+-int DCFilter_sample_avg_total = 8192*NSAMPLE;
+-
+-int DCFilter(int sample) {
+-    DCFilter_sample_avg_total += (sample - DCFilter_sample_avg_total/NSAMPLE);
+-    return sample - DCFilter_sample_avg_total/NSAMPLE;
++static int DCFilter(struct stepcount *ctx, int sample) {
++    ctx->dc += (sample - ctx->dc/NSAMPLE);
++    return sample - ctx->dc/NSAMPLE;
+ }
+ 
+ 
+@@ -119,9 +119,6 @@ current one) in 3 seconds
+ For each step it contains the number of iterations ago it occurred. 255 is the maximum
+ */
+ 
+-int16_t accFiltered; // last accel reading, after running through filter
+-int16_t accFilteredHist[2]; // last 2 accel readings, 1=newest
+-
+ // ===============================================================
+ 
+ /**
+@@ -158,41 +155,27 @@ typedef enum {
+ #define RAW_THRESHOLD 15
+ #define N_ACTIVE_SAMPLES 3
+ 
+-StepState stepState;
+-unsigned char holdSteps; // how many steps are we holding back?
+-unsigned char stepLength; // how many poll intervals since the last step?
+-int active_sample_count = 0;
+-bool gate_open = false;        // start closed
+-// ===============================================================
+-
+-// Init step count
+-void stepcount_init() {
+-  AccelFilter_init(&accelFilter);
+-  DCFilter_sample_avg_total = 8192*NSAMPLE;
+-  accFiltered = 0;
+-  accFilteredHist[0] = 0;
+-  accFilteredHist[1] = 0;
+-  stepState = S_STILL;
+-  holdSteps = 0;
+-  stepLength = 0;
++void stepcount_init(struct stepcount *ctx) {
++  *ctx = (struct stepcount){ .dc = 8192*NSAMPLE };
++  AccelFilter_init(&ctx->filter);
+ }
+ 
+-int stepcount_had_step() {
+-  StepState st = stepState;
++static int stepcount_had_step(struct stepcount *ctx) {
++  StepState st = (StepState)ctx->state;
+ 
+   switch (st) {
+   case S_STILL:
+-    stepState = S_STEP_1;
+-    holdSteps = 1;
++    ctx->state = S_STEP_1;
++    ctx->held = 1;
+     return 0;
+ 
+   case S_STEP_1:
+-    holdSteps = 1;
++    ctx->held = 1;
+     // we got a step within expected period
+-    if (stepLength <= T_MAX_STEP && stepLength >= T_MIN_STEP) {
++    if (ctx->elapsed <= T_MAX_STEP && ctx->elapsed >= T_MIN_STEP) {
+       //stepDebug("  S_STEP_1 -> S_STEP_22N");
+-      stepState = S_STEP_22N;
+-      holdSteps = 2;
++      ctx->state = S_STEP_22N;
++      ctx->held = 2;
+     } else {
+       // we stay in STEP_1 state
+       //stepDebug("  S_STEP_1 -> S_STEP_1");
+@@ -202,11 +185,11 @@ int stepcount_had_step() {
+ 
+   case S_STEP_22N:
+     // we got a step within expected time range
+-    if (stepLength <= T_MAX_STEP && stepLength >= T_MIN_STEP) {
+-      holdSteps++;
++    if (ctx->elapsed <= T_MAX_STEP && ctx->elapsed >= T_MIN_STEP) {
++      ctx->held++;
+ 
+-      if (holdSteps >= X_STEPS) {
+-        stepState = S_STEPPING;
++      if (ctx->held >= X_STEPS) {
++        ctx->state = S_STEPPING;
+         //pass_count++;  // we are going to STEPPING STATE
+         //stepDebug("  S_STEP_22N -> S_STEPPING");
+         return X_STEPS;
+@@ -215,7 +198,7 @@ int stepcount_had_step() {
+       //stepDebug("  S_STEP_22N -> S_STEP_22N");
+     } else {
+       // we did not get the step in time, back to STEP_1
+-      stepState = S_STEP_1;
++      ctx->state = S_STEP_1;
+       //stepDebug("  S_STEP_22N -> S_STEP_1");
+       //reject_count++;
+     }
+@@ -223,13 +206,13 @@ int stepcount_had_step() {
+ 
+   case S_STEPPING:
+     // we got a step within the expected window
+-    if (stepLength <= T_MAX_STEP && stepLength >= T_MIN_STEP) {
+-      stepState = S_STEPPING;
++    if (ctx->elapsed <= T_MAX_STEP && ctx->elapsed >= T_MIN_STEP) {
++      ctx->state = S_STEPPING;
+       //stepDebug("  S_STEPPING -> S_STEPPING");
+       return 1;
+     } else {
+       // we did not get the step in time, back to STEP_1
+-      stepState = S_STEP_1;
++      ctx->state = S_STEP_1;
+       //stepDebug("  S_STEPPING -> S_STEP_1");
+       //reject_count++;
+     }
+@@ -242,12 +225,12 @@ int stepcount_had_step() {
+ }
+ 
+ // do calculations
+-int stepcount_new(int accMagSquared) {
++int stepcount_new(struct stepcount *ctx, uint32_t accMagSquared) {
+   // square root accelerometer data
+   int accMag = int_sqrt32(accMagSquared);
+   // scale to fit and clip
+   //int v = (accMag-8192)>>5;
+-  int v = DCFilter(accMag)>>5;
++  int v = DCFilter(ctx, accMag)>>5;
+   //printf("v %d\n",v);
+   //if (v>127 || v<-128) printf("Out of range %d\n", v);
+   if (v>127) v = 127;
+@@ -257,36 +240,36 @@ int stepcount_new(int accMagSquared) {
+ #endif
+ 
+   // do filtering
+-  AccelFilter_put(&accelFilter, v);
+-  accFilteredHist[0] = accFilteredHist[1];
+-  accFilteredHist[1] = accFiltered;
+-  int a = AccelFilter_get(&accelFilter);
++  AccelFilter_put(&ctx->filter, v);
++  ctx->history[0] = ctx->history[1];
++  ctx->history[1] = ctx->filtered;
++  int a = AccelFilter_get(&ctx->filter);
+   if (a>32767) a=32767;
+   if (a<-32768) a=-32768;
+-  accFiltered = a;
++  ctx->filtered = a;
+ 
+   if (v > RAW_THRESHOLD || v < -1*RAW_THRESHOLD) {
+-    if (active_sample_count < N_ACTIVE_SAMPLES)
+-      active_sample_count++;
+-    if (active_sample_count == N_ACTIVE_SAMPLES)
+-      gate_open = true;
++    if (ctx->activity < N_ACTIVE_SAMPLES)
++      ctx->activity++;
++    if (ctx->activity == N_ACTIVE_SAMPLES)
++      ctx->active = true;
+   } else {
+-    if (active_sample_count > 0)
+-      active_sample_count--;
+-    if (active_sample_count == 0)
+-      gate_open = false;
++    if (ctx->activity > 0)
++      ctx->activity--;
++    if (ctx->activity == 0)
++      ctx->active = false;
+   }
+ 
+   // increment step count history counters
+-  if (stepLength<255)
+-    stepLength++;
++  if (ctx->elapsed<255)
++    ctx->elapsed++;
+ 
+   int stepsCounted = 0;
+   // check for a peak in the last sample - in which case call the state machine
+-  if (gate_open == true && accFilteredHist[1] > accFilteredHist[0] && accFilteredHist[1] > accFiltered) {
++  if (ctx->active == true && ctx->history[1] > ctx->history[0] && ctx->history[1] > ctx->filtered) {
+     // We now have something resembling a step!
+-    stepsCounted = stepcount_had_step();
+-    stepLength = 0;
++    stepsCounted = stepcount_had_step(ctx);
++    ctx->elapsed = 0;
+   }
+ 
+   return stepsCounted;
+diff --git a/libs/misc/stepcount.h b/libs/misc/stepcount.h
+index 183da82..c58461e 100644
+--- a/libs/misc/stepcount.h
++++ b/libs/misc/stepcount.h
+@@ -12,12 +12,31 @@
+  * ----------------------------------------------------------------------------
+  */
+ 
+-/// Initialise step counting
+-void stepcount_init();
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++
++#define ACCELFILTER_TAP_NUM 7
++
++typedef struct {
++  int8_t history[ACCELFILTER_TAP_NUM];
++  uint8_t last_index;
++} AccelFilter;
++
++/* Each sample stream owns its complete filter and cadence state. */
++struct stepcount {
++  int32_t dc;
++  AccelFilter filter;
++  int16_t filtered, history[2];
++  uint8_t state, held, elapsed, activity;
++  bool active;
++};
++
++void stepcount_init(struct stepcount *ctx);
+ 
+ /* Registers a new data point for step counting. Data is expected
+  * as 12.5Hz, 8192=1g, and accMagSquared = x*x + y*y + z*z
+  *
+  * Returns the number of steps counted for this accel interval
+  */
+-int stepcount_new(int accMagSquared);
++int stepcount_new(struct stepcount *ctx, uint32_t accMagSquared);

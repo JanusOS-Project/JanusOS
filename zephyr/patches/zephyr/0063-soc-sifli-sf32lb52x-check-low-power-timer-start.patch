@@ -1,0 +1,88 @@
+Subject: [PATCH] soc: sifli: verify single-shot progress before relying on LPTIM1
+
+On SF32LB52x a readback of ARR and ENABLE does not establish that
+the clock domain has started the next shot. An early radio wake can
+return the same zero count after several seconds. The timer must also
+be usable when the radio stays silent.
+
+Wait for forward progress in the new epoch before relying on WFI.
+Stop on an interrupt, a low clock deadline or an independent polling
+limit. A failed arm uses the existing unarmed exit and leaves normal
+kernel timekeeping in charge.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_clock.h b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+index 806d393c045..fea17b42d92 100644
+--- a/soc/sifli/sf32/sf32lb52x/pm_clock.h
++++ b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+@@ -4,8 +4,20 @@
+ #ifndef ZEPHYR_SOC_SF32LB52X_PM_CLOCK_H_
+ #define ZEPHYR_SOC_SF32LB52X_PM_CLOCK_H_
+ 
++#include <stdbool.h>
+ #include <stdint.h>
+ 
++/* The single-shot start crosses into the low-speed clock domain. A
++ * nonzero count left by an interrupted shot is not an acknowledgement.
++ * Require forward progress in this shot and allow one sampling edge
++ * between the count and the free-running clock.
++ */
++static inline bool sf32lb_shot_started(uint32_t previous, uint32_t count,
++				      uint32_t elapsed, uint32_t limit)
++{
++	return count > previous && count < limit && count - 1U <= elapsed;
++}
++
+ /* Keep the numerator remainder across repeated short sleeps. The caller
+  * resets it when a new frequency measurement replaces the denominator.
+  */
+diff --git a/soc/sifli/sf32/sf32lb52x/power.c b/soc/sifli/sf32/sf32lb52x/power.c
+index c27169eae01..fd07387aadd 100644
+--- a/soc/sifli/sf32/sf32lb52x/power.c
++++ b/soc/sifli/sf32/sf32lb52x/power.c
+@@ -214,6 +214,34 @@ uint64_t z_sys_clock_lpm_exit(void)
+ 	return sf32lb_elapsed_us(before_stop, end, rate_mhz, &fraction);
+ }
+ 
++/* ARR and ENABLE can both read back before the first counter edge.
++ * Never make a stopped one-shot the only deadline. Bound the check on
++ * both clocks, and service an interrupt without waiting for a tick.
++ */
++static bool shot_ready(void)
++{
++	uint32_t previous = TIMER->CNT;
++	uint32_t limit = TIMER->ARR;
++
++	for (unsigned int i = 0; i < 20000U; i++) {
++		uint32_t count = TIMER->CNT;
++		uint32_t elapsed = AON_REG->GTIMR - before_stop;
++
++		if (SCB->ICSR & SCB_ICSR_VECTPENDING_Msk) {
++			/* The pending IRQ already prevents WFI. */
++			return true;
++		}
++		if (sf32lb_shot_started(previous, count, elapsed, limit)) {
++			return true;
++		}
++		if (elapsed >= 10U) {
++			break;
++		}
++		previous = count;
++	}
++	return false;
++}
++
+ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ {
+ 	uint32_t saved = AON_REG->WER;
+@@ -229,6 +257,9 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ 	irq_enable(DT_IRQN(HP));
+ 	__DSB();
+ 	begin = AON_REG->GTIMR;
++	if (wake.armed && !shot_ready()) {
++		wake.armed = false;
++	}
+ #ifdef CONFIG_SF32LB52X_DEEP_SLEEP
+ 	if (wake.armed && state == PM_STATE_SUSPEND_TO_IDLE &&
+ 	    !(SCB->ICSR & SCB_ICSR_VECTPENDING_Msk)) {

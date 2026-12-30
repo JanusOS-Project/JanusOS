@@ -1,0 +1,279 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 08:15:04 +0000
+Subject: [PATCH] drivers: adc: sf32lb: correct conversions with the factory's
+ calibration
+
+SiFli programs into each chip's eFuse the GPADC's readings at two known
+voltages, and of VBAT through channel 7's monitor at one; the driver
+ignored them, and returned what the GPADC read: on an SF32LB525 some 820
+steps off at 0 V, and VBAT read 250 mV high.
+
+Take the calibration from an NVMEM cell, nvmem-cells "calibration" in
+the devicetree, 32 bytes packed as SiFli's SDK unpacks them, read at the
+first read rather than at init, which may come before the eFuse's. Each
+conversion is then returned as an ideal GPADC with the driver's internal
+reference would read it, so that adc_raw_to_millivolts() gives the
+input's voltage, and channel 7's as if the monitor's divider were the
+nominal 2 it is said to be. A cell with nothing usable in it, as on
+chips programmed without, gets the typical values SiFli's SDK takes then.
+Without a cell, the data are as read, as before.
+
+A read that asks for calibration (adc_sequence.calibrate), as Zephyr's
+voltage divider's first one does, is no longer refused: the factory's
+calibration is the one there is, applied to every read.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/Kconfig.sf32lb               |   3 +
+ drivers/adc/adc_sf32lb.c                 | 127 +++++++++++++++++++++--
+ dts/bindings/adc/sifli,sf32lb-gpadc.yaml |   8 +-
+ 3 files changed, 127 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/adc/Kconfig.sf32lb b/drivers/adc/Kconfig.sf32lb
+index 9a56c9d46dc..ab70d38e224 100644
+--- a/drivers/adc/Kconfig.sf32lb
++++ b/drivers/adc/Kconfig.sf32lb
+@@ -1,9 +1,12 @@
+ # Copyright (c) 2025, Qingsong Gou <gouqs@hotmail.com>
+ # SPDX-License-Identifier: Apache-2.0
+ 
++DT_COMPAT_SIFLI_SF32LB_GPADC := sifli,sf32lb-gpadc
++
+ config ADC_SF32LB
+ 	bool "ADC driver for SF32LB family of MCUs"
+ 	default y
+ 	depends on DT_HAS_SIFLI_SF32LB_GPADC_ENABLED
++	select NVMEM if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_GPADC),nvmem-cells)
+ 	help
+ 	  Enable ADC driver for SF32LB series of MCUs
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+index dc1c8c7996c..b743f3a67e7 100644
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -11,6 +11,7 @@
+ #include <zephyr/drivers/pinctrl.h>
+ #include <zephyr/logging/log.h>
+ #include <zephyr/irq.h>
++#include <zephyr/nvmem.h>
+ 
+ #include <register.h>
+ 
+@@ -44,12 +45,37 @@ LOG_MODULE_REGISTER(adc_sf32lb, CONFIG_ADC_LOG_LEVEL);
+ #define SF32LB_ADC_SETTLE_CONVERSIONS 64
+ #define SF32LB_ADC_SETTLE_GAP_US      1000
+ 
++/*
++ * The factory's calibration (the eFuse's, nvmem-cells "calibration"): 32 bytes, the readings
++ * at two known voltages and of VBAT at one, in the mode of the analog supply, packed as SiFli's
++ * SDK unpacks them (its BSP_CONFIG_get()) from the byte given here, voltages in 100 mV steps
++ */
++#define ADC_CAL_SIZE     32
++#define ADC_CAL_AT_3V3   4
++#define ADC_CAL_AT_1V8   22
++/* The monitor's divider, VBAT over channel 7's input, in millionths, as it is nominally */
++#define ADC_VBAT_DIV_PPM 2000000
++/*
++ * What SiFli's SDK takes on a chip whose eFuse has no calibration (its drv_adc.c): the reading
++ * at 0 V, the nanovolts of a step, and VBAT over channel 7's input
++ */
++#define ADC_CAL_TYPICAL_OFFSET       822
++#define ADC_CAL_TYPICAL_NV_STEP      1068000
++#define ADC_CAL_TYPICAL_VBAT_DIV_PPM 2010000
++
+ struct adc_sf32lb_data {
+ 	struct adc_context ctx;
+ 	const struct device *dev;
+ 	uint16_t *buffer;
+ 	uint16_t *repeat_buffer;
+ 	uint32_t channels;
++	/* The factory's calibration, read at the first read; and whether there is one */
++	bool cal_read;
++	bool cal_valid;
++	/* The reading at 0 V, the nanovolts of a step above it, VBAT over channel 7's input */
++	int32_t cal_offset;
++	int32_t cal_nv_step;
++	int32_t cal_vbat_div_ppm;
+ };
+ 
+ struct adc_sf32lb_config {
+@@ -60,8 +86,35 @@ struct adc_sf32lb_config {
+ 	void (*irq_config_func)(void);
+ 	/* The analog supply is 3.3 V rather than 1.8 V (sifli,analog-supply-microvolt) */
+ 	bool avdd_3v3;
++#ifdef CONFIG_NVMEM
++	/* The factory's calibration, if the devicetree gives its cell */
++	struct nvmem_cell cal_cell;
++#endif
+ };
+ 
++/*
++ * A conversion's data as the input calibrated: what an ideal GPADC with the driver's internal
++ * reference would read, so that adc_raw_to_millivolts() gives the input's voltage. Channel 7
++ * also gets the monitor's divider as the factory measured it, so that the nominal 2 a user
++ * multiplies by gives VBAT. As read without a calibration.
++ */
++static uint16_t adc_sf32lb_calibrate(const struct adc_sf32lb_data *data, uint16_t channel,
++				     uint16_t raw)
++{
++	int64_t uv;
++
++	if (!data->cal_valid) {
++		return raw;
++	}
++	uv = ((int64_t)raw - data->cal_offset) * data->cal_nv_step / 1000;
++	if (channel == ADC_VBAT_CH) {
++		uv = uv * data->cal_vbat_div_ppm / ADC_VBAT_DIV_PPM;
++	}
++	uv = uv * 4096 / (ADC_SF32LB_DEFAULT_VREF_INTERNAL * 1000);
++
++	return (uint16_t)CLAMP(uv, 0, UINT16_MAX);
++}
++
+ static void adc_sf32lb_isr(const struct device *dev)
+ {
+ 	const struct adc_sf32lb_config *config = dev->config;
+@@ -84,10 +137,11 @@ static void adc_sf32lb_isr(const struct device *dev)
+ 		adc_data = sys_read32(config->base + ADC_RDATAX(channel));
+ 
+ 		if (channel & 1) {
+-			*data->buffer++ = FIELD_GET(GPADC_ADC_RDATA0_SLOT1_RDATA, adc_data);
++			adc_data = FIELD_GET(GPADC_ADC_RDATA0_SLOT1_RDATA, adc_data);
+ 		} else {
+-			*data->buffer++ = FIELD_GET(GPADC_ADC_RDATA0_SLOT0_RDATA, adc_data);
++			adc_data = FIELD_GET(GPADC_ADC_RDATA0_SLOT0_RDATA, adc_data);
+ 		}
++		*data->buffer++ = adc_sf32lb_calibrate(data, channel, adc_data);
+ 
+ 		channels &= ~BIT(channel);
+ 	}
+@@ -193,6 +247,62 @@ static void adc_context_start_sampling(struct adc_context *ctx)
+ 	adc_sf32lb_start_conversion(data->dev);
+ }
+ 
++/*
++ * The factory's calibration from its cell, once, at the first read rather than at init, which
++ * may come before the eFuse's. Without a cell the data are left as they are read; with one
++ * that does not read or holds nothing, they are corrected with SiFli's typical values.
++ */
++static void adc_sf32lb_read_calibration(const struct device *dev)
++{
++	struct adc_sf32lb_data *data = dev->data;
++#ifdef CONFIG_NVMEM
++	const struct adc_sf32lb_config *config = dev->config;
++	uint8_t c[ADC_CAL_SIZE];
++	const uint8_t *e;
++	int32_t reg_lo, reg_hi, mv_lo, mv_hi, reg_vbat, mv_vbat;
++#endif
++
++	if (data->cal_read) {
++		return;
++	}
++	data->cal_read = true;
++#ifdef CONFIG_NVMEM
++	if (config->cal_cell.dev == NULL || config->cal_cell.size < ADC_CAL_SIZE) {
++		LOG_DBG("no factory calibration");
++		return;
++	}
++	/* A cell there, but nothing usable programmed in it: SiFli's typical values */
++	data->cal_offset = ADC_CAL_TYPICAL_OFFSET;
++	data->cal_nv_step = ADC_CAL_TYPICAL_NV_STEP;
++	data->cal_vbat_div_ppm = ADC_CAL_TYPICAL_VBAT_DIV_PPM;
++	data->cal_valid = true;
++	if (nvmem_cell_read(&config->cal_cell, c, 0, sizeof(c)) < 0 || c[0] == 0) {
++		LOG_INF("no factory calibration in the eFuse, typical values");
++		return;
++	}
++	e = &c[config->avdd_3v3 ? ADC_CAL_AT_3V3 : ADC_CAL_AT_1V8];
++	reg_lo = e[0] | (e[1] & 0xf) << 8;
++	mv_lo = ((e[1] >> 4) | (e[2] & 1) << 4) * 100;
++	reg_hi = (e[2] >> 1) | (e[3] & 0x1f) << 7;
++	mv_hi = ((e[3] >> 5) | (e[4] & 3) << 3) * 100;
++	reg_vbat = (e[4] >> 2) | (e[5] & 0x3f) << 6;
++	mv_vbat = ((e[5] >> 6) | (e[6] & 0xf) << 2) * 100;
++	if (reg_lo == 0 || reg_hi <= reg_lo || mv_hi <= mv_lo) {
++		LOG_WRN("factory calibration not valid, typical values");
++		return;
++	}
++	data->cal_nv_step = (int32_t)((int64_t)(mv_hi - mv_lo) * 1000000 / (reg_hi - reg_lo));
++	data->cal_offset = reg_lo - (int32_t)((int64_t)mv_lo * 1000000 / data->cal_nv_step);
++	if (reg_vbat > data->cal_offset && mv_vbat != 0) {
++		int64_t uv_in = (int64_t)(reg_vbat - data->cal_offset) * data->cal_nv_step / 1000;
++
++		data->cal_vbat_div_ppm = (int32_t)((int64_t)mv_vbat * 1000 * 1000000 / uv_in);
++	}
++	LOG_INF("factory calibration: %d at 0 V, %d nV a step, VBAT divider %d ppm",
++		data->cal_offset, data->cal_nv_step, data->cal_vbat_div_ppm);
++#endif
++}
++
+ static int start_read(const struct device *dev, const struct adc_sequence *sequence)
+ {
+ 	struct adc_sf32lb_data *data = dev->data;
+@@ -207,6 +317,7 @@ static int start_read(const struct device *dev, const struct adc_sequence *seque
+ 		return error;
+ 	}
+ 
++	adc_sf32lb_read_calibration(dev);
+ 	data->buffer = sequence->buffer;
+ 	data->repeat_buffer = sequence->buffer;
+ 
+@@ -232,10 +343,7 @@ static int adc_sf32lb_read(const struct device *dev, const struct adc_sequence *
+ 		return -ENOTSUP;
+ 	}
+ 
+-	if (sequence->calibrate) {
+-		LOG_ERR("Calibration is not supported");
+-		return -ENOTSUP;
+-	}
++	/* What calibration there is, the factory's, is applied to every read */
+ 
+ 	adc_context_lock(&data->ctx, false, NULL);
+ 	error = start_read(dev, sequence);
+@@ -261,10 +369,7 @@ static int adc_sf32lb_read_async(const struct device *dev, const struct adc_sequ
+ 		return -ENOTSUP;
+ 	}
+ 
+-	if (sequence->calibrate) {
+-		LOG_ERR("Calibration is not supported");
+-		return -ENOTSUP;
+-	}
++	/* What calibration there is, the factory's, is applied to every read */
+ 
+ 	adc_context_lock(&data->ctx, true, async);
+ 	error = start_read(dev, sequence);
+@@ -398,6 +503,8 @@ static int adc_sf32lb_init(const struct device *dev)
+ 		.clock = SF32LB_CLOCK_DT_INST_SPEC_GET(n),                                         \
+ 		.irq_config_func = adc_sf32lb_irq_config_func_##n,                                 \
+ 		.avdd_3v3 = DT_INST_PROP(n, sifli_analog_supply_microvolt) == 3300000,             \
++		IF_ENABLED(CONFIG_NVMEM,                                                           \
++			   (.cal_cell = NVMEM_CELL_INST_GET_BY_NAME_OR(n, calibration, {0}),))     \
+ 	};                                                                                         \
+ 	DEVICE_DT_INST_DEFINE(n, adc_sf32lb_init, NULL, &adc_sf32lb_data_##n,                      \
+ 			      &adc_sf32lb_config_##n, POST_KERNEL, CONFIG_ADC_INIT_PRIORITY,       \
+diff --git a/dts/bindings/adc/sifli,sf32lb-gpadc.yaml b/dts/bindings/adc/sifli,sf32lb-gpadc.yaml
+index e0e9dc0543f..327457e8d67 100644
+--- a/dts/bindings/adc/sifli,sf32lb-gpadc.yaml
++++ b/dts/bindings/adc/sifli,sf32lb-gpadc.yaml
+@@ -5,7 +5,7 @@ description: SiFli SF32LB ADC controller
+ 
+ compatible: "sifli,sf32lb-gpadc"
+ 
+-include: [adc-controller.yaml, pinctrl-device.yaml, sifli-sf32lb-cfg.yaml]
++include: [adc-controller.yaml, pinctrl-device.yaml, sifli-sf32lb-cfg.yaml, nvmem-consumer.yaml]
+ 
+ properties:
+   reg:
+@@ -37,6 +37,12 @@ properties:
+       the GPADC's reference is set up for it. The default, 1.8 V, is what the driver set up
+       before this property was there.
+ 
++  nvmem-cells:
++    description: |
++      The factory's calibration of the GPADC, "calibration": 32 bytes of the eFuse (its
++      bank 1 on the SF32LB52), with which conversions are corrected, channel 7's VBAT
++      monitor's divider too. Without it, the data are as read.
++
+   "#io-channel-cells":
+     const: 1
+ 

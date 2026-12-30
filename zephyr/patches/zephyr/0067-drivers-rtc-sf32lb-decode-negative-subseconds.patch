@@ -1,0 +1,171 @@
+Subject: [PATCH] drivers: rtc: sf32lb: decode negative subseconds after a shift
+
+ADD1S advances the BCD calendar as soon as a shift takes effect, and SUBFS
+takes the fraction away. The ten-bit subsecond counter can contain
+a negative remainder for almost a second, with SHPF already clear.
+Converting it as an unsigned count produces an invalid tm_nsec.
+A client reading on the minute can then miss an entire update.
+
+Report a busy snapshot during init and while the hardware shift is
+pending. Normalize the fractional count and borrow one second once
+the shift has taken effect.
+Check the calendar fields before indexing the month table. A second
+calibration while the first correction is still counting up to zero
+restores the remainder with another shift.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/drivers/rtc/rtc_sf32lb.c b/drivers/rtc/rtc_sf32lb.c
+index 2f79460ce37..a33c35de711 100644
+--- a/drivers/rtc/rtc_sf32lb.c
++++ b/drivers/rtc/rtc_sf32lb.c
+@@ -172,6 +172,16 @@ static int rtc_sf32lb_wait_for_sync(const struct device *dev)
+ 	return 0;
+ }
+ 
++/* SUBFS leaves a negative remainder in the ten-bit subsecond field until the next
++ * second. Return its size, or zero if the field holds anything else.
++ */
++static uint32_t rtc_sf32lb_remainder(uint32_t phase)
++{
++	uint32_t remainder = (RTC_TR_SS_Msk >> RTC_TR_SS_Pos) + 1U - phase;
++
++	return remainder < RTC_DIVB ? remainder : 0U;
++}
++
+ /* Leaving init loads the calendar from the direct registers. They miss updates in
+  * deep sleep and at a low bus clock, so always write the time to go on from.
+  */
+@@ -180,6 +190,7 @@ static int rtc_sf32lb_leave_init_mode(const struct device *dev, uint32_t tr, uin
+ 	const struct rtc_sf32lb_config *config = dev->config;
+ 	struct rtc_sf32lb_data *data = dev->data;
+ 	uint32_t phase = FIELD_GET(RTC_TR_SS_Msk, tr);
++	uint32_t shift;
+ 	int ret;
+ 
+ 	sys_write32(tr, config->base + RTC_TIMER);
+@@ -187,10 +198,16 @@ static int rtc_sf32lb_leave_init_mode(const struct device *dev, uint32_t tr, uin
+ 	sys_clear_bit(config->base + RTC_ISR, RTC_ISR_INIT_Pos);
+ 	ret = rtc_sf32lb_wait_for_sync(dev);
+ 
+-	/* The subsecond counter starts from zero. Restore the fraction. */
++	/* The subsecond counter starts from zero. Restore the fraction, or the rest
++	 * of a previous shift.
++	 */
+ 	if (phase > 0U && phase < RTC_DIVB) {
+-		sys_write32(RTC_SHIFTR_ADD1S | FIELD_PREP(RTC_SHIFTR_SUBFS_Msk, RTC_DIVB - phase),
+-			    config->base + RTC_SHIFTR);
++		shift = RTC_SHIFTR_ADD1S | FIELD_PREP(RTC_SHIFTR_SUBFS_Msk, RTC_DIVB - phase);
++	} else {
++		shift = FIELD_PREP(RTC_SHIFTR_SUBFS_Msk, rtc_sf32lb_remainder(phase));
++	}
++	if (shift != 0U) {
++		sys_write32(shift, config->base + RTC_SHIFTR);
+ 		/* The first update after it can still show the time without the shift. */
+ 		for (int i = 0; i < 2 && ret == 0; i++) {
+ 			ret = rtc_sf32lb_wait_for_sync(dev);
+@@ -239,14 +256,64 @@ static int rtc_sf32lb_set_time(const struct device *dev, const struct rtc_time *
+ 	return rtc_sf32lb_leave_init_mode(dev, tr, dr);
+ }
+ 
++/* SHIFTR can advance the calendar while the fractional field is still
++ * negative. All input fields have already passed the RTC range checks.
++ */
++static void rtc_sf32lb_previous_second(struct rtc_time *t)
++{
++	static const uint8_t days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
++
++	if (--t->tm_sec >= 0) {
++		return;
++	}
++	t->tm_sec = 59;
++	if (--t->tm_min >= 0) {
++		return;
++	}
++	t->tm_min = 59;
++	if (--t->tm_hour >= 0) {
++		return;
++	}
++	t->tm_hour = 23;
++	t->tm_wday = (t->tm_wday + 6) % 7;
++	if (--t->tm_mday > 0) {
++		return;
++	}
++	if (--t->tm_mon < 0) {
++		t->tm_mon = 11;
++		t->tm_year--;
++	}
++	t->tm_mday = days[t->tm_mon];
++	/* The hardware calendar covers 1970 to 2099, including 2000. */
++	if (t->tm_mon == 1 && t->tm_year % 4 == 0) {
++		t->tm_mday++;
++	}
++}
++
+ static int rtc_sf32lb_get_time(const struct device *dev, struct rtc_time *timeptr)
+ {
+ 	const struct rtc_sf32lb_config *config = dev->config;
+-	uint32_t div = FIELD_GET(RTC_PSCLR_DIVB_Msk, sys_read32(config->base + RTC_PSCLR));
++	struct rtc_sf32lb_data *data = dev->data;
++	uint32_t div;
+ 	uint32_t tr;
+ 	uint32_t reg;
++	uint32_t phase;
++	bool borrow;
++
++	/* During init and while a shift is pending, the mirror can expose
++	 * the reset phase before the saved fraction has taken effect.
++	 */
++	if (!atomic_cas(&data->updating, 0, 1)) {
++		return -EBUSY;
++	}
++	if (sys_test_bit(config->base + RTC_ISR, RTC_ISR_SHPF_Pos)) {
++		atomic_clear(&data->updating);
++		return -EBUSY;
++	}
++	div = FIELD_GET(RTC_PSCLR_DIVB_Msk, sys_read32(config->base + RTC_PSCLR));
+ 
+ 	reg = rtc_sf32lb_read_calendar(dev, &tr);
++	atomic_clear(&data->updating);
+ 	if ((reg & RTC_DR_ERR) != 0U || div == 0U) {
+ 		return -EIO;
+ 	}
+@@ -259,10 +326,22 @@ static int rtc_sf32lb_get_time(const struct device *dev, struct rtc_time *timept
+ 		return -ENODATA;
+ 	}
+ 
++	/* ADD1S advances the BCD calendar immediately, up to a second early. */
++	phase = FIELD_GET(RTC_TR_SS_Msk, tr);
++	borrow = phase >= div;
++	if (borrow) {
++		uint32_t remainder = rtc_sf32lb_remainder(phase);
++
++		if (div != RTC_DIVB || remainder == 0U) {
++			return -EIO;
++		}
++		phase = div - remainder;
++	}
++
+ 	timeptr->tm_hour = bcd2bin(FIELD_GET(RTC_TR_HT_Msk | RTC_TR_HU_Msk, tr));
+ 	timeptr->tm_min = bcd2bin(FIELD_GET(RTC_TR_MNT_Msk | RTC_TR_MNU_Msk, tr));
+ 	timeptr->tm_sec = bcd2bin(FIELD_GET(RTC_TR_ST_Msk | RTC_TR_SU_Msk, tr));
+-	timeptr->tm_nsec = (uint64_t)FIELD_GET(RTC_TR_SS_Msk, tr) * NSEC_PER_SEC / div;
++	timeptr->tm_nsec = (uint64_t)phase * NSEC_PER_SEC / div;
+ 
+ 	if (reg & RTC_DR_CB) { /* 20th century */
+ 		uint8_t year = bcd2bin(FIELD_GET(RTC_DR_YT_Msk | RTC_DR_YU_Msk, reg));
+@@ -283,7 +362,13 @@ static int rtc_sf32lb_get_time(const struct device *dev, struct rtc_time *timept
+ 	timeptr->tm_isdst = -1;
+ 	timeptr->tm_yday = -1;
+ 
+-	return rtc_utils_validate_rtc_time(timeptr, RTC_TIME_FIELDS) ? 0 : -EIO;
++	if (!rtc_utils_validate_rtc_time(timeptr, RTC_TIME_FIELDS)) {
++		return -EIO;
++	}
++	if (borrow) {
++		rtc_sf32lb_previous_second(timeptr);
++	}
++	return 0;
+ }
+ 
+ #ifdef CONFIG_RTC_ALARM

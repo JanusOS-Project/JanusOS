@@ -1,0 +1,177 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 28 Nov 2026 12:00:00 +0000
+Subject: [PATCH] drivers: watchdog: sf32lb: take the PMUC and SYSCR bits from the devicetree
+
+The driver set WDT1's wake-up bit in the PMUC and WDT1's reboot bit in
+the HPSYS_CFG's SYSCR for every instance, so that it could drive only
+WDT1. Take the wake-up bit, the SYSCR's offset and its reboot bit from
+the node, as the binding now gives them, so that it drives WDT2 as
+well.
+
+Write SYSCR through syscon_update_bits() on the node's sifli,cfg, so
+that the read-modify-write is done under the syscon's lock, and select
+SYSCON for the driver. The SoC's clock controller, pin controller and
+watchdog all write SYSCR through the syscon devices, so initialize
+those ahead of CLOCK_CONTROL_INIT_PRIORITY: without it the devicetree
+dependency check fails once SYSCON is selected.
+
+The watchdog started at boot is WDT1, the HCPU's: name it by its label
+rather than as instance 0, which WDT2 may be once it is enabled too.
+It runs before the syscon devices are up and keeps writing SYSCR
+directly; nothing else is running then.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/watchdog/Kconfig.sf32lb            |  1 +
+ drivers/watchdog/wdt_sf32lb.c              | 65 ++++++++++++++++++----------
+ soc/sifli/sf32/sf32lb52x/Kconfig.defconfig |  6 +++
+ 3 files changed, 48 insertions(+), 24 deletions(-)
+
+diff --git a/drivers/watchdog/Kconfig.sf32lb b/drivers/watchdog/Kconfig.sf32lb
+--- a/drivers/watchdog/Kconfig.sf32lb
++++ b/drivers/watchdog/Kconfig.sf32lb
+@@ -7,6 +7,7 @@ config WDT_SF32LB
+ 	depends on DT_HAS_SIFLI_SF32LB_WDT_ENABLED
+ 	select HAS_WDT_DISABLE_AT_BOOT
+ 	select HAS_WDT_NO_CALLBACKS
++	select SYSCON
+ 	help
+ 	  Enable WDT driver for SF32LB series MCUs.
+ 
+diff --git a/drivers/watchdog/wdt_sf32lb.c b/drivers/watchdog/wdt_sf32lb.c
+--- a/drivers/watchdog/wdt_sf32lb.c
++++ b/drivers/watchdog/wdt_sf32lb.c
+@@ -5,6 +5,7 @@
+ #define DT_DRV_COMPAT sifli_sf32lb_wdt
+ 
+ #include <zephyr/arch/cpu.h>
++#include <zephyr/drivers/syscon.h>
+ #include <zephyr/drivers/watchdog.h>
+ #include <zephyr/init.h>
+ #include <zephyr/logging/log.h>
+@@ -19,8 +20,6 @@ LOG_MODULE_REGISTER(wdt_sf32lb, CONFIG_WDT_LOG_LEVEL);
+ 
+ #define PMUC_WER        offsetof(PMUC_TypeDef, WER)
+ 
+-#define HPSYS_CFG_SYSCR offsetof(HPSYS_CFG_TypeDef, SYSCR)
+-
+ #define WDT_CMD_START 0x00000076U
+ #define WDT_CMD_STOP  0x00000034U
+ 
+@@ -36,7 +35,11 @@ LOG_MODULE_REGISTER(wdt_sf32lb, CONFIG_WDT_LOG_LEVEL);
+ struct wdt_sf32lb_config {
+ 	uintptr_t base;
+ 	uintptr_t pmuc;
+-	uintptr_t cfg;
++	const struct device *cfg;
++	uintptr_t cfg_base;
++	uint16_t syscr_offset;
++	uint8_t wer_bit;
++	uint8_t reboot_bit;
+ 	bool reset_all;
+ };
+ 
+@@ -156,29 +159,42 @@ static void wdt_sf32lb_configure(const struct wdt_sf32lb_config *config)
+ 	cr |= WDT_WDT_CR_RESPONSE_MODE1;
+ 	sys_write32(cr, config->base + WDT_CR);
+ 
+-	sys_set_bit(config->pmuc + PMUC_WER, PMUC_WER_WDT1_Pos);
++	sys_set_bit(config->pmuc + PMUC_WER, config->wer_bit);
++}
+ 
+-	if (config->reset_all) {
+-		sys_set_bit(config->cfg + HPSYS_CFG_SYSCR, HPSYS_CFG_SYSCR_WDT1_REBOOT_Pos);
+-	} else {
+-		sys_clear_bit(config->cfg + HPSYS_CFG_SYSCR, HPSYS_CFG_SYSCR_WDT1_REBOOT_Pos);
+-	}
++/* SYSCR is the syscon the bit that makes the watchdog reset the whole chip is in */
++static int wdt_sf32lb_set_reset_all(const struct wdt_sf32lb_config *config)
++{
++	uint32_t mask = BIT(config->reboot_bit);
++
++	return syscon_update_bits(config->cfg, config->syscr_offset, mask,
++				  config->reset_all ? mask : 0U);
+ }
+ 
+ static int wdt_sf32lb_init(const struct device *dev)
+ {
+-	wdt_sf32lb_configure(dev->config);
++	const struct wdt_sf32lb_config *config = dev->config;
+ 
+-	return 0;
++	wdt_sf32lb_configure(config);
++
++	return wdt_sf32lb_set_reset_all(config);
+ }
+ 
++#define WDT_SF32LB_CONFIG(node)                                                                    \
++	{                                                                                          \
++		.base = DT_REG_ADDR(node),                                                         \
++		.pmuc = DT_REG_ADDR(DT_PHANDLE(node, sifli_pmuc)),                                 \
++		.cfg = DEVICE_DT_GET(DT_PHANDLE(node, sifli_cfg)),                                 \
++		.cfg_base = DT_REG_ADDR(DT_PHANDLE(node, sifli_cfg)),                              \
++		.syscr_offset = DT_PROP(node, sifli_cfg_syscr_offset),                             \
++		.wer_bit = DT_PROP(node, sifli_pmuc_wer_bit),                                      \
++		.reboot_bit = DT_PROP(node, sifli_cfg_syscr_reboot_bit),                           \
++		.reset_all = DT_PROP(node, sifli_reset_all),                                       \
++	}
++
+ #define WDT_SF32LB_INIT(index)                                                                     \
+-	static const struct wdt_sf32lb_config wdt_sf32lb_config_##index = {                        \
+-		.base = DT_INST_REG_ADDR(index),                                                   \
+-		.pmuc = DT_REG_ADDR(DT_INST_PHANDLE(index, sifli_pmuc)),                           \
+-		.cfg = DT_REG_ADDR(DT_INST_PHANDLE(index, sifli_cfg)),                             \
+-		.reset_all = DT_INST_PROP(index, sifli_reset_all),                                 \
+-	};                                                                                         \
++	static const struct wdt_sf32lb_config wdt_sf32lb_config_##index =                          \
++		WDT_SF32LB_CONFIG(DT_DRV_INST(index));                                             \
+ 	static struct wdt_sf32lb_data wdt_sf32lb_data_##index;                                     \
+ 	DEVICE_DT_INST_DEFINE(index, wdt_sf32lb_init, NULL, &wdt_sf32lb_data_##index,              \
+ 			      &wdt_sf32lb_config_##index, POST_KERNEL,                             \
+@@ -187,17 +203,18 @@ static int wdt_sf32lb_init(const struct device *dev)
+ DT_INST_FOREACH_STATUS_OKAY(WDT_SF32LB_INIT)
+ 
+ #ifdef CONFIG_WDT_SF32LB_START_AT_BOOT
+-/* Before any device: a driver that hangs in its init then resets the SoC */
++/* Before any device: a driver that hangs in its init then resets the SoC. WDT1, the HCPU's. */
+ static int wdt_sf32lb_start_at_boot(void)
+ {
+-	static const struct wdt_sf32lb_config config = {
+-		.base = DT_INST_REG_ADDR(0),
+-		.pmuc = DT_REG_ADDR(DT_INST_PHANDLE(0, sifli_pmuc)),
+-		.cfg = DT_REG_ADDR(DT_INST_PHANDLE(0, sifli_cfg)),
+-		.reset_all = DT_INST_PROP(0, sifli_reset_all),
+-	};
++	static const struct wdt_sf32lb_config config = WDT_SF32LB_CONFIG(DT_NODELABEL(wdt));
+ 
+ 	wdt_sf32lb_configure(&config);
++	/* The syscon devices are not up yet: SYSCR is written directly, nothing else running */
++	if (config.reset_all) {
++		sys_set_bit(config.cfg_base + config.syscr_offset, config.reboot_bit);
++	} else {
++		sys_clear_bit(config.cfg_base + config.syscr_offset, config.reboot_bit);
++	}
+ 	sys_write32(CONFIG_WDT_SF32LB_START_AT_BOOT_TIMEOUT_MS * WDT_CLK_KHZ,
+ 		    config.base + WDT_CVR0);
+ 	sys_write32(WDT_CMD_START, config.base + WDT_CCR);
+diff --git a/soc/sifli/sf32/sf32lb52x/Kconfig.defconfig b/soc/sifli/sf32/sf32lb52x/Kconfig.defconfig
+--- a/soc/sifli/sf32/sf32lb52x/Kconfig.defconfig
++++ b/soc/sifli/sf32/sf32lb52x/Kconfig.defconfig
+@@ -25,7 +25,13 @@
+ configdefault NUM_IRQS
+ 	default 100
+ 
+ configdefault BT_BUF_ACL_TX_COUNT
+ 	default 8 if BT
+ 
++# The clock controller, the pin controller and the watchdog write SYSCR through the syscon
++# devices, so those must initialize before CLOCK_CONTROL_INIT_PRIORITY
++# (KERNEL_INIT_PRIORITY_OBJECTS).
++config SYSCON_INIT_PRIORITY
++	default 20
++
+ endif # SOC_SERIES_SF32LB52X
+--
+2.47.0
+

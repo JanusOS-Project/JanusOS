@@ -1,0 +1,101 @@
+From 5cadb8db6f23ffdf7ddf34b9723ed152e1d24f66 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 16:30:28 +0800
+Subject: [PATCH] soc: sifli: sf32lb52x: expose clock control through CPUFreq
+
+Implement the SoC setter for the generic nominal and crystal P-states.
+Keep the clock driver in charge of switching the source and updating
+SysTick. Verify both rates before acknowledging a synchronous request.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/CMakeLists.txt |  6 +++
+ soc/sifli/sf32/sf32lb52x/Kconfig        |  1 +
+ soc/sifli/sf32/sf32lb52x/cpu_freq.c     | 49 +++++++++++++++++++++++++
+ 3 files changed, 56 insertions(+)
+ create mode 100644 soc/sifli/sf32/sf32lb52x/cpu_freq.c
+
+diff --git a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+index cb3db705a9c..c44d62ad0cc 100644
+--- a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
++++ b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+@@ -6,6 +6,12 @@ zephyr_include_directories(.)
+ zephyr_sources(soc.c lpsys.c)
+ zephyr_sources_ifdef(CONFIG_POWEROFF poweroff.c)
+ zephyr_sources_ifdef(CONFIG_PM power.c)
++if(CONFIG_CPU_FREQ_PSTATE_SET_SOC)
++  if(NOT CONFIG_CORTEX_M_SYSTICK OR NOT CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE)
++    message(FATAL_ERROR "SF32LB52x CPUFreq requires runtime SysTick frequency updates")
++  endif()
++  zephyr_sources(cpu_freq.c)
++endif()
+ if(CONFIG_SF32LB52X_DEEP_SLEEP)
+   zephyr_sources(deep_sleep.c sleep_stack.S)
+   zephyr_linker_sources(SECTIONS sleep.ld)
+diff --git a/soc/sifli/sf32/sf32lb52x/Kconfig b/soc/sifli/sf32/sf32lb52x/Kconfig
+index 4b81be4a637..ba44ad2fcb9 100644
+--- a/soc/sifli/sf32/sf32lb52x/Kconfig
++++ b/soc/sifli/sf32/sf32lb52x/Kconfig
+@@ -12,6 +12,7 @@ config SOC_SERIES_SF32LB52X
+ 	select CPU_HAS_DCACHE
+ 	select SOC_EARLY_INIT_HOOK
+ 	select HAS_POWEROFF
++	select HAS_CPU_FREQ if DT_HAS_ZEPHYR_GENERIC_PSTATE_ENABLED
+ 	select HAS_PM if DT_HAS_SIFLI_SF32LB_LPTIM_ENABLED
+ 
+ if SOC_SERIES_SF32LB52X
+diff --git a/soc/sifli/sf32/sf32lb52x/cpu_freq.c b/soc/sifli/sf32/sf32lb52x/cpu_freq.c
+new file mode 100644
+index 00000000000..f083f2a6be5
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/cpu_freq.c
+@@ -0,0 +1,49 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
++
++#include <zephyr/cpu_freq/cpu_freq.h>
++#include <zephyr/drivers/clock_control/sf32lb.h>
++#include <zephyr/kernel.h>
++
++/* Both performance states use the existing HCPU clock driver. It owns
++ * the mux switch, IRQ exclusion and the SysTick frequency update.
++ */
++#define NOMINAL DT_PROP(DT_NODELABEL(cpu0), clock_frequency)
++#define LOW DT_PROP(DT_NODELABEL(hxt48), clock_frequency)
++#define DEFINE_PSTATE(node)                                                  \
++	BUILD_ASSERT(DT_NODE_HAS_COMPAT(node, zephyr_generic_pstate));        \
++	BUILD_ASSERT(DT_PROP(node, pstate_id) < 2);                           \
++	static const uint32_t _CONCAT(rate_, node) =                          \
++		DT_PROP(node, pstate_id) == 0 ? NOMINAL : LOW;                \
++	PSTATE_DT_DEFINE(node, &_CONCAT(rate_, node))
++
++DT_FOREACH_CHILD_STATUS_OKAY(DT_PATH(performance_states), DEFINE_PSTATE)
++
++static const struct sf32lb_clock_dt_spec cpu = {
++	.dev = DEVICE_DT_GET(DT_NODELABEL(rcc_clk)),
++	.id = SF32LB_CLOCK_HCPU,
++};
++
++int cpu_freq_pstate_set(const struct pstate *state)
++{
++	uint32_t target, actual;
++	int rc;
++
++	if (state == NULL || state->config == NULL) {
++		return -EINVAL;
++	}
++	if (!device_is_ready(cpu.dev)) {
++		return -ENODEV;
++	}
++	target = *(const uint32_t *)state->config;
++	rc = clock_control_set_rate(cpu.dev, (clock_control_subsys_t)&cpu.id,
++				    (clock_control_subsys_rate_t)(uintptr_t)target);
++	if (rc != 0) {
++		return rc;
++	}
++	rc = sf32lb_clock_control_get_rate_dt(&cpu, &actual);
++	if (rc != 0 || actual != target || sys_clock_hw_cycles_per_sec() != target) {
++		return -EIO;
++	}
++	return 0;
++}

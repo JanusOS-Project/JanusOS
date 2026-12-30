@@ -1,0 +1,381 @@
+From 4cd68498372e2d944aeae9afeb2160b027959b4c Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 16:12:11 +0800
+Subject: [PATCH] soc: sifli: sf32lb52x: recheck pending IRQs at retention
+ handoff
+
+After cache cleaning recheck the controller handshake and each
+previously enabled NVIC bank before parking external memory. Preserve
+pending sources for the kernel and report why the wait was declined.
+
+Optionally retain a checked stage word in a separate NOLOAD line.
+This gives warm resets a breadcrumb without touching RTC backup
+registers or scheduling a diagnostic wakeup.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/Kconfig      |  8 +++
+ soc/sifli/sf32/sf32lb52x/deep_sleep.c | 81 ++++++++++++++++++++++++---
+ soc/sifli/sf32/sf32lb52x/pm_guard.h   | 48 ++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/power.c      |  5 +-
+ soc/sifli/sf32/sf32lb52x/sleep.ld     |  9 +++
+ soc/sifli/sf32/sf32lb52x/soc.h        | 20 ++++++-
+ 6 files changed, 160 insertions(+), 11 deletions(-)
+ create mode 100644 soc/sifli/sf32/sf32lb52x/pm_guard.h
+
+diff --git a/soc/sifli/sf32/sf32lb52x/Kconfig b/soc/sifli/sf32/sf32lb52x/Kconfig
+index 2c8e6053e0d..4b81be4a637 100644
+--- a/soc/sifli/sf32/sf32lb52x/Kconfig
++++ b/soc/sifli/sf32/sf32lb52x/Kconfig
+@@ -26,6 +26,14 @@ config SF32LB52X_DEEP_SLEEP
+ 	  The region must hold both the retained code and private stack.
+ 	  Early wake is supported through AON and the LPTIM1 companion.
+ 
++config SF32LB52X_PM_STAMP
++	bool "Remember interrupted sleep transitions in PM SRAM"
++	depends on SF32LB52X_DEEP_SLEEP
++	help
++	  Reserve the final cache line of the PM SRAM region for a stage
++	  marker. A warm start can report the interrupted stage if this RAM
++	  survived. No independence from a full chip reset is assumed.
++
+ config SF32LB52X_RETAIN_D1
+ 	bool "Use the calibrated D1 supply during retained sleep"
+ 	depends on SF32LB52X_DEEP_SLEEP && CLOCK_CONTROL_SF32LB_RCC
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.c b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+index 4805264be7a..3d7ebeb33a4 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.c
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+@@ -9,6 +9,7 @@
+ #include <soc.h>
+ #include "deep_sleep.h"
+ #include "pm_dvfs.h"
++#include "pm_guard.h"
+ #include <zephyr/drivers/clock_control/sf32lb.h>
+ 
+ #define PM ((PMUC_TypeDef *)DT_REG_ADDR(DT_NODELABEL(pmuc)))
+@@ -17,7 +18,7 @@
+ #define TIMER ((LPTIM_TypeDef *)DT_REG_ADDR(DT_NODELABEL(lptim1)))
+ #define AON ((HPSYS_AON_TypeDef *)DT_REG_ADDR(DT_NODELABEL(aon)))
+ #define RCC ((HPSYS_RCC_TypeDef *)DT_REG_ADDR(DT_NODELABEL(rcc)))
+-#define REQ (HPSYS_AON_ISSR_HP2LP_REQ | HPSYS_AON_ISSR_LP2HP_REQ)
++#define REQ (HPSYS_AON_ISSR_HP2LP_REQ | HPSYS_AON_ISSR_LP2HP_REQ | HPSYS_AON_ISSR_LP_ACTIVE)
+ #define LP_WAKE (HPSYS_AON_WER_LP2HP_REQ | HPSYS_AON_WER_LP2HP_IRQ)
+ /* LPTIM1 has 24 data bits. Return the observed supply on the same
+  * register so no store to the ordinary stack is needed in SRAM.
+@@ -29,10 +30,37 @@
+ 
+ static bool ready;
+ 
++#ifdef CONFIG_SF32LB52X_PM_STAMP
++extern volatile uint32_t __sf32lb_pm_note;
++static uint8_t previous_stage;
++
++uint8_t sf32lb_pm_previous_stage(void)
++{
++	return previous_stage;
++}
++
++static __always_inline void mark(uint8_t stage)
++{
++	__sf32lb_pm_note = sf32lb_pm_stamp(stage);
++	__DSB();
++#ifdef CONFIG_DCACHE
++	SCB->DCCMVAC = (uint32_t)&__sf32lb_pm_note;
++	__DSB();
++#endif
++}
++#else
++#define mark(stage) do { } while (0)
++#endif
++
+ static int install(void)
+ {
+ 	size_t len = __sf32lb_pm_end - __sf32lb_pm_begin;
+ 
++
++#ifdef CONFIG_SF32LB52X_PM_STAMP
++	previous_stage = sf32lb_pm_stage_read(__sf32lb_pm_note);
++	mark(SF32LB_PM_NONE);
++#endif
+ 	memcpy(__sf32lb_pm_begin, __sf32lb_pm_load, len);
+ 	if (IS_ENABLED(CONFIG_DCACHE) &&
+ 	    sys_cache_data_flush_range(__sf32lb_pm_begin, len)) {
+@@ -157,10 +185,11 @@ SF32LB_RETAIN uint32_t sf32lb_sleep_core(uint32_t step)
+ 
+ 	AON->ACR |= HPSYS_AON_ACR_HRC48_REQ;
+ 	if (!wait_for((uintptr_t)&AON->ACR, HPSYS_AON_ACR_HRC48_RDY) ||
+-	    (AON->WSR & AON->WER)) {
++	    (AON->WSR & AON->WER) || (AON->ISSR & REQ)) {
+ 		AON->ACR = active;
+ 		return 0U;
+ 	}
++	mark(SF32LB_PM_MEMORY_ENTER);
+ 	rc = sf32lb_memory_suspend(&context);
+ 	if (rc == -EIO) {
+ 		reset_from_sram();
+@@ -171,6 +200,7 @@ SF32LB_RETAIN uint32_t sf32lb_sleep_core(uint32_t step)
+ 	}
+ 
+ 	__DSB();
++	mark(SF32LB_PM_CLOCK_PARK);
+ 	/* Both memory controllers can still select DLL2 when the core
+ 	 * runs from HXT48. Park them on source zero before removing
+ 	 * their clock. No external memory access until both DLLs lock.
+@@ -196,6 +226,13 @@ SF32LB_RETAIN uint32_t sf32lb_sleep_core(uint32_t step)
+ 		}
+ 	}
+ #endif
++	/* A new radio event during the memory handshake cancels the
++	 * transition even if the request has not yet reached the mailbox.
++	 */
++	if ((AON->WSR & AON->WER) || (AON->ISSR & REQ)) {
++		goto restore_supply_state;
++	}
++	mark(SF32LB_PM_SLEEP);
+ 	AON->ANACR |= HPSYS_AON_ANACR_PA_ISO;
+ 	AON->ANACR |= HPSYS_AON_ANACR_VHP_ISO;
+ 	AON->ISSR &= ~HPSYS_AON_ISSR_HP_ACTIVE;
+@@ -218,28 +255,35 @@ SF32LB_RETAIN uint32_t sf32lb_sleep_core(uint32_t step)
+ 	AON->ANACR = analog;
+ 	AON->PMR = 0U;
+ 	AON->ISSR |= HPSYS_AON_ISSR_HP_ACTIVE;
++	__DSB();
++restore_supply_state:
++	mark(SF32LB_PM_SUPPLY);
+ #ifdef CONFIG_SF32LB52X_RETAIN_D1
+ 	if (switched) {
+ 		restore_supply(&saved);
+ 	}
+ restore_clocks:
+ #endif
++	mark(SF32LB_PM_CRYSTAL);
+ 	AON->ACR = active | HPSYS_AON_ACR_HRC48_REQ |
+ 		   HPSYS_AON_ACR_HXT48_REQ;
+ 	if (!wait_for((uintptr_t)&AON->ACR, HPSYS_AON_ACR_HXT48_RDY)) {
+ 		reset_from_sram();
+ 	}
++	mark(SF32LB_PM_DLL1);
+ 	RCC->DLL1CR = dll1;
+ 	if ((dll1 & HPSYS_RCC_DLL1CR_EN) &&
+ 	    !wait_for((uintptr_t)&RCC->DLL1CR, HPSYS_RCC_DLL1CR_READY)) {
+ 		reset_from_sram();
+ 	}
++	mark(SF32LB_PM_DLL2);
+ 	RCC->DLL2CR = dll2;
+ 	if ((dll2 & HPSYS_RCC_DLL2CR_EN) &&
+ 	    !wait_for((uintptr_t)&RCC->DLL2CR, HPSYS_RCC_DLL2CR_READY)) {
+ 		reset_from_sram();
+ 	}
+ restore_mux:
++	mark(SF32LB_PM_CLOCK_RESTORE);
+ 	RCC->CSR = clock;
+ 	__DSB();
+ 	__ISB();
+@@ -248,6 +292,7 @@ restore_mux:
+ 	}
+ 	AON->ACR = active;
+ 	__DSB();
++	mark(SF32LB_PM_MEMORY_EXIT);
+ 	if (sf32lb_memory_resume(context)) {
+ 		reset_from_sram();
+ 	}
+@@ -261,23 +306,30 @@ restore_mux:
+ 	return elapsed;
+ }
+ 
+-uint32_t sf32lb_deep_sleep(bool *d1)
++uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
+ {
+ 	uint32_t enable[BANKS], ticks = 0U;
+ 	uint32_t wer = AON->WER;
+ 	uint32_t step = 0U;
++	uint32_t pending = 0U;
+ 
+-	*d1 = false;
+ 	if (!ready || !(__get_CONTROL() & CONTROL_SPSEL_Msk) ||
+-	    (AON->ISSR & REQ) || (AON->PMR & HPSYS_AON_PMR_MODE)) {
++	    (AON->PMR & HPSYS_AON_PMR_MODE)) {
++		result->declined = SF32LB_PM_NOT_READY;
++		return 0U;
++	}
++	if (AON->ISSR & REQ) {
++		result->declined = SF32LB_PM_LCPU;
+ 		return 0U;
+ 	}
+ #ifdef CONFIG_SF32LB52X_RETAIN_D1
+ 	step = preflight();
+ #endif
+ 	if (IS_ENABLED(CONFIG_DCACHE) && sys_cache_data_flush_all()) {
++		result->declined = SF32LB_PM_CACHE;
+ 		return 0U;
+ 	}
++	mark(SF32LB_PM_HANDOFF);
+ 	AON->WER = wer | LP_WAKE;
+ 	for (size_t i = 0; i < BANKS; i++) {
+ 		enable[i] = NVIC->ISER[i];
+@@ -286,8 +338,22 @@ uint32_t sf32lb_deep_sleep(bool *d1)
+ 	NVIC_EnableIRQ(DT_IRQN(DT_NODELABEL(aon)));
+ 	__DSB();
+ 	__ISB();
+-	if (!(AON->WSR & AON->WER)) {
++	/* A previously enabled IRQ can arrive during cache cleaning. Once
++	 * masked it is invisible to VECTPENDING. Preserve it for the ISR.
++	 */
++	for (size_t i = 0; i < BANKS; i++) {
++		pending |= sf32lb_pm_late_irq(enable[i], NVIC->ISPR[i]);
++	}
++	if (pending || (AON->WSR & AON->WER)) {
++		result->declined = SF32LB_PM_INTERRUPTED;
++	} else if (AON->ISSR & REQ) {
++		result->declined = SF32LB_PM_LCPU;
++	} else {
+ 		ticks = sf32lb_sleep_stack(step);
++		mark(SF32LB_PM_KERNEL);
++		if (!ticks) {
++			result->declined = SF32LB_PM_SHORT;
++		}
+ 	}
+ 	AON->WER = wer;
+ 	for (size_t i = 0; i < BANKS; i++) {
+@@ -295,6 +361,7 @@ uint32_t sf32lb_deep_sleep(bool *d1)
+ 	}
+ 	__DSB();
+ 	__ISB();
+-	*d1 = (ticks & D1_WAIT) != 0U;
++	result->d1 = (ticks & D1_WAIT) != 0U;
++	mark(SF32LB_PM_NONE);
+ 	return ticks & ~D1_WAIT;
+ }
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_guard.h b/soc/sifli/sf32/sf32lb52x/pm_guard.h
+new file mode 100644
+index 00000000000..7d8d32c9941
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/pm_guard.h
+@@ -0,0 +1,48 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
++
++#ifndef ZEPHYR_SOC_SF32LB52X_PM_GUARD_H_
++#define ZEPHYR_SOC_SF32LB52X_PM_GUARD_H_
++
++#include <stdint.h>
++
++/* A single 32-bit store records a stage. Ignore unknown or torn words on
++ * startup. Power loss can invalidate the entire record.
++ */
++enum sf32lb_pm_stage {
++	SF32LB_PM_NONE,
++	SF32LB_PM_HANDOFF,
++	SF32LB_PM_MEMORY_ENTER,
++	SF32LB_PM_CLOCK_PARK,
++	SF32LB_PM_SLEEP,
++	SF32LB_PM_SUPPLY,
++	SF32LB_PM_CRYSTAL,
++	SF32LB_PM_DLL1,
++	SF32LB_PM_DLL2,
++	SF32LB_PM_CLOCK_RESTORE,
++	SF32LB_PM_MEMORY_EXIT,
++	SF32LB_PM_KERNEL,
++	SF32LB_PM_STAGES
++};
++
++static inline uint32_t sf32lb_pm_stamp(uint8_t stage)
++{
++	return 0x6a9c0000U | ((uint32_t)stage << 8) | (stage ^ 0xffU);
++}
++
++static inline uint8_t sf32lb_pm_stage_read(uint32_t stamp)
++{
++	uint8_t stage = (uint8_t)(stamp >> 8);
++
++	return stage < SF32LB_PM_STAGES && stamp == sf32lb_pm_stamp(stage) ? stage : 0U;
++}
++
++/* The IRQ enable mask is saved before NVIC isolation. Pending bits of
++ * already disabled peripherals can be stale and must not block sleep.
++ */
++static inline uint32_t sf32lb_pm_late_irq(uint32_t saved, uint32_t pending)
++{
++	return saved & pending;
++}
++
++#endif
+diff --git a/soc/sifli/sf32/sf32lb52x/power.c b/soc/sifli/sf32/sf32lb52x/power.c
+index 4c7215c7a52..cedd6f005a8 100644
+--- a/soc/sifli/sf32/sf32lb52x/power.c
++++ b/soc/sifli/sf32/sf32lb52x/power.c
+@@ -209,7 +209,7 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ #ifdef CONFIG_SF32LB52X_DEEP_SLEEP
+ 	if (wake.armed && state == PM_STATE_SUSPEND_TO_IDLE &&
+ 	    !(SCB->ICSR & SCB_ICSR_VECTPENDING_Msk)) {
+-		uint32_t ticks = sf32lb_deep_sleep(&wake.d1);
++		uint32_t ticks = sf32lb_deep_sleep(&wake);
+ 
+ 		if (ticks != 0U) {
+ 			wake.entered = true;
+@@ -246,7 +246,8 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ 	 * Clearing the last pending source here would let the idle loop
+ 	 * sleep again before a thread made ready by that announce runs.
+ 	 */
+-	if (wake.expired || wake.pins != 0U) {
++	if (wake.expired || wake.pins != 0U ||
++	    (wake.status & (HPSYS_AON_WSR_LP2HP_IRQ | HPSYS_AON_WSR_LP2HP_REQ))) {
+ 		NVIC_SetPendingIRQ(DT_IRQN(LP));
+ 	}
+ 	__set_BASEPRI(basepri);
+diff --git a/soc/sifli/sf32/sf32lb52x/sleep.ld b/soc/sifli/sf32/sf32lb52x/sleep.ld
+index d4f678451d6..fc91441cec9 100644
+--- a/soc/sifli/sf32/sf32lb52x/sleep.ld
++++ b/soc/sifli/sf32/sf32lb52x/sleep.ld
+@@ -21,3 +21,12 @@ __sf32lb_pm_load = LOADADDR(.sf32lb_pm);
+ 	. += 2048;
+ 	__sf32lb_stack_end = .;
+ } > PM_REGION
++
++#ifdef CONFIG_SF32LB52X_PM_STAMP
++.sf32lb_note ORIGIN(PM_REGION) + LENGTH(PM_REGION) - 32 (NOLOAD) :
++{
++	__sf32lb_pm_note = .;
++	. += 32;
++} > PM_REGION
++ASSERT(__sf32lb_stack_end <= __sf32lb_pm_note, "Sleep stack overlaps PM note")
++#endif
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index fac1b849e02..cc36288b272 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -33,6 +33,7 @@ int sf32lb52x_lpsys_reset(void);
+ #ifdef CONFIG_PM
+ /** Most recent interval, read with interrupts locked. */
+ struct sf32lb_wake {
++	uint8_t declined;    /* enum sf32lb_pm_decline for a rejected retained wait */
+ 	uint32_t pins;       /* AON pin numbers, bit 0 is PA24 */
+ 	uint32_t status;     /* Unmodified wake status */
+ 	uint32_t vector;     /* Highest priority pending exception */
+@@ -60,8 +61,23 @@ SF32LB_RETAIN int sf32lb_memory_suspend(uint32_t *context);
+ /** Restore memory. An error here precludes return to the kernel stack. */
+ SF32LB_RETAIN int sf32lb_memory_resume(uint32_t context);
+ 
+-/** Return LPTIM ticks and report whether the wait used D1. */
+-uint32_t sf32lb_deep_sleep(bool *d1);
++enum sf32lb_pm_decline {
++	SF32LB_PM_ACCEPT,
++	SF32LB_PM_NOT_READY,
++	SF32LB_PM_LCPU,
++	SF32LB_PM_INTERRUPTED,
++	SF32LB_PM_CACHE,
++	SF32LB_PM_SHORT,
++	SF32LB_PM_DECLINES
++};
++
++/** Return elapsed LPTIM ticks. Update the handoff only with memory available. */
++uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result);
++
++#ifdef CONFIG_SF32LB52X_PM_STAMP
++/** Interrupted stage at startup, or zero if absent, invalid or complete. */
++uint8_t sf32lb_pm_previous_stage(void);
++#endif
+ #endif
+ 
+ /** Start measuring the always-on clock against active uptime. */

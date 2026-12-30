@@ -1,0 +1,146 @@
+Subject: [PATCH] soc: sifli: sf32lb52x: save IRQ enables on the retained stack
+
+The enable masks outlive the external memory transition. Saving the
+masks on the thread stack after cleaning the data cache allows dirty
+PSRAM lines to be lost before the restore. A watch lost its enabled
+ADC interrupt after a wake and stopped reporting battery samples.
+
+Move the entire interrupt handoff to the retained stack. Pass late
+vetoes back through the same return register as the wake flags. Keep
+the enabled-pending check and restore interrupts before switching
+back to the thread stack.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.c b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+index c0b097910bd..ce4fc437998 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.c
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+@@ -176,7 +176,7 @@ static SF32LB_RETAIN __noinline bool sf32lb_check_image(void)
+ /* Called on the SRAM stack with PRIMASK set. The clock controller
+  * configuration is restored verbatim before any driver can run.
+  */
+-SF32LB_RETAIN uint32_t sf32lb_sleep_core(uint32_t step)
++static SF32LB_RETAIN __noinline uint32_t retained_wait(uint32_t step)
+ {
+ 	uint32_t clock = RCC->CSR;
+ 	uint32_t dll1 = RCC->DLL1CR & ~HPSYS_RCC_DLL1CR_READY;
+@@ -322,37 +322,20 @@ restore_mux:
+ 	return elapsed;
+ }
+ 
+-uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
++/* Carry a rejected handoff in the same register as the wake flags. */
++#define WAIT_DECLINE GENMASK(28, 26)
++BUILD_ASSERT(SF32LB_PM_DECLINES - 1U <= (WAIT_DECLINE >> 26));
++
++/* No PSRAM stores between the cache clean and the return from this
++ * stack. Keep the pre-sleep interrupt enables on the SRAM stack while
++ * the memory controller and its clocks are unavailable.
++ */
++SF32LB_RETAIN uint32_t sf32lb_sleep_core(uint32_t step)
+ {
+-	uint32_t enable[BANKS], ticks = 0U;
++	uint32_t enable[BANKS], ticks;
+ 	uint32_t wer = AON->WER;
+-	uint32_t step = 0U;
+ 	uint32_t pending = 0U;
+ 
+-	if (!ready || !(__get_CONTROL() & CONTROL_SPSEL_Msk) ||
+-	    (AON->PMR & HPSYS_AON_PMR_MODE)) {
+-		result->declined = SF32LB_PM_NOT_READY;
+-		return 0U;
+-	}
+-	if (AON->ISSR & REQ) {
+-		result->declined = SF32LB_PM_LCPU;
+-		return 0U;
+-	}
+-#ifdef CONFIG_SF32LB52X_RETAIN_D1
+-	step = sf32lb_pm_supply_step();
+-#endif
+-#ifdef CONFIG_SF32LB52X_PM_VERIFY_IMAGE
+-	if (IS_ENABLED(CONFIG_DCACHE) &&
+-	    sys_cache_data_invd_range(__sf32lb_pm_load, SF32LB_PM_PROBE_BYTES)) {
+-		result->declined = SF32LB_PM_CACHE;
+-		return 0U;
+-	}
+-#endif
+-	if (IS_ENABLED(CONFIG_DCACHE) && sys_cache_data_flush_all()) {
+-		result->declined = SF32LB_PM_CACHE;
+-		return 0U;
+-	}
+-	mark(SF32LB_PM_HANDOFF);
+ 	AON->WER = wer | LP_WAKE;
+ 	for (size_t i = 0; i < BANKS; i++) {
+ 		enable[i] = NVIC->ISER[i];
+@@ -368,26 +351,60 @@ uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
+ 		pending |= sf32lb_pm_late_irq(enable[i], NVIC->ISPR[i]);
+ 	}
+ 	if (pending || (AON->WSR & AON->WER)) {
+-		result->declined = SF32LB_PM_INTERRUPTED;
++		ticks = FIELD_PREP(WAIT_DECLINE, SF32LB_PM_INTERRUPTED);
+ 	} else if (AON->ISSR & REQ) {
+-		result->declined = SF32LB_PM_LCPU;
++		ticks = FIELD_PREP(WAIT_DECLINE, SF32LB_PM_LCPU);
+ 	} else {
+-		ticks = sf32lb_sleep_stack(step);
+-		mark(SF32LB_PM_KERNEL);
+-		result->entered = (ticks & SF32LB_WAIT_WFI) != 0U;
+-		result->status = FIELD_PREP(LP_WAKE, FIELD_GET(SF32LB_WAIT_LP, ticks));
+-		if (!(ticks & SF32LB_WAIT_TICKS)) {
+-			result->declined = SF32LB_PM_SHORT;
+-		}
++		ticks = retained_wait(step);
+ 	}
+ 	/* Restoring WER can remove the evidence of a transient request. */
+-	result->status |= AON->WSR & LP_WAKE;
++	ticks |= FIELD_PREP(SF32LB_WAIT_LP, FIELD_GET(LP_WAKE, AON->WSR));
+ 	AON->WER = wer;
+ 	for (size_t i = 0; i < BANKS; i++) {
+ 		NVIC->ISER[i] = enable[i];
+ 	}
+ 	__DSB();
+ 	__ISB();
++	return ticks;
++}
++
++uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
++{
++	uint32_t ticks;
++	uint32_t step = 0U;
++
++	if (!ready || !(__get_CONTROL() & CONTROL_SPSEL_Msk) ||
++	    (AON->PMR & HPSYS_AON_PMR_MODE)) {
++		result->declined = SF32LB_PM_NOT_READY;
++		return 0U;
++	}
++	if (AON->ISSR & REQ) {
++		result->declined = SF32LB_PM_LCPU;
++		return 0U;
++	}
++#ifdef CONFIG_SF32LB52X_RETAIN_D1
++	step = sf32lb_pm_supply_step();
++#endif
++#ifdef CONFIG_SF32LB52X_PM_VERIFY_IMAGE
++	if (IS_ENABLED(CONFIG_DCACHE) &&
++	    sys_cache_data_invd_range(__sf32lb_pm_load, SF32LB_PM_PROBE_BYTES)) {
++		result->declined = SF32LB_PM_CACHE;
++		return 0U;
++	}
++#endif
++	if (IS_ENABLED(CONFIG_DCACHE) && sys_cache_data_flush_all()) {
++		result->declined = SF32LB_PM_CACHE;
++		return 0U;
++	}
++	mark(SF32LB_PM_HANDOFF);
++	ticks = sf32lb_sleep_stack(step);
++	mark(SF32LB_PM_KERNEL);
++	result->entered = (ticks & SF32LB_WAIT_WFI) != 0U;
++	result->status = FIELD_PREP(LP_WAKE, FIELD_GET(SF32LB_WAIT_LP, ticks));
++	result->declined = FIELD_GET(WAIT_DECLINE, ticks);
++	if (!result->declined && !(ticks & SF32LB_WAIT_TICKS)) {
++		result->declined = SF32LB_PM_SHORT;
++	}
+ 	result->d1 = (ticks & SF32LB_WAIT_D1) != 0U;
+ 	mark(SF32LB_PM_NONE);
+ 	return ticks & SF32LB_WAIT_TICKS;

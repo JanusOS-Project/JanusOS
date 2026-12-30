@@ -1,0 +1,60 @@
+From 60c89735606c6d4e2090f5961419bed914616151 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sun, 13 Dec 2026 11:47:22 +0000
+Subject: [PATCH] drivers: i2c: sf32lb: respect device power constraints
+
+The caller sleeps while the peripheral signals completion. Protect
+the transfer until the bus is released, including error paths.
+Use the same constraint during bus recovery.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/i2c/i2c_sf32lb.c b/drivers/i2c/i2c_sf32lb.c
+index b64e10a5689..c9c12ca25c3 100644
+--- a/drivers/i2c/i2c_sf32lb.c
++++ b/drivers/i2c/i2c_sf32lb.c
+@@ -16,6 +16,7 @@
+ #include <zephyr/drivers/pinctrl.h>
+ #include <zephyr/drivers/reset.h>
+ #include <zephyr/logging/log.h>
++#include <zephyr/pm/policy.h>
+ #include <zephyr/drivers/dma/sf32lb.h>
+ 
+ LOG_MODULE_REGISTER(i2c_sf32lb, CONFIG_I2C_LOG_LEVEL);
+@@ -661,10 +662,12 @@ static int i2c_sf32lb_transfer(const struct device *dev, struct i2c_msg *msgs, u
+ 	int ret = 0;
+ 
+ 	k_mutex_lock(&data->lock, K_FOREVER);
++	pm_policy_device_power_lock_get(dev);
+ 
+ 	sys_set_bits(cfg->base + I2C_CR, I2C_CR_IUE | I2C_CR_MSDE);
+ 
+ 	if (sys_test_bit(cfg->base + I2C_SR, I2C_SR_UB_Pos)) {
++		pm_policy_device_power_lock_put(dev);
+ 		k_mutex_unlock(&data->lock);
+ 		LOG_ERR("Bus busy");
+ 		return -EBUSY;
+@@ -710,6 +713,7 @@ static int i2c_sf32lb_transfer(const struct device *dev, struct i2c_msg *msgs, u
+ 
+ 	data->rw_flags = I2C_MSG_READ;
+ 
++	pm_policy_device_power_lock_put(dev);
+ 	k_mutex_unlock(&data->lock);
+ 
+ 	return ret;
+@@ -733,6 +737,7 @@ static int i2c_sf32lb_recover_bus(const struct device *dev)
+ 	int ret = 0;
+ 
+ 	k_mutex_lock(&data->lock, K_FOREVER);
++	pm_policy_device_power_lock_get(dev);
+ 	lcr = sys_read32(base + I2C_LCR);
+ 	cr = sys_read32(base + I2C_CR) & ~(I2C_CR_UR | I2C_CR_RSTREQ | I2C_CR_IUE);
+ 
+@@ -753,6 +758,7 @@ static int i2c_sf32lb_recover_bus(const struct device *dev)
+ 	sys_write32(cr, base + I2C_CR);
+ 	sys_write32(lcr, base + I2C_LCR);
+ 	data->rw_flags = I2C_MSG_READ;
++	pm_policy_device_power_lock_put(dev);
+ 	k_mutex_unlock(&data->lock);
+ 
+ 	return ret;

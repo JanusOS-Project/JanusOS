@@ -1,0 +1,47 @@
+From 1a9f590fedead0ab6cfd4ac7212bbee8dec18ad0 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sun, 13 Dec 2026 12:10:14 +0000
+Subject: [PATCH] drivers: timer: keep SysTick continuous across a rate change
+ after wrap
+
+Rebase the unannounced counter delta against the rescaled 64-bit
+epoch. Scaling only the low word of the cycle counter diverges from
+that epoch when switching to a lower frequency after a wrap.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/timer/cortex_m_systick.c | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/timer/cortex_m_systick.c b/drivers/timer/cortex_m_systick.c
+index 5960de6..2b528ec 100644
+--- a/drivers/timer/cortex_m_systick.c
++++ b/drivers/timer/cortex_m_systick.c
+@@ -354,6 +354,7 @@ void z_sys_clock_hw_cycles_per_sec_update(uint32_t new_hz)
+ {
+ 	extern unsigned int z_clock_hw_cycles_per_sec;
+ 	uint32_t old_hz = (uint32_t)z_clock_hw_cycles_per_sec;
++	uint32_t pending;
+ 
+ 	if ((old_hz == 0U) || (new_hz == 0U) || (old_hz == new_hz)) {
+ 		return;
+@@ -374,11 +375,16 @@ void z_sys_clock_hw_cycles_per_sec_update(uint32_t new_hz)
+ 		overflow_cyc = 0U;
+ 	}
+ 
+-	/* Rescale the synthesized counter and the core's announce baseline from
+-	 * old cycles to new cycles so the tick accounting stays continuous.
++	/* The core tracks the full announce epoch, but cycle_count has
++	 * only its low word. Rescaling that word alone loses the high
++	 * bits on a downshift after wrap. Scale just the unannounced
++	 * delta and rebase it on the new epoch.
+ 	 */
+-	cycle_count = (uint32_t)(((uint64_t)cycle_count * (uint64_t)new_hz) / (uint64_t)old_hz);
++	pending = cycle_count - (uint32_t)timer_core_last_cycle;
++
+ 	timer_core_rescale(new_hz, old_hz);
++	cycle_count = (uint32_t)timer_core_last_cycle +
++		      (uint32_t)(((uint64_t)pending * new_hz) / old_hz);
+ 
+ 	if (load_old != TIMER_STOPPED) {
+ 		uint32_t new_load;

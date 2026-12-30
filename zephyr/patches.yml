@@ -1,0 +1,898 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Changes to Zephyr and its modules, at the versions manifest/west.yml pins, that JanusOS needs
+# and that are not upstream yet: each one a patch in zephyr/patches/<module>/, applied by
+# tools/setup.sh after west update through Zephyr's west patch, with its sha256 and whether it
+# is meant to go upstream. A patch that has been merged upstream is dropped with the update of
+# the pin that brings it.
+#
+#   west patch -l ../zephyr/patches.yml -b ../zephyr/patches apply|reverse|list
+#
+# (paths relative to manifest/, the west manifest's directory). A patch's module is given by its
+# path in the workspace, third_party/zephyr or third_party/modules/hal/sifli: the name "zephyr"
+# would be taken for this repository's own zephyr/ directory.
+
+patches:
+  - path: zephyr/0001-drivers-adc-sf32lb-unmask-the-interrupt-only-for-a-r.patch
+    sha256sum: ee18b03ed89a1aeaf85642bb56ddd314f76b1537ec60fb6510ee196dd268f6ae
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: adc: sf32lb: unmask the interrupt only for a read's conversion
+  - path: zephyr/0002-drivers-adc-sf32lb-set-the-reference-up-for-a-3.3-V-.patch
+    sha256sum: ab462aa3b6eeac17499434c2e0d824e6e37f3fb41020b88e4ca9dd380f3ae476
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: adc: sf32lb: set the reference up for a 3.3 V analog supply
+  - path: zephyr/0003-drivers-adc-sf32lb-connect-the-VBAT-monitor-for-chan.patch
+    sha256sum: 9402d22fe5f15802daa526b2d0d82f01448a12bb8e6564676e566ef917289eba
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: adc: sf32lb: connect the VBAT monitor for channel 7
+  - path: zephyr/0004-drivers-adc-sf32lb-correct-conversions-with-the-fact.patch
+    sha256sum: 27b4d1b46e06f9020dd4e8bc9e9718c839bbabc31b4e582ca68a1a08d78d77e8
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: adc: sf32lb: correct conversions with the factory's calibration
+  - path: zephyr/0005-modules-hal_sifli-busy-wait-the-HAL-s-microsecond-de.patch
+    sha256sum: 7aa37c2e0237b2e3628e84da48424b99afc91ebd8ce0d8c5bebd2d0626f093e5
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      modules: hal_sifli: busy-wait the HAL's microsecond delays
+  - path: zephyr/0006-drivers-otp-sifli_efuse-set-the-read-s-hold-time-fro.patch
+    sha256sum: fe26c7674a72daa591b5dc4ad21f1769996f6aae2c76b69070e7f4109ee6edfe
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: otp: sifli_efuse: set the read's hold time from the clock
+  - path: zephyr/0007-drivers-adc-sf32lb-take-the-RF-s-peak-detector-as-a-.patch
+    sha256sum: bb644d1ef0060c04cd69d15e9963444844dbfffcf679a84a28bc1c011caa021b
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: adc: sf32lb: take the RF's peak detector as a configurable input
+  - path: zephyr/0008-drivers-bluetooth-hci-sf32lb-read-the-RF-calibration.patch
+    sha256sum: 1de67e8c560d4036e9ef7c9f8a67176d4eabea86418ac4a341030aca91b8f92e
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: bluetooth: hci: sf32lb: read the RF calibration's GPADC through its driver
+  - path: zephyr/0009-drivers-clock_control-sf32lb-add-a-driver-for-the-LX.patch
+    sha256sum: db03cc729c122cc93fa87402a8d1990aff0f2a6e0949c247fc2b51ac6ef838f9
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: clock_control: sf32lb: add a driver for the LXT32
+  - path: zephyr/0010-drivers-clock_control-sf32lb_rcc-select-clk_wdt-and-.patch
+    sha256sum: a5efc9d55ddd029fb9d91a9605ce54d0ead4573cc5ae3b65db2a11ffd0bfcebb
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: clock_control: sf32lb_rcc: select clk_wdt and clk_rtc
+  - path: zephyr/0011-drivers-rtc-sf32lb-divide-clk_rtc-as-the-clock-it-is.patch
+    sha256sum: f6cd943eb52211038fb0c0b1894b094c15e51ca732d0111331271070f00e863c
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: rtc: sf32lb: divide clk_rtc as the clock it is on
+  - path: zephyr/0012-drivers-clock_control-sf32lb_rcc-leave-a-DLL-running.patch
+    sha256sum: 19319be7f970bec1ec3bf1551d2dc3c4ee157ee4c40ba3453d58cf55ce1c24a3
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: clock_control: sf32lb_rcc: leave a DLL running at its frequency alone
+  - path: zephyr/0013-drivers-i2c-sf32lb-NACK-the-last-byte-read-and-read-.patch
+    sha256sum: 8e3c7ebddb948c5ce1decb08757e625bffc695f0a44ff17be2819c575d8b2082
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: NACK the last byte read, and read no more
+  - path: zephyr/0014-drivers-i2c-sf32lb-wait-for-the-STOP-of-a-message-se.patch
+    sha256sum: bd09316050ad16bee63117ba9f7bd230bcac0f641d11de4f3fb40f8b5089c9c3
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: wait for the STOP of a message sent
+  - path: zephyr/0015-drivers-i2c-sf32lb-return-a-transfer-s-error.patch
+    sha256sum: a1ce8d81ee8c6973aa43474f5ee0e1c3ecc1dedab191ce73c69c8381e1df0757
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: return a transfer's error
+  - path: zephyr/0016-drivers-i2c-sf32lb-complete-a-message-sent-only-once.patch
+    sha256sum: 66d77d54cafaffbb1b625541e2f1340ff7aca13e07149e793073bec167d1d103
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: complete a message sent only once
+  - path: hal_sifli/0001-cmsis-sf32lb52x-let-the-system-read-the-GPADC-for-th.patch
+    sha256sum: 278c46f391250d3e8051857ce57d57df8caa325773cacff3565f5d35b8e7d8b6
+    module: third_party/modules/hal/sifli
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-19
+    upstreamable: true
+    comments: |
+      cmsis: sf32lb52x: let the system read the GPADC for the RF calibration
+  - path: zephyr/0017-drivers-bluetooth-hci-sf32lb-bound-the-LCPU-s-start.patch
+    sha256sum: 230754cc8acd52171683ba65309fc7900504b7faf4124c0d26397e0dd115bc84
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-21
+    upstreamable: true
+    comments: |
+      drivers: bluetooth: hci: sf32lb: bound the LCPU's start
+  - path: zephyr/0018-drivers-adc-sf32lb-bound-a-read-s-waits.patch
+    sha256sum: 14c39fdd4b46f3a5377f6379eca99aed101e0182f088a6fdf4e865ca1078baea
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-21
+    upstreamable: true
+    comments: |
+      drivers: adc: sf32lb: bound a read's waits
+  - path: zephyr/0019-drivers-i2c-sf32lb-bound-the-bus-recovery.patch
+    sha256sum: 572545065b8a1209800b599eaf39ff92888e5960254f5d0a6791cc3a8b7d4d4e
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-21
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: bound the bus recovery
+  - path: hal_sifli/0002-hal-cmsis-bound-the-LCPU-s-and-the-RF-calibration-s-.patch
+    sha256sum: b55367a35b89ac01b36a4650b031b971616aef68f7c871d72f9abc11031fe756
+    module: third_party/modules/hal/sifli
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-21
+    upstreamable: true
+    comments: |
+      hal, cmsis: bound the LCPU's and the RF calibration's waits
+  - path: zephyr/0020-modules-hal_sifli-give-the-HAL-its-millisecond-tick.patch
+    sha256sum: 55da014226fac4df415863671dd27ecb18979a7bb949ac4a08343ee3e55a45d5
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-26
+    upstreamable: true
+    comments: |
+      modules: hal_sifli: give the HAL its millisecond tick
+  - path: zephyr/0021-soc-sifli-sf32lb52x-add-a-function-to-halt-the-LCPU-.patch
+    sha256sum: cacaa051da4c8399ca20eb98f709b4960ebcb9cb3654f8cc9152dd8de31adcb4
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-28
+    upstreamable: true
+    comments: |
+      soc: sifli: sf32lb52x: add a function to halt the LCPU and reset the LPSYS
+  - path: zephyr/0022-drivers-clock_control-sf32lb_rcc-raise-the-core-volt.patch
+    sha256sum: a9007fe881bbb81bf4b07883c455e8ef8f47a67361fcfa80446d7542cddda6da
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-27
+    upstreamable: true
+    comments: |
+      drivers: clock_control: sf32lb_rcc: raise the core voltage above 144 MHz
+  - path: zephyr/0023-drivers-fuel_gauge-composite-look-a-charging-battery.patch
+    sha256sum: 6a6b2a924b1232f8b879dfd3d31ffd855725797d304d40fd5a68d768bcbc8b1d
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-27
+    upstreamable: true
+    comments: |
+      drivers: fuel_gauge: composite: look a charging battery up in its own table
+  - path: zephyr/0024-drivers-watchdog-sf32lb-start-the-watchdog-at-boot.patch
+    sha256sum: 885c21a8525c09faca4323248c536ff7f434b2ad31b4a20789a3c9a1187da7cd
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-27
+    upstreamable: true
+    comments: |
+      drivers: watchdog: sf32lb: start the watchdog at boot
+  - path: zephyr/0025-soc-sifli-sf32lb52x-add-sys_poweroff.patch
+    sha256sum: 53f662f47cfd29bf1260999695c3f2829e933d627868bdf6c96d8f9bf8301c78
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-28
+    upstreamable: true
+    comments: |
+      soc: sifli: sf32lb52x: add sys_poweroff()
+  - path: hal_sifli/0003-sifli_bbm-put-every-table-into-a-fresh-block.patch
+    sha256sum: f1f0c3b3113adfca47d1f99a5dc02b779668d1a57a9d7e766c835f20733dc59a
+    module: third_party/modules/hal/sifli
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-27
+    upstreamable: true
+    comments: |
+      sifli_bbm: put every table into a fresh block
+  - path: zephyr/0026-dts-arm-sifli-sf32lb52x-add-the-LCPU-s-watchdog.patch
+    sha256sum: 44f0d7f0c1d89da92f3c2b698ec345bdfe48bbab582461403d8ee03d9f7c6ec9
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-28
+    upstreamable: true
+    comments: |
+      dts: arm: sifli: sf32lb52x: add the LCPU's watchdog
+  - path: zephyr/0027-drivers-watchdog-sf32lb-take-the-PMUC-and-SYSCR-bits.patch
+    sha256sum: f88f78a6225bce4cf82ed8cf618525b7227a800d12ae8cead8711e71b3734c66
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-28
+    upstreamable: true
+    comments: |
+      drivers: watchdog: sf32lb: take the PMUC and SYSCR bits from the devicetree
+  - path: zephyr/0028-drivers-watchdog-sf32lb-use-the-watchdog-s-status-an.patch
+    sha256sum: 43df3d1239faafa96d4946919fefea5f065407e85599e408802609dee740cd75
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-28
+    upstreamable: true
+    comments: |
+      drivers: watchdog: sf32lb: use the watchdog's status and write protection
+  - path: zephyr/0029-drivers-bluetooth-hci-sf32lb-halt-the-LCPU-over-a-re.patch
+    sha256sum: 9dae49747f7a19517190f8b698d870a39ab9f0f4e33263eee160f9b7787564ea
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-28
+    upstreamable: true
+    comments: |
+      drivers: bluetooth: hci: sf32lb: halt the LCPU over a reset LPSYS
+  - path: zephyr/0030-soc-sifli-sf32lb52x-make-the-NOR-ftab-only-on-a-boar.patch
+    sha256sum: 60d6a2377c88a22f523df2f9f4eaeb0e948753feca5fe54438bc6f89fdd7e26d
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-29
+    upstreamable: true
+    comments: |
+      soc: sifli: sf32lb52x: make the NOR ftab only on a board that has one
+  - path: zephyr/0031-drivers-reset-sf32lb-use-bank-relative-bit-numbers.patch
+    sha256sum: 94a9fbdf000c5dcea0d71b0c7efb1004cbdf1324bae13b96a866db5ba5853f36
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      drivers: reset: sf32lb: use bank-relative bit numbers
+  - path: zephyr/0032-drivers-i2c-sf32lb-reset-the-controller-before-use.patch
+    sha256sum: 0ed0fd8752230e3de20a0cb7fe2904241320d6f1e375def32c9a57cf03685bbc
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: reset the controller before use
+  - path: zephyr/0033-drivers-i2c-sf32lb-reset-the-unit-around-bus-clear.patch
+    sha256sum: dad0e2ff405aa2f14c257943ab86bb90b2752384098ed1c6c0ea033145ca24f6
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: reset the unit around bus clear
+  - path: hal_sifli/0004-hal-flash_table-declare-spi_nand_get_rdid.patch
+    sha256sum: d69619be4671cdd0e2029d551edf72f6ce601682ab9a8f18d4df46b87c3e44ba
+    module: third_party/modules/hal/sifli
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-11-28
+    upstreamable: true
+    comments: |
+      hal: flash_table: declare spi_nand_get_rdid()
+  - path: zephyr/0034-soc-sifli-sf32lb52x-use-lptim1-in-runtime-idle.patch
+    sha256sum: b8f1dccc6d80851339a394142a06f02816fcf7deeb61a02864ada91db9f4a197
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-13
+    upstreamable: true
+    comments: |
+      soc: sifli: sf32lb52x: pair SysTick with LPTIM1 during runtime idle
+  - path: zephyr/0035-soc-sifli-sf32lb52x-retain-hcpu-in-suspend-to-idle.patch
+    sha256sum: 01cc57f8e415bd612a6a3e381a1c17bd12dbf62107d59242353eb9eaf89e1ec5
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-13
+    upstreamable: true
+    comments: |
+      soc: sifli: sf32lb52x: retain the HCPU across suspend-to-idle
+  - path: zephyr/0036-drivers-i2c-sf32lb-hold-device-power-constraints-during-transfers.patch
+    sha256sum: 3612412b07f9c7d1929afb45827ec7728dbec7e4b8570d3839ef7928deb8096b
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-13
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: hold device power constraints during transfers
+  - path: zephyr/0037-drivers-adc-sf32lb-hold-device-power-constraints-during-conversion.patch
+    sha256sum: 327f8e4896a656669f5a2d536e4d509ad61bc0628a7c01aa73e03629fe640012
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-13
+    upstreamable: true
+    comments: |
+      drivers: adc: sf32lb: hold device power constraints during conversion
+  - path: zephyr/0038-drivers-timer-keep-systick-continuous-on-rate-change-after-wrap.patch
+    sha256sum: 3fed4134ab786dee2c49fba67010cb594282a79b9dac421ff9ac4b7793d18128
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-13
+    upstreamable: true
+    comments: |
+      drivers: timer: preserve SysTick's epoch on a downshift after wrap
+  - path: zephyr/0039-drivers-clock-control-sf32lb-select-hcpu-source.patch
+    sha256sum: 38c3bb5e84125ba3acca3915045bf64cafe9710544273c4a7464da18f69f7a5c
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-13
+    upstreamable: true
+    comments: |
+      Switch the HCPU clock without changing MPI sources or losing SysTick time.
+  - path: zephyr/0040-drivers-timer-clear-accounted-systick-cycles-before-sleep.patch
+    sha256sum: aca82c23b13d78d5ce29970bef653a26a91d79c3e77685a9d2bf83f97e4c791e
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-13
+    upstreamable: true
+    comments: |
+      Avoid counting the pre-sleep partial period twice when sleep is interrupted.
+  - path: zephyr/0041-drivers-i2c-sf32lb-apply-sleep-pins-on-device-suspend.patch
+    sha256sum: b5b89397b666946f126a615088a7eb2a249a43592759883ab13e712e7ee6c77e
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      drivers: i2c: sf32lb: support sleep pin control
+  - path: zephyr/0042-soc-sifli-sf32lb52x-restart-single-shot-timer.patch
+    sha256sum: 006af353af7b9349fc21043bf1f785222cf7a6f95572c9c6ac8949f2e18faea2
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      soc: sifli: restart the standby timer without a reset handshake
+  - path: zephyr/0043-soc-sifli-sf32lb52x-park-memory-clocks.patch
+    sha256sum: e9126d0eb5cac3627a0a44bb71ce905fdd478432fdce4fa48baaf19936a11b74
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      soc: sifli: park memory clocks before suspending the DLLs
+  - path: zephyr/0044-soc-sifli-sf32lb52x-retention-voltage.patch
+    sha256sum: 2231167899e3d251082d1b6c3020768461e57b544f8cd8e5728ecba5637022b4
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      soc: sifli: add opt-in calibrated D1 for retained sleep
+  - path: zephyr/0045-soc-sifli-sf32lb52x-close-retention-races.patch
+    sha256sum: e239d00d0b48518768fe24d13dd81dac3ed5c581136012fb0565a7e4dc25be5a
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Recheck the wake handoff after cache cleaning. Report refusals and
+      optionally retain the last stage in a dedicated SRAM line.
+  - path: zephyr/0046-soc-sifli-sf32lb52x-expose-d1-preflight.patch
+    sha256sum: 047c68554c8e17081568761fd4d49e2ce0b4be7684d5367e41616e2691f64ee5
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Read the calibrated D1 candidate independently of the retained
+      voltage switch. The preflight never changes the selected supply.
+  - path: zephyr/0047-cpu-freq-allow-explicit-pstate-requests.patch
+    sha256sum: ca0c002881ace817df68363d4553fc04e24706240872624e3e6a9804d4de1ed4
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Make event-driven use of cpu_freq_pstate_set possible without
+      adding periodic wakeups. Sampled policies retain their timer.
+  - path: zephyr/0048-soc-sifli-sf32lb52x-add-cpu-freq.patch
+    sha256sum: c75059465b56ef09f49bbe8d89e0af9fbe40518ccd99fe45ab772aa036d6e022
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Use the existing RCC driver as the only clock owner. CPUFreq clients
+      select generic devicetree P-states without knowing the clock tree.
+  - path: zephyr/0049-drivers-adc-sf32lb-idle-reference.patch
+    sha256sum: 51fe4382be6bbb73cacba71ebf1933ace680cf7a59324f0033e71efc2fea0a87
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Allow the ADC reference and internal divider to idle between batches.
+      Retain the reference while the RF calibration owns the ADC.
+  - path: zephyr/0050-drivers-sensor-voltage-divider-pm.patch
+    sha256sum: 54359ab416fb07497382f6a92ed6dea031e1a0476509ec0ce1f7b6c637e4522a
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Propagate runtime usage to the ADC for voltage dividers that have no
+      external enable pin.
+  - path: zephyr/0051-drivers-fuel-gauge-composite-runtime-pm.patch
+    sha256sum: be7445ea3b97dbd64af9b9a7e816b05818e9bad5015e1f745760cc427cc7fa19
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Allow composite gauges to keep their primary sensor active over
+      a batch of fresh voltage observations.
+  - path: zephyr/0052-drivers-serial-sf32lb-poll-runtime-pm.patch
+    sha256sum: 021eff5561acd767379af188be48204ece34a167cb8b9d957f144139b2fdfbd0
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Let polled console and logger clients release the UART clock and
+      pads after output. Require explicit board pin control and runtime PM.
+  - path: zephyr/0053-drivers-bluetooth-sf32lb-queue-progress.patch
+    sha256sum: f4d7c25ad3fc44c074a8f59b5a62a208cf1fefdfdc48ec012776f509633aabfa
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Keep the IPC owner from dropping a second RX buffer or stranding a
+      short write while waiting for an unrelated controller event.
+  - path: zephyr/0054-drivers-bluetooth-sf32lb-mailbox-pm.patch
+    sha256sum: 22dde620e25d0aa6741ba99b9d5a6d8ac67f28a39b727d5ad7f8bbc2fab0d9ec
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Use the mailbox's zephyr,disabling-power-states property to guard
+      in-flight IPC, including fragmented messages and peer acknowledgement.
+  - path: zephyr/0055-bluetooth-host-hci-pm-constraints.patch
+    sha256sum: 5bfb2d4c13197e51dfa26a288fa58d53e3ce6465527ccff2286f16ebe70cae81
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Hold the HCI device's configured constraints for host commands,
+      deferred RX, connections waiting for TX and outstanding fragments.
+  - path: zephyr/0056-soc-sf32lb52x-validate-short-calibration.patch
+    sha256sum: 0f6c016ee0b0ef025b8170d0af32f1176145db04164e2bedaa5c2a066c8e7fa6
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Check the previous measured rate against a short active interval
+      instead of disabling low power waits after a brief wake.
+  - path: zephyr/0057-drivers-gpio-sf32lb-retained-edges.patch
+    sha256sum: fe25a3828eae6bdaf655e642d5e764d114082c39a079109db3636e7fb8643d3a
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Deliver retained GPIO_INT_WAKEUP edges through standard callbacks
+      without requiring device-specific PM notification hooks.
+  - path: zephyr/0058-soc-sifli-account-for-declined-sleep-handoffs.patch
+    sha256sum: b21d13c72a7bb96381e3ed3cab5ae7c75d60734fcf52492fedb88c5a7ab2712d
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Keep clock selection and LCPU status decoding in the SoC. Distinguish
+      a declined handoff from the subsequent idle window when collecting
+      power measurements.
+  - path: zephyr/0059-soc-sifli-sf32lb52x-verify-resumed-image.patch
+    sha256sum: d6b85004fd22ef3c91e8e6be9e526dbe6de84040c46889294a32218eec38605d
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Offer an optional check of the first line of the retained code load
+      image while the resume path still owns its SRAM stack. A cache
+      maintenance error cancels entry and a mismatch requests reset.
+  - path: zephyr/0060-soc-sifli-sf32lb52x-prepare-halted-controller-sleep.patch
+    sha256sum: 742a59a2c5616d23163b0d7852c9ee737fb01d14e79f76bffbe75fc599da19e3
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Prepare missing sleep fields in the revision 3 controller's RAM
+      during the halted boot window. Keep register, memory layout and
+      ownership checks together. The board supplies the requested timing.
+  - path: zephyr/0061-drivers-rtc-sf32lb-recover-cold-calendar.patch
+    sha256sum: b9f6bcaf87349f309590299eac7df222f98eedfff2dd661e0c37e319493e5ba5
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Report an unset SF32LB calendar to the RTC client. Bound clock
+      handshakes and convert subseconds against the active divider.
+  - path: zephyr/0062-drivers-rtc-sf32lb-apply-calendar-calibration.patch
+    sha256sum: cc21244ec3d15350a2a417ebe06925eb7f217081f1f7e3adb1d4de5a88ada2df
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Implement RTC calibration in parts per billion using the SF32LB
+      calendar prescaler. Retain the current calendar and backup state.
+      Measure the clock independently of the driver.
+  - path: zephyr/0063-soc-sifli-sf32lb52x-check-low-power-timer-start.patch
+    sha256sum: 08e6488cc4fdeba2b470c14797e07e31f5a6c94fe37137a9fd83c11afc4c33d0
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Require a live LPTIM1 counter across the asynchronous start before
+      committing to a low-power wait. Reject stale counts and bound the
+      handshake even if the low clock stops.
+  - path: zephyr/0064-soc-sifli-sf32lb52x-keep-early-wake-cause.patch
+    sha256sum: 1e8c3f40a8db25a24f9617c6a3fde8f18aab68477ba8abc1d5422d68130fb126
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Keep the radio reason across clock recovery and prevent an immediate
+      wake from falling through to a second wait.
+  - path: zephyr/0065-soc-sifli-sf32lb52x-save-nvic-on-retained-stack.patch
+    sha256sum: 905f69d668add6bdbfa350bad775a941d9674efd0dd9deaa4e9fe9755e520495
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Protect the interrupt mask snapshot during the external memory
+      transition. Depends on the single-register wait result in 0064.
+  - path: zephyr/0066-bluetooth-host-peripheral-prefer-l2cap-cpup.patch
+    sha256sum: b7c69868e20b8b74a128cef3f9c8aad82a16688f2b6f044105b33b5c711a872c
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Allow a board to prefer the existing L2CAP connection parameter
+      procedure on a peripheral with unreliable LL parameter changes.
+      No effect on other targets unless explicitly selected.
+  - path: zephyr/0067-drivers-rtc-sf32lb-decode-negative-subseconds.patch
+    sha256sum: 7da43ee9240d6148959326d94921a2af828578e51b1a4a74c4894ca2fba90b31
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Read the signed fractional remainder after the phase restoration
+      in 0062. Keep recalibration from discarding a pending correction.
+  - path: espruino/0001-stepcount-per-stream.patch
+    sha256sum: d662318a636d60ff250d5ff95781547701f03e2b03f3ae9b4a3c15aa56e7970a
+    module: third_party/espruino
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-15
+    upstreamable: false
+    comments: |
+      Keep one step counter per sensor stream and remove the dependency
+      on Espruino's interpreter. The changed interface is private to
+      this build and is not compatible with the upstream JS bindings.
+  - path: zephyr/0068-drivers-timer-systick-retime.patch
+    sha256sum: 8217f5027065e7287138376f6d880ca4fcc2ddfe3f15f0377b31b0877f042268
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-15
+    upstreamable: true
+    comments: |
+      A voltage transition can outlast a short SysTick reload. Provide a
+      bounded callback under the system clock lock, account for intermediate
+      frequencies and carry the deadline across the change. Keep pending
+      interrupts and the unannounced part of the epoch.
+  - path: zephyr/0069-soc-sf32lb52x-opp.patch
+    sha256sum: 2dfe6ea026e6253d46c2b7b1267edd8eb324c4c0c66dfd2edf805b827f67b6fb
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-15
+    upstreamable: false
+    comments: |
+      Use CPUFreq and clock control to sequence the HCPU supply, bus clocks
+      and OPI memory timing on revision 3. The platform must supply memory
+      callbacks and hold off transfers. Verify the clock domains and a clean
+      memory line before returning to an external stack.
+  - path: zephyr/0070-soc-sf32lb52x-d0-readback.patch
+    sha256sum: 9a2a0e8b6de598c8d54cf5ba589e3fd35328520b62ed97a5ad66535a899bb4de
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-15
+    upstreamable: true
+    comments: |
+      Report D0 independently from the temporary D1 rail. Validate both
+      selectors and the calibrated point before and after the handoff so
+      a nominal rate alone cannot be mistaken for a low-voltage wait.
+  - path: zephyr/0071-dts-sifli-sf32lb52x-epic.patch
+    sha256sum: 54ef6de8f067fa396c97a3f7970d3e669fd530a60b40ca46a7c1b03acb3e970c
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-15
+    upstreamable: true
+    comments: |
+      Expose the EPIC registers, interrupt and existing RCC clock and reset
+      IDs together. Leave the accelerator disabled until a board opts in.
+  - path: zephyr/0072-modules-lvgl-library-only.patch
+    sha256sum: 6356d5ccef9bb8825d07d1e249ff23bd7d593bcd34a571dee3d67a7a44d9b6e3
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-15
+    upstreamable: true
+    comments: |
+      Let applications supply display, input, memory and event-loop
+      integration while retaining Zephyr's LVGL library and Kconfig.
+      Disabling auto-init alone still exports a Zephyr-only header
+      into portable consumers and removes the built-in allocator.
+  - path: zephyr/0073-drivers-rtc-sf32lb-count-sync-limit-in-uptime.patch
+    sha256sum: 66fbb4b52e633e6ea2352c4b392108e801fb1b0ad1d548b8d763b6b752208ac7
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-22
+    upstreamable: true
+    comments: |
+      The shadow can take 4.2 ms after init, close to the 5 ms allowed,
+      and WAIT_FOR() counts CPU cycles at the rate it starts at. With the
+      governor raising the clock meanwhile, 0061's limit ended early.
+  - path: zephyr/0074-drivers-adc-sf32lb-resume-the-reference-in-a-few-conversions.patch
+    sha256sum: 36d3608726745cc683eb1601f80cc85afb07ad2a7f03fe14c4d7c3fb6c2bdf0e
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-22
+    upstreamable: true
+    comments: |
+      0049 repeated the settling of init, 140 ms in k_busy_wait(), each time
+      the reference returned. The battery reading of each minute held up
+      every thread below the service's that long, the GUI's included.
+  - path: zephyr/0075-drivers-timer-keep-SysTick-s-clock-from-going-back.patch
+    sha256sum: b96d5b786545604fddda50a4a07db915c370eda4830fe190638b55c94f836e54
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-24
+    upstreamable: true
+    comments: |
+      In QEMU on a crowded host the uptime jumped by 214.7 s, 2^32 cycles
+      of its clock, once in some thousand runs. The watch has the same
+      driver and could do the same after a long section with interrupts
+      masked. tests/clock_rate moves the second wrap over the read.
+  - path: zephyr/0076-settings-file-start-before-the-file-system.patch
+    sha256sum: 6fc6b7c4e023f545930bdb02fffa9bc705b0a26e267d6f3df4ab180179b82501
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-23
+    upstreamable: true
+    comments: |
+      With CONFIG_BT_SETTINGS, Bluetooth does not come up where the
+      settings' file system is not mounted: in a trial run, which leaves
+      /user alone, or with a broken flash. The web page's link is the way
+      back in both.
+  - path: zephyr/0077-drivers-bluetooth-hci-h4-keep-the-ISR-out-while-a-bu.patch
+    sha256sum: 3b5900d13eead3ae24f2246b2c3457d1350000d87cf04b89166b8ff9533c35a1
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-23
+    upstreamable: true
+    comments: |
+      For the QEMU board with a radio only: the watch's controller has
+      another driver, which receives on one thread. A phone that sends as
+      fast as it can lost a byte of a packet after some hundred.
+  - path: zephyr/0078-bluetooth-settings-keep-the-code-read-only-with-a-fi.patch
+    sha256sum: 53bc56edc8a96713e8ef31c4d2ae0ea928f0a6f773bdd20fe1486c1d0ce3ede9
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-23
+    upstreamable: true
+    comments: |
+      With the companion's bonds in Zephyr's settings, applications could
+      write to the firmware's code: the watch's image region
+      (main/boards/hk10promax_mpu.c) has the attributes this sets.
+  - path: zephyr/0079-bluetooth-host-keep-a-disconnection-out-of-calls-by-.patch
+    sha256sum: d6ab1ea1f6a303f67564d337a5c6400da4eb2fa53660c16daf0ae372e8d95214
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-24
+    upstreamable: true
+    comments: |
+      In QEMU the firmware ended with a bus fault once in some hundred
+      connections lost under full load, and about as rarely it never
+      advertised again after a connection that it had ended itself. The web
+      page's link goes through the same code. The fix is an option all the
+      same, which only CONFIG_JANUS_COMPANION selects, because JBM's
+      transfer was tuned on a watch without it.
+  - path: zephyr/0080-bluetooth-host-ask-for-the-peer-s-features-without-w.patch
+    sha256sum: 578f42b3a7702c3b52018ee2c13f9adb403d2fb54c7e8273708013c702546be8
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-28
+    upstreamable: true
+    comments: |
+      The watch's controller has one queue for answers and data, and its
+      driver two buffers for the data. A client that writes from the
+      moment it is connected ended JBM and JanusOS after 10 s. The
+      other commands that went out on that thread are the link's own
+      affair (docs/architecture/threading.md).
+  - path: zephyr/0081-drivers-bluetooth-hci-sf32lb-start-the-LCPU-once-mor.patch
+    sha256sum: 993d9d36b568620a9ecde9a749a15a586298f210e0478ade8c3257a66cc99156
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-28
+    upstreamable: true
+    comments: |
+      Seen once in some 190 starts, on the bare board, as JBM came up after
+      JanusOS had restarted into it: JBM had no Bluetooth and restarted
+      after CONFIG_JBM_ALONE_RESTART_S, a minute for who waits at the web
+      page. JanusOS would stay without a link until its next restart.
+  - path: lvgl/0001-canvas-drop-draw-buffer.patch
+    sha256sum: 17ce4b9051f1d84f37b4a69f88fd662e6c72186722230389d2ae8c8ed4981e60
+    module: third_party/modules/lib/gui/lvgl
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-15
+    upstreamable: true
+    comments: |
+      The canvas destructor passes the address of its pointer slot to
+      the image cache. Pass the image descriptor itself so deleting a
+      temporary icon canvas cannot invalidate a spurious source.
+  - path: lvgl/0002-tiny-ttf-release-file-and-mutex-on-failure.patch
+    sha256sum: 21bcb56016fd872ef4c9b3b6981cd1f17f81ebc1cb5f776deae43886a2c90662
+    module: third_party/modules/lib/gui/lvgl
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-18
+    upstreamable: true
+    comments: |
+      lv_tiny_ttf_create() frees only its descriptor when parsing the
+      font or allocating the lv_font_t fails after it opened the file,
+      and skips the mutex when the open itself fails. Janus's S: driver
+      releases a font file's cursor, backing reference and staged lease
+      only on close, so each failed face leaked them. Close the file and
+      delete the mutex on every failure path, as the destructor does.
+  - path: lvgl/0003-roller-measure-and-draw-only-the-shown-options.patch
+    sha256sum: 29b0f47891a7a7dd3eea59151b591a10cda3f00218af5730e90f77199121f771
+    module: third_party/modules/lib/gui/lvgl
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-23
+    upstreamable: true
+    comments: |
+      Each redraw and each step of a scroll measured all options of a
+      roller several times, and an infinite one repeats them at least
+      three times. With metrics and kerning from a font file, a frame of
+      a Picker of 100 years took longer than a panel period in
+      measuring. Draw only the options the clip area shows, and keep the
+      sizes until the options or the style change.

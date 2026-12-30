@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Fri, 27 Nov 2026 02:30:00 +0000
+Subject: [PATCH] drivers: fuel_gauge: composite: look a charging battery up in its own table
+
+A battery whose charge is read from its voltage, by a gauge that measures
+no current, reads higher on a charger than off it: the charge current
+drops across the cell's resistance, and the open circuit voltage table
+then gives too much charge, 100% long before the charger is done. The
+internal resistance correction needs the current, which such a gauge
+does not have.
+
+Let a battery give a second table, ocv-charging-capacity-table-0,
+measured while it is charged, and have the composite gauge look the
+voltage up in it while its charger says it is charging.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ .../composite/fuel_gauge_composite.c          | 20 ++++++++++++++++---
+ dts/bindings/battery/battery.yaml             |  9 +++++++++
+ 2 files changed, 26 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/fuel_gauge/composite/fuel_gauge_composite.c b/drivers/fuel_gauge/composite/fuel_gauge_composite.c
+--- a/drivers/fuel_gauge/composite/fuel_gauge_composite.c
++++ b/drivers/fuel_gauge/composite/fuel_gauge_composite.c
+@@ -20,6 +20,7 @@ struct composite_config {
+ 	const struct device *source_secondary;
+ 	const struct device *charger;
+ 	int32_t ocv_lookup_table[BATTERY_OCV_TABLE_LEN];
++	int32_t ocv_charging_lookup_table[BATTERY_OCV_TABLE_LEN];
+ 	uint32_t charge_capacity_microamp_hours;
+ 	int32_t factory_internal_resistance_micro_ohms;
+ 	enum battery_chemistry chemistry;
+@@ -69,6 +70,8 @@ static int composite_get_prop_state_of_charge(const struct device *dev,
+ 	enum sensor_channel sensor_chan;
+ 	struct sensor_value sensor_val;
+ 	union charger_propval propval;
++	const int32_t *table = config->ocv_lookup_table;
++	bool have_status = false;
+ 	int32_t voltage;
+ 	uint8_t soc;
+ 	int rc;
+@@ -123,12 +126,21 @@ static int composite_get_prop_state_of_charge(const struct device *dev,
+ 		}
+ 	}
+ 
++	if ((config->charger != NULL) && device_is_ready(config->charger) &&
++	    (charger_get_prop(config->charger, CHARGER_PROP_STATUS, &propval) == 0)) {
++		have_status = true;
++		/* A charge current raises the voltage: the curve measured while charging */
++		if ((propval.status == CHARGER_STATUS_CHARGING) &&
++		    (config->ocv_charging_lookup_table[0] != -1)) {
++			table = config->ocv_charging_lookup_table;
++		}
++	}
++
+ 	/* Convert voltage to state of charge */
+-	soc = battery_soc_lookup(config->ocv_lookup_table, voltage) / 1000;
++	soc = battery_soc_lookup(table, voltage) / 1000;
+ 
+ 	/* Limit according to charging state */
+-	if ((config->charger != NULL) && device_is_ready(config->charger) &&
+-	    (charger_get_prop(config->charger, CHARGER_PROP_STATUS, &propval) == 0)) {
++	if (have_status) {
+ 		if ((soc >= 100) && (propval.status == CHARGER_STATUS_CHARGING)) {
+ 			/* OCV says at least 100%, but charger reports still charging */
+ 			LOG_DBG("Clamping SoC to 99%%");
+@@ -261,6 +273,8 @@ static DEVICE_API(fuel_gauge, composite_api) = {
+ 		.charger = DEVICE_DT_GET_OR_NULL(DT_INST_PROP(inst, charger_status)),              \
+ 		.ocv_lookup_table =                                                                \
+ 			BATTERY_OCV_TABLE_DT_GET(DT_DRV_INST(inst), ocv_capacity_table_0),         \
++		.ocv_charging_lookup_table = BATTERY_OCV_TABLE_DT_GET(                             \
++			DT_DRV_INST(inst), ocv_charging_capacity_table_0),                         \
+ 		.charge_capacity_microamp_hours =                                                  \
+ 			DT_INST_PROP_OR(inst, charge_full_design_microamp_hours, 0),               \
+ 		.factory_internal_resistance_micro_ohms = BATTERY_RESISTANCE(inst),                \
+diff --git a/dts/bindings/battery/battery.yaml b/dts/bindings/battery/battery.yaml
+--- a/dts/bindings/battery/battery.yaml
++++ b/dts/bindings/battery/battery.yaml
+@@ -32,6 +32,15 @@ properties:
+       Unlike the linux equivalent this array is required to be 11 elements
+       long, representing the voltages for 0-100% charge in 10% steps.
+ 
++  ocv-charging-capacity-table-0:
++    type: array
++    description: |
++      As ocv-capacity-table-0, for a battery that is being charged: the
++      voltage measured on a charger is above the open circuit voltage by the
++      charge currents drop across the batterys resistance, which a gauge
++      that measures no current cannot correct for. The voltages for 0-100%
++      charge in 10% steps, 11 elements, in microvolts.
++
+   charge-full-design-microamp-hours:
+     type: int
+     description: battery design capacity
+--
+2.47.0
+

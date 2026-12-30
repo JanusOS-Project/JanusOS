@@ -1,0 +1,148 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 21 Nov 2026 22:00:00 +0000
+Subject: [PATCH] drivers: bluetooth: hci: sf32lb: bound the LCPU's start
+
+The LCPU was powered on in the receive thread, which is cooperative,
+with nothing to tell the host if it did not come up: hal_sifli's waits
+on it and on the RF calibration spun the CPU for good, and an LCPU that
+never said it was ready left HCI_Reset to time out, after which the
+host asserts, as the driver cannot be closed.
+
+Power the LCPU on in open(), in the caller's thread, and fail the open
+if hal_sifli reports a wait it gave up; then wait for the LCPU to say
+it is ready, at most BT_SF32LB_READY_TIMEOUT_MS, and stop it again if
+it does not. Add close(), which stops the LCPU and the receive thread,
+so that the host closes a controller that does not answer rather than
+asserting.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/bluetooth/hci/Kconfig      |    8 +++++
+ drivers/bluetooth/hci/hci_sf32lb.c |   62 +++++++++++++++++++++++++++++++-----
+ 2 files changed, 62 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/bluetooth/hci/Kconfig b/drivers/bluetooth/hci/Kconfig
+--- a/drivers/bluetooth/hci/Kconfig
++++ b/drivers/bluetooth/hci/Kconfig
+@@ -414,3 +414,11 @@
+ 	select ADC if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_MAILBOX),io-channels)
+ 	help
+ 	  Bluetooth HCI over ipc mailbox in SiFli SF32LB chipsets.
++
++config BT_SF32LB_READY_TIMEOUT_MS
++	int "Time the LCPU has to say it is ready, in ms"
++	depends on BT_SF32LB
++	default 3000
++	help
++	  How long opening the driver waits, once the LCPU is powered on, for the
++	  LCPU to say it is ready, before it gives up and stops the LCPU again.
+diff --git a/drivers/bluetooth/hci/hci_sf32lb.c b/drivers/bluetooth/hci/hci_sf32lb.c
+--- a/drivers/bluetooth/hci/hci_sf32lb.c
++++ b/drivers/bluetooth/hci/hci_sf32lb.c
+@@ -48,6 +48,8 @@
+ 	} tx;
+ 
+ 	struct k_sem sem;
++	/* Given once the LCPU says it is ready, for open() to wait on */
++	struct k_sem ready;
+ 	ipc_queue_handle_t ipc_port;
+ 
+ 	struct {
+@@ -374,8 +376,6 @@
+ {
+ 	const struct device *dev = p1;
+ 
+-	lcpu_power_on();
+-
+ 	while (1) {
+ 		int len;
+ 		struct bt_sf32lb_data *hci = dev->data;
+@@ -404,6 +404,7 @@
+ 				    sys_get_le16(&buf->data[4]) == BT_HCI_EXT_SF32LB52_BT_READY) {
+ 					/*Bluetooth LCPU RX ready*/
+ 					hci->rx.ready = true;
++					k_sem_give(&hci->ready);
+ 				}
+ 				if (!hci->rx.ready) {
+ 					LOG_WRN("Got unexpected packet\n");
+@@ -596,25 +597,70 @@
+ 	return 0;
+ }
+ 
++/* The LCPU stopped, the receive thread with it, and the mailbox closed */
++static void hci_stop(const struct device *dev, bool thread)
++{
++	const struct bt_sf32lb_config *cfg = dev->config;
++	struct bt_sf32lb_data *hci = dev->data;
++
++	if (thread) {
++		k_thread_abort(cfg->rx_thread);
++	}
++	lcpu_power_off();
++	ipc_queue_close(hci->ipc_port);
++	ipc_queue_deinit(hci->ipc_port);
++	hci->rx.ready = false;
++}
++
++/*
++ * The LCPU powered on here, in the caller's thread, which may be preempted, rather than in the
++ * cooperative receive thread; then waited for, until it says it is ready, at most
++ * CONFIG_BT_SF32LB_READY_TIMEOUT_MS. An LCPU that does not come up, or a wait of its bring-up or
++ * of the RF calibration that hal_sifli gives up (HAL_WAIT_WHILE()), fails the open, -EIO or
++ * -ETIMEDOUT, the LCPU stopped again: Bluetooth does not start, and nothing hangs.
++ */
+ static int bt_hci_sf32lb_open(const struct device *dev)
+ {
+ 	const struct bt_sf32lb_config *cfg = dev->config;
++	struct bt_sf32lb_data *hci = dev->data;
+ 	k_tid_t tid;
+ 	int r;
+ 
+ 	LOG_DBG("hci open %p", (void *)dev);
++	k_sem_init(&hci->ready, 0, 1);
++	hci->rx.ready = false;
+ 	r = zbt_config_mailbox(dev);
+-	if (r == 0) {
+-		tid = k_thread_create(cfg->rx_thread, cfg->rx_thread_stack,
+-				      cfg->rx_thread_stack_size, rx_thread, (void *)dev, NULL, NULL,
+-				      K_PRIO_COOP(CONFIG_BT_RX_PRIO), 0, K_NO_WAIT);
+-		k_thread_name_set(tid, "hci_rx_th");
++	if (r != 0) {
++		return r;
++	}
++	if (lcpu_power_on() != 0) {
++		LOG_ERR("the LCPU does not power on");
++		hci_stop(dev, false);
++		return -EIO;
+ 	}
+-	return r;
++	tid = k_thread_create(cfg->rx_thread, cfg->rx_thread_stack, cfg->rx_thread_stack_size,
++			      rx_thread, (void *)dev, NULL, NULL, K_PRIO_COOP(CONFIG_BT_RX_PRIO), 0,
++			      K_NO_WAIT);
++	k_thread_name_set(tid, "hci_rx_th");
++	if (k_sem_take(&hci->ready, K_MSEC(CONFIG_BT_SF32LB_READY_TIMEOUT_MS)) != 0) {
++		LOG_ERR("the LCPU did not say it is ready in %d ms",
++			CONFIG_BT_SF32LB_READY_TIMEOUT_MS);
++		hci_stop(dev, true);
++		return -ETIMEDOUT;
++	}
++	return 0;
++}
++
++/* For the host, which closes a controller that does not answer rather than wait for it */
++static int bt_hci_sf32lb_close(const struct device *dev)
++{
++	hci_stop(dev, true);
++	return 0;
+ }
+ 
+ static DEVICE_API(bt_hci, hci_sf32lb_driver_api) = {
+ 	.open = bt_hci_sf32lb_open,
++	.close = bt_hci_sf32lb_close,
+ 	.send = bt_hci_sf32lb_send,
+ };
+ 
+--
+2.47.0
+

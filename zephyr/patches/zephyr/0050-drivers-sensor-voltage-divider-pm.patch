@@ -1,0 +1,36 @@
+From 09aa1ae4360a4286bcdaedbbbfb739b1cbcf9400 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 16:46:32 +0800
+Subject: [PATCH] drivers: sensor: hold the ADC for an internal divider
+
+Power GPIOs are optional. With or without a switch, the divider
+needs its ADC from channel setup until the final conversion.
+Keep the existing GPIO and stabilization paths unchanged.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/sensor/voltage_divider/voltage.c | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/sensor/voltage_divider/voltage.c b/drivers/sensor/voltage_divider/voltage.c
+index e59d6461a33..977073df829 100644
+--- a/drivers/sensor/voltage_divider/voltage.c
++++ b/drivers/sensor/voltage_divider/voltage.c
+@@ -107,8 +107,15 @@ static int pm_action(const struct device *dev, enum pm_device_action action)
+ 	int ret = 0;
+ 
+ 	if (config->gpio_power.port == NULL) {
+-		/* No work to do */
+-		return 0;
++		/* An internal divider still depends on the ADC reference. */
++		switch (action) {
++		case PM_DEVICE_ACTION_RESUME:
++			return pm_device_runtime_get(config->voltage.port.dev);
++		case PM_DEVICE_ACTION_SUSPEND:
++			return pm_device_runtime_put(config->voltage.port.dev);
++		default:
++			return 0;
++		}
+ 	}
+ 
+ 	switch (action) {

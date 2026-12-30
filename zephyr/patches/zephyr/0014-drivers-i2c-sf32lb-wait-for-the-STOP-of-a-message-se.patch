@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 16:05:23 +0000
+Subject: [PATCH] drivers: i2c: sf32lb: wait for the STOP of a message sent
+
+Without DMA, a message sent was done at the interrupt for its last
+byte, before the STOP after it was on the bus. The next transfer, if
+started at once, found the bus still busy and was refused.
+
+Wait for the bus to be free after a message with a STOP, as with DMA.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/i2c/i2c_sf32lb.c | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/i2c/i2c_sf32lb.c b/drivers/i2c/i2c_sf32lb.c
+index 3e6046c10b0..cf47979ce98 100644
+--- a/drivers/i2c/i2c_sf32lb.c
++++ b/drivers/i2c/i2c_sf32lb.c
+@@ -506,10 +506,17 @@ static int i2c_sf32lb_controller_send(const struct device *dev, uint16_t addr, s
+ 	sys_write32(0, cfg->base + I2C_IER);
+ 
+ 	if (data->error != 0) {
+-		ret = data->error;
++		return data->error;
+ 	}
+ 
+-	return ret;
++	/* The last byte is out before the STOP that follows it is */
++	if (stop_needed && !WAIT_FOR(!sys_test_bit(cfg->base + I2C_SR, I2C_SR_UB_Pos),
++				     SF32LB_I2C_TIMEOUT_MAX_US, NULL)) {
++		LOG_ERR("Stop timed out (I2C_SR:0x%08x)", sys_read32(cfg->base + I2C_SR));
++		return -ETIMEDOUT;
++	}
++
++	return 0;
+ }
+ 
+ static int i2c_sf32lb_controller_recv(const struct device *dev, uint16_t addr, struct i2c_msg *msg)

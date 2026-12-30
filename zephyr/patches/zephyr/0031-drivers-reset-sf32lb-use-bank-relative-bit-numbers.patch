@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 03:43:00 +0000
+Subject: [PATCH] drivers: reset: sf32lb: use bank-relative bit numbers
+
+The selector already advances the register address for lines 32 to 63.
+Pass a bit index within that word to the 32-bit bit operations as well.
+Otherwise a request for I2C3 (line 40) shifts a 32-bit value by 40 and
+can leave the controller untouched.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/reset/reset_sf32lb.c b/drivers/reset/reset_sf32lb.c
+index 98929ebf7cb..a68811a1fa0 100644
+--- a/drivers/reset/reset_sf32lb.c
++++ b/drivers/reset/reset_sf32lb.c
+@@ -20,7 +20,7 @@ static int sf32lb_reset_status(const struct device *dev, uint32_t id, uint8_t *s
+ {
+ 	const struct sf32lb_reset_config *config = dev->config;
+ 
+-	*status = !!sys_test_bit(config->base + SF32LB_RESET_OFFSET(id), id);
++	*status = !!sys_test_bit(config->base + SF32LB_RESET_OFFSET(id), id & 31U);
+ 
+ 	return 0;
+ }
+@@ -29,7 +29,7 @@ static int sf32lb_reset_line_assert(const struct device *dev, uint32_t id)
+ {
+ 	const struct sf32lb_reset_config *config = dev->config;
+ 
+-	sys_set_bit(config->base + SF32LB_RESET_OFFSET(id), id);
++	sys_set_bit(config->base + SF32LB_RESET_OFFSET(id), id & 31U);
+ 
+ 	return 0;
+ }
+@@ -38,7 +38,7 @@ static int sf32lb_reset_line_deassert(const struct device *dev, uint32_t id)
+ {
+ 	const struct sf32lb_reset_config *config = dev->config;
+ 
+-	sys_clear_bit(config->base + SF32LB_RESET_OFFSET(id), id);
++	sys_clear_bit(config->base + SF32LB_RESET_OFFSET(id), id & 31U);
+ 
+ 	return 0;
+ }

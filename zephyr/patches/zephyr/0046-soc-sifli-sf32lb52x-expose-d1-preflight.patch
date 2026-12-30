@@ -1,0 +1,74 @@
+From 9ccd50f03138a65162a021983b0ad5720332a20c Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 16:27:07 +0800
+Subject: [PATCH] soc: sifli: sf32lb52x: expose the S1 to D1 preflight
+
+Allow boards to check the live S1 state and factory trim eligibility
+without enabling voltage changes. Use exactly the same check at the
+sleep boundary and explicitly require a supported chip revision.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/deep_sleep.c | 17 +++++++++--------
+ soc/sifli/sf32/sf32lb52x/soc.h        |  5 +++++
+ 2 files changed, 14 insertions(+), 8 deletions(-)
+
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.c b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+index 3d7ebeb33a4..ee158f836f7 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.c
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+@@ -102,14 +102,10 @@ static SF32LB_RETAIN bool wait_for(uintptr_t addr, uint32_t mask)
+ 	return false;
+ }
+ 
+-#ifdef CONFIG_SF32LB52X_RETAIN_D1
+-struct supply {
+-	uint32_t buck, ldo;
+-};
+-
+-static uint32_t preflight(void)
++uint8_t sf32lb_pm_supply_step(void)
+ {
+-	if (CFG->SYSCR & HPSYS_CFG_SYSCR_LDO_VSEL) {
++	if ((CFG->SYSCR & HPSYS_CFG_SYSCR_LDO_VSEL) ||
++	    FIELD_GET(HPSYS_CFG_IDR_REVID, CFG->IDR) != 3U) {
+ 		return 0U;
+ 	}
+ 	return sf32lb_d1_step(sf32lb_rcc_sleep_trims(),
+@@ -118,6 +114,11 @@ static uint32_t preflight(void)
+ 			      CFG->ULPMCR);
+ }
+ 
++#ifdef CONFIG_SF32LB52X_RETAIN_D1
++struct supply {
++	uint32_t buck, ldo;
++};
++
+ /* Run on HRC48 with the complete S1 bank left untouched. Change
+  * only the alternate references. Restore even on a pending wake.
+  */
+@@ -323,7 +324,7 @@ uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
+ 		return 0U;
+ 	}
+ #ifdef CONFIG_SF32LB52X_RETAIN_D1
+-	step = preflight();
++	step = sf32lb_pm_supply_step();
+ #endif
+ 	if (IS_ENABLED(CONFIG_DCACHE) && sys_cache_data_flush_all()) {
+ 		result->declined = SF32LB_PM_CACHE;
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index cc36288b272..431eb9ad8fb 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -61,6 +61,11 @@ SF32LB_RETAIN int sf32lb_memory_suspend(uint32_t *context);
+ /** Restore memory. An error here precludes return to the kernel stack. */
+ SF32LB_RETAIN int sf32lb_memory_resume(uint32_t context);
+ 
++/** Calibrated alternate supply code for the current S1 state, zero
++ * if unqualified. Does not enable a supply change.
++ */
++uint8_t sf32lb_pm_supply_step(void);
++
+ enum sf32lb_pm_decline {
+ 	SF32LB_PM_ACCEPT,
+ 	SF32LB_PM_NOT_READY,

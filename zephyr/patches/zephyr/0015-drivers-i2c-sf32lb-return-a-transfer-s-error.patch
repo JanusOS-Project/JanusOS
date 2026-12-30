@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 16:05:29 +0000
+Subject: [PATCH] drivers: i2c: sf32lb: return a transfer's error
+
+i2c_sf32lb_transfer() returned 0 whatever its messages came to: a
+target that NACKed its address, a timeout and a message with a 10-bit
+address all looked like a transfer done, with the buffer read into left
+as it was.
+
+Return the error of the message that failed. The 10-bit check looked at
+the first message only, for each of them: look at the one sent. A
+message that failed after its START may have left the bus taken, which
+the next transfer would find busy: send a STOP then.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/i2c/i2c_sf32lb.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/i2c/i2c_sf32lb.c b/drivers/i2c/i2c_sf32lb.c
+index cf47979ce98..67448a38622 100644
+--- a/drivers/i2c/i2c_sf32lb.c
++++ b/drivers/i2c/i2c_sf32lb.c
+@@ -664,7 +664,7 @@ static int i2c_sf32lb_transfer(const struct device *dev, struct i2c_msg *msgs, u
+ 	};
+ 
+ 	for (uint8_t i = 0U; i < num_msgs; i++) {
+-		if (I2C_MSG_ADDR_10_BITS & msgs->flags) {
++		if (I2C_MSG_ADDR_10_BITS & msgs[i].flags) {
+ 			ret = -ENOTSUP;
+ 			break;
+ 		}
+@@ -690,13 +690,22 @@ static int i2c_sf32lb_transfer(const struct device *dev, struct i2c_msg *msgs, u
+ 		}
+ 	}
+ 
++	/* A message that failed may have left the bus taken: send the STOP it did not */
++	if (ret < 0 && sys_test_bit(cfg->base + I2C_SR, I2C_SR_UB_Pos)) {
++		sys_write32(I2C_TCR_MA, cfg->base + I2C_TCR);
++		if (!WAIT_FOR(!sys_test_bit(cfg->base + I2C_SR, I2C_SR_UB_Pos),
++			      SF32LB_I2C_TIMEOUT_MAX_US, NULL)) {
++			LOG_ERR("Bus not released (I2C_SR:0x%08x)", sys_read32(cfg->base + I2C_SR));
++		}
++	}
++
+ 	sys_clear_bit(cfg->base + I2C_CR, I2C_CR_IUE_Pos);
+ 
+ 	data->rw_flags = I2C_MSG_READ;
+ 
+ 	k_mutex_unlock(&data->lock);
+ 
+-	return 0;
++	return ret;
+ }
+ 
+ static int i2c_sf32lb_recover_bus(const struct device *dev)

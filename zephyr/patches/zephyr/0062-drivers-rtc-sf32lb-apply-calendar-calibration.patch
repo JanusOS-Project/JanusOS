@@ -1,0 +1,320 @@
+Subject: [PATCH] drivers: rtc: sf32lb: support calibration through the live divider
+
+The low frequency RC source can differ from its nominal frequency by
+several percent. Implement the Zephyr calibration operations by changing
+the calendar divider with a bounded initialization handshake. A write
+in normal mode can read back correctly with no change in clock rate.
+
+Leaving initialization loads the calendar from the direct registers.
+They miss updates while the chip is in deep sleep, and the calendar then
+falls back to an old time. Read the frozen calendar through the system
+mirror and always write it back. The subsecond count starts from zero, so
+restore the fraction with the shift register, after a time set as well.
+Serialize the update with calendar writes.
+
+Keep the nominal frequency independent of a board's measured frequency.
+Preserve a valid trim on warm restart. Exercise both sources, limits,
+readback and fractional rounding against RAM registers in QEMU.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/drivers/rtc/Kconfig.sf32lb b/drivers/rtc/Kconfig.sf32lb
+index 22e74b96a28..e86f0a48fb6 100644
+--- a/drivers/rtc/Kconfig.sf32lb
++++ b/drivers/rtc/Kconfig.sf32lb
+@@ -7,3 +7,13 @@ config RTC_SF32LB
+ 	depends on DT_HAS_SIFLI_SF32LB_RTC_ENABLED
+ 	help
+ 	  Enable RTC driver for SF32LB series of MCUs
++
++config RTC_SF32LB_LRC_HZ
++	int "Nominal RTC input frequency on LRC10"
++	depends on RTC_SF32LB
++	range 7000 13000
++	default 9800
++	help
++	  Set the nominal frequency in Hz before calibration. Use this
++	  same frequency as the reference when estimating the correction
++	  from an independent clock. The LXT32 input always uses 32768 Hz.
+diff --git a/drivers/rtc/rtc_sf32lb.c b/drivers/rtc/rtc_sf32lb.c
+index 7c9eabaaef4..2f79460ce37 100644
+--- a/drivers/rtc/rtc_sf32lb.c
++++ b/drivers/rtc/rtc_sf32lb.c
+@@ -23,6 +23,7 @@ LOG_MODULE_REGISTER(rtc_sf32lb, CONFIG_RTC_LOG_LEVEL);
+ #define RTC_CR         offsetof(RTC_TypeDef, CR)
+ #define RTC_ISR        offsetof(RTC_TypeDef, ISR)
+ #define RTC_PSCLR      offsetof(RTC_TypeDef, PSCLR)
++#define RTC_SHIFTR     offsetof(RTC_TypeDef, SHIFTR)
+ #define RTC_WUTR       offsetof(RTC_TypeDef, WUTR)
+ #define RTC_ALRMTR     offsetof(RTC_TypeDef, ALRMTR)
+ #define RTC_ALRMDR     offsetof(RTC_TypeDef, ALRMDR)
+@@ -38,12 +39,16 @@ LOG_MODULE_REGISTER(rtc_sf32lb, CONFIG_RTC_LOG_LEVEL);
+  * clock frequency is as follows:
+  *  F(CLK1S) = CLK_RTC / (DIV_A_INT + DIV_A_FRAC / 2^14) / DIV_B
+  */
+-#define RC10K_DIVA_INT 38U
+-#define RC10K_DIVA_FRAC 4608U
+-#define RC10K_DIVB 256U
+-#define LXT32_DIVA_INT 128U
+-#define LXT32_DIVA_FRAC 0U
+-#define LXT32_DIVB 256U
++#define RTC_DIVB 256U
++#define RTC_FRAC_BITS (RTC_PSCLR_DIVA_INT_Pos - RTC_PSCLR_DIVA_FRAC_Pos)
++#define RTC_SCALE (BIT(RTC_FRAC_BITS) / RTC_DIVB)
++#define RTC_PPB 1000000000LL
++#define RTC_MAX_CORRECTION 500000000
++
++/* With a fixed DIVB of 256, the 14 fractional bits of DIVA give
++ * 1/64 Hz resolution for the effective input frequency.
++ */
++BUILD_ASSERT(BIT(RTC_FRAC_BITS) % RTC_DIVB == 0U);
+ 
+ /* INIT and shadow transfers each take a few low-speed clock periods. */
+ #define RTC_SYNC_TIMEOUT_US 5000U
+@@ -70,6 +75,7 @@ struct rtc_sf32lb_alarm_cb {
+ #endif
+ 
+ struct rtc_sf32lb_data {
++	atomic_t updating;
+ #ifdef CONFIG_RTC_ALARM
+ 	struct rtc_sf32lb_alarm_cb alarm_cb;
+ 	ATOMIC_DEFINE(is_pending, 1);
+@@ -104,15 +110,45 @@ static void rtc_irq_handler(const struct device *dev)
+ }
+ #endif
+ 
++/* The direct registers can hold an older shadow, so read the system mirror.
++ * Reading the date releases the time snapshot, even on error.
++ */
++static uint32_t rtc_sf32lb_read_calendar(const struct device *dev, uint32_t *tr)
++{
++	const struct rtc_sf32lb_config *config = dev->config;
++	uint32_t dr;
++
++	for (int i = 0; i < 3; i++) {
++		*tr = sys_read32(config->cfg + SYS_CFG_RTC_TR);
++		dr = sys_read32(config->cfg + SYS_CFG_RTC_DR);
++		if ((dr & RTC_DR_ERR) == 0U) {
++			break;
++		}
++	}
++
++	return dr;
++}
++
+ static int rtc_sf32lb_enter_init_mode(const struct device *dev)
+ {
+ 	const struct rtc_sf32lb_config *config = dev->config;
++	struct rtc_sf32lb_data *data = dev->data;
+ 	uintptr_t isr = config->base + RTC_ISR;
+ 
++	/* Time setting and calibration share the same init handshake. */
++	if (!atomic_cas(&data->updating, 0, 1)) {
++		return -EBUSY;
++	}
++	if (sys_test_bit(isr, RTC_ISR_SHPF_Pos)) {
++		atomic_clear(&data->updating);
++		return -EBUSY;
++	}
++
+ 	sys_set_bit(isr, RTC_ISR_INIT_Pos);
+ 	if (!WAIT_FOR(sys_test_bit(isr, RTC_ISR_INITF_Pos), RTC_SYNC_TIMEOUT_US,
+ 		      k_busy_wait(10))) {
+ 		sys_clear_bit(isr, RTC_ISR_INIT_Pos);
++		atomic_clear(&data->updating);
+ 		return -ETIMEDOUT;
+ 	}
+ 
+@@ -136,6 +172,35 @@ static int rtc_sf32lb_wait_for_sync(const struct device *dev)
+ 	return 0;
+ }
+ 
++/* Leaving init loads the calendar from the direct registers. They miss updates in
++ * deep sleep and at a low bus clock, so always write the time to go on from.
++ */
++static int rtc_sf32lb_leave_init_mode(const struct device *dev, uint32_t tr, uint32_t dr)
++{
++	const struct rtc_sf32lb_config *config = dev->config;
++	struct rtc_sf32lb_data *data = dev->data;
++	uint32_t phase = FIELD_GET(RTC_TR_SS_Msk, tr);
++	int ret;
++
++	sys_write32(tr, config->base + RTC_TIMER);
++	sys_write32(dr, config->base + RTC_DATER);
++	sys_clear_bit(config->base + RTC_ISR, RTC_ISR_INIT_Pos);
++	ret = rtc_sf32lb_wait_for_sync(dev);
++
++	/* The subsecond counter starts from zero. Restore the fraction. */
++	if (phase > 0U && phase < RTC_DIVB) {
++		sys_write32(RTC_SHIFTR_ADD1S | FIELD_PREP(RTC_SHIFTR_SUBFS_Msk, RTC_DIVB - phase),
++			    config->base + RTC_SHIFTR);
++		/* The first update after it can still show the time without the shift. */
++		for (int i = 0; i < 2 && ret == 0; i++) {
++			ret = rtc_sf32lb_wait_for_sync(dev);
++		}
++	}
++	atomic_clear(&data->updating);
++
++	return ret;
++}
++
+ static int rtc_sf32lb_set_time(const struct device *dev, const struct rtc_time *timeptr)
+ {
+ 	const struct rtc_sf32lb_config *config = dev->config;
+@@ -171,11 +236,7 @@ static int rtc_sf32lb_set_time(const struct device *dev, const struct rtc_time *
+ 		return ret;
+ 	}
+ 
+-	sys_write32(tr, config->base + RTC_TIMER);
+-	sys_write32(dr, config->base + RTC_DATER);
+-	sys_clear_bit(config->base + RTC_ISR, RTC_ISR_INIT_Pos);
+-
+-	return rtc_sf32lb_wait_for_sync(dev);
++	return rtc_sf32lb_leave_init_mode(dev, tr, dr);
+ }
+ 
+ static int rtc_sf32lb_get_time(const struct device *dev, struct rtc_time *timeptr)
+@@ -185,14 +246,7 @@ static int rtc_sf32lb_get_time(const struct device *dev, struct rtc_time *timept
+ 	uint32_t tr;
+ 	uint32_t reg;
+ 
+-	/* Reading the date releases the time snapshot, even on error. */
+-	for (int i = 0; i < 3; i++) {
+-		tr = sys_read32(config->cfg + SYS_CFG_RTC_TR);
+-		reg = sys_read32(config->cfg + SYS_CFG_RTC_DR);
+-		if ((reg & RTC_DR_ERR) == 0U) {
+-			break;
+-		}
+-	}
++	reg = rtc_sf32lb_read_calendar(dev, &tr);
+ 	if ((reg & RTC_DR_ERR) != 0U || div == 0U) {
+ 		return -EIO;
+ 	}
+@@ -389,7 +443,97 @@ static int rtc_sf32lb_alarm_set_callback(const struct device *dev, uint16_t id,
+ }
+ #endif /* CONFIG_RTC_ALARM */
+ 
++static uint32_t rtc_sf32lb_nominal(const struct rtc_sf32lb_config *config)
++{
++	uint32_t hz = sys_test_bit(config->base + RTC_CR, RTC_CR_LPCKSEL_Pos) ?
++			      32768U : CONFIG_RTC_SF32LB_LRC_HZ;
++
++	return hz * RTC_SCALE;
++}
++
++static uint32_t rtc_sf32lb_dividers(uint32_t scaled)
++{
++	return FIELD_PREP(RTC_PSCLR_DIVA_INT_Msk | RTC_PSCLR_DIVA_FRAC_Msk, scaled) |
++	       FIELD_PREP(RTC_PSCLR_DIVB_Msk, RTC_DIVB);
++}
++
++#ifdef CONFIG_RTC_CALIBRATION
++static int rtc_sf32lb_set_calibration(const struct device *dev, int32_t calibration)
++{
++	const struct rtc_sf32lb_config *config = dev->config;
++	uint32_t nominal = rtc_sf32lb_nominal(config);
++	uint32_t scaled;
++	uint32_t psclr;
++	uint32_t tr;
++	uint32_t dr;
++	int ret;
++
++	/* Positive ppb speeds up the calendar by reducing the divider. */
++	if (calibration < -RTC_MAX_CORRECTION || calibration > RTC_MAX_CORRECTION) {
++		return -EINVAL;
++	}
++	scaled = DIV_ROUND_CLOSEST(nominal * RTC_PPB, RTC_PPB + calibration);
++	if (scaled > (UINT32_MAX >> RTC_PSCLR_DIVA_FRAC_Pos)) {
++		return -EINVAL;
++	}
++
++	psclr = rtc_sf32lb_dividers(scaled);
++	if (sys_read32(config->base + RTC_PSCLR) == psclr) {
++		return 0;
++	}
++
++	/* Outside init mode PSCLR reads back the new value even though
++	 * the calendar keeps running at the old rate.
++	 */
++	ret = rtc_sf32lb_enter_init_mode(dev);
++	if (ret < 0) {
++		return ret;
++	}
++
++	/* The calendar is frozen now, and its fraction is part of the time. */
++	dr = rtc_sf32lb_read_calendar(dev, &tr);
++	if ((dr & RTC_DR_ERR) != 0U) {
++		tr = sys_read32(config->base + RTC_TIMER);
++		dr = sys_read32(config->base + RTC_DATER);
++		(void)rtc_sf32lb_leave_init_mode(dev, tr, dr);
++		return -EIO;
++	}
++	sys_write32(psclr, config->base + RTC_PSCLR);
++	ret = rtc_sf32lb_leave_init_mode(dev, tr, dr);
++	if (ret < 0) {
++		return ret;
++	}
++
++	return sys_read32(config->base + RTC_PSCLR) == psclr ? 0 : -EIO;
++}
++
++static int rtc_sf32lb_get_calibration(const struct device *dev, int32_t *calibration)
++{
++	const struct rtc_sf32lb_config *config = dev->config;
++	uint32_t psclr = sys_read32(config->base + RTC_PSCLR);
++	uint32_t scaled = FIELD_GET(RTC_PSCLR_DIVA_INT_Msk | RTC_PSCLR_DIVA_FRAC_Msk, psclr);
++	int64_t correction;
++
++	if (scaled == 0U || FIELD_GET(RTC_PSCLR_DIVB_Msk, psclr) != RTC_DIVB) {
++		return -EIO;
++	}
++
++	correction = DIV_ROUND_CLOSEST(rtc_sf32lb_nominal(config) * RTC_PPB,
++				       (int64_t)scaled) - RTC_PPB;
++	if (correction < -RTC_MAX_CORRECTION || correction > RTC_MAX_CORRECTION) {
++		return -EIO;
++	}
++	*calibration = (int32_t)correction;
++
++	return 0;
++}
++#endif /* CONFIG_RTC_CALIBRATION */
++
+ static DEVICE_API(rtc, rtc_sf32lb_driver_api) = {
++#ifdef CONFIG_RTC_CALIBRATION
++	.set_calibration = rtc_sf32lb_set_calibration,
++	.get_calibration = rtc_sf32lb_get_calibration,
++#endif
+ 	.set_time = rtc_sf32lb_set_time,
+ 	.get_time = rtc_sf32lb_get_time,
+ #ifdef CONFIG_RTC_ALARM
+@@ -404,17 +548,20 @@ static DEVICE_API(rtc, rtc_sf32lb_driver_api) = {
+ static int rtc_sf32lb_init(const struct device *dev)
+ {
+ 	const struct rtc_sf32lb_config *config = dev->config;
+-	uint32_t psclr = 0;
++	uint32_t psclr = rtc_sf32lb_dividers(rtc_sf32lb_nominal(config));
++#ifdef CONFIG_RTC_CALIBRATION
++	int32_t calibration;
+ 
+-	if (sys_test_bit(config->base + RTC_CR, RTC_CR_LPCKSEL_Pos)) {
+-		psclr |= FIELD_PREP(RTC_PSCLR_DIVA_INT_Msk, LXT32_DIVA_INT);
+-		psclr |= FIELD_PREP(RTC_PSCLR_DIVA_FRAC_Msk, LXT32_DIVA_FRAC);
+-		psclr |= FIELD_PREP(RTC_PSCLR_DIVB_Msk, LXT32_DIVB);
+-	} else {
+-		psclr |= FIELD_PREP(RTC_PSCLR_DIVA_INT_Msk, RC10K_DIVA_INT);
+-		psclr |= FIELD_PREP(RTC_PSCLR_DIVA_FRAC_Msk, RC10K_DIVA_FRAC);
+-		psclr |= FIELD_PREP(RTC_PSCLR_DIVB_Msk, RC10K_DIVB);
++	/* A warm reset may have kept the calibrated prescaler. Never
++	 * carry the reset value or a divider for the other clock source
++	 * into an initialized RTC.
++	 */
++	if (sys_test_bit(config->base + RTC_ISR, RTC_ISR_INITS_Pos) &&
++	    rtc_sf32lb_get_calibration(dev, &calibration) == 0) {
++		psclr = sys_read32(config->base + RTC_PSCLR);
+ 	}
++#endif
++
+ 	if (sys_read32(config->base + RTC_PSCLR) != psclr) {
+ 		sys_write32(psclr, config->base + RTC_PSCLR);
+ 	}

@@ -1,0 +1,256 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 09:37:38 +0000
+Subject: [PATCH] drivers: clock_control: sf32lb: add a driver for the LXT32
+
+The SF32LB52x's 32.768 kHz crystal oscillator, the LXT32, was a fixed
+clock in the devicetree: nothing started it, so a board that has the
+crystal could not have clk_rtc on it.
+
+Give it a driver of its own, as the HXT48 has: turning it on applies its
+pads' pin state, if given, sets the oscillator up as SiFli's
+HAL_PMU_EnableXTAL32() does on an SF32LB52x, enables it and waits for it
+to be ready, for at most a second as HAL_PMU_LXTReady() does; a crystal
+that does not start is turned off again, with -ETIMEDOUT.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/clock_control/CMakeLists.txt          |   1 +
+ drivers/clock_control/Kconfig                 |   1 +
+ drivers/clock_control/Kconfig.sf32lb_lxt32    |  10 ++
+ .../clock_control_sf32lb_lxt32.c              | 134 ++++++++++++++++++
+ dts/arm/sifli/sf32lb52x.dtsi                  |   3 +-
+ dts/bindings/clock/sifli,sf32lb-lxt32.yaml    |  26 ++++
+ 6 files changed, 174 insertions(+), 1 deletion(-)
+ create mode 100644 drivers/clock_control/Kconfig.sf32lb_lxt32
+ create mode 100644 drivers/clock_control/clock_control_sf32lb_lxt32.c
+ create mode 100644 dts/bindings/clock/sifli,sf32lb-lxt32.yaml
+
+diff --git a/drivers/clock_control/CMakeLists.txt b/drivers/clock_control/CMakeLists.txt
+index 0aa751e29e4..def27cd79c6 100644
+--- a/drivers/clock_control/CMakeLists.txt
++++ b/drivers/clock_control/CMakeLists.txt
+@@ -176,6 +176,7 @@ zephyr_library_sources_ifdef(CONFIG_CLOCK_CONTROL_SAM clock_control_sam_pmc.c)
+ zephyr_library_sources_ifdef(CONFIG_CLOCK_CONTROL_SAMA7G5 clock_control_sama7g5_pmc.c)
+ zephyr_library_sources_ifdef(CONFIG_CLOCK_CONTROL_SAMA7G5_SCKC clock_control_sama7g5_sckc.c)
+ zephyr_library_sources_ifdef(CONFIG_CLOCK_CONTROL_SF32LB_HXT48 clock_control_sf32lb_hxt48.c)
++zephyr_library_sources_ifdef(CONFIG_CLOCK_CONTROL_SF32LB_LXT32 clock_control_sf32lb_lxt32.c)
+ zephyr_library_sources_ifdef(CONFIG_CLOCK_CONTROL_SF32LB_RCC clock_control_sf32lb_rcc.c)
+ zephyr_library_sources_ifdef(CONFIG_CLOCK_CONTROL_SI32_AHB clock_control_si32_ahb.c)
+ zephyr_library_sources_ifdef(CONFIG_CLOCK_CONTROL_SI32_APB clock_control_si32_apb.c)
+diff --git a/drivers/clock_control/Kconfig b/drivers/clock_control/Kconfig
+index 3915c0683ab..661a573e1fb 100644
+--- a/drivers/clock_control/Kconfig
++++ b/drivers/clock_control/Kconfig
+@@ -79,6 +79,7 @@ source "drivers/clock_control/Kconfig.rts5912"
+ source "drivers/clock_control/Kconfig.rv32m1"
+ source "drivers/clock_control/Kconfig.sam"
+ source "drivers/clock_control/Kconfig.sf32lb_hxt48"
++source "drivers/clock_control/Kconfig.sf32lb_lxt32"
+ source "drivers/clock_control/Kconfig.sf32lb_rcc"
+ source "drivers/clock_control/Kconfig.si32"
+ source "drivers/clock_control/Kconfig.silabs"
+diff --git a/drivers/clock_control/Kconfig.sf32lb_lxt32 b/drivers/clock_control/Kconfig.sf32lb_lxt32
+new file mode 100644
+index 00000000000..bf56572da14
+--- /dev/null
++++ b/drivers/clock_control/Kconfig.sf32lb_lxt32
+@@ -0,0 +1,10 @@
++# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++# SPDX-License-Identifier: Apache-2.0
++
++config CLOCK_CONTROL_SF32LB_LXT32
++	bool "SF32LB LXT32 clock control driver"
++	default y
++	depends on DT_HAS_SIFLI_SF32LB_LXT32_ENABLED
++	select PINCTRL if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_LXT32),pinctrl-0)
++	help
++	  Enable driver for SiFli SF32LB LXT32, the 32.768 kHz crystal oscillator.
+diff --git a/drivers/clock_control/clock_control_sf32lb_lxt32.c b/drivers/clock_control/clock_control_sf32lb_lxt32.c
+new file mode 100644
+index 00000000000..89c6a5ee77d
+--- /dev/null
++++ b/drivers/clock_control/clock_control_sf32lb_lxt32.c
+@@ -0,0 +1,134 @@
++/*
++ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#define DT_DRV_COMPAT sifli_sf32lb_lxt32
++
++#include <stdint.h>
++
++#include <zephyr/arch/cpu.h>
++#include <zephyr/device.h>
++#include <zephyr/devicetree.h>
++#include <zephyr/drivers/clock_control.h>
++#include <zephyr/drivers/pinctrl.h>
++#include <zephyr/kernel.h>
++#include <zephyr/sys/util.h>
++
++#include <register.h>
++
++#define PMUC_LXT_CR offsetof(PMUC_TypeDef, LXT_CR)
++
++/* How long a crystal may take to start, as SiFli's HAL_PMU_LXTReady() waits for it */
++#define LXT32_START_MS 1000U
++
++/* The oscillator's bias and amplitude currents, as SiFli's HAL_PMU_EnableXTAL32() sets them */
++#define LXT32_BM     2U
++#define LXT32_AMP_BM 3U
++
++struct clock_control_sf32lb_lxt32_config {
++	uintptr_t pmuc;
++	uint32_t freq_hz;
++	const struct pinctrl_dev_config *pcfg;
++};
++
++/* Started, and waited for: -ETIMEDOUT for a crystal that does not start, left off */
++static int clock_control_sf32lb_lxt32_on(const struct device *dev, clock_control_subsys_t sys)
++{
++	const struct clock_control_sf32lb_lxt32_config *config = dev->config;
++	uint32_t val;
++	int ret;
++
++	ARG_UNUSED(sys);
++
++	if (sys_test_bit(config->pmuc + PMUC_LXT_CR, PMUC_LXT_CR_RDY_Pos) != 0U) {
++		return 0;
++	}
++
++	if (config->pcfg != NULL) {
++		ret = pinctrl_apply_state(config->pcfg, PINCTRL_STATE_DEFAULT);
++		if (ret < 0) {
++			return ret;
++		}
++	}
++
++	val = sys_read32(config->pmuc + PMUC_LXT_CR);
++	val &= ~(PMUC_LXT_CR_EN | PMUC_LXT_CR_RSN);
++	sys_write32(val, config->pmuc + PMUC_LXT_CR);
++
++	val &= ~(PMUC_LXT_CR_CAP_SEL | PMUC_LXT_CR_BM_Msk | PMUC_LXT_CR_AMP_BM_Msk);
++	val |= FIELD_PREP(PMUC_LXT_CR_BM_Msk, LXT32_BM) |
++	       FIELD_PREP(PMUC_LXT_CR_AMP_BM_Msk, LXT32_AMP_BM) | PMUC_LXT_CR_EN | PMUC_LXT_CR_RSN;
++	sys_write32(val, config->pmuc + PMUC_LXT_CR);
++
++	for (uint32_t ms = 0; ms < LXT32_START_MS; ms++) {
++		if (sys_test_bit(config->pmuc + PMUC_LXT_CR, PMUC_LXT_CR_RDY_Pos) != 0U) {
++			return 0;
++		}
++		k_busy_wait(USEC_PER_MSEC);
++	}
++
++	val &= ~(PMUC_LXT_CR_EN | PMUC_LXT_CR_RSN);
++	sys_write32(val, config->pmuc + PMUC_LXT_CR);
++
++	return -ETIMEDOUT;
++}
++
++static int clock_control_sf32lb_lxt32_off(const struct device *dev, clock_control_subsys_t sys)
++{
++	const struct clock_control_sf32lb_lxt32_config *config = dev->config;
++	uint32_t val;
++
++	ARG_UNUSED(sys);
++
++	val = sys_read32(config->pmuc + PMUC_LXT_CR);
++	val &= ~(PMUC_LXT_CR_EN | PMUC_LXT_CR_RSN);
++	sys_write32(val, config->pmuc + PMUC_LXT_CR);
++
++	return 0;
++}
++
++static enum clock_control_status clock_control_sf32lb_lxt32_get_status(const struct device *dev,
++								       clock_control_subsys_t sys)
++{
++	const struct clock_control_sf32lb_lxt32_config *config = dev->config;
++
++	ARG_UNUSED(sys);
++
++	if (sys_test_bit(config->pmuc + PMUC_LXT_CR, PMUC_LXT_CR_RDY_Pos) != 0U) {
++		return CLOCK_CONTROL_STATUS_ON;
++	}
++
++	return CLOCK_CONTROL_STATUS_OFF;
++}
++
++static int clock_control_sf32lb_lxt32_get_rate(const struct device *dev, clock_control_subsys_t sys,
++					       uint32_t *rate)
++{
++	const struct clock_control_sf32lb_lxt32_config *config = dev->config;
++
++	ARG_UNUSED(sys);
++
++	*rate = config->freq_hz;
++
++	return 0;
++}
++
++static DEVICE_API(clock_control, clock_control_sf32lb_lxt32_api) = {
++	.on = clock_control_sf32lb_lxt32_on,
++	.off = clock_control_sf32lb_lxt32_off,
++	.get_status = clock_control_sf32lb_lxt32_get_status,
++	.get_rate = clock_control_sf32lb_lxt32_get_rate,
++};
++
++COND_CODE_1(DT_INST_PINCTRL_HAS_IDX(0, 0), (PINCTRL_DT_INST_DEFINE(0);), ())
++
++static const struct clock_control_sf32lb_lxt32_config config = {
++	.pmuc = DT_REG_ADDR(DT_INST_PHANDLE(0, sifli_pmuc)),
++	.freq_hz = DT_INST_PROP(0, clock_frequency),
++	.pcfg = COND_CODE_1(DT_INST_PINCTRL_HAS_IDX(0, 0), (PINCTRL_DT_INST_DEV_CONFIG_GET(0)),
++			    (NULL)),
++};
++
++DEVICE_DT_INST_DEFINE(0, NULL, NULL, NULL, &config, PRE_KERNEL_1,
++		      CONFIG_CLOCK_CONTROL_INIT_PRIORITY, &clock_control_sf32lb_lxt32_api);
+diff --git a/dts/arm/sifli/sf32lb52x.dtsi b/dts/arm/sifli/sf32lb52x.dtsi
+index 9eecb504e08..d97f7eb1ae1 100644
+--- a/dts/arm/sifli/sf32lb52x.dtsi
++++ b/dts/arm/sifli/sf32lb52x.dtsi
+@@ -31,9 +31,10 @@
+ 
+ 	clocks {
+ 		lxt32: lxt32 {
+-			compatible = "fixed-clock";
++			compatible = "sifli,sf32lb-lxt32";
+ 			clock-frequency = <32768>;
+ 			#clock-cells = <0>;
++			sifli,pmuc = <&pmuc>;
+ 			status = "disabled";
+ 		};
+ 
+diff --git a/dts/bindings/clock/sifli,sf32lb-lxt32.yaml b/dts/bindings/clock/sifli,sf32lb-lxt32.yaml
+new file mode 100644
+index 00000000000..4dabf149b5f
+--- /dev/null
++++ b/dts/bindings/clock/sifli,sf32lb-lxt32.yaml
+@@ -0,0 +1,26 @@
++# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++# SPDX-License-Identifier: Apache-2.0
++
++description: |
++  SiFli SF32LB LXT32 clock, the 32.768 kHz crystal oscillator. Enabled where the board has the
++  crystal: the clock controller then makes it clk_rtc, the clock of the RTC, the LPTIMs, the
++  GTIM and the Bluetooth controller's sleep; without it, clk_rtc is the LRC10.
++
++  The pads the crystal is on (PA22 and PA23 on an SF32LB52x) may be given as its default pin
++  state, in their analog function.
++
++compatible: "sifli,sf32lb-lxt32"
++
++include: [base.yaml, clock-controller.yaml, pinctrl-device.yaml, sifli-sf32lb-pmuc.yaml]
++
++properties:
++  clock-frequency:
++    type: int
++    const: 32768
++    description: Clock frequency in Hz
++
++  "#clock-cells":
++    const: 0
++
++  sifli,pmuc:
++    required: true

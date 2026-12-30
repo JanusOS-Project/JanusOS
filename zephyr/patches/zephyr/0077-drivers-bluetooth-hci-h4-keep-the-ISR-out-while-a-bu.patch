@@ -1,0 +1,31 @@
+Subject: [PATCH] drivers: bluetooth: hci: h4: keep the ISR out while a buffer is allocated
+
+The receive thread allocates the buffer of a packet whose header is there
+when the ISR could not, with the receive interrupt off. A wakeup that finds
+the FIFO empty, as the second of two packets taken in one round leaves
+behind, goes on to the same place with the interrupt still on. The ISR can
+then finish a header after the thread has looked, allocate a buffer and
+read into it, all before the thread stores its own over it: the first
+buffer leaks, and the packet is short of what was read.
+
+It shows as "ACL data length mismatch (250 != 251)" under load, and as a
+receiver that stops once the leaked buffers were the last. Turn the
+interrupt off before looking.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/bluetooth/hci/h4.c b/drivers/bluetooth/hci/h4.c
+--- a/drivers/bluetooth/hci/h4.c
++++ b/drivers/bluetooth/hci/h4.c
+@@ -271,6 +271,11 @@
+ 	while (1) {
+ 		LOG_DBG("rx.buf %p", h4->rx.buf);
+ 
++		/* A wakeup that found nothing left it on: the ISR would allocate the same packet's
++		 * buffer meanwhile, and put the bytes it reads there.
++		 */
++		uart_irq_rx_disable(cfg->uart);
++
+ 		/* We can only do the allocation if we know the initial
+ 		 * header, since Command Complete/Status events must use the
+ 		 * original command buffer (if available).

@@ -1,0 +1,153 @@
+From 44215b3d0bc7759242cf96fcf02e95c36763dd27 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 17:03:34 +0800
+Subject: [PATCH] drivers: bluetooth: preserve SF32LB IPC packet progress
+
+Consume one RX buffer per iteration and release undersized buffers.
+Handle zero-length payloads and continue a short IPC write from the
+remaining buffer. Give other cooperative workers a chance to release
+buffers before retrying. Stop timed retries on an unresponsive peer.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/bluetooth/hci/hci_sf32lb.c | 58 +++++++++++++++++++++++-------
+ 1 file changed, 45 insertions(+), 13 deletions(-)
+
+diff --git a/drivers/bluetooth/hci/hci_sf32lb.c b/drivers/bluetooth/hci/hci_sf32lb.c
+index 4cbbcf3541f..5f70ec1988c 100644
+--- a/drivers/bluetooth/hci/hci_sf32lb.c
++++ b/drivers/bluetooth/hci/hci_sf32lb.c
+@@ -44,7 +44,11 @@
+ 
+ LOG_MODULE_REGISTER(hci_sf32lb, CONFIG_BT_HCI_DRIVER_LOG_LEVEL);
+ 
+-#define IPC_TIMEOUT_MS               10
++/* Only the RX thread drives IPC. Retry a short write or temporarily
++ * exhausted host buffers without spinning at a cooperative priority.
++ * With no progress after eight retries wait for the next IPC event.
++ */
++#define IPC_RETRIES 8
+ #define BT_HCI_EXT_SF32LB52_BT_READY BT_OP(BT_OGF_VS, 0x11)
+ 
+ struct bt_sf32lb_data {
+@@ -145,6 +149,7 @@ void bt_rf_cal_adc_close(void)
+ 
+ static inline void process_tx(const struct device *dev);
+ static inline void process_rx(const struct device *dev);
++static inline void read_payload(const struct device *dev);
+ 
+ static int32_t mbox_rx_ind(ipc_queue_handle_t handle, size_t size)
+ {
+@@ -384,31 +389,41 @@ static struct net_buf *get_rx(struct bt_sf32lb_data *hci)
+ static void rx_thread(void *p1, void *p2, void *p3)
+ {
+ 	const struct device *dev = p1;
++	struct bt_sf32lb_data *hci = dev->data;
++	k_timeout_t delay = K_FOREVER;
++	unsigned int retries = 0;
+ 
+ 	while (1) {
+ 		int len;
+-		struct bt_sf32lb_data *hci = dev->data;
++		bool stalled = false;
+ 
+-		k_sem_take(&(hci->sem), K_FOREVER);
++		if (k_sem_take(&hci->sem, delay) == 0) {
++			retries = 0;
++		}
++		delay = K_FOREVER;
+ 		len = ipc_queue_get_rx_size(hci->ipc_port);
+-		while (len > 0) {
++		while (len > 0 || (hci->rx.have_hdr && !hci->rx.remaining)) {
+ 			struct net_buf *buf;
++			bool discarding = hci->rx.discard != 0;
+ 
+ 			LOG_DBG("len %d", len);
+ 			process_rx(dev);
++			if (hci->rx.have_hdr && !hci->rx.remaining) {
++				read_payload(dev);
++			}
+ 			while ((buf = k_fifo_get(&hci->rx.fifo, K_NO_WAIT)) != NULL) {
+ 				LOG_DBG("Calling bt_recv(%p),len=%d,data=%p", (void *)buf, buf->len,
+ 					(void *)buf->data);
+ 
+ 				if (buf->len == 0 || buf->data == NULL) {
+-					break;
++					net_buf_unref(buf);
++					continue;
+ 				}
+ 				if (hci->rx.ready) {
+ 					bt_hci_recv(dev, buf);
+-					buf = k_fifo_get(&hci->rx.fifo, K_NO_WAIT);
+ 					continue;
+ 				}
+-				if (buf->data[0] == BT_HCI_H4_EVT &&
++				if (buf->len >= 6 && buf->data[0] == BT_HCI_H4_EVT &&
+ 				    buf->data[1] == BT_HCI_EVT_CMD_COMPLETE &&
+ 				    sys_get_le16(&buf->data[4]) == BT_HCI_EXT_SF32LB52_BT_READY) {
+ 					/*Bluetooth LCPU RX ready*/
+@@ -419,10 +434,26 @@ static void rx_thread(void *p1, void *p2, void *p3)
+ 					LOG_WRN("Got unexpected packet\n");
+ 				}
+ 				net_buf_unref(buf);
+-			};
++			}
++			if (len == ipc_queue_get_rx_size(hci->ipc_port) &&
++			    (discarding || !hci->rx.discard) &&
++			    (len || hci->rx.have_hdr)) {
++				stalled = true;
++				break;
++			}
++			retries = 0;
+ 			len = ipc_queue_get_rx_size(hci->ipc_port);
+ 		}
+ 		process_tx(dev);
++		if (stalled || hci->tx.buf) {
++			if (retries < IPC_RETRIES) {
++				delay = K_MSEC(BIT(retries));
++				retries++;
++			} else if (retries == IPC_RETRIES) {
++				LOG_WRN("IPC backlog, waiting for controller");
++				retries++;
++			}
++		}
+ 	}
+ }
+ 
+@@ -467,6 +498,8 @@ static inline void read_payload(const struct device *dev)
+ 			LOG_ERR("Not enough space in buffer %u/%zu", hci->rx.remaining,
+ 				buf_tailroom);
+ 			hci->rx.discard = hci->rx.remaining;
++			net_buf_unref(hci->rx.buf);
++			hci->rx.buf = NULL;
+ 			reset_rx(hci);
+ 			return;
+ 		}
+@@ -533,6 +566,8 @@ static inline void read_header(const struct device *dev)
+ 		if (hci->rx.remaining > net_buf_tailroom(hci->rx.buf)) {
+ 			LOG_ERR("Not enough space in buffer");
+ 			hci->rx.discard = hci->rx.remaining;
++			net_buf_unref(hci->rx.buf);
++			hci->rx.buf = NULL;
+ 			reset_rx(hci);
+ 		} else {
+ 			copy_hdr(hci);
+@@ -550,16 +585,13 @@ static inline void process_tx(const struct device *dev)
+ 		if (!hci->tx.buf) {
+ 			return;
+ 		}
+-	} else {
+-		LOG_DBG("Other tx is running");
+-		return;
+ 	}
+ 
+ 	while (hci->tx.buf != NULL) {
+ 		LOG_DBG("data %p, type %d len %d", (void *)hci->tx.buf->data, hci->tx.buf->data[0],
+ 			hci->tx.buf->len);
+-		bytes = ipc_queue_write(hci->ipc_port, hci->tx.buf->data, hci->tx.buf->len,
+-					IPC_TIMEOUT_MS);
++		/* Try once. On a short write the next pass continues this buffer. */
++		bytes = ipc_queue_write(hci->ipc_port, hci->tx.buf->data, hci->tx.buf->len, 0);
+ 		if (unlikely(bytes < 0)) {
+ 			LOG_ERR("Unable to write to UART (err %d)", bytes);
+ 		} else {

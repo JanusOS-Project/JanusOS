@@ -1,0 +1,126 @@
+From b52cfef25299b2eac5395f51f4e3537a1a8c3907 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 19:41:06 +0800
+Subject: [PATCH] soc: sifli: verify the sleep load image before leaving SRAM
+
+Allow testing the first external image read before using the caller's
+stack and code. Invalidate an immutable cache line before the handoff
+and compare it with the retained copy after restoring the memory bus.
+Use the existing SRAM reset path if the sample is inconsistent. Keep
+the check and the optional warm boot marker independent.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/Kconfig      |  9 +++++++++
+ soc/sifli/sf32/sf32lb52x/deep_sleep.c | 24 ++++++++++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/pm_guard.h   | 20 ++++++++++++++++++++
+ 3 files changed, 53 insertions(+)
+
+diff --git a/soc/sifli/sf32/sf32lb52x/Kconfig b/soc/sifli/sf32/sf32lb52x/Kconfig
+index ba44ad2fcb9..247eccefda9 100644
+--- a/soc/sifli/sf32/sf32lb52x/Kconfig
++++ b/soc/sifli/sf32/sf32lb52x/Kconfig
+@@ -35,6 +35,15 @@ config SF32LB52X_PM_STAMP
+ 	  marker. A warm start can report the interrupted stage if this RAM
+ 	  survived. No independence from a full chip reset is assumed.
+ 
++config SF32LB52X_PM_VERIFY_IMAGE
++	bool "Check the sleep code load image before leaving SRAM"
++	depends on SF32LB52X_DEEP_SLEEP
++	help
++	  Compare the first cache line of the memory-mapped sleep image
++	  with the retained copy after memory resume, on the SRAM stack.
++	  Decline sleep if cache maintenance fails. Request reset if the
++	  readback fails. Intended for validating memory timing.
++
+ config SF32LB52X_RETAIN_D1
+ 	bool "Use the calibrated D1 supply during retained sleep"
+ 	depends on SF32LB52X_DEEP_SLEEP && CLOCK_CONTROL_SF32LB_RCC
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.c b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+index ee158f836f7..b2ba4245310 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.c
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+@@ -165,6 +165,17 @@ static SF32LB_RETAIN bool select_d1(struct supply *saved, uint32_t step)
+ }
+ #endif
+ 
++#ifdef CONFIG_SF32LB52X_PM_VERIFY_IMAGE
++/* The linker aligns both addresses to a cache line. The load image is
++ * immutable and is never executed at its load address. Its first line
++ * therefore provides a probe without reserving any application storage.
++ */
++static SF32LB_RETAIN __noinline bool sf32lb_check_image(void)
++{
++	return sf32lb_pm_same_image(__sf32lb_pm_load, __sf32lb_pm_begin);
++}
++#endif
++
+ /* Called on the SRAM stack with PRIMASK set. The clock controller
+  * configuration is restored verbatim before any driver can run.
+  */
+@@ -299,6 +310,12 @@ restore_mux:
+ 	}
+ 	__DSB();
+ 	__ISB();
++#ifdef CONFIG_SF32LB52X_PM_VERIFY_IMAGE
++	mark(SF32LB_PM_IMAGE);
++	if (!sf32lb_check_image()) {
++		reset_from_sram();
++	}
++#endif
+ #ifdef CONFIG_SF32LB52X_RETAIN_D1
+ 	if (switched && elapsed != 0U) {
+ 		elapsed |= D1_WAIT;
+@@ -325,6 +342,13 @@ uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
+ 	}
+ #ifdef CONFIG_SF32LB52X_RETAIN_D1
+ 	step = sf32lb_pm_supply_step();
++#endif
++#ifdef CONFIG_SF32LB52X_PM_VERIFY_IMAGE
++	if (IS_ENABLED(CONFIG_DCACHE) &&
++	    sys_cache_data_invd_range(__sf32lb_pm_load, SF32LB_PM_PROBE_BYTES)) {
++		result->declined = SF32LB_PM_CACHE;
++		return 0U;
++	}
+ #endif
+ 	if (IS_ENABLED(CONFIG_DCACHE) && sys_cache_data_flush_all()) {
+ 		result->declined = SF32LB_PM_CACHE;
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_guard.h b/soc/sifli/sf32/sf32lb52x/pm_guard.h
+index 7d8d32c9941..b01ee49b677 100644
+--- a/soc/sifli/sf32/sf32lb52x/pm_guard.h
++++ b/soc/sifli/sf32/sf32lb52x/pm_guard.h
+@@ -4,7 +4,26 @@
+ #ifndef ZEPHYR_SOC_SF32LB52X_PM_GUARD_H_
+ #define ZEPHYR_SOC_SF32LB52X_PM_GUARD_H_
+ 
++#include <stdbool.h>
+ #include <stdint.h>
++#include <zephyr/toolchain.h>
++
++#define SF32LB_PM_PROBE_BYTES 32U
++
++/* Read the actual bytes. A library comparison could fetch instructions
++ * from the external memory we have yet to verify.
++ */
++static __always_inline bool sf32lb_pm_same_image(const volatile uint8_t *load,
++						const volatile uint8_t *saved)
++{
++	for (unsigned int i = 0; i < SF32LB_PM_PROBE_BYTES; i++) {
++		if (load[i] != saved[i]) {
++			return false;
++		}
++	}
++
++	return true;
++}
+ 
+ /* A single 32-bit store records a stage. Ignore unknown or torn words on
+  * startup. Power loss can invalidate the entire record.
+@@ -22,6 +41,7 @@ enum sf32lb_pm_stage {
+ 	SF32LB_PM_CLOCK_RESTORE,
+ 	SF32LB_PM_MEMORY_EXIT,
+ 	SF32LB_PM_KERNEL,
++	SF32LB_PM_IMAGE,
+ 	SF32LB_PM_STAGES
+ };
+ 

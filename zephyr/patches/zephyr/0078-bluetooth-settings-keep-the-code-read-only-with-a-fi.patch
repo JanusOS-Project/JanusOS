@@ -1,0 +1,21 @@
+Subject: [PATCH] bluetooth: host: settings: keep the code read-only with a settings file
+
+BT_SETTINGS selects MPU_ALLOW_FLASH_WRITE, for the backends that keep the
+settings in the flash the code runs from. On ARMv8-M that makes the whole
+code region writable, by unprivileged threads too. A settings file is
+written by a file system through its own device, so it needs none of it.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/subsys/bluetooth/host/Kconfig b/subsys/bluetooth/host/Kconfig
+--- a/subsys/bluetooth/host/Kconfig
++++ b/subsys/bluetooth/host/Kconfig
+@@ -193,7 +193,7 @@
+ config BT_SETTINGS
+ 	bool "Store Bluetooth state and configuration persistently"
+ 	depends on SETTINGS
+-	select MPU_ALLOW_FLASH_WRITE if ARM_MPU
++	select MPU_ALLOW_FLASH_WRITE if ARM_MPU && !SETTINGS_FILE
+ 	help
+ 	  When selected, the Bluetooth stack will take care of storing
+ 	  (and restoring) the Bluetooth state (e.g. pairing keys) and

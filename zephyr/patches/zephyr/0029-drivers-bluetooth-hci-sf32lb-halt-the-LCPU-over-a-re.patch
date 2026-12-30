@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 28 Nov 2026 12:00:00 +0000
+Subject: [PATCH] drivers: bluetooth: hci: sf32lb: halt the LCPU over a reset LPSYS
+
+lcpu_power_on() resets and halts only the LCPU and its MAC. The rest of
+the LPSYS stays as whatever ran before left it: SiFli's boot loader,
+other firmware, or an earlier start of this one without a power cycle
+between. Over such an LPSYS the controller comes up and answers HCI,
+but establishes no connection. lcpu_power_off() resets the same two
+and leaves WDT2, the LCPU's watchdog, counting with nobody to feed it.
+WDT2 survives every reset the HCPU makes: left counting, it times out
+in the middle of the LCPU's next start and resets the chip.
+
+Before the mailbox is opened and the LCPU powered on, and when the LCPU
+is stopped, halt the LCPU and reset the LPSYS with
+sf32lb52x_lpsys_reset(). Then, with the LCPU held in CPUWAIT, which is
+the only time the HCPU touches WDT2, initialize WDT2's device again if
+it was initialized before, so that what the LPSYS_CFG reset took away
+(the SYSCR bit of sifli,reset-all) is written again, and stop it
+through its watchdog driver. WDT2's registers are reachable only while
+the LPSYS is awake, so a board defers its device and this is where it
+is started. Once the LCPU is released WDT2 belongs to the LCPU, whose
+ROM starts and feeds it. Clear what the HCPU raised for the LCPU in the
+mailbox as well, which ipc_queue_open() does not do. When the LCPU is
+stopped, withdraw the request that kept the LPSYS awake.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/bluetooth/hci/hci_sf32lb.c | 102 ++++++++++++++++++++++++++++-
+ 1 file changed, 100 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/bluetooth/hci/hci_sf32lb.c b/drivers/bluetooth/hci/hci_sf32lb.c
+--- a/drivers/bluetooth/hci/hci_sf32lb.c
++++ b/drivers/bluetooth/hci/hci_sf32lb.c
+@@ -24,6 +24,7 @@
+ #include <zephyr/drivers/adc.h>
+ #include <zephyr/drivers/adc/adc_sf32lb.h>
+ #include <zephyr/drivers/bluetooth.h>
++#include <zephyr/drivers/watchdog.h>
+ #include <zephyr/logging/log.h>
+ 
+ #include <common/bt_str.h>
+@@ -32,6 +33,14 @@
+ #include <ipc_hw.h>
+ #include <bf0_mbox_common.h>
+ #include <ble_rf_cal.h>
++#include <soc.h>
++
++#if DT_INST_NODE_HAS_PROP(0, sifli_wdt)
++#define HCI_WDT_NODE DT_INST_PHANDLE(0, sifli_wdt)
++#define HCI_HAS_WDT  DT_NODE_HAS_STATUS_OKAY(HCI_WDT_NODE)
++#else
++#define HCI_HAS_WDT 0
++#endif
+ 
+ LOG_MODULE_REGISTER(hci_sf32lb, CONFIG_BT_HCI_DRIVER_LOG_LEVEL);
+ 
+@@ -597,7 +606,89 @@ static int bt_hci_sf32lb_send(const struct device *dev, struct net_buf *buf)
+ 	return 0;
+ }
+ 
+-/* The LCPU stopped, the receive thread with it, and the mailbox closed */
++/*
++ * WDT2, the watchdog the node sifli,wdt names, is the LCPU's: once the LCPU is released from
++ * CPUWAIT it belongs to the LCPU, whose ROM starts and feeds it, and the HCPU does not touch it.
++ * Its registers can be reached only while the LPSYS is awake, and no reset the HCPU makes
++ * clears it, so the HCPU stops it only while the LCPU is held in CPUWAIT, right after the LPSYS
++ * has been reset. That reset also resets the LPSYS_CFG, whose SYSCR has the bit that makes WDT2
++ * reset the whole chip (sifli,reset-all): the device is initialized again, so that the bit is
++ * written again, before it is stopped. Nothing to do without it.
++ */
++#if HCI_HAS_WDT
++static int wdt2_restart_stopped(void)
++{
++	const struct device *wdt = DEVICE_DT_GET(HCI_WDT_NODE);
++	int ret;
++
++	if (device_is_ready(wdt)) {
++		ret = device_deinit(wdt);
++		/* -ENOTSUP: without CONFIG_DEVICE_DEINIT_SUPPORT it stays as it was initialized */
++		if (ret < 0 && ret != -ENOTSUP) {
++			LOG_ERR("WDT2 does not deinitialize (%d)", ret);
++			return ret;
++		}
++	}
++	ret = device_init(wdt);
++	if (ret < 0 && ret != -EALREADY) {
++		LOG_ERR("WDT2 does not initialize (%d)", ret);
++		return ret;
++	}
++	ret = wdt_disable(wdt);
++	/* -EFAULT: it was not running */
++	if (ret < 0 && ret != -EFAULT) {
++		LOG_ERR("WDT2 does not stop (%d)", ret);
++		return ret;
++	}
++
++	return 0;
++}
++#else
++static int wdt2_restart_stopped(void)
++{
++	return 0;
++}
++#endif
++
++#define HPSYS_AON_ISSR (DT_REG_ADDR(DT_NODELABEL(aon)) + offsetof(HPSYS_AON_TypeDef, ISSR))
++
++/*
++ * The LCPU halted and the LPSYS reset to what a cold boot leaves it, both when the LCPU is started
++ * and when it is stopped: whatever ran before without a power cycle between, a boot loader, other
++ * firmware or an earlier start of this one, left it as it was, lcpu_power_on() resets only the
++ * LCPU and its MAC, and over such an LPSYS the controller comes up but establishes no
++ * connection. lcpu_power_off() likewise only resets those two, and leaves WDT2 counting with
++ * nobody to feed it. WDT2 is stopped with the LCPU held, as above; last, what the HCPU raised for
++ * the LCPU through the mailbox before is cleared, which ipc_queue_open() does not do.
++ * The LPSYS is left awake for the HPSYS, which lpsys_release() ends.
++ */
++static int lpsys_halt(void)
++{
++	int ret = sf32lb52x_lpsys_reset();
++
++	if (ret < 0) {
++		LOG_ERR("the LPSYS does not reset (%d)", ret);
++		return ret;
++	}
++	ret = wdt2_restart_stopped();
++	if (ret < 0) {
++		return ret;
++	}
++	sys_write32(UINT32_MAX, DT_INST_REG_ADDR(0) + offsetof(MAILBOX1_TypeDef, C1ICR));
++
++	return 0;
++}
++
++/* The HPSYS's request that the LPSYS stay awake withdrawn, so that it can sleep */
++static void lpsys_release(void)
++{
++	sys_clear_bit(HPSYS_AON_ISSR, HPSYS_AON_ISSR_HP2LP_REQ_Pos);
++}
++
++/*
++ * The LCPU stopped, the receive thread with it, and the mailbox closed. The LCPU is halted and
++ * the LPSYS reset as when it is started, WDT2 stopped, and the LPSYS then free to sleep.
++ */
+ static void hci_stop(const struct device *dev, bool thread)
+ {
+ 	const struct bt_sf32lb_config *cfg = dev->config;
+@@ -606,7 +697,9 @@ static void hci_stop(const struct device *dev, bool thread)
+ 	if (thread) {
+ 		k_thread_abort(cfg->rx_thread);
+ 	}
+-	lcpu_power_off();
++	if (lpsys_halt() == 0) {
++		lpsys_release();
++	}
+ 	ipc_queue_close(hci->ipc_port);
+ 	ipc_queue_deinit(hci->ipc_port);
+ 	hci->rx.ready = false;
+@@ -629,6 +722,11 @@ static int bt_hci_sf32lb_open(const struct device *dev)
+ 	LOG_DBG("hci open %p", (void *)dev);
+ 	k_sem_init(&hci->ready, 0, 1);
+ 	hci->rx.ready = false;
++	r = lpsys_halt();
++	if (r != 0) {
++		lpsys_release();
++		return r;
++	}
+ 	r = zbt_config_mailbox(dev);
+ 	if (r != 0) {
+ 		return r;
+--
+2.47.0
+

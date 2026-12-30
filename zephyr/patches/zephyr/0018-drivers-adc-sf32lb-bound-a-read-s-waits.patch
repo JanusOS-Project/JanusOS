@@ -1,0 +1,135 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 21 Nov 2026 22:00:00 +0000
+Subject: [PATCH] drivers: adc: sf32lb: bound a read's waits
+
+A read waited without end for the interrupt that ends its conversions,
+and for the RF calibration's hold on the GPADC: a GPADC that never
+interrupts, or a calibration that never ends, blocked the battery's
+reader for good.
+
+Wait at most ADC_SF32LB_READ_TIMEOUT_MS for the conversions, failing
+with -EAGAIN, and drop a completion a read that timed out left behind
+before the next one starts; wait at most ADC_SF32LB_RF_HOLD_TIMEOUT_MS
+for the RF's hold, failing with -EBUSY.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/Kconfig.sf32lb |   18 ++++++++++++++++++
+ drivers/adc/adc_sf32lb.c   |   37 ++++++++++++++++++++++++++++---------
+ 2 files changed, 46 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/adc/Kconfig.sf32lb b/drivers/adc/Kconfig.sf32lb
+--- a/drivers/adc/Kconfig.sf32lb
++++ b/drivers/adc/Kconfig.sf32lb
+@@ -11,3 +11,21 @@
+ 	select NVMEM if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_GPADC),nvmem-cells)
+ 	help
+ 	  Enable ADC driver for SF32LB series of MCUs
++
++if ADC_SF32LB
++
++config ADC_SF32LB_READ_TIMEOUT_MS
++	int "Time a read's conversions have to end, in ms"
++	default 100
++	help
++	  How long a read waits for the GPADC's interrupt that ends its
++	  conversions before it fails with -EAGAIN.
++
++config ADC_SF32LB_RF_HOLD_TIMEOUT_MS
++	int "Time a read waits for the RF calibration's hold on the GPADC, in ms"
++	default 3000
++	help
++	  How long a read, or a channel's setup, waits while the RF calibration
++	  keeps the GPADC, before it fails with -EBUSY.
++
++endif
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -20,6 +20,8 @@
+ LOG_MODULE_REGISTER(adc_sf32lb, CONFIG_ADC_LOG_LEVEL);
+ 
+ #define ADC_CONTEXT_USES_KERNEL_TIMER
++/* A read whose conversions do not end, the GPADC's interrupt not coming: -EAGAIN */
++#define ADC_CONTEXT_WAIT_FOR_COMPLETION_TIMEOUT K_MSEC(CONFIG_ADC_SF32LB_READ_TIMEOUT_MS)
+ #include "adc_context.h"
+ 
+ #define ADC_CFG_REG1  offsetof(GPADC_TypeDef, ADC_CFG_REG1)
+@@ -241,7 +243,10 @@
+ 	}
+ 
+ 	adc_slot |= GPADC_ADC_SLOT0_REG_SLOT_EN;
+-	k_sem_take(&data->rf_hold, K_FOREVER);
++	if (k_sem_take(&data->rf_hold, K_MSEC(CONFIG_ADC_SF32LB_RF_HOLD_TIMEOUT_MS)) != 0) {
++		LOG_ERR("The RF calibration keeps the GPADC");
++		return -EBUSY;
++	}
+ 	sys_write32(adc_slot, config->base + ADC_SLOT_REGX(channel_id));
+ 	k_sem_give(&data->rf_hold);
+ 
+@@ -442,6 +447,8 @@
+ 	if (rf) {
+ 		adc_sf32lb_rf_setup(dev);
+ 	}
++	/* A completion left by a read that timed out is not this one's */
++	k_sem_reset(&data->ctx.sync);
+ 	adc_context_start_read(&data->ctx, sequence);
+ 
+ 	return adc_context_wait_for_completion(&data->ctx);
+@@ -449,16 +456,22 @@
+ 
+ /*
+  * The hold on the GPADC for a read: a read of the RF channel takes it, if it does not have it
+- * yet, and keeps it; any other read takes it for itself and gives it back. Whether it was
+- * taken.
++ * yet, and keeps it; any other read takes it for itself and gives it back, waiting at most
++ * CONFIG_ADC_SF32LB_RF_HOLD_TIMEOUT_MS for it. 0 and whether it was taken, or -EBUSY.
+  */
+-static bool rf_hold_take(struct adc_sf32lb_data *data, const struct adc_sequence *sequence)
++static int rf_hold_take(struct adc_sf32lb_data *data, const struct adc_sequence *sequence,
++			bool *taken)
+ {
++	*taken = false;
+ 	if (data->rf_set_up && (sequence->channels & BIT(data->rf_ch)) != 0U) {
+-		return false;
++		return 0;
++	}
++	if (k_sem_take(&data->rf_hold, K_MSEC(CONFIG_ADC_SF32LB_RF_HOLD_TIMEOUT_MS)) != 0) {
++		LOG_ERR("The RF calibration keeps the GPADC");
++		return -EBUSY;
+ 	}
+-	k_sem_take(&data->rf_hold, K_FOREVER);
+-	return true;
++	*taken = true;
++	return 0;
+ }
+ 
+ /* After the read: kept only by a read of the RF channel that set the GPADC up for it */
+@@ -487,7 +500,10 @@
+ 
+ 	/* What calibration there is, the factory's, is applied to every read */
+ 
+-	held = rf_hold_take(data, sequence);
++	error = rf_hold_take(data, sequence, &held);
++	if (error < 0) {
++		return error;
++	}
+ 	adc_context_lock(&data->ctx, false, NULL);
+ 	error = start_read(dev, sequence);
+ 	adc_context_release(&data->ctx, error);
+@@ -530,7 +546,10 @@
+ 
+ 	/* What calibration there is, the factory's, is applied to every read */
+ 
+-	held = rf_hold_take(data, sequence);
++	error = rf_hold_take(data, sequence, &held);
++	if (error < 0) {
++		return error;
++	}
+ 	adc_context_lock(&data->ctx, true, async);
+ 	error = start_read(dev, sequence);
+ 	adc_context_release(&data->ctx, error);
+--
+2.47.0
+

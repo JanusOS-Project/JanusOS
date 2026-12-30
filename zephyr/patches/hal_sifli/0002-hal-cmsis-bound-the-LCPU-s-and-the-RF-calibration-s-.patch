@@ -1,0 +1,346 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 21 Nov 2026 22:00:00 +0000
+Subject: [PATCH] hal, cmsis: bound the LCPU's and the RF calibration's waits
+
+Waking the LCPU, resetting it and calibrating the RF wait on the
+hardware with loops that have no end, and give up a calibration that
+does not settle with an assertion that loops for good: a part that
+does not answer hangs the CPU.
+
+Add HAL_WAIT_WHILE(), a wait of at most HAL_WAIT_MAX_US that sets
+g_hal_wait_failed when it gives up, after which every such wait ends
+at once until the flag is cleared, so that a dead part costs one wait.
+Use it for those loops, give up a calibration that does not settle the
+same way, return HAL_TIMEOUT from HAL_HPAON_WakeCore() when the LCPU
+does not wake, and have lcpu_power_on() clear the flag first and
+return 1 if a wait was given up.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ hal/include/bf0_hal.h           |   25 +++++++++++++++++++
+ hal/src/bf0_hal.c               |    2 ++
+ hal/src/bf0_hal_hpaon.c         |    6 +++--
+ hal/src/bf0_hal_rcc.c           |    4 ++-
+ cmsis/sf32lb52x/bf0_lcpu_init.c |    9 +++++--
+ cmsis/sf32lb52x/bt_rf_fulcal.c  |   52 +++++++++++++++++++++++----------------
+ 6 files changed, 71 insertions(+), 27 deletions(-)
+
+diff --git a/hal/include/bf0_hal.h b/hal/include/bf0_hal.h
+--- a/hal/include/bf0_hal.h
++++ b/hal/include/bf0_hal.h
+@@ -422,6 +422,31 @@
+ #endif /* USE_FULL_ASSERT */
+ 
+ /**
++  * @brief  Set when a wait on the hardware (HAL_WAIT_WHILE()) was given up; cleared by the
++  *         caller that is to know, before what it is to know of.
++  */
++extern volatile uint8_t g_hal_wait_failed;
++
++/** The longest a wait on the hardware goes on, in microseconds */
++#define HAL_WAIT_MAX_US 100000U
++
++/**
++  * @brief  Wait while cond holds, at most HAL_WAIT_MAX_US: then g_hal_wait_failed is set, and
++  *         every wait after ends at once until it is cleared, so that a part that does not
++  *         answer costs one such wait however many follow.
++  */
++#define HAL_WAIT_WHILE(cond)                                    \
++    do {                                                        \
++        uint32_t hal_wait_us_ = 0;                              \
++        while ((cond) && !g_hal_wait_failed) {                  \
++            if (++hal_wait_us_ > HAL_WAIT_MAX_US)               \
++                g_hal_wait_failed = 1;                          \
++            else                                                \
++                HAL_Delay_us(1);                                \
++        }                                                       \
++    } while (0)
++
++/**
+   * @brief  Debug function to stop current thread execution.
+   * @retval None
+   */
+diff --git a/hal/src/bf0_hal.c b/hal/src/bf0_hal.c
+--- a/hal/src/bf0_hal.c
++++ b/hal/src/bf0_hal.c
+@@ -7,6 +7,8 @@
+ 
+ #include "bf0_hal.h"
+ #include "bf0_hal_pinmux.h"
++
++volatile uint8_t g_hal_wait_failed;
+ /** @addtogroup BF0_HAL_Driver
+   * @{
+   */
+diff --git a/hal/src/bf0_hal_hpaon.c b/hal/src/bf0_hal_hpaon.c
+--- a/hal/src/bf0_hal_hpaon.c
++++ b/hal/src/bf0_hal_hpaon.c
+@@ -159,10 +159,12 @@
+          * double the value for enough margin
+          */
+         HAL_Delay_us(230);
+-        while (!(hwp_hpsys_aon->ISSR & HPSYS_AON_ISSR_LP_ACTIVE));
++        HAL_WAIT_WHILE(!(hwp_hpsys_aon->ISSR & HPSYS_AON_ISSR_LP_ACTIVE));
+         HAL_Delay_us(30);
+         /* delay to ensure HCPU see the updated LP_ACTIVE */
+-        while (!(hwp_hpsys_aon->ISSR & HPSYS_AON_ISSR_LP_ACTIVE));
++        HAL_WAIT_WHILE(!(hwp_hpsys_aon->ISSR & HPSYS_AON_ISSR_LP_ACTIVE));
++        if (g_hal_wait_failed)
++            return HAL_TIMEOUT;
+ #ifdef SF32LB52X
+         mask = HAL_DisableInterrupt();
+         HAL_ASSERT(g_hal_hpaon_lcpu_wakeup_ref_cnt < 20);
+diff --git a/hal/src/bf0_hal_rcc.c b/hal/src/bf0_hal_rcc.c
+--- a/hal/src/bf0_hal_rcc.c
++++ b/hal/src/bf0_hal_rcc.c
+@@ -1957,7 +1957,7 @@
+         rst_flag |= LPSYS_RCC_RSTR1_MAC;
+ #endif /* SF32LB52X */
+         hwp_lpsys_rcc->RSTR1 = rst_flag ;
+-        while (!hwp_lpsys_rcc->RSTR1);
++        HAL_WAIT_WHILE(!hwp_lpsys_rcc->RSTR1);
+ 
+ #ifndef SF32LB52X
+         if (is_init)
+@@ -1973,7 +1973,7 @@
+         if ((hwp_lpsys_aon->SLP_CTRL & LPSYS_AON_SLP_CTRL_SLEEP_STATUS) != 0)
+         {
+             hwp_lpsys_aon->SLP_CTRL |= LPSYS_AON_SLP_CTRL_WKUP_REQ;
+-            while ((hwp_lpsys_aon->SLP_CTRL & LPSYS_AON_SLP_CTRL_SLEEP_STATUS) != 0);
++            HAL_WAIT_WHILE((hwp_lpsys_aon->SLP_CTRL & LPSYS_AON_SLP_CTRL_SLEEP_STATUS) != 0);
+         }
+ #ifndef SF32LB52X
+         if (is_init)
+diff --git a/cmsis/sf32lb52x/bf0_lcpu_init.c b/cmsis/sf32lb52x/bf0_lcpu_init.c
+--- a/cmsis/sf32lb52x/bf0_lcpu_init.c
++++ b/cmsis/sf32lb52x/bf0_lcpu_init.c
+@@ -124,8 +124,13 @@
+ 
+ uint8_t lcpu_power_on(void)
+ {
+-    HAL_HPAON_WakeCore(CORE_ID_LCPU);
++    /* A wait on the LCPU or the RF given up (HAL_WAIT_WHILE()): not powered on, 1 */
++    g_hal_wait_failed = 0;
++    if (HAL_HPAON_WakeCore(CORE_ID_LCPU) != HAL_OK)
++        return 1;
+     HAL_RCC_Reset_and_Halt_LCPU(0);
++    if (g_hal_wait_failed)
++        return 1;
+ 
+     lcpu_nvds_config();
+     lcpu_rom_config();
+@@ -154,7 +159,7 @@
+     HAL_SECU_Apply(SECU_GROUP_HPMST);
+ #endif
+     HAL_Delay_us(5000);
+-    return 0;
++    return g_hal_wait_failed ? 1 : 0;
+ }
+ 
+ uint8_t lcpu_power_off(void)
+diff --git a/cmsis/sf32lb52x/bt_rf_fulcal.c b/cmsis/sf32lb52x/bt_rf_fulcal.c
+--- a/cmsis/sf32lb52x/bt_rf_fulcal.c
++++ b/cmsis/sf32lb52x/bt_rf_fulcal.c
+@@ -2074,7 +2074,7 @@
+     hwp_bt_rfc->FBDV_REG1 |= 1 << BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_EN_LV_Pos;
+     _HAL_Delay_us(10);
+ 
+-    while (!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
++    HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+ 
+     return (hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk) >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos;
+ }
+@@ -2254,7 +2254,7 @@
+ 
+         _HAL_Delay_us(10);
+ 
+-        while (!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));   //TODO: add timeout
++        HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+         residual_cnt  =  hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk ;
+         residual_cnt  = residual_cnt >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos ;
+ #endif // CODE_OPT
+@@ -2395,7 +2395,7 @@
+         //for( j=0;j<100;j++)
+         //RF_PRINTF( "wait idac settling\n" );
+ 
+-        while (!(hwp_bt_rfc->FBDV_REG1 & BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
++        HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 & BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+ 
+         residual_cnt  = hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk ;
+         residual_cnt  = residual_cnt >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos ;
+@@ -2405,7 +2405,12 @@
+         if (residual_cnt <= residual_cnt_vtl)
+             break;
+ 
+-        HAL_ASSERT(i < MAX_LO_CAL_STEP);
++        /* Not settled in so many steps: given up, as a wait that is not answered */
++        if (i >= MAX_LO_CAL_STEP)
++        {
++            g_hal_wait_failed = 1;
++            break;
++        }
+         idac_tbl[i]         = acal_cnt ;
+         capcode_tbl[i]      = fcal_cnt ;
+         residual_cnt_tbl[i] = residual_cnt ;
+@@ -2666,7 +2671,7 @@
+     hwp_bt_rfc->FBDV_REG1 |=  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RSTB_LV;
+     hwp_bt_rfc->FBDV_REG1 |= 1 << BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_EN_LV_Pos;
+ 
+-    while (!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
++    HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+     pmin = hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk ;
+     pmin = pmin >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos ;
+ #endif
+@@ -2686,7 +2691,7 @@
+     hwp_bt_rfc->FBDV_REG1 |=  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RSTB_LV;
+     hwp_bt_rfc->FBDV_REG1 |= 1 << BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_EN_LV_Pos;
+     _HAL_Delay_us(10);
+-    while (!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
++    HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+     pmax = hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk ;
+     pmax = pmax >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos ;
+ #endif // CODE_OPT
+@@ -2736,7 +2741,7 @@
+     hwp_bt_rfc->FBDV_REG1 |= 1 << BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_EN_LV_Pos;
+     _HAL_Delay_us(4);
+ 
+-    while (!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
++    HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+     pmin = hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk ;
+     pmin = pmin >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos ;
+ #endif
+@@ -2757,7 +2762,7 @@
+     hwp_bt_rfc->FBDV_REG1 |= 1 << BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_EN_LV_Pos;
+     _HAL_Delay_us(4);
+ 
+-    while (!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));  //timeout needed
++    HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+     pmax = hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk ;
+     pmax = pmax >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos ;
+ #endif
+@@ -2855,7 +2860,7 @@
+     hwp_bt_rfc->PACAL_REG &= (~BT_RFC_PACAL_REG_PACAL_START);
+     hwp_bt_rfc->PACAL_REG |= (BT_RFC_PACAL_REG_PACAL_START);
+ 
+-    while (!(hwp_bt_rfc->PACAL_REG & BT_RFC_PACAL_REG_PACAL_DONE));  //TODO:timeout needed
++    HAL_WAIT_WHILE(!(hwp_bt_rfc->PACAL_REG & BT_RFC_PACAL_REG_PACAL_DONE));
+     hwp_bt_rfc->TRF_REG1 &= ~(BT_RFC_TRF_REG1_BRF_PA_SETBC_LV | BT_RFC_TRF_REG1_BRF_PA_SETSGN_LV);
+     setbc_rslt  = (hwp_bt_rfc->PACAL_REG & BT_RFC_PACAL_REG_BC_CAL_RSLT_Msk) >> BT_RFC_PACAL_REG_BC_CAL_RSLT_Pos;
+     setsgn_rslt = (hwp_bt_rfc->PACAL_REG & BT_RFC_PACAL_REG_SGN_CAL_RSLT_Msk) >> BT_RFC_PACAL_REG_SGN_CAL_RSLT_Pos;
+@@ -2907,7 +2912,7 @@
+     //hwp_bt_rfc->ROSCAL_REG1 |= BT_RFC_ROSCAL_REG1_EN_ROSDAC_Q;
+     hwp_bt_rfc->ROSCAL_REG1 &= ~(BT_RFC_ROSCAL_REG1_ROSCAL_BYPASS);
+     hwp_bt_rfc->ROSCAL_REG1 |= (BT_RFC_ROSCAL_REG1_ROSCAL_START);
+-    while (!(hwp_bt_rfc->ROSCAL_REG2 & BT_RFC_ROSCAL_REG2_ROSCAL_DONE));
++    HAL_WAIT_WHILE(!(hwp_bt_rfc->ROSCAL_REG2 & BT_RFC_ROSCAL_REG2_ROSCAL_DONE));
+ 
+     reg_data = hwp_bt_rfc->RBB_REG4 & BT_RFC_RBB_REG4_BRF_DOS_Q_LV;
+     reg_data >>= BT_RFC_RBB_REG4_BRF_DOS_Q_LV_Pos;
+@@ -3172,7 +3177,7 @@
+ 
+ 
+ 
+-        while (!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));  //TODO timeout needed
++        HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+         residual_cnt  =  hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk ;
+         residual_cnt  = residual_cnt >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos ;
+ #endif // CODE_OPT
+@@ -3308,7 +3313,7 @@
+         //for( j=0;j<100;j++)
+         //RF_PRINTF( "wait idac settling\n" );
+         _HAL_Delay_us(4);
+-        while (!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
++        HAL_WAIT_WHILE(!(hwp_bt_rfc->FBDV_REG1 &  BT_RFC_FBDV_REG1_BRF_FKCAL_CNT_RDY_LV));
+         residual_cnt  =  hwp_bt_rfc->FBDV_REG2 & BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Msk ;
+         residual_cnt  = residual_cnt >> BT_RFC_FBDV_REG2_BRF_FKCAL_CNT_OP_LV_Pos ;
+         //RF_PRINTF( "residual_cnt = %d, residual_cnt_vtl=%d\n", residual_cnt, residual_cnt_vtl );
+@@ -3317,7 +3322,12 @@
+         if (residual_cnt <= residual_cnt_vtl_3g)
+             break;
+ 
+-        HAL_ASSERT(i < MAX_CAL_STEP);
++        /* Not settled in so many steps: given up, as a wait that is not answered */
++        if (i >= MAX_CAL_STEP)
++        {
++            g_hal_wait_failed = 1;
++            break;
++        }
+         idac_tbl[i]         = acal_cnt ;
+         capcode_tbl[i]      = fcal_cnt ;
+         residual_cnt_tbl[i] = residual_cnt ;
+@@ -3622,7 +3632,7 @@
+     uint16_t k;
+ 
+     hwp_dmac2->CNDTR8 = 512;
+-    while (!(hwp_dmac2->ISR & DMAC_ISR_TCIF8)) {};
++    HAL_WAIT_WHILE(!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
+     hwp_dmac2->IFCR |= DMAC_IFCR_CTCIF8;
+     mixer_i_sum = 0;
+     mixer_q_sum = 0;
+@@ -4232,7 +4242,7 @@
+ #else
+ 
+             hwp_dmac2->CNDTR8 = 512;
+-            while (!(hwp_dmac2->ISR & DMAC_ISR_TCIF8)) {};
++            HAL_WAIT_WHILE(!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
+             hwp_dmac2->IFCR |= DMAC_IFCR_CTCIF8;
+             mixer_i_sum = 0;
+             mixer_q_sum = 0;
+@@ -4294,7 +4304,7 @@
+             mixer_pwr = bt_rfc_get_mixer_pwr(1);
+ #else
+             hwp_dmac2->CNDTR8 = 512;
+-            while (!(hwp_dmac2->ISR & DMAC_ISR_TCIF8)) {};
++            HAL_WAIT_WHILE(!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
+             hwp_dmac2->IFCR |= DMAC_IFCR_CTCIF8;
+             mixer_i_sum = 0;
+             mixer_q_sum = 0;
+@@ -4360,7 +4370,7 @@
+ #else
+ 
+             hwp_dmac2->CNDTR8 = 512;
+-            while (!(hwp_dmac2->ISR & DMAC_ISR_TCIF8)) {};
++            HAL_WAIT_WHILE(!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
+             hwp_dmac2->IFCR |= DMAC_IFCR_CTCIF8;
+             mixer_i_sum = 0;
+             mixer_q_sum = 0;
+@@ -4422,7 +4432,7 @@
+ #else
+ 
+             hwp_dmac2->CNDTR8 = 512;
+-            while (!(hwp_dmac2->ISR & DMAC_ISR_TCIF8)) {};
++            HAL_WAIT_WHILE(!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
+             hwp_dmac2->IFCR |= DMAC_IFCR_CTCIF8;
+             mixer_i_sum = 0;
+             mixer_q_sum = 0;
+@@ -4493,7 +4503,7 @@
+ #else
+ 
+             hwp_dmac2->CNDTR8 = 512;
+-            while (!(hwp_dmac2->ISR & DMAC_ISR_TCIF8)) {};
++            HAL_WAIT_WHILE(!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
+             hwp_dmac2->IFCR |= DMAC_IFCR_CTCIF8;
+             mixer_i_sum = 0;
+             mixer_q_sum = 0;
+@@ -4554,7 +4564,7 @@
+             mixer_pwr = bt_rfc_get_mixer_pwr(2);
+ #else
+             hwp_dmac2->CNDTR8 = 512;
+-            while (!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
++            HAL_WAIT_WHILE(!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
+             hwp_dmac2->IFCR |= DMAC_IFCR_CTCIF8;
+             mixer_i_sum = 0;
+             mixer_q_sum = 0;
+@@ -4723,7 +4733,7 @@
+ 
+                     //uint32_t mixer_pwr;
+                     hwp_dmac2->CNDTR8 = 1024;
+-                    while (!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
++                    HAL_WAIT_WHILE(!(hwp_dmac2->ISR & DMAC_ISR_TCIF8));
+                     hwp_dmac2->IFCR |= DMAC_IFCR_CTCIF8;
+                     mixer_i_sum = 0;
+                     mixer_q_sum = 0;
+--
+2.47.0
+

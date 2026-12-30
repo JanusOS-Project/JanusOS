@@ -1,0 +1,227 @@
+From 871a758671b0fbdf5f34eea35b0892318fba4e2d Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 18:21:37 +0800
+Subject: [PATCH] soc: sifli: separate retained handoff costs from runtime idle
+
+Charge the time of a rejected attempt to the handoff, and measure an
+ordinary WFI on its own. Use a fresh conversion remainder for the outer
+interval.
+
+Return after a rejected attempt. It used to fall back to WFI until the
+kernel's deadline, up to a minute in runtime idle for a low core that was
+busy for a few milliseconds. Let a policy bound the next wait instead, so
+that it can try again soon.
+
+Record low-core coordination alongside the wake status and expose
+the live radio and wake clock checks to custom PM policies. Repeat
+the final admission checks with interrupts masked.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/pm_clock.h | 25 +++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/power.c    | 54 ++++++++++++++++++++++++++++--------
+ soc/sifli/sf32/sf32lb52x/soc.h      | 23 ++++++++++++++-
+ 3 files changed, 90 insertions(+), 12 deletions(-)
+
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_clock.h b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+index bb61afc3792..5b9cc9c908b 100644
+--- a/soc/sifli/sf32/sf32lb52x/pm_clock.h
++++ b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+@@ -19,6 +19,18 @@ static inline uint64_t sf32lb_elapsed_us(uint32_t start, uint32_t end,
+ 	return scaled / rate_mhz;
+ }
+ 
++/* The total includes cache preparation and recovery even when retention
++ * is declined. Account only time outside the selected WFI window.
++ */
++static inline uint32_t sf32lb_handoff_us(uint32_t begin, uint32_t end,
++					 uint32_t rate_mhz, uint32_t wait_us)
++{
++	uint32_t remainder = 0U;
++	uint32_t total = sf32lb_elapsed_us(begin, end, rate_mhz, &remainder);
++
++	return total > wait_us ? total - wait_us : 0U;
++}
++
+ /* Limit the interval to one minute to keep the hardware counter and
+  * elapsed-time conversion within range, including a forever deadline.
+  * Reserve four edges for single-shot startup and one for phase.
+@@ -31,6 +43,19 @@ static inline uint32_t sf32lb_alarm_ticks(uint64_t us, uint32_t rate_mhz)
+ 	return ticks > 5U ? ticks - 5U : 0U;
+ }
+ 
++/* A policy's limit holds for one wait and can only shorten it. Zero is none. */
++static inline bool sf32lb_limit_wait(uint64_t *wait_us, uint32_t *limit_us)
++{
++	bool limited = *limit_us != 0U && *limit_us < *wait_us;
++
++	if (limited) {
++		*wait_us = *limit_us;
++	}
++	*limit_us = 0U;
++
++	return limited;
++}
++
+ static inline uint32_t sf32lb_rate_mhz(uint32_t ticks, uint32_t ms)
+ {
+ 	uint64_t rate;
+diff --git a/soc/sifli/sf32/sf32lb52x/power.c b/soc/sifli/sf32/sf32lb52x/power.c
+index 5a47267d6f5..72ea3f49de5 100644
+--- a/soc/sifli/sf32/sf32lb52x/power.c
++++ b/soc/sifli/sf32/sf32lb52x/power.c
+@@ -28,6 +28,7 @@ static struct sf32lb_wake wake;
+ static bool timer_ready;
+ static uint32_t start_ms, start_count, rate_mhz;
+ static uint32_t before_stop, fraction, pins;
++static uint32_t limit_us;
+ static uint32_t saved_pbr[SF32LB_WAKE_PBR_LAST + 1U];
+ 
+ static void stop_timer(void)
+@@ -159,12 +160,32 @@ const struct sf32lb_wake *sf32lb_pm_wake(void)
+ 	return &wake;
+ }
+ 
++bool sf32lb_pm_lcpu_busy(void)
++{
++	return (AON_REG->ISSR & (HPSYS_AON_ISSR_LP_ACTIVE | HPSYS_AON_ISSR_HP2LP_REQ |
++				 HPSYS_AON_ISSR_LP2HP_REQ)) != 0U;
++}
++
++bool sf32lb_pm_clock_ready(void)
++{
++	bool crystal = (RTC_REG->CR & RTC_CR_LPCKSEL) != 0U;
++
++	return timer_ready && rate_mhz && (rate_mhz > 30000000U) == crystal;
++}
++
++void sf32lb_pm_limit_wait(uint32_t us)
++{
++	limit_us = us;
++}
++
+ void z_sys_clock_lpm_enter(uint64_t max_lpm_time_us)
+ {
++	bool limited = sf32lb_limit_wait(&max_lpm_time_us, &limit_us);
+ 	uint32_t ticks = sf32lb_alarm_ticks(max_lpm_time_us, rate_mhz);
+ 
+ 	wake = (struct sf32lb_wake){
+ 		.planned_us = MIN(max_lpm_time_us, UINT32_MAX),
++		.limited = limited,
+ 		.rate_mhz = rate_mhz,
+ 		.crystal = (RTC_REG->CR & RTC_CR_LPCKSEL) != 0U,
+ 	};
+@@ -191,8 +212,9 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ 	uint32_t saved = AON_REG->WER;
+ 	uint32_t basepri = __get_BASEPRI();
+ 	uint32_t primask = __get_PRIMASK();
+-	uint32_t begin, end, rem = 0;
++	uint32_t begin, wait, end, status, rem = 0;
+ 	uint32_t sources = (pins << PIN_SHIFT) | HPSYS_AON_WER_LPTIM1;
++	bool declined = false;
+ 
+ 	ARG_UNUSED(substate_id);
+ 	__disable_irq();
+@@ -212,9 +234,16 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ 			wake.idle_us = sf32lb_elapsed_us(
+ 				0U, ticks, rate_mhz, &rem);
+ 		}
++		declined = ticks == 0U;
+ 	}
+ #endif
+-	if (wake.armed && !wake.entered &&
++	/* What declines a handoff can be over in a millisecond, with the
++	 * alarm a minute away. Return, so that the policy can choose how
++	 * long to wait before the next attempt. Keep the time spent
++	 * preparing separate from an ordinary wait.
++	 */
++	wait = AON_REG->GTIMR;
++	if (wake.armed && !wake.entered && !declined &&
+ 	    !(AON_REG->WSR & AON_REG->WER) &&
+ 	    !(SCB->ICSR & SCB_ICSR_VECTPENDING_Msk)) {
+ 		wake.entered = true;
+@@ -223,14 +252,21 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ 		__ISB();
+ 	}
+ 	end = AON_REG->GTIMR;
+-	if (wake.deep) {
+-		uint32_t total = sf32lb_elapsed_us(begin, end, rate_mhz, &rem);
+-
+-		wake.transition_us = total > wake.idle_us ? total - wake.idle_us : 0U;
++	if (wake.entered && !wake.deep) {
++		wake.idle_us = sf32lb_elapsed_us(wait, end, rate_mhz, &rem);
++	}
++	if (wake.armed && state == PM_STATE_SUSPEND_TO_IDLE) {
++		wake.transition_us = sf32lb_handoff_us(begin, end, rate_mhz, wake.idle_us);
+ 	}
+ 	wake.vector = FIELD_GET(SCB_ICSR_VECTPENDING_Msk, SCB->ICSR);
+ 	wake.expired = (TIMER->ISR & (LPTIM_ISR_OF | LPTIM_ISR_OFWKUP)) != 0U;
+ 	wake.status = AON_REG->WSR;
++	status = AON_REG->ISSR;
++	wake.lp_active = (status & HPSYS_AON_ISSR_LP_ACTIVE) != 0U;
++	wake.hp_request = (status & HPSYS_AON_ISSR_HP2LP_REQ) != 0U;
++	wake.lp_request = (status & HPSYS_AON_ISSR_LP2HP_REQ) != 0U;
++	wake.lp_wake = (wake.status & (HPSYS_AON_WSR_LP2HP_IRQ |
++				       HPSYS_AON_WSR_LP2HP_REQ)) != 0U;
+ 	wake.pins = (wake.status >> PIN_SHIFT) & pins;
+ 	irq_disable(DT_IRQN(HP));
+ 	AON_REG->WER = saved;
+@@ -246,15 +282,11 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ 	 * Clearing the last pending source here would let the idle loop
+ 	 * sleep again before a thread made ready by that announce runs.
+ 	 */
+-	if (wake.expired || wake.pins != 0U ||
+-	    (wake.status & (HPSYS_AON_WSR_LP2HP_IRQ | HPSYS_AON_WSR_LP2HP_REQ))) {
++	if (wake.expired || wake.pins != 0U || wake.lp_wake) {
+ 		NVIC_SetPendingIRQ(DT_IRQN(LP));
+ 	}
+ 	__set_BASEPRI(basepri);
+ 	__set_PRIMASK(primask);
+-	if (wake.entered && !wake.deep) {
+-		wake.idle_us = sf32lb_elapsed_us(begin, end, rate_mhz, &rem);
+-	}
+ }
+ 
+ void pm_state_exit_post_ops(enum pm_state state, uint8_t substate_id)
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index c9a0493237f..b068ebd660e 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -39,8 +39,13 @@ struct sf32lb_wake {
+ 	uint32_t vector;     /* Highest priority pending exception */
+ 	uint32_t rate_mhz;   /* Measured millihertz */
+ 	uint32_t idle_us;    /* Wait instruction only */
+-	uint32_t transition_us; /* Entry and recovery around a retained wait */
++	uint32_t transition_us; /* Handoff time excluding any wait */
++	bool lp_active;     /* LPSYS active at wake sampling */
++	bool hp_request;    /* High core to low core request */
++	bool lp_request;    /* Low core to high core request */
++	bool lp_wake;       /* Wake request or IRQ from the low core */
+ 	uint32_t planned_us; /* Maximum time after exit latency adjustment */
++	bool limited;       /* Alarm set by sf32lb_pm_limit_wait() */
+ 	bool crystal;
+ 	bool expired;
+ 	bool deep;
+@@ -85,6 +90,22 @@ uint8_t sf32lb_pm_previous_stage(void);
+ #endif
+ #endif
+ 
++/** Sample conditions that prevent retained idle right now. The final
++ * handoff repeats the checks with interrupts masked.
++ */
++bool sf32lb_pm_lcpu_busy(void);
++
++/** Bound the next wait in microseconds, or zero for the kernel's deadline alone.
++ *
++ * No interrupt tells when the low core becomes idle. A policy which finds it
++ * busy, or a handoff declined, can use this to look again soon. Call it from
++ * pm_policy_next_state() with interrupts locked. It holds for one wait.
++ */
++void sf32lb_pm_limit_wait(uint32_t us);
++
++/** Return whether the measured wake clock still has the selected source. */
++bool sf32lb_pm_clock_ready(void);
++
+ /** Start measuring the always-on clock against active uptime. */
+ void sf32lb_pm_measure_begin(void);
+ 

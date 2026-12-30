@@ -1,0 +1,225 @@
+Subject: [PATCH] drivers: timer: systick: account for long clock changes
+
+A voltage transition can outlast a short SysTick reload. Provide a
+bounded callback under the system clock lock, account for intermediate
+frequencies and carry the deadline across the change. Keep pending
+interrupts and the unannounced part of the epoch.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/drivers/timer/cortex_m_systick.c b/drivers/timer/cortex_m_systick.c
+index 21d74f6..86775ef 100644
+--- a/drivers/timer/cortex_m_systick.c
++++ b/drivers/timer/cortex_m_systick.c
+@@ -4,6 +4,7 @@
+  * SPDX-License-Identifier: Apache-2.0
+  */
+ #include <zephyr/init.h>
++#include <zephyr/drivers/timer/cortex_m_systick.h>
+ #include <zephyr/drivers/timer/system_timer.h>
+ #include <zephyr/sys/clock.h>
+ #include <cmsis_core.h>
+@@ -350,31 +351,14 @@ __attribute__((interrupt("IRQ"))) void sys_clock_isr(void)
+ ARCH_ISR_DIAG_ON
+ 
+ #if defined(CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE)
+-void z_sys_clock_hw_cycles_per_sec_update(uint32_t new_hz)
++static void rescale_epoch(uint32_t old_hz, uint32_t new_hz)
+ {
+ 	extern unsigned int z_clock_hw_cycles_per_sec;
+-	uint32_t old_hz = (uint32_t)z_clock_hw_cycles_per_sec;
+ 	uint32_t pending;
+ 
+-	if ((old_hz == 0U) || (new_hz == 0U) || (old_hz == new_hz)) {
+-		return;
+-	}
+-
+-	k_spinlock_key_t key = sys_clock_lock();
+-
+-	/* Publish the new frequency. */
+ 	z_clock_hw_cycles_per_sec = new_hz;
+-
+-	/* The floor is a wall-clock budget, so re-derive it at the new rate. */
+ 	min_delay = systick_min_delay();
+ 
+-	uint32_t load_old = last_load;
+-
+-	if (load_old != TIMER_STOPPED) {
+-		cycle_count += elapsed(NULL);
+-		overflow_cyc = 0U;
+-	}
+-
+ 	/* The core tracks the full announce epoch, but cycle_count has
+ 	 * only its low word. Rescaling that word alone loses the high
+ 	 * bits on a downshift after wrap. Scale just the unannounced
+@@ -385,42 +369,100 @@ void z_sys_clock_hw_cycles_per_sec_update(uint32_t new_hz)
+ 	timer_core_rescale(new_hz, old_hz);
+ 	cycle_count = (uint32_t)timer_core_last_cycle +
+ 		      (uint32_t)(((uint64_t)pending * new_hz) / old_hz);
++}
+ 
+-	if (load_old != TIMER_STOPPED) {
+-		uint32_t new_load;
++static void restart_counter(uint32_t load)
++{
++	last_load = CLAMP(load, min_delay, COUNTER_MAX);
++	SysTick->LOAD = last_load - 1U;
++	SysTick->VAL = 0U;
++	SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;
++}
+ 
+-		if (IS_ENABLED(CONFIG_TICKLESS_KERNEL)) {
+-			uint32_t val = SysTick->VAL;
++int z_arm_systick_change_rate(uint32_t hz, int (*change)(uint32_t, uint32_t, uint32_t *))
++{
++	uint32_t old_hz, remaining, before, after, overhead, spent = 0U;
++	uint64_t load;
++	k_spinlock_key_t key;
++	int rc;
+ 
+-			if (val == 0U) {
+-				val = load_old;
+-			}
++	if (!IS_ENABLED(CONFIG_TICKLESS_KERNEL) || !SYSTICK_CTRL_CLKSOURCE_MSK_GET()) {
++		return -ENOTSUP;
++	}
++	if (!hz || change == NULL) {
++		return -EINVAL;
++	}
++	key = sys_clock_lock();
++	old_hz = sys_clock_hw_cycles_per_sec();
++	if (!old_hz || last_load == TIMER_STOPPED) {
++		sys_clock_unlock(key);
++		return -EBUSY;
++	}
++#if !defined(CONFIG_SYSTEM_TIMER_LPM_COMPANION_NONE)
++	if (timeout_idle) {
++		sys_clock_unlock(key);
++		return -EBUSY;
++	}
++#endif
+ 
+-			new_load = (uint32_t)(((uint64_t)val * (uint64_t)new_hz) /
+-					      (uint64_t)old_hz);
+-		} else {
+-			/*
+-			 * Tickful: LOAD is one tick and is never otherwise
+-			 * reprogrammed, so load_old already holds one tick at
+-			 * the old rate. Scale it like the tickless branch; the
+-			 * rescale is a pure cycle-domain operation, with no need
+-			 * for the cycles-per-tick value.
+-			 */
+-			new_load = (uint32_t)(((uint64_t)load_old * (uint64_t)new_hz) /
+-					      (uint64_t)old_hz);
+-		}
++	/* Never use the previous reload for a voltage ramp. Several short
++	 * periods could elapse while interrupts are masked. Retain a pending
++	 * SysTick interrupt so the kernel can announce an overdue timeout.
++	 */
++	cycle_count += elapsed(&remaining);
++	remaining = remaining ? remaining : last_load;
++	overflow_cyc = 0U;
++	before = SysTick->VAL;
++	SysTick->LOAD = COUNTER_MAX;
++	SysTick->VAL = 0U;
++	__DSB();
++	__ISB();
++	rc = change(old_hz, hz, &spent);
++	after = SysTick->VAL;
++	/* As in timer_driver_set_reload, cover the final interval on
++	 * the original load. Only a single wrap is possible here. */
++	spent += remaining >= before ? remaining - before : remaining + last_load - before;
++	cycle_count += spent;
++	if (rc != 0) {
++		hz = old_hz;
++	}
++	rescale_epoch(old_hz, hz);
+ 
+-		new_load = MAX(new_load, min_delay);
+-		if (new_load > COUNTER_MAX) {
+-			new_load = COUNTER_MAX;
+-		}
++	remaining -= MIN(remaining, spent);
++	load = ((uint64_t)remaining * hz) / old_hz;
++	/* At the lowest rates, the 64-bit epoch conversion itself takes
++	 * several microseconds. Bill it to the new clock before rearming.
++	 */
++	overhead = after - SysTick->VAL;
++	cycle_count += overhead;
++	load -= MIN(load, overhead);
++	restart_counter(MIN(load, COUNTER_MAX));
++	sys_clock_unlock(key);
++	return rc;
++}
++
++void z_sys_clock_hw_cycles_per_sec_update(uint32_t new_hz)
++{
++	uint32_t old_hz = sys_clock_hw_cycles_per_sec();
++	uint32_t load_old, remaining;
++	k_spinlock_key_t key;
+ 
+-		last_load = new_load;
+-		SysTick->LOAD = new_load - 1U;
+-		SysTick->VAL = 0U;
+-		SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;
++	if (!old_hz || !new_hz || old_hz == new_hz) {
++		return;
+ 	}
++	key = sys_clock_lock();
++	load_old = last_load;
++	if (load_old != TIMER_STOPPED) {
++		cycle_count += elapsed(&remaining);
++		remaining = remaining ? remaining : last_load;
++		overflow_cyc = 0U;
++	}
++	rescale_epoch(old_hz, new_hz);
++	if (load_old != TIMER_STOPPED) {
++		uint64_t load = IS_ENABLED(CONFIG_TICKLESS_KERNEL) ? remaining : load_old;
+ 
++		restart_counter(MIN(load * new_hz / old_hz, COUNTER_MAX));
++	}
+ 	sys_clock_unlock(key);
+ }
+ #endif /* CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE */
+diff --git a/include/zephyr/drivers/timer/cortex_m_systick.h b/include/zephyr/drivers/timer/cortex_m_systick.h
+new file mode 100644
+index 0000000..0f6f41a
+--- /dev/null
++++ b/include/zephyr/drivers/timer/cortex_m_systick.h
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
++
++#ifndef ZEPHYR_INCLUDE_DRIVERS_TIMER_CORTEX_M_SYSTICK_H_
++#define ZEPHYR_INCLUDE_DRIVERS_TIMER_CORTEX_M_SYSTICK_H_
++
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/**
++ * @brief Apply a bounded CPU clock change with the next timeout preserved.
++ *
++ * Intended for tickless systems with a CPU-clocked SysTick. The callback
++ * runs under the system clock lock. SysTick counts down from 0xffffff
++ * for the duration of the change. Do not use kernel services or reprogram
++ * the counter. On either return path supply elapsed time in cycles at the
++ * original rate, including intermediate rates. Return zero at the new rate
++ * or a negative error with the old clock restored.
++ *
++ * @param hz Target CPU frequency in Hz.
++ * @param change Clock transition routine, with old and target frequencies
++ *               in Hz and an output pointer for elapsed cycles.
++ * @return Zero on success, -EINVAL for invalid arguments, -ENOTSUP for an
++ *         incompatible timer, -EBUSY during idle or the callback result.
++ */
++int z_arm_systick_change_rate(uint32_t hz,
++			      int (*change)(uint32_t, uint32_t, uint32_t *));
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif

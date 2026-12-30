@@ -1,0 +1,30 @@
+From f8b2c8040f136ef6ce11732e74b6bf89a50482d4 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sun, 13 Dec 2026 12:33:37 +0000
+Subject: [PATCH] drivers: timer: clear accounted SysTick cycles before sleep
+
+Keep time monotonic while SysTick is disabled. A platform may wake
+early or abort a transition without resetting the counter. Do not
+expose the previous partial period to a second elapsed() call.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/timer/cortex_m_systick.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/timer/cortex_m_systick.c b/drivers/timer/cortex_m_systick.c
+index 2b528ec..21d74f6 100644
+--- a/drivers/timer/cortex_m_systick.c
++++ b/drivers/timer/cortex_m_systick.c
+@@ -483,6 +483,11 @@ void sys_clock_idle_enter(uint32_t ticks)
+ 
+ 	cycle_count += elapsed(NULL);
+ 	overflow_cyc = 0;
++	/* The partial period is now in cycle_count. Until hardware reset
++	 * a cycle read would add it again, including from PM notifiers
++	 * or a deadline rearm during the wake announcement.
++	 */
++	SysTick->VAL = 0U;
+ #endif /* !CONFIG_SYSTEM_TIMER_RESET_BY_LPM */
+ #endif /* CONFIG_SYSTEM_TIMER_LPM_COMPANION_NONE */
+ }

@@ -1,0 +1,408 @@
+From 71e7080f248569fa016edfc53bb52208fa697992 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sun, 13 Dec 2026 11:28:22 +0000
+Subject: [PATCH] soc: sifli: sf32lb52x: pair SysTick with LPTIM1 during
+ runtime idle
+
+Hand the active timer to the always-on counter while the core
+waits. Measure the selected clock, bound the one-shot reset and use
+elapsed counter deltas to handle early wake and counter rollover.
+
+Capture pin latches with IRQs held until the kernel restores time.
+Keep the pin mask and power state decision with the platform.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ dts/arm/sifli/sf32lb52x.dtsi               |   8 +
+ dts/bindings/timer/sifli,sf32lb-lptim.yaml |  12 ++
+ soc/sifli/sf32/sf32lb52x/CMakeLists.txt    |   1 +
+ soc/sifli/sf32/sf32lb52x/Kconfig           |   1 +
+ soc/sifli/sf32/sf32lb52x/pm_clock.h        |  49 +++++
+ soc/sifli/sf32/sf32lb52x/power.c           | 220 +++++++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/soc.h             |  28 +++
+ 7 files changed, 319 insertions(+)
+ create mode 100644 dts/bindings/timer/sifli,sf32lb-lptim.yaml
+ create mode 100644 soc/sifli/sf32/sf32lb52x/pm_clock.h
+ create mode 100644 soc/sifli/sf32/sf32lb52x/power.c
+
+diff --git a/dts/arm/sifli/sf32lb52x.dtsi b/dts/arm/sifli/sf32lb52x.dtsi
+index cf21ccc..88842de 100644
+--- a/dts/arm/sifli/sf32lb52x.dtsi
++++ b/dts/arm/sifli/sf32lb52x.dtsi
+@@ -402,6 +402,14 @@
+ 		aon: syscon@500c0000 {
+ 			compatible = "sifli,sf32lb-aon", "syscon";
+ 			reg = <0x500c0000 0x1000>;
++			interrupts = <0 1>;
++		};
++
++		lptim1: timer@500c1000 {
++			compatible = "sifli,sf32lb-lptim";
++			reg = <0x500c1000 0x1000>;
++			interrupts = <46 1>;
++			status = "disabled";
+ 		};
+ 
+ 		pmuc: syscon@500ca000 {
+diff --git a/dts/bindings/timer/sifli,sf32lb-lptim.yaml b/dts/bindings/timer/sifli,sf32lb-lptim.yaml
+new file mode 100644
+index 0000000..9163cc2
+--- /dev/null
++++ b/dts/bindings/timer/sifli,sf32lb-lptim.yaml
+@@ -0,0 +1,12 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++
++description: SiFli SF32LB always-on low-power timer
++compatible: "sifli,sf32lb-lptim"
++include: base.yaml
++
++properties:
++  reg:
++    required: true
++  interrupts:
++    required: true
+diff --git a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+index b418b7a..996c56c 100644
+--- a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
++++ b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+@@ -5,6 +5,7 @@
+ zephyr_include_directories(.)
+ zephyr_sources(soc.c lpsys.c)
+ zephyr_sources_ifdef(CONFIG_POWEROFF poweroff.c)
++zephyr_sources_ifdef(CONFIG_PM power.c)
+ 
+ set(SOC_LINKER_SCRIPT ${ZEPHYR_BASE}/include/zephyr/arch/arm/cortex_m/scripts/linker.ld CACHE INTERNAL "")
+ 
+diff --git a/soc/sifli/sf32/sf32lb52x/Kconfig b/soc/sifli/sf32/sf32lb52x/Kconfig
+index 1a7aeb1..27a79b5 100644
+--- a/soc/sifli/sf32/sf32lb52x/Kconfig
++++ b/soc/sifli/sf32/sf32lb52x/Kconfig
+@@ -12,6 +12,7 @@ config SOC_SERIES_SF32LB52X
+ 	select CPU_HAS_DCACHE
+ 	select SOC_EARLY_INIT_HOOK
+ 	select HAS_POWEROFF
++	select HAS_PM if DT_HAS_SIFLI_SF32LB_LPTIM_ENABLED
+ 
+ if SOC_SERIES_SF32LB52X
+ 
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_clock.h b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+new file mode 100644
+index 0000000..d4b6fa5
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+@@ -0,0 +1,49 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
++
++#ifndef ZEPHYR_SOC_SF32LB52X_PM_CLOCK_H_
++#define ZEPHYR_SOC_SF32LB52X_PM_CLOCK_H_
++
++#include <stdint.h>
++
++/* Keep the numerator remainder across repeated short sleeps. The caller
++ * resets it when a new frequency measurement replaces the denominator.
++ */
++static inline uint64_t sf32lb_elapsed_us(uint32_t start, uint32_t end,
++					 uint32_t rate_mhz,
++					 uint32_t *remainder)
++{
++	uint64_t scaled = (uint64_t)(end - start) * 1000000000U + *remainder;
++
++	*remainder = scaled % rate_mhz;
++	return scaled / rate_mhz;
++}
++
++/* Limit the interval to one minute to keep the hardware counter and
++ * elapsed-time conversion within range, including a forever deadline.
++ * Reserve two edges for phase and programming latency.
++ */
++static inline uint32_t sf32lb_alarm_ticks(uint64_t us, uint32_t rate_mhz)
++{
++	uint64_t limited = us > 60000000U ? 60000000U : us;
++	uint32_t ticks = limited * rate_mhz / 1000000000U;
++
++	return ticks > 2U ? ticks - 2U : 0U;
++}
++
++static inline uint32_t sf32lb_rate_mhz(uint32_t ticks, uint32_t ms)
++{
++	uint64_t rate;
++
++	if (ms < 1000U || ms > 3600000U) {
++		return 0U;
++	}
++
++	rate = ((uint64_t)ticks * 1000000U + ms / 2U) / ms;
++
++	/* LRC10 or a 32.768 kHz crystal. Reject a stopped or reset counter. */
++	return ((rate >= 7000000U && rate <= 13000000U) ||
++		(rate >= 32000000U && rate <= 33500000U)) ? (uint32_t)rate : 0U;
++}
++
++#endif
+diff --git a/soc/sifli/sf32/sf32lb52x/power.c b/soc/sifli/sf32/sf32lb52x/power.c
+new file mode 100644
+index 0000000..5f10b17
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/power.c
+@@ -0,0 +1,220 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
++
++#include <zephyr/init.h>
++#include <zephyr/sys/sys_io.h>
++#include <zephyr/kernel.h>
++#include <zephyr/irq.h>
++#include <zephyr/pm/pm.h>
++#include <zephyr/drivers/timer/system_timer_lpm.h>
++#include <soc.h>
++#include "pm_clock.h"
++
++#define LP DT_NODELABEL(lptim1)
++#define HP DT_NODELABEL(aon)
++#define TIMER ((LPTIM_TypeDef *)DT_REG_ADDR(LP))
++#define AON_REG ((HPSYS_AON_TypeDef *)DT_REG_ADDR(HP))
++#define RTC_REG ((RTC_TypeDef *)DT_REG_ADDR(DT_NODELABEL(rtc)))
++#define TIMER_CLEAR (LPTIM_ICR_WKUPCLR | LPTIM_ICR_OFCLR | LPTIM_ICR_UECLR)
++#define PIN_SHIFT HPSYS_AON_WER_PIN0_Pos
++#define PINS GENMASK(20, 0)
++#define FALLING 3U
++#define RISING 2U
++
++BUILD_ASSERT(IS_ENABLED(CONFIG_SYSTEM_TIMER_LPM_COMPANION_HOOKS));
++BUILD_ASSERT(IS_ENABLED(CONFIG_SYSTEM_TIMER_RESET_BY_LPM));
++BUILD_ASSERT(DT_NODE_HAS_STATUS_OKAY(LP));
++
++static struct sf32lb_wake wake;
++static uint32_t start_ms, start_count, rate_mhz;
++static uint32_t before_stop, fraction, pins;
++
++static void stop_timer(void)
++{
++	TIMER->IER = 0;
++	TIMER->CR = 0;
++	TIMER->ICR = TIMER_CLEAR;
++	NVIC_ClearPendingIRQ(DT_IRQN(LP));
++}
++
++static void timer_isr(const void *arg)
++{
++	ARG_UNUSED(arg);
++	stop_timer();
++}
++
++static void aon_isr(const void *arg)
++{
++	ARG_UNUSED(arg);
++	/* Normal wake is collected with interrupts locked, before the ISR. */
++	irq_disable(DT_IRQN(HP));
++}
++
++static int init(void)
++{
++	IRQ_CONNECT(DT_IRQN(LP), DT_IRQ(LP, priority), timer_isr, NULL, 0);
++	IRQ_CONNECT(DT_IRQN(HP), DT_IRQ(HP, priority), aon_isr, NULL, 0);
++	irq_disable(DT_IRQN(HP));
++	stop_timer();
++	irq_enable(DT_IRQN(LP));
++	/* Never reset the shared counter or touch LCPU timekeeping. */
++	AON_REG->CR1 |= HPSYS_AON_CR1_GTIM_EN;
++	return 0;
++}
++
++SYS_INIT(init, POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEVICE);
++
++void sf32lb_pm_measure_begin(void)
++{
++	unsigned int key = irq_lock();
++
++	AON_REG->CR1 |= HPSYS_AON_CR1_GTIM_EN;
++	start_ms = k_uptime_get_32();
++	start_count = AON_REG->GTIMR;
++	irq_unlock(key);
++}
++
++uint32_t sf32lb_pm_measure_end(void)
++{
++	unsigned int key = irq_lock();
++	uint32_t elapsed_ms = k_uptime_get_32() - start_ms;
++	uint32_t delta = AON_REG->GTIMR - start_count;
++	uint32_t measured = sf32lb_rate_mhz(delta, elapsed_ms);
++	bool crystal = (RTC_REG->CR & RTC_CR_LPCKSEL) != 0U;
++
++	if ((measured > 30000000U) != crystal) {
++		measured = 0U;
++	}
++	rate_mhz = measured;
++	fraction = 0;
++	irq_unlock(key);
++	return measured;
++}
++
++int sf32lb_pm_set_pins(uint32_t falling, uint32_t rising)
++{
++	uint32_t mask = falling | rising;
++	unsigned int key;
++
++	if ((mask & ~PINS) || (falling & rising)) {
++		return -EINVAL;
++	}
++	key = irq_lock();
++	AON_REG->WCR = HPSYS_AON_WCR_AON | ((mask | pins) << PIN_SHIFT);
++	for (unsigned int i = 0; i <= 20U; i++) {
++		uintptr_t cr;
++		uint32_t shift, mode;
++
++		if (!(mask & BIT(i))) {
++			continue;
++		}
++		cr = (uintptr_t)&AON_REG->CR1 + (i / 8U) * sizeof(uint32_t);
++		shift = (i % 8U) * 3U;
++		mode = (falling & BIT(i)) ? FALLING : RISING;
++		sys_write32((sys_read32(cr) & ~(7U << shift)) |
++			    (mode << shift), cr);
++	}
++	pins = mask;
++	irq_unlock(key);
++	return 0;
++}
++
++const struct sf32lb_wake *sf32lb_pm_wake(void)
++{
++	return &wake;
++}
++
++void z_sys_clock_lpm_enter(uint64_t max_lpm_time_us)
++{
++	uint32_t ticks = sf32lb_alarm_ticks(max_lpm_time_us, rate_mhz);
++	uint32_t limit = 32000;
++
++	wake = (struct sf32lb_wake){
++		.planned_us = MIN(max_lpm_time_us, UINT32_MAX),
++		.rate_mhz = rate_mhz,
++		.crystal = (RTC_REG->CR & RTC_CR_LPCKSEL) != 0U,
++	};
++	if (ticks != 0U && (rate_mhz > 30000000U) == wake.crystal) {
++		/* With the clock lock held, avoid k_busy_wait()
++		 * or a timeout API. A failed reset vetoes the wait.
++		 */
++		stop_timer();
++		TIMER->CFGR = 0;
++		TIMER->CR = LPTIM_CR_COUNTRST;
++		while ((TIMER->CR & LPTIM_CR_COUNTRST) && --limit != 0U) {
++		}
++		if (limit != 0U) {
++			TIMER->ICR = TIMER_CLEAR;
++			TIMER->IER = LPTIM_IER_OFIE | LPTIM_IER_OFWE;
++			TIMER->CR = LPTIM_CR_ENABLE;
++			TIMER->ARR = ticks;
++			TIMER->CR |= LPTIM_CR_SNGSTRT;
++			wake.armed = true;
++		}
++	}
++	before_stop = AON_REG->GTIMR;
++}
++
++uint64_t z_sys_clock_lpm_exit(void)
++{
++	uint32_t end = AON_REG->GTIMR;
++
++	if (rate_mhz == 0U) {
++		return 0;
++	}
++	return sf32lb_elapsed_us(before_stop, end, rate_mhz, &fraction);
++}
++
++void pm_state_set(enum pm_state state, uint8_t substate_id)
++{
++	uint32_t saved = AON_REG->WER;
++	uint32_t basepri = __get_BASEPRI();
++	uint32_t primask = __get_PRIMASK();
++	uint32_t begin, end, rem = 0;
++	uint32_t sources = (pins << PIN_SHIFT) | HPSYS_AON_WER_LPTIM1;
++
++	ARG_UNUSED(substate_id);
++	__disable_irq();
++	__set_BASEPRI(0);
++	AON_REG->WER = saved | sources;
++	irq_enable(DT_IRQN(HP));
++	__DSB();
++	begin = AON_REG->GTIMR;
++	if (wake.armed && state == PM_STATE_RUNTIME_IDLE &&
++	    !(AON_REG->WSR & AON_REG->WER) &&
++	    !(SCB->ICSR & SCB_ICSR_VECTPENDING_Msk)) {
++		wake.entered = true;
++		__DSB();
++		__WFI();
++		__ISB();
++	}
++	end = AON_REG->GTIMR;
++	wake.vector = FIELD_GET(SCB_ICSR_VECTPENDING_Msk, SCB->ICSR);
++	wake.expired = (TIMER->ISR & (LPTIM_ISR_OF | LPTIM_ISR_OFWKUP)) != 0U;
++	wake.status = AON_REG->WSR;
++	wake.pins = (wake.status >> PIN_SHIFT) & pins;
++	irq_disable(DT_IRQN(HP));
++	AON_REG->WER = saved;
++	stop_timer();
++	AON_REG->WCR = HPSYS_AON_WCR_AON | (wake.pins << PIN_SHIFT);
++	NVIC_ClearPendingIRQ(DT_IRQN(HP));
++	/* Preserve an IRQ exit after the PM core accounts elapsed time.
++	 * Clearing the last pending source here would let the idle loop
++	 * sleep again before a thread made ready by that announce runs.
++	 */
++	if (wake.expired || wake.pins != 0U) {
++		NVIC_SetPendingIRQ(DT_IRQN(LP));
++	}
++	__set_BASEPRI(basepri);
++	__set_PRIMASK(primask);
++	if (wake.entered) {
++		wake.idle_us = sf32lb_elapsed_us(begin, end, rate_mhz, &rem);
++	}
++}
++
++void pm_state_exit_post_ops(enum pm_state state, uint8_t substate_id)
++{
++	ARG_UNUSED(state);
++	ARG_UNUSED(substate_id);
++	/* The idle thread restores IRQs after timer compensation. */
++}
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index 68dff87..023e25a 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -30,6 +30,34 @@
+  */
+ int sf32lb52x_lpsys_reset(void);
+ 
++#ifdef CONFIG_PM
++/** Most recent interval, read with interrupts locked. */
++struct sf32lb_wake {
++	uint32_t pins;       /* AON pin numbers, bit 0 is PA24 */
++	uint32_t status;     /* Unmodified wake status */
++	uint32_t vector;     /* Highest priority pending exception */
++	uint32_t rate_mhz;   /* Measured millihertz */
++	uint32_t idle_us;    /* Wait instruction only */
++	uint32_t planned_us; /* Maximum time after exit latency adjustment */
++	bool crystal;
++	bool expired;
++	bool armed;
++	bool entered;
++};
++
++/** Start measuring the always-on clock against active uptime. */
++void sf32lb_pm_measure_begin(void);
++
++/** Return millihertz after a second of uptime, or zero on failure. */
++uint32_t sf32lb_pm_measure_end(void);
++
++/** Configure AON pin edges for the next low-power interval. Bit 0 is PA24. */
++int sf32lb_pm_set_pins(uint32_t falling, uint32_t rising);
++
++/** Read the most recent wake while in a PM exit notifier. */
++const struct sf32lb_wake *sf32lb_pm_wake(void);
++#endif
++
+ #endif /* !_ASMLANGUAGE */
+ 
+ #endif /* _SOC_SIFLI_SF32_SF32LB52X_SOC_H_ */

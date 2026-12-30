@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Tue, 22 Dec 2026 17:51:18 +0000
+Subject: [PATCH] drivers: adc: sf32lb: resume the reference in a few
+ conversions
+
+At a 3.3 V analog supply each start of the reference by runtime PM
+repeated the settling of init: 64 conversions dropped with 1 ms after
+each, all of it in k_busy_wait(). For 140 ms no thread of a lower
+priority than the user's ran, at each reading of a battery.
+
+That settling is for the change of the supply's mode at init. The mode
+stays as the reference pauses. Read on an SF32LB525, the first
+conversion after a pause of up to a minute is within the noise of the
+80th, also with the system idle and its display off meanwhile.
+
+Drop four, and sleep while they are converted. Wait for their end: a
+conversion takes 2.7 ms, and the loop of init starts the next one after
+some 2.2 ms.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/adc_sf32lb.c | 40 ++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 36 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+index 4548771..cbae193 100644
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -57,6 +57,13 @@ LOG_MODULE_REGISTER(adc_sf32lb, CONFIG_ADC_LOG_LEVEL);
+  */
+ #define SF32LB_ADC_SETTLE_CONVERSIONS 64
+ #define SF32LB_ADC_SETTLE_GAP_US      1000
++/*
++ * And as the reference returns after it was off, its mode kept: the first conversion is right
++ * then, as read on an SF32LB525 after up to a minute, and these are spare.
++ */
++#define SF32LB_ADC_RESUME_CONVERSIONS 4
++/* The most a conversion is given to end: it takes 2.7 ms on an SF32LB525 */
++#define SF32LB_ADC_CONVERSION_MS      10
+ 
+ /*
+  * The factory's calibration (the eFuse's, nvmem-cells "calibration"): 32 bytes, the readings
+@@ -659,11 +666,36 @@ static void adc_sf32lb_settle(const struct adc_sf32lb_config *config)
+ 	sys_clear_bit(config->base + ADC_SLOT_REGX(0), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
+ }
+ 
++#if defined(CONFIG_PM_DEVICE_RUNTIME) && !defined(CONFIG_ADC_ASYNC)
++/*
++ * A few conversions of slot 0 done and dropped after a pause of the reference, which can be at
++ * each reading of a battery: other threads run meanwhile, unless the caller cannot wait.
++ */
++static void adc_sf32lb_resettle(const struct adc_sf32lb_config *config)
++{
++	sys_set_bit(config->base + ADC_SLOT_REGX(0), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
++	for (int i = 0; i < SF32LB_ADC_RESUME_CONVERSIONS; i++) {
++		int waited = 0;
++
++		sys_set_bit(config->base + ADC_CTRL_REG, GPADC_ADC_CTRL_REG_ADC_START_Pos);
++		do {
++			if (k_can_yield()) {
++				k_sleep(K_MSEC(1));
++			} else {
++				k_busy_wait(USEC_PER_MSEC);
++			}
++		} while (!sys_test_bit(config->base + GPADC_IRQ,
++				       GPADC_GPADC_IRQ_GPADC_IRSR_Pos) &&
++			 ++waited < SF32LB_ADC_CONVERSION_MS);
++		sys_set_bit(config->base + GPADC_IRQ, GPADC_GPADC_IRQ_GPADC_ICR_Pos);
++	}
++	sys_clear_bit(config->base + ADC_SLOT_REGX(0), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
++}
++
+ /* Keep the clock, slot configuration and shared bandgap. Only the ADC
+  * owns the reference LDO and the battery monitor path. The synchronous
+  * driver holds a runtime reference through completion and RF restore.
+  */
+-#if defined(CONFIG_PM_DEVICE_RUNTIME) && !defined(CONFIG_ADC_ASYNC)
+ static int adc_sf32lb_pm(const struct device *dev, enum pm_device_action action)
+ {
+ 	const struct adc_sf32lb_config *config = dev->config;
+@@ -691,14 +723,14 @@ static int adc_sf32lb_pm(const struct device *dev, enum pm_device_action action)
+ 		if (config->avdd_3v3) {
+ 			uint32_t slots[ADC_MAX_CH];
+ 
+-			/* Repeat the power-on settling conversions without
+-			 * sampling any configured input or changing its slot.
++			/* Convert without sampling any configured input or
++			 * changing its slot.
+ 			 */
+ 			for (uint8_t i = 0; i < ADC_MAX_CH; i++) {
+ 				slots[i] = sys_read32(config->base + ADC_SLOT_REGX(i));
+ 				sys_write32(0, config->base + ADC_SLOT_REGX(i));
+ 			}
+-			adc_sf32lb_settle(config);
++			adc_sf32lb_resettle(config);
+ 			for (uint8_t i = 0; i < ADC_MAX_CH; i++) {
+ 				sys_write32(slots[i], config->base + ADC_SLOT_REGX(i));
+ 			}

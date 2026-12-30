@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 08:56:18 +0000
+Subject: [PATCH] modules: hal_sifli: busy-wait the HAL's microsecond delays
+
+HAL_Delay_us() slept, and a sleep lasts at least a tick: at 1000 ticks a
+second, a delay of 1 us took over 1 ms. The HAL's delays are short ones,
+while it sets hardware up; the Bluetooth RF calibration alone has some
+thousands of 1 to 40 us, and took about 6 s rather than a few
+milliseconds: bt_enable() on an SF32LB525 returned 7.5 s after boot, and
+1.3 s with the delays waited for.
+
+Busy-wait them instead.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ modules/hal_sifli/hal.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/modules/hal_sifli/hal.c b/modules/hal_sifli/hal.c
+index 9120f7ac695..e0714dbbc59 100644
+--- a/modules/hal_sifli/hal.c
++++ b/modules/hal_sifli/hal.c
+@@ -9,7 +9,11 @@
+ /* System clock (48MHz by RC48 at boot) */
+ uint32_t SystemCoreClock = 48000000UL;
+ 
++/*
++ * The HAL's delays are short, a few microseconds while it sets hardware up, the RF calibration
++ * thousands of them: waited for, as sleeping takes at least a tick, a millisecond or more.
++ */
+ void HAL_Delay_us(uint32_t us)
+ {
+-	k_sleep(K_USEC(us));
++	k_busy_wait(us);
+ }

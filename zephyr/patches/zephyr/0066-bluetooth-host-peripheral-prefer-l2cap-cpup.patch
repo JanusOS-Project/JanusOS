@@ -1,0 +1,63 @@
+Subject: [PATCH] Bluetooth: Host: allow peripherals to prefer L2CAP updates
+
+Some controllers advertise the LL request procedure but receive an
+invalid LL parameter response for a locally valid slow interval.
+The same peripheral and central negotiate that interval via L2CAP.
+
+Expose the existing L2CAP path as an opt-in preference for peripheral
+requests. Keep the public connection API, validation, central updates
+and default feature negotiation unchanged.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/subsys/bluetooth/host/Kconfig b/subsys/bluetooth/host/Kconfig
+index 3cb1c91afdd..a4f355a7ca0 100644
+--- a/subsys/bluetooth/host/Kconfig
++++ b/subsys/bluetooth/host/Kconfig
+@@ -402,6 +402,16 @@ config BT_USER_DATA_LEN_UPDATE
+ 	  about Data Length changes on the connection. The current Data Length
+ 	  info is available in the connection info.
+ 
++config BT_PERIPHERAL_PREFER_L2CAP_CPUP
++	bool "Prefer L2CAP for peripheral connection parameter requests"
++	depends on BT_PERIPHERAL
++	help
++	  Use the L2CAP Connection Parameter Update Procedure for locally
++	  initiated peripheral requests even when both controllers report
++	  Link Layer request support. Enable this for controllers that
++	  reject otherwise valid parameter changes over the Link Layer.
++	  Central updates and peer initiated requests remain unchanged.
++
+ config BT_USER_CONN_PARAM_REJECTED
+ 	bool "User notification of connection parameter update rejection"
+ 	help
+diff --git a/subsys/bluetooth/host/conn.c b/subsys/bluetooth/host/conn.c
+index 539a961e39b..323a03f3b9a 100644
+--- a/subsys/bluetooth/host/conn.c
++++ b/subsys/bluetooth/host/conn.c
+@@ -2318,10 +2318,11 @@ static int send_conn_le_param_update(struct bt_conn *conn,
+ 		return -EINVAL;
+ 	}
+ 
+-	/* Use LE connection parameter request if both local and remote support
+-	 * it; or if local role is central then use LE connection update.
++	/* A central always uses LE Connection Update. A peripheral may
++	 * prefer L2CAP even when both sides advertise LL support.
+ 	 */
+-	if ((BT_FEAT_LE_CONN_PARAM_REQ_PROC(bt_dev.le.features) &&
++	if ((!IS_ENABLED(CONFIG_BT_PERIPHERAL_PREFER_L2CAP_CPUP) &&
++	     BT_FEAT_LE_CONN_PARAM_REQ_PROC(bt_dev.le.features) &&
+ 	     BT_FEAT_LE_CONN_PARAM_REQ_PROC(conn->le.features) &&
+ 	     !atomic_test_bit(conn->flags, BT_CONN_PERIPHERAL_PARAM_L2CAP)) ||
+ 	     (conn->role == BT_HCI_ROLE_CENTRAL)) {
+@@ -2340,9 +2341,7 @@ static int send_conn_le_param_update(struct bt_conn *conn,
+ 		return rc;
+ 	}
+ 
+-	/* If remote central does not support LL Connection Parameters Request
+-	 * Procedure
+-	 */
++	/* Peripheral request using the preferred or fallback L2CAP path. */
+ 	return bt_l2cap_update_conn_param(conn, param);
+ }
+ 

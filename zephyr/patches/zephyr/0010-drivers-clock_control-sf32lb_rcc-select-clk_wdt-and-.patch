@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 09:37:38 +0000
+Subject: [PATCH] drivers: clock_control: sf32lb_rcc: select clk_wdt and
+ clk_rtc
+
+The SF32LB52x has two low-power clock selects, which the driver left as
+it found them: an earlier firmware's, its boot loader's or a vendor's,
+on a warm start.
+
+PMUC_CR's SEL_LPCLK selects clk_wdt, the clock of WDT1, the IWDT and the
+PMU, from the LRC10 or the LRC32: set it to the LRC10, which the
+watchdog driver counts on.
+
+RTC_CR's LPCKSEL selects clk_rtc, the clock of the RTC, the LPTIMs, the
+GTIM and the Bluetooth controller's sleep, from the LRC10 or the LXT32:
+set it to the LXT32 where its node is enabled and the crystal starts,
+else to the LRC10. It is set whether or not the RTC itself is enabled, as
+hal_sifli tells the Bluetooth controller's ROM whether it has a crystal
+from it: left on the LXT32 on a board without one, the controller never
+comes up. The RTC's address is the SoC's RTC node's, not a phandle, as
+the RTC's driver starts after this one.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ .../clock_control/clock_control_sf32lb_rcc.c  | 27 +++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/drivers/clock_control/clock_control_sf32lb_rcc.c b/drivers/clock_control/clock_control_sf32lb_rcc.c
+index 9d160d6e998..545073203a7 100644
+--- a/drivers/clock_control/clock_control_sf32lb_rcc.c
++++ b/drivers/clock_control/clock_control_sf32lb_rcc.c
+@@ -21,8 +21,11 @@
+ 
+ #define HPSYS_CFG_CAU2_CR offsetof(HPSYS_CFG_TypeDef, CAU2_CR)
+ 
++#define PMUC_CR      offsetof(PMUC_TypeDef, CR)
+ #define PMUC_HXT_CR1 offsetof(PMUC_TypeDef, HXT_CR1)
+ 
++#define RTC_CR offsetof(RTC_TypeDef, CR)
++
+ #define HPSYS_RCC_CSR    offsetof(HPSYS_RCC_TypeDef, CSR)
+ #define HPSYS_RCC_CFGR   offsetof(HPSYS_RCC_TypeDef, CFGR)
+ #define HPSYS_RCC_USBCR  offsetof(HPSYS_RCC_TypeDef, USBCR)
+@@ -125,6 +128,7 @@ struct clock_control_sf32lb_rcc_config {
+ 	uintptr_t base;
+ 	uintptr_t cfg;
+ 	uintptr_t pmuc;
++	uintptr_t rtc;
+ 	uint8_t hdiv;
+ 	uint8_t pdiv1;
+ 	uint8_t pdiv2;
+@@ -144,6 +148,7 @@ struct clock_control_sf32lb_rcc_config {
+ 	uint32_t dll1_freq;
+ 	uint32_t dll2_freq;
+ 	const struct device *hxt48;
++	const struct device *lxt32;
+ };
+ 
+ static inline void configure_dll(const struct device *dev, uint32_t freq, uint32_t dllxcr)
+@@ -405,6 +410,25 @@ static int clock_control_sf32lb_rcc_init(const struct device *dev)
+ 	val = FIELD_PREP(HPSYS_RCC_USBCR_DIV_Msk, config->usb_div);
+ 	sys_write32(val, config->base + HPSYS_RCC_USBCR);
+ 
++	/*
++	 * clk_wdt, the clock of WDT1, the IWDT and the PMU, from the LRC10, as wdt_sf32lb counts on;
++	 * an earlier firmware may have left it on the LRC32.
++	 */
++	sys_clear_bit(config->pmuc + PMUC_CR, PMUC_CR_SEL_LPCLK_Pos);
++
++	/*
++	 * clk_rtc, the clock of the RTC, the LPTIMs, the GTIM and the Bluetooth controller's sleep,
++	 * from the LXT32 where the board has the crystal, else from the LRC10: neither is left as an
++	 * earlier firmware may have left it, on a crystal there is not. A crystal that does not
++	 * start leaves clk_rtc on the LRC10 too, slow and coarse, rather than the system stopped.
++	 */
++	if (config->lxt32 != NULL && device_is_ready(config->lxt32) &&
++	    clock_control_on(config->lxt32, NULL) == 0) {
++		sys_set_bit(config->rtc + RTC_CR, RTC_CR_LPCKSEL_Pos);
++	} else {
++		sys_clear_bit(config->rtc + RTC_CR, RTC_CR_LPCKSEL_Pos);
++	}
++
+ 	return 0;
+ }
+ 
+@@ -464,7 +488,10 @@ static const struct clock_control_sf32lb_rcc_config config = {
+ 	.base = DT_REG_ADDR(DT_INST_PARENT(0)),
+ 	.cfg = DT_REG_ADDR(DT_INST_PHANDLE(0, sifli_cfg)),
+ 	.pmuc = DT_REG_ADDR(DT_INST_PHANDLE(0, sifli_pmuc)),
++	/* Not a phandle: the RTC's driver, if enabled, depends on clk_rtc, and starts after */
++	.rtc = DT_REG_ADDR(DT_INST(0, sifli_sf32lb_rtc)),
+ 	.hxt48 = DEVICE_DT_GET_OR_NULL(DT_INST_CLOCKS_CTLR_BY_NAME(0, hxt48)),
++	.lxt32 = DEVICE_DT_GET_OR_NULL(DT_INST_CLOCKS_CTLR_BY_NAME(0, lxt32)),
+ 	.hdiv = DT_INST_PROP(0, sifli_hdiv),
+ 	.pdiv1 = DT_INST_PROP(0, sifli_pdiv1),
+ 	.pdiv2 = DT_INST_PROP(0, sifli_pdiv2),

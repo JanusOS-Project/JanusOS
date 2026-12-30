@@ -1,0 +1,99 @@
+Subject: [PATCH] drivers: timer: keep SysTick's clock from going back
+
+elapsed() read CTRL once more after it had counted a wrap, to clear a
+COUNTFLAG it might not have seen. If the counter had wrapped again by then,
+that read cleared the flag of the second wrap, which was never counted: the
+next reading was lower by a whole LOAD. When it fell below the last tick
+announced, the timer core took the difference, unsigned, for 2^32 cycles, and
+the uptime jumped that far ahead.
+
+It takes two wraps within one call. The shortest reload is 10 us, so a section
+that masks interrupts for longer is enough on hardware, and in QEMU a host
+that takes the CPU away.
+
+Read CTRL only to count what it says, once for each flag. When the counter has
+wrapped between the two reads of VAL, read all three again rather than guess
+whether the flag was of that wrap.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/timer/cortex_m_systick.c b/drivers/timer/cortex_m_systick.c
+--- a/drivers/timer/cortex_m_systick.c
++++ b/drivers/timer/cortex_m_systick.c
+@@ -159,13 +159,12 @@
+  * - no more than one counter-wrap has occurred between
+  *     - the timer reset or the last time the function was called
+  *     - and until the current call of the function is completed.
++ *   Time is lost with each further one, but the count never goes back.
+  * - the function is invoked with interrupts disabled.
+  */
+ static uint32_t elapsed(uint32_t *val_out)
+ {
+-	uint32_t val1 = SysTick->VAL;	/* A */
+-	uint32_t ctrl = SysTick->CTRL;	/* B */
+-	uint32_t val2 = SysTick->VAL;	/* C */
++	uint32_t val1, val2;
+ 
+ 	/* SysTick behavior: The counter wraps after zero automatically.
+ 	 * The COUNTFLAG field of the CTRL register is set when it
+@@ -182,33 +181,36 @@
+ 	 * COUNTFLAG and wrapping occur on the same cycle.
+ 	 *
+ 	 * If the count wrapped...
+-	 * 1) Before A then COUNTFLAG will be set and val1 >= val2
+-	 * 2) Between A and B then COUNTFLAG will be set and val1 < val2
+-	 * 3) Between B and C then COUNTFLAG will be clear and val1 < val2
+-	 * 4) After C we'll see it next time
++	 * 1) Before B then COUNTFLAG will be set, and its wrap is added
++	 * 2) Between A and C then val1 < val2, and whether B has seen it is
++	 *    not known: read again, which adds it if B has not
++	 * 3) After C we'll see it next time
+ 	 *
+-	 * So the count in val2 is post-wrap and last_load needs to be
+-	 * added if and only if COUNTFLAG is set or val1 < val2.
++	 * So last_load is added once for each read of CTRL that returns
++	 * COUNTFLAG, and CTRL is not read for anything else: a flag that is
++	 * cleared unseen may be of one more wrap. The next call would then
++	 * return last_load less than this one, and a clock that is behind the
++	 * last tick announced is 2^32 cycles ahead of it to the timer core.
++	 * With the shortest reload a second wrap takes no more than interrupts
++	 * masked for that long, or a simulator that is not scheduled.
+ 	 */
+-	if (val_out != NULL) {
+-		*val_out = val2;
+-	}
++	do {
++		val1 = SysTick->VAL;					/* A */
++		if (SysTick->CTRL & SysTick_CTRL_COUNTFLAG_Msk) {	/* B */
++			overflow_cyc += last_load;
++		}
++		val2 = SysTick->VAL;					/* C */
+ 
+-	if (val1 == 0) {
+-		val1 = last_load;
+-	}
+-	if (val2 == 0) {
+-		val2 = last_load;
+-	}
+-
+-	if ((ctrl & SysTick_CTRL_COUNTFLAG_Msk)
+-	    || (val1 < val2)) {
+-		overflow_cyc += last_load;
+-
+-		/* We know there was a wrap, but we might not have
+-		 * seen it in CTRL, so clear it. */
+-		(void)SysTick->CTRL;
+-	}
++		if (val_out != NULL) {
++			*val_out = val2;
++		}
++		if (val1 == 0) {
++			val1 = last_load;
++		}
++		if (val2 == 0) {
++			val2 = last_load;
++		}
++	} while (val1 < val2);
+ 
+ 	return (last_load - val2) + overflow_cyc;
+ }

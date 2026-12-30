@@ -1,0 +1,105 @@
+Subject: [PATCH] bluetooth: host: keep a disconnection out of calls by threads
+
+The host's own threads are cooperative and do not interrupt each other. An
+application's thread is usually preemptible, and a disconnection that
+completes on the RX thread in the middle of its call has two effects:
+
+- bt_att_send() finds the connection's ATT channel, and it is gone when the
+  PDU goes into its queue. raise_data_ready() then goes by a connection that
+  is NULL, which ends in a fault, or the PDU goes to an ATT context that is
+  free. Hold the host's lock from the lookup on. It is recursive, and
+  raise_data_ready() takes it anyway. l2cap_chan_del() waits for it before it
+  touches the channel, and the connection's state has changed by then.
+- conn_disconnect() sees a connection that is CONNECTED, and sets it to
+  DISCONNECTING when it is DISCONNECTED already. That takes the reference of
+  a first transition, which nobody releases: the object is never recycled,
+  and a peripheral with one connection never advertises again. Lock the
+  scheduler over the two steps.
+
+It is an option, off by default.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/subsys/bluetooth/host/Kconfig b/subsys/bluetooth/host/Kconfig
+--- a/subsys/bluetooth/host/Kconfig
++++ b/subsys/bluetooth/host/Kconfig
+@@ -320,6 +320,16 @@
+ 
+ if BT_CONN
+ 
++config BT_CONN_PREEMPTIBLE_CALLERS
++	bool "Keep a disconnection out of calls by preemptible threads"
++	help
++	  The host's own threads are cooperative. An application's thread
++	  that sends over ATT, as with bt_gatt_notify_cb(), or disconnects
++	  can be interrupted by them, and the connection be gone in the
++	  middle of the call. Without this the system may then end with a
++	  fault, or the connection object may never be recycled, so that no
++	  advertising is possible any more.
++
+ config BT_CONN_PARAM_ANY
+ 	bool "Accept any values for connection parameters"
+ 	help
+diff --git a/subsys/bluetooth/host/att.c b/subsys/bluetooth/host/att.c
+--- a/subsys/bluetooth/host/att.c
++++ b/subsys/bluetooth/host/att.c
+@@ -4142,15 +4142,30 @@
+ 	__ASSERT_NO_MSG(conn);
+ 	__ASSERT_NO_MSG(buf);
+ 
++	/* A disconnection takes the channel away on another thread. It changes the
++	 * connection's state first and then waits for this lock, before it touches
++	 * the channel (l2cap_chan_del()): a channel found under the lock is there
++	 * until the PDU is in its queue.
++	 */
++	if (IS_ENABLED(CONFIG_BT_CONN_PREEMPTIBLE_CALLERS)) {
++		bt_dev_lock();
++	}
++
+ 	att = att_get(conn);
++	if (att) {
++		k_fifo_put(&att->tx_queue, net_buf_take(&buf));
++		att_send_process(att);
++	}
++
++	if (IS_ENABLED(CONFIG_BT_CONN_PREEMPTIBLE_CALLERS)) {
++		bt_dev_unlock();
++	}
++
+ 	if (!att) {
+ 		net_buf_unref(buf);
+ 		return -ENOTCONN;
+ 	}
+ 
+-	k_fifo_put(&att->tx_queue, net_buf_take(&buf));
+-	att_send_process(att);
+-
+ 	return 0;
+ }
+ 
+diff --git a/subsys/bluetooth/host/conn.c b/subsys/bluetooth/host/conn.c
+--- a/subsys/bluetooth/host/conn.c
++++ b/subsys/bluetooth/host/conn.c
+@@ -2072,10 +2072,22 @@
+ 		return err;
+ 	}
+ 
++	/* The disconnection may complete on the RX thread right here, which would
++	 * give a connection that is DISCONNECTED a new state, and with it a
++	 * reference that nobody releases: it is never recycled then.
++	 */
++	if (IS_ENABLED(CONFIG_BT_CONN_PREEMPTIBLE_CALLERS)) {
++		k_sched_lock();
++	}
++
+ 	if (conn->state == BT_CONN_CONNECTED) {
+ 		bt_conn_set_state(conn, BT_CONN_DISCONNECTING);
+ 	}
+ 
++	if (IS_ENABLED(CONFIG_BT_CONN_PREEMPTIBLE_CALLERS)) {
++		k_sched_unlock();
++	}
++
+ 	return 0;
+ }
+ 

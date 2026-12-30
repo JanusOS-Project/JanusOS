@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 15:47:47 +0000
+Subject: [PATCH] drivers: clock_control: sf32lb_rcc: leave a DLL running at
+ its frequency alone
+
+The driver stopped each DLL it was given, set it and started it again,
+at every boot. An image started by another, as one a boot loader or a
+first stage loads into an MPI's PSRAM, may be running from memory that
+DLL clocks: stopping it stops the CPU's next fetch.
+
+Leave a DLL that already runs, ready, at the frequency asked for, with
+the dividers this driver sets, as it is; set it up as before otherwise.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ .../clock_control/clock_control_sf32lb_rcc.c   | 18 +++++++++++++++---
+ 1 file changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/clock_control/clock_control_sf32lb_rcc.c b/drivers/clock_control/clock_control_sf32lb_rcc.c
+index 545073203a7..2e749f18184 100644
+--- a/drivers/clock_control/clock_control_sf32lb_rcc.c
++++ b/drivers/clock_control/clock_control_sf32lb_rcc.c
+@@ -151,20 +151,32 @@ struct clock_control_sf32lb_rcc_config {
+ 	const struct device *lxt32;
+ };
+ 
++/*
++ * The DLL at freq: left as it is if it runs so already, as one an earlier image set up does,
++ * which may clock the very memory the CPU runs from (an MPI's PSRAM on the DLL); else stopped,
++ * set and started again.
++ */
+ static inline void configure_dll(const struct device *dev, uint32_t freq, uint32_t dllxcr)
+ {
+ 	const struct clock_control_sf32lb_rcc_config *config = dev->config;
++	uint32_t want = FIELD_PREP(HPSYS_RCC_DLLXCR_STG_Msk, (freq / HPSYS_RCC_DLLXCR_STG_STEP) - 1U) |
++			HPSYS_RCC_DLLXCR_IN_DIV2_EN | HPSYS_RCC_DLLXCR_EN;
++	uint32_t mask = HPSYS_RCC_DLLXCR_STG_Msk | HPSYS_RCC_DLLXCR_IN_DIV2_EN |
++			HPSYS_RCC_DLLXCR_OUT_DIV2_EN | HPSYS_RCC_DLLXCR_EN;
+ 	uint32_t val;
+ 
+-	/* disable DLLX, clear modified fields */
+ 	val = sys_read32(config->base + dllxcr);
++	if ((val & mask) == want && (val & HPSYS_RCC_DLLXCR_READY) != 0U) {
++		return;
++	}
++
++	/* disable DLLX, clear modified fields */
+ 	val &= ~HPSYS_RCC_DLLXCR_EN;
+ 	sys_write32(val, config->base + dllxcr);
+ 
+ 	/* configure DLLX */
+ 	val &= ~(HPSYS_RCC_DLLXCR_STG_Msk | HPSYS_RCC_DLLXCR_OUT_DIV2_EN);
+-	val |= FIELD_PREP(HPSYS_RCC_DLLXCR_STG_Msk, (freq / HPSYS_RCC_DLLXCR_STG_STEP) - 1U) |
+-	       HPSYS_RCC_DLLXCR_IN_DIV2_EN | HPSYS_RCC_DLLXCR_EN;
++	val |= want;
+ 	sys_write32(val, config->base + dllxcr);
+ 
+ 	do {

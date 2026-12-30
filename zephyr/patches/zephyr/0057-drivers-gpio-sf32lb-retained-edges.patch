@@ -1,0 +1,427 @@
+From 64b61edd9d6eeea872f6278e8d6a239893021b6f Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 17:31:16 +0800
+Subject: [PATCH] gpio: sf32lb: replay retained edge interrupts through the
+ GPIO ISR
+
+Honor GPIO_INT_WAKEUP on SF32LB52x by programming the matching AON
+edge for each interrupt. Track disable and reconfiguration per pin.
+For PA24 through PA27, which share the RTC PBR0..PBR3 pads, enable the
+PBR input path and mirror the HPSYS_PINMUX pull settings while armed so
+edges still reach the AON detector when HPSYS pads are isolated in deep
+sleep; restore the prior PBR bits when disarmed, sharing the helper with
+sys_poweroff(). Preserve pending bits while time is compensated, then
+merge them with live GPIO status before dispatching ordinary callbacks.
+
+Leave device type, button policy and all board wiring to clients.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/gpio/gpio_sf32lb.c          |  59 +++++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/pm_pins.h  | 112 ++++++++++++++++++++++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/power.c    |  46 +++++++--------
+ soc/sifli/sf32/sf32lb52x/poweroff.c |  22 +++----
+ soc/sifli/sf32/sf32lb52x/soc.h      |  12 +++-
+ 5 files changed, 211 insertions(+), 40 deletions(-)
+
+diff --git a/drivers/gpio/gpio_sf32lb.c b/drivers/gpio/gpio_sf32lb.c
+index afe2644ec0f..4cb456d7622 100644
+--- a/drivers/gpio/gpio_sf32lb.c
++++ b/drivers/gpio/gpio_sf32lb.c
+@@ -17,6 +17,12 @@
+ 
+ #include <register.h>
+ 
++#if defined(CONFIG_SOC_SERIES_SF32LB52X) && defined(CONFIG_PM)
++#include <soc.h>
++#include <pm_pins.h>
++#define SF32LB_GPIO_PM
++#endif
++
+ #define GPIO1_DIRX   offsetof(GPIO1_TypeDef, DIR0)
+ #define GPIO1_DORX   offsetof(GPIO1_TypeDef, DOR0)
+ #define GPIO1_DOSRX  offsetof(GPIO1_TypeDef, DOSR0)
+@@ -55,6 +61,9 @@ struct gpio_sf32lb_data {
+ 	struct gpio_driver_data common;
+ 	sys_slist_t callbacks;
+ 	gpio_port_pins_t od;
++#ifdef SF32LB_GPIO_PM
++	atomic_t pending;
++#endif
+ };
+ 
+ static bool shared_initialized;
+@@ -74,6 +83,23 @@ static inline bool gpio_sf32lb_pad_has_mode_bit(const struct gpio_sf32lb_config
+ 	return (abs_pin >= 39U) && (abs_pin <= 42U);
+ }
+ 
++#ifdef SF32LB_GPIO_PM
++void sf32lb_gpio_wake(uint32_t pending)
++{
++	/* IRQs are masked until the kernel has compensated the system tick.
++	 * Replay in the normal ISR, coalescing a simultaneous hardware edge.
++	 */
++	for (size_t i = 0U; i < ARRAY_SIZE(controllers); i++) {
++		const struct gpio_sf32lb_config *cfg = controllers[i]->config;
++		struct gpio_sf32lb_data *data = controllers[i]->data;
++		uint32_t pins = sf32lb_gpio_bank(pending, cfg->pad_base);
++
++		atomic_or(&data->pending, pins & cfg->common.port_pin_mask);
++	}
++	NVIC_SetPendingIRQ(DT_IRQN(DT_INST_PARENT(0)));
++}
++#endif
++
+ static void gpio_sf32lb_irq(const void *arg)
+ {
+ 	for (size_t c = 0U; c < ARRAY_SIZE(controllers); c++) {
+@@ -90,6 +116,9 @@ static void gpio_sf32lb_irq(const void *arg)
+ 		enabled = sys_read32(config->gpio + GPIO1_IERX);
+ 		/* Preserve a new edge arriving while a callback is running. */
+ 		sys_write32(val, config->gpio + GPIO1_ISRX);
++#ifdef SF32LB_GPIO_PM
++		val |= atomic_clear(&data->pending);
++#endif
+ 		val &= enabled;
+ 		for (uint8_t i = min; i < max; i++) {
+ 			if ((val & BIT(i)) != 0U) {
+@@ -111,6 +140,10 @@ static inline int gpio_sf32lb_configure(const struct device *port, gpio_pin_t pi
+ 	if ((flags & GPIO_OUTPUT) != 0U) {
+ 		/* disable ISR */
+ 		sys_write32(BIT(pin), config->gpio + GPIO1_IECRX);
++#ifdef SF32LB_GPIO_PM
++		(void)sf32lb_pm_configure_pin(config->pad_base + pin, false, false);
++		atomic_and(&data->pending, ~BIT(pin));
++#endif
+ 
+ 		if ((flags & GPIO_SINGLE_ENDED) != 0U) {
+ 			if ((flags & GPIO_LINE_OPEN_DRAIN) == 0U) {
+@@ -265,6 +298,32 @@ static int gpio_sf32lb_pin_interrupt_configure(const struct device *port, gpio_p
+ {
+ 	const struct gpio_sf32lb_config *config = port->config;
+ 
++	bool wake = (trig & GPIO_INT_TRIG_WAKE) != 0U;
++
++	trig &= ~GPIO_INT_TRIG_WAKE;
++#ifdef SF32LB_GPIO_PM
++	if (mode != GPIO_INT_MODE_DISABLED && wake &&
++	    (mode != GPIO_INT_MODE_EDGE || trig == 0)) {
++		return -ENOTSUP;
++	}
++	if (mode == GPIO_INT_MODE_DISABLED || mode == GPIO_INT_MODE_EDGE ||
++	    mode == GPIO_INT_MODE_LEVEL) {
++		struct gpio_sf32lb_data *data = port->data;
++		bool enable = mode == GPIO_INT_MODE_EDGE && wake;
++		int ret = sf32lb_pm_configure_pin(config->pad_base + pin,
++						   enable && (trig & GPIO_INT_TRIG_LOW),
++						   enable && (trig & GPIO_INT_TRIG_HIGH));
++
++		if (ret) {
++			return ret;
++		}
++		if (!enable) {
++			atomic_and(&data->pending, ~BIT(pin));
++		}
++	}
++#else
++	ARG_UNUSED(wake);
++#endif
+ 	if (mode == GPIO_INT_MODE_DISABLED) {
+ 		sys_write32(BIT(pin), config->gpio + GPIO1_IECRX);
+ 	} else if ((mode == GPIO_INT_MODE_EDGE) || (mode == GPIO_INT_MODE_LEVEL)) {
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_pins.h b/soc/sifli/sf32/sf32lb52x/pm_pins.h
+new file mode 100644
+index 00000000000..01c869f5a83
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/pm_pins.h
+@@ -0,0 +1,112 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
++
++#ifndef ZEPHYR_SOC_SF32LB52X_PM_PINS_H_
++#define ZEPHYR_SOC_SF32LB52X_PM_PINS_H_
++
++#include <errno.h>
++#include <stdbool.h>
++#include <stdint.h>
++
++/* PA24 through PA44 map to wake inputs 0 through 20; PA24..PA27 are PBR0..PBR3. */
++#define SF32LB_WAKE_PIN_FIRST 24U
++#define SF32LB_WAKE_PIN_LAST  44U
++#define SF32LB_WAKE_PBR_LAST  3U
++
++static inline uint32_t sf32lb_aon_mask(unsigned int pin)
++{
++	return pin >= SF32LB_WAKE_PIN_FIRST && pin <= SF32LB_WAKE_PIN_LAST
++		       ? (1U << (pin - SF32LB_WAKE_PIN_FIRST))
++		       : 0U;
++}
++
++static inline uint32_t sf32lb_gpio_bank(uint32_t pending, uint8_t base)
++{
++	return base < 45U ? (uint32_t)(((uint64_t)(pending & 0x1fffffU) << 24U) >> base) : 0U;
++}
++
++static inline uint32_t sf32lb_edge_mode(bool falling, bool rising)
++{
++	return falling && rising ? 4U : (falling ? 3U : 2U);
++}
++
++#if defined(RTC_PBR0R_OE_Msk) && defined(HPSYS_PINMUX_PAD_PA00_PE_Msk)
++#define SF32LB_PBR_WAKE_MASK \
++	(RTC_PBR0R_OE_Msk | RTC_PBR0R_IE_Msk | RTC_PBR0R_PE_Msk | RTC_PBR0R_PS_Msk)
++
++/* Configure RTC->PBRnR as a wake input while HPSYS pads are isolated:
++ * OE cleared, IE set, and PE/PS mirrored from the matching PA pad in HPSYS_PINMUX.
++ */
++static inline void sf32lb_pbr_enable_input(RTC_TypeDef *rtc, uintptr_t pad_pa, unsigned int aon)
++{
++	volatile uint32_t *pbr;
++	uint32_t pad, val;
++
++	if (aon > SF32LB_WAKE_PBR_LAST) {
++		return;
++	}
++	pbr = &rtc->PBR0R + aon;
++	pad = *(const volatile uint32_t *)(pad_pa + (SF32LB_WAKE_PIN_FIRST + aon) * 4U);
++	val = (*pbr & ~SF32LB_PBR_WAKE_MASK) | RTC_PBR0R_IE_Msk;
++	if ((pad & HPSYS_PINMUX_PAD_PA00_PE_Msk) != 0U) {
++		val |= RTC_PBR0R_PE_Msk;
++	}
++	if ((pad & HPSYS_PINMUX_PAD_PA00_PS_Msk) != 0U) {
++		val |= RTC_PBR0R_PS_Msk;
++	}
++	*pbr = val;
++}
++
++static inline void sf32lb_pbr_restore(RTC_TypeDef *rtc, unsigned int aon, uint32_t saved)
++{
++	volatile uint32_t *pbr;
++
++	if (aon > SF32LB_WAKE_PBR_LAST) {
++		return;
++	}
++	pbr = &rtc->PBR0R + aon;
++	*pbr = (*pbr & ~SF32LB_PBR_WAKE_MASK) | (saved & SF32LB_PBR_WAKE_MASK);
++}
++
++#if defined(HPSYS_AON_WER_PIN0_Pos)
++static inline int sf32lb_pm_pin_configure(HPSYS_AON_TypeDef *aon, RTC_TypeDef *rtc,
++					  uintptr_t pad_pa, uint32_t *pins,
++					  uint32_t saved_pbr[SF32LB_WAKE_PBR_LAST + 1U],
++					  unsigned int pin, bool falling, bool rising)
++{
++	uint32_t mask = sf32lb_aon_mask(pin);
++	unsigned int index;
++
++	if (!mask) {
++		return falling || rising ? -ENOTSUP : 0;
++	}
++	index = pin - SF32LB_WAKE_PIN_FIRST;
++	if (falling || rising) {
++		volatile uint32_t *cr = &aon->CR1 + (index / 8U);
++		uint32_t shift = (index % 8U) * 3U;
++		uint32_t mode = sf32lb_edge_mode(falling, rising);
++
++		if (index <= SF32LB_WAKE_PBR_LAST) {
++			if (!(*pins & mask)) {
++				saved_pbr[index] = (&rtc->PBR0R)[index];
++			}
++			sf32lb_pbr_enable_input(rtc, pad_pa, index);
++		}
++		*cr = (*cr & ~(7U << shift)) | (mode << shift);
++		*pins |= mask;
++	} else if (!(*pins & mask)) {
++		return 0;
++	} else {
++		*pins &= ~mask;
++		if (index <= SF32LB_WAKE_PBR_LAST) {
++			sf32lb_pbr_restore(rtc, index, saved_pbr[index]);
++		}
++	}
++	/* Do not acknowledge an unrelated wake while a device changes route. */
++	aon->WCR = HPSYS_AON_WCR_AON | (mask << HPSYS_AON_WER_PIN0_Pos);
++	return 0;
++}
++#endif
++#endif
++
++#endif
+diff --git a/soc/sifli/sf32/sf32lb52x/power.c b/soc/sifli/sf32/sf32lb52x/power.c
+index 4669b2bcba3..5a47267d6f5 100644
+--- a/soc/sifli/sf32/sf32lb52x/power.c
++++ b/soc/sifli/sf32/sf32lb52x/power.c
+@@ -9,17 +9,16 @@
+ #include <zephyr/drivers/timer/system_timer_lpm.h>
+ #include <soc.h>
+ #include "pm_clock.h"
++#include "pm_pins.h"
+ 
+ #define LP DT_NODELABEL(lptim1)
+ #define HP DT_NODELABEL(aon)
+ #define TIMER ((LPTIM_TypeDef *)DT_REG_ADDR(LP))
+ #define AON_REG ((HPSYS_AON_TypeDef *)DT_REG_ADDR(HP))
+ #define RTC_REG ((RTC_TypeDef *)DT_REG_ADDR(DT_NODELABEL(rtc)))
++#define PAD_PA DT_REG_ADDR_BY_NAME(DT_NODELABEL(pinctrl), pad_pa)
+ #define TIMER_CLEAR (LPTIM_ICR_WKUPCLR | LPTIM_ICR_OFCLR | LPTIM_ICR_UECLR)
+ #define PIN_SHIFT HPSYS_AON_WER_PIN0_Pos
+-#define PINS GENMASK(20, 0)
+-#define FALLING 3U
+-#define RISING 2U
+ 
+ BUILD_ASSERT(IS_ENABLED(CONFIG_SYSTEM_TIMER_LPM_COMPANION_HOOKS));
+ BUILD_ASSERT(IS_ENABLED(CONFIG_SYSTEM_TIMER_RESET_BY_LPM));
+@@ -29,6 +28,7 @@ static struct sf32lb_wake wake;
+ static bool timer_ready;
+ static uint32_t start_ms, start_count, rate_mhz;
+ static uint32_t before_stop, fraction, pins;
++static uint32_t saved_pbr[SF32LB_WAKE_PBR_LAST + 1U];
+ 
+ static void stop_timer(void)
+ {
+@@ -129,36 +129,29 @@ uint32_t sf32lb_pm_measure_end(void)
+ 		fraction = 0;
+ 	}
+ 	rate_mhz = measured;
++	/* Clear prior active edges before the first idle opportunity. GPIO
++	 * is still running, including for interrupts at this boundary.
++	 */
++	AON_REG->WCR = HPSYS_AON_WCR_AON | (pins << PIN_SHIFT);
+ 	irq_unlock(key);
+ 	return measured;
+ }
+ 
+-int sf32lb_pm_set_pins(uint32_t falling, uint32_t rising)
++int sf32lb_pm_configure_pin(unsigned int pin, bool falling, bool rising)
+ {
+-	uint32_t mask = falling | rising;
+ 	unsigned int key;
++	int ret;
+ 
+-	if ((mask & ~PINS) || (falling & rising)) {
+-		return -EINVAL;
+-	}
+ 	key = irq_lock();
+-	AON_REG->WCR = HPSYS_AON_WCR_AON | ((mask | pins) << PIN_SHIFT);
+-	for (unsigned int i = 0; i <= 20U; i++) {
+-		uintptr_t cr;
+-		uint32_t shift, mode;
+-
+-		if (!(mask & BIT(i))) {
+-			continue;
+-		}
+-		cr = (uintptr_t)&AON_REG->CR1 + (i / 8U) * sizeof(uint32_t);
+-		shift = (i % 8U) * 3U;
+-		mode = (falling & BIT(i)) ? FALLING : RISING;
+-		sys_write32((sys_read32(cr) & ~(7U << shift)) |
+-			    (mode << shift), cr);
+-	}
+-	pins = mask;
++	ret = sf32lb_pm_pin_configure(AON_REG, RTC_REG, PAD_PA, &pins, saved_pbr,
++				      pin, falling, rising);
+ 	irq_unlock(key);
+-	return 0;
++	return ret;
++}
++
++uint32_t sf32lb_pm_wake_pins(void)
++{
++	return pins;
+ }
+ 
+ const struct sf32lb_wake *sf32lb_pm_wake(void)
+@@ -244,6 +237,11 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ 	stop_timer();
+ 	AON_REG->WCR = HPSYS_AON_WCR_AON | (wake.pins << PIN_SHIFT);
+ 	NVIC_ClearPendingIRQ(DT_IRQN(HP));
++#ifdef CONFIG_GPIO_SF32LB
++	if (wake.pins) {
++		sf32lb_gpio_wake(wake.pins);
++	}
++#endif
+ 	/* Preserve an IRQ exit after the PM core accounts elapsed time.
+ 	 * Clearing the last pending source here would let the idle loop
+ 	 * sleep again before a thread made ready by that announce runs.
+diff --git a/soc/sifli/sf32/sf32lb52x/poweroff.c b/soc/sifli/sf32/sf32lb52x/poweroff.c
+index c91686a0808..e10a1cefe57 100644
+--- a/soc/sifli/sf32/sf32lb52x/poweroff.c
++++ b/soc/sifli/sf32/sf32lb52x/poweroff.c
+@@ -16,6 +16,7 @@
+ #include <zephyr/sys/util.h>
+ 
+ #include <soc.h>
++#include "pm_pins.h"
+ 
+ #define PMUC_NODE DT_NODELABEL(pmuc)
+ #define PMUC      DT_REG_ADDR(PMUC_NODE)
+@@ -28,16 +29,12 @@
+ #define PMUC_WKUP_CNT (PMUC + offsetof(PMUC_TypeDef, WKUP_CNT))
+ 
+ #define HPSYS_CFG_IDR (DT_REG_ADDR(DT_NODELABEL(cfg)) + offsetof(HPSYS_CFG_TypeDef, IDR))
+-#define RTC_PBR0R     (DT_REG_ADDR(DT_NODELABEL(rtc)) + offsetof(RTC_TypeDef, PBR0R))
++#define RTC_REG       ((RTC_TypeDef *)DT_REG_ADDR(DT_NODELABEL(rtc)))
++#define PAD_PA        DT_REG_ADDR_BY_NAME(DT_NODELABEL(pinctrl), pad_pa)
+ 
+ #define SF32LB_REV_A4 0x07U
+ #define SF32LB_REV_B4 0x0FU
+ 
+-/* The PMUC's wake-up pins: PA24 to PA44, as its pins 0 to 20; PA24 to PA27 are also PBR0 to 3 */
+-#define WAKE_PIN_FIRST 24U
+-#define WAKE_PIN_LAST  44U
+-#define WAKE_PBR_LAST  3U
+-
+ /* The PMUC's modes of a wake-up pin in CR's PINx_MODE */
+ #define WAKE_MODE_HIGH 0U
+ #define WAKE_MODE_LOW  1U
+@@ -111,12 +108,8 @@ static void wake_channel(size_t ch, uint32_t aon, bool low)
+ 	cr |= aon << sel_pos;
+ 	sys_write32(cr, PMUC_CR);
+ 
+-	/* A pin that is also a PBR: its input on, its output off */
+-	if (aon <= WAKE_PBR_LAST) {
+-		mem_addr_t pbr = RTC_PBR0R + aon * 4U;
+-
+-		sys_write32((sys_read32(pbr) & ~RTC_PBR0R_OE_Msk) | RTC_PBR0R_IE_Msk, pbr);
+-	}
++	/* A pin that is also a PBR: its input on, its output off, pull mirrored */
++	sf32lb_pbr_enable_input(RTC_REG, PAD_PA, aon);
+ 
+ 	/* What the pin did before the channel was on, cleared */
+ 	sys_write32(BIT(PMUC_WCR_PIN0_Pos + ch), PMUC_WCR);
+@@ -151,10 +144,11 @@ void z_sys_poweroff(void)
+ 	/* Both channels off, then those the devicetree gives on: none left from an earlier setting */
+ 	sys_clear_bits(PMUC_WER, PMUC_WER_PIN0_Msk | PMUC_WER_PIN1_Msk);
+ 	for (size_t i = 0; i < ARRAY_SIZE(wake_pins); i++) {
+-		if (wake_pins[i].pin < WAKE_PIN_FIRST || wake_pins[i].pin > WAKE_PIN_LAST) {
++		if (wake_pins[i].pin < SF32LB_WAKE_PIN_FIRST ||
++		    wake_pins[i].pin > SF32LB_WAKE_PIN_LAST) {
+ 			continue;
+ 		}
+-		wake_channel(i, wake_pins[i].pin - WAKE_PIN_FIRST, wake_pins[i].low);
++		wake_channel(i, wake_pins[i].pin - SF32LB_WAKE_PIN_FIRST, wake_pins[i].low);
+ 	}
+ 
+ 	/* LDO18, LDO2 and LDO3 off: their EN cleared, PD set; the letter series has them not */
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index a8b2aded299..c9a0493237f 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -91,8 +91,16 @@ void sf32lb_pm_measure_begin(void);
+ /** Calibrate or validate the active rate in millihertz, or return zero. */
+ uint32_t sf32lb_pm_measure_end(void);
+ 
+-/** Configure AON pin edges for the next low-power interval. Bit 0 is PA24. */
+-int sf32lb_pm_set_pins(uint32_t falling, uint32_t rising);
++/** Configure one absolute GPIO for wake. Disable with both edges false. */
++int sf32lb_pm_configure_pin(unsigned int pin, bool falling, bool rising);
++
++/** Return armed AON inputs. Bit zero corresponds to PA24. */
++uint32_t sf32lb_pm_wake_pins(void);
++
++#ifdef CONFIG_GPIO_SF32LB
++/** Replay AON edges via the GPIO interrupt after time compensation. */
++void sf32lb_gpio_wake(uint32_t pending);
++#endif
+ 
+ /** Read the most recent wake while in a PM exit notifier. */
+ const struct sf32lb_wake *sf32lb_pm_wake(void);

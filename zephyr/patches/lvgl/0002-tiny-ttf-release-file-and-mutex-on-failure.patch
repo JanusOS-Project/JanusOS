@@ -1,0 +1,47 @@
+Subject: [PATCH] fix(tiny_ttf): release the file and mutex when font creation fails
+
+lv_tiny_ttf_create() initialises the stream mutex and, for a font
+loaded from a path, opens the file. If lv_fs_open() fails, the mutex
+is never deleted; if stbtt_InitFont() or the lv_font_t allocation
+fails after that, the file is never closed and the mutex is never
+deleted, since each path frees only the descriptor.
+
+Close the file and delete the mutex on every failure that follows
+their creation, as lv_tiny_ttf_destroy() does.
+---
+diff --git a/src/font/tiny_ttf/lv_tiny_ttf.c b/src/font/tiny_ttf/lv_tiny_ttf.c
+index 78d2053..9a78ea7 100644
+--- a/src/font/tiny_ttf/lv_tiny_ttf.c
++++ b/src/font/tiny_ttf/lv_tiny_ttf.c
+@@ -478,6 +478,7 @@ static lv_font_t * lv_tiny_ttf_create(const char * path, const void * data, size
+     lv_mutex_init(&dsc->stream.mutex);
+     if(path != NULL) {
+         if(LV_FS_RES_OK != lv_fs_open(&dsc->file, path, LV_FS_MODE_RD)) {
++            lv_mutex_delete(&dsc->stream.mutex);
+             lv_free(dsc);
+             LV_LOG_ERROR("tiny_ttf: unable to open %s\n", path);
+             return NULL;
+@@ -489,6 +490,10 @@ static lv_font_t * lv_tiny_ttf_create(const char * path, const void * data, size
+         dsc->stream.size = data_size;
+     }
+     if(0 == stbtt_InitFont(&dsc->info, &dsc->stream, stbtt_GetFontOffsetForIndex(&dsc->stream, 0))) {
++        if(dsc->stream.file != NULL) {
++            lv_fs_close(&dsc->file);
++        }
++        lv_mutex_delete(&dsc->stream.mutex);
+         lv_free(dsc);
+         LV_LOG_ERROR("tiny_ttf: init failed");
+         return NULL;
+@@ -508,6 +513,12 @@ static lv_font_t * lv_tiny_ttf_create(const char * path, const void * data, size
+ 
+     lv_font_t * out_font = lv_malloc_zeroed(sizeof(lv_font_t));
+     if(out_font == NULL) {
++#if LV_TINY_TTF_FILE_SUPPORT
++        if(dsc->stream.file != NULL) {
++            lv_fs_close(&dsc->file);
++        }
++        lv_mutex_delete(&dsc->stream.mutex);
++#endif
+         lv_free(dsc);
+         LV_LOG_ERROR("tiny_ttf: out of memory");
+         return NULL;

@@ -1,0 +1,31 @@
+Subject: [PATCH] bluetooth: host: ask for the peer's features without waiting
+
+After each connection the host reads the features of the other end, if the
+controller can do so, from a work item on its RX thread, and waits there for
+the command's status. Drivers whose controller hands over events and data in
+one queue, in order, cannot deliver that status while data is in front of it
+that finds no free buffer, and it is the RX thread that would free one. A
+peer that sends more than the host has buffers for right after connecting
+then ends the system with "Controller unresponsive" after 10 s.
+
+Nothing is done with the status but to log an error, and the features come
+with an event of their own. Do not wait for it.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/subsys/bluetooth/host/hci_core.c b/subsys/bluetooth/host/hci_core.c
+--- a/subsys/bluetooth/host/hci_core.c
++++ b/subsys/bluetooth/host/hci_core.c
+@@ -1297,8 +1297,10 @@
+ 
+ 	cp = net_buf_add(buf, sizeof(*cp));
+ 	cp->handle = sys_cpu_to_le16(conn->handle);
+-	/* Results in BT_HCI_EVT_LE_REMOTE_FEAT_COMPLETE */
+-	return bt_hci_cmd_send_sync(BT_HCI_OP_LE_READ_REMOTE_FEATURES, buf, NULL);
++	/* Results in BT_HCI_EVT_LE_REMOTE_FEAT_COMPLETE. Not waited for: this runs
++	 * on the RX thread, and the status can be behind data that needs it.
++	 */
++	return bt_hci_cmd_send(BT_HCI_OP_LE_READ_REMOTE_FEATURES, buf);
+ }
+ 
+ int bt_hci_read_remote_version(struct bt_conn *conn)

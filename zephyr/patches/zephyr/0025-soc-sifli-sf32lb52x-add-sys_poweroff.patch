@@ -1,0 +1,288 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Fri, 27 Nov 2026 04:10:00 +0000
+Subject: [PATCH] soc: sifli: sf32lb52x: add sys_poweroff()
+
+The SF32LB52x had no sys_poweroff(). Add one that puts the PMUC into
+hibernation: the LCPU halted and the LPSYS reset, the pending wake-up
+status cleared and HIBER_EN raised after being held low long enough for
+the PMUC to see the edge. The peripheral LDOs (LDO18, LDO2, LDO3) are
+turned off first, so that nothing they supply stays powered. The RTC and
+the LRC10 it runs on are left alone and keep counting through
+hibernation. Only registers are written, as the rest of the SoC code
+does.
+
+The pins that wake the SoC again are given in the devicetree, as the
+PMUC node's wakeup-gpios, one to each of its two wake-up channels; the
+active level of each pin is the level that wakes it. The property is not
+a dependency of the PMUC: the pins are set up only at power-off, and the
+clocks the GPIO depends on refer to the PMUC, so that one would be a cycle.
+
+When the program runs from memory the peripheral LDOs may supply, such as
+the in-package PSRAM, the last instructions cannot run from there. The new
+sifli,poweroff-ram property names a region of the SRAM they are copied to
+and run from; without it they run in place.
+
+The PMUC holds a wake-up pin for WKUP_CNT cycles of its low-power clock
+before it wakes the SoC, 0xffff after a cold start, some 7 s of the LRC10.
+Set it to one cycle, and disable both wake-up channels before setting
+those the devicetree gives.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ dts/bindings/power/sifli,sf32lb52x-pmuc.yaml |  19 ++
+ soc/sifli/sf32/sf32lb52x/CMakeLists.txt      |   1 +
+ soc/sifli/sf32/sf32lb52x/Kconfig             |   1 +
+ soc/sifli/sf32/sf32lb52x/poweroff.c          | 193 +++++++++++++++++++
+ 4 files changed, 214 insertions(+)
+ create mode 100644 soc/sifli/sf32/sf32lb52x/poweroff.c
+
+diff --git a/dts/bindings/power/sifli,sf32lb52x-pmuc.yaml b/dts/bindings/power/sifli,sf32lb52x-pmuc.yaml
+--- a/dts/bindings/power/sifli,sf32lb52x-pmuc.yaml
++++ b/dts/bindings/power/sifli,sf32lb52x-pmuc.yaml
+@@ -10,3 +10,22 @@ include: base.yaml
+ properties:
+   reg:
+     required: true
++
++  wakeup-gpios:
++    type: phandle-array
++    dependency-mode: ignore
++    description: |
++      The pins that wake the SoC from sys_poweroff(), one to each of the PMUC's two
++      wake-up channels, in order: while low, for a pin flagged GPIO_ACTIVE_LOW, else while high.
++      Each must be one of the PMUC's wake-up pins, PA24 to PA44; another is left out. Not a
++      dependency: the pins are set up only as the SoC powers off, and the clocks the GPIO
++      depends on refer to the PMUC.
++
++  sifli,poweroff-ram:
++    type: phandle
++    description: |
++      A memory region in the SRAM (zephyr,memory-region), at least 64 bytes, that
++      sys_poweroff() runs its last instructions from as it turns the peripheral LDOs off
++      before hibernation. Needed when the program runs from memory those LDOs may supply,
++      such as the PSRAM; without it they run where the program does.
++
+diff --git a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+--- a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
++++ b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+@@ -4,6 +4,7 @@
+ 
+ zephyr_include_directories(.)
+ zephyr_sources(soc.c lpsys.c)
++zephyr_sources_ifdef(CONFIG_POWEROFF poweroff.c)
+ 
+ set(SOC_LINKER_SCRIPT ${ZEPHYR_BASE}/include/zephyr/arch/arm/cortex_m/scripts/linker.ld CACHE INTERNAL "")
+ 
+diff --git a/soc/sifli/sf32/sf32lb52x/Kconfig b/soc/sifli/sf32/sf32lb52x/Kconfig
+--- a/soc/sifli/sf32/sf32lb52x/Kconfig
++++ b/soc/sifli/sf32/sf32lb52x/Kconfig
+@@ -11,6 +11,7 @@ config SOC_SERIES_SF32LB52X
+ 	select CPU_HAS_ICACHE
+ 	select CPU_HAS_DCACHE
+ 	select SOC_EARLY_INIT_HOOK
++	select HAS_POWEROFF
+ 
+ if SOC_SERIES_SF32LB52X
+ 
+diff --git a/soc/sifli/sf32/sf32lb52x/poweroff.c b/soc/sifli/sf32/sf32lb52x/poweroff.c
+new file mode 100644
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/poweroff.c
+@@ -0,0 +1,193 @@
++/*
++ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include <stddef.h>
++#include <string.h>
++
++#include <zephyr/cache.h>
++#include <zephyr/devicetree.h>
++#include <zephyr/drivers/gpio.h>
++#include <zephyr/irq.h>
++#include <zephyr/kernel.h>
++#include <zephyr/sys/poweroff.h>
++#include <zephyr/sys/sys_io.h>
++#include <zephyr/sys/util.h>
++
++#include <soc.h>
++
++#define PMUC_NODE DT_NODELABEL(pmuc)
++#define PMUC      DT_REG_ADDR(PMUC_NODE)
++
++#define PMUC_CR       (PMUC + offsetof(PMUC_TypeDef, CR))
++#define PMUC_WER      (PMUC + offsetof(PMUC_TypeDef, WER))
++#define PMUC_WSR      (PMUC + offsetof(PMUC_TypeDef, WSR))
++#define PMUC_WCR      (PMUC + offsetof(PMUC_TypeDef, WCR))
++#define PMUC_PERI_LDO (PMUC + offsetof(PMUC_TypeDef, PERI_LDO))
++#define PMUC_WKUP_CNT (PMUC + offsetof(PMUC_TypeDef, WKUP_CNT))
++
++#define HPSYS_CFG_IDR (DT_REG_ADDR(DT_NODELABEL(cfg)) + offsetof(HPSYS_CFG_TypeDef, IDR))
++#define RTC_PBR0R     (DT_REG_ADDR(DT_NODELABEL(rtc)) + offsetof(RTC_TypeDef, PBR0R))
++
++#define SF32LB_REV_A4 0x07U
++#define SF32LB_REV_B4 0x0FU
++
++/* The PMUC's wake-up pins: PA24 to PA44, as its pins 0 to 20; PA24 to PA27 are also PBR0 to 3 */
++#define WAKE_PIN_FIRST 24U
++#define WAKE_PIN_LAST  44U
++#define WAKE_PBR_LAST  3U
++
++/* The PMUC's modes of a wake-up pin in CR's PINx_MODE */
++#define WAKE_MODE_HIGH 0U
++#define WAKE_MODE_LOW  1U
++
++/*
++ * A wake-up pin's number on the HPSYS GPIO: its bank's base (32 pins to a bank, 0x80 apart in
++ * the GPIO's registers) plus the pin in the bank
++ */
++#define WAKE_BANK(ctlr) ((DT_REG_ADDR(ctlr) - DT_REG_ADDR(DT_PARENT(ctlr))) / 4U)
++#define WAKE_PIN(node, prop, idx)                                                              \
++	(DT_GPIO_PIN_BY_IDX(node, prop, idx) + WAKE_BANK(DT_GPIO_CTLR_BY_IDX(node, prop, idx)))
++#define WAKE_LOW(node, prop, idx) ((DT_GPIO_FLAGS_BY_IDX(node, prop, idx) & GPIO_ACTIVE_LOW) != 0)
++
++#define WAKE_ENTRY(node, prop, idx) {WAKE_PIN(node, prop, idx), WAKE_LOW(node, prop, idx)},
++
++struct wake_pin {
++	uint8_t pin;
++	bool low;
++};
++
++static const struct wake_pin wake_pins[] = {
++#if DT_NODE_HAS_PROP(PMUC_NODE, wakeup_gpios)
++	DT_FOREACH_PROP_ELEM(PMUC_NODE, wakeup_gpios, WAKE_ENTRY)
++#endif
++};
++
++BUILD_ASSERT(ARRAY_SIZE(wake_pins) <= 2, "the PMUC has two wake-up channels");
++
++#if DT_NODE_HAS_PROP(PMUC_NODE, sifli_poweroff_ram)
++#define OFF_RAM_NODE DT_PHANDLE(PMUC_NODE, sifli_poweroff_ram)
++#define OFF_RAM_ADDR DT_REG_ADDR(OFF_RAM_NODE)
++BUILD_ASSERT(DT_REG_SIZE(OFF_RAM_NODE) >= 64, "sifli,poweroff-ram is too small");
++
++/*
++ * The last of powering off, copied to sifli,poweroff-ram and run from there: the peripheral
++ * LDOs may supply the memory the program runs from. r0 is PERI_LDO and r1 what to write to it,
++ * r2 the PMUC's CR and r3 its HIBER_EN: the LDOs off, a few ms for them to fall, then the PMUC
++ * into hibernation. Constants in registers: no literal pool to copy along.
++ */
++__asm__(".section .rodata.sf32lb52x_off_ram,\"a\"\n"
++	".balign 4\n"
++	".syntax unified\n"
++	".thumb\n"
++	"sf32lb52x_off_ram:\n"
++	"	str r1, [r0]\n"
++	"	dsb\n"
++	"	movs r0, #0\n"
++	"	movt r0, #0x40\n"
++	"1:	subs r0, r0, #1\n"
++	"	bne 1b\n"
++	"	ldr r12, [r2]\n"
++	"	orr r12, r12, r3\n"
++	"	str r12, [r2]\n"
++	"	dsb\n"
++	"2:	b 2b\n"
++	"sf32lb52x_off_ram_end:\n"
++	".previous\n");
++
++extern const uint8_t sf32lb52x_off_ram[], sf32lb52x_off_ram_end[];
++#endif
++
++/* Wake-up channel ch on the PMUC's wake-up pin aon, while the pin is low or high */
++static void wake_channel(size_t ch, uint32_t aon, bool low)
++{
++	uint32_t sel_pos = PMUC_CR_PIN0_SEL_Pos + ch * (PMUC_CR_PIN1_SEL_Pos - PMUC_CR_PIN0_SEL_Pos);
++	uint32_t mode_pos =
++		PMUC_CR_PIN0_MODE_Pos + ch * (PMUC_CR_PIN1_MODE_Pos - PMUC_CR_PIN0_MODE_Pos);
++	uint32_t cr = sys_read32(PMUC_CR);
++
++	cr &= ~((PMUC_CR_PIN0_SEL_Msk >> PMUC_CR_PIN0_SEL_Pos) << sel_pos);
++	cr |= aon << sel_pos;
++	sys_write32(cr, PMUC_CR);
++
++	/* A pin that is also a PBR: its input on, its output off */
++	if (aon <= WAKE_PBR_LAST) {
++		mem_addr_t pbr = RTC_PBR0R + aon * 4U;
++
++		sys_write32((sys_read32(pbr) & ~RTC_PBR0R_OE_Msk) | RTC_PBR0R_IE_Msk, pbr);
++	}
++
++	/* What the pin did before the channel was on, cleared */
++	sys_write32(BIT(PMUC_WCR_PIN0_Pos + ch), PMUC_WCR);
++	cr = sys_read32(PMUC_CR);
++	cr &= ~((PMUC_CR_PIN0_MODE_Msk >> PMUC_CR_PIN0_MODE_Pos) << mode_pos);
++	cr |= (low ? WAKE_MODE_LOW : WAKE_MODE_HIGH) << mode_pos;
++	sys_write32(cr, PMUC_CR);
++	sys_set_bit(PMUC_WER, PMUC_WER_PIN0_Pos + ch);
++}
++
++/*
++ * Hibernation, the PMUC's: everything off but the PMUC and the RTC, which keeps counting on the
++ * LRC10 (neither is touched here), until a wake-up pin of the devicetree wakes the SoC, which
++ * then boots as from a reset.
++ */
++void z_sys_poweroff(void)
++{
++	uint32_t ldo = sys_read32(PMUC_PERI_LDO);
++	uint32_t rev = FIELD_GET(HPSYS_CFG_IDR_REVID_Msk, sys_read32(HPSYS_CFG_IDR));
++
++	(void)arch_irq_lock();
++
++	/* The LCPU halted, so that nothing of it holds the SoC up; powered off whatever it says */
++	(void)sf32lb52x_lpsys_reset();
++
++	/*
++	 * How long a wake-up pin is held before the PMUC wakes the SoC, in cycles of its low-power
++	 * clock: 0xffff after a cold start, some 7 s of the LRC10. One, as SiFli's HAL sets it.
++	 */
++	sys_write32(0x00010001U, PMUC_WKUP_CNT);
++
++	/* Both channels off, then those the devicetree gives on: none left from an earlier setting */
++	sys_clear_bits(PMUC_WER, PMUC_WER_PIN0_Msk | PMUC_WER_PIN1_Msk);
++	for (size_t i = 0; i < ARRAY_SIZE(wake_pins); i++) {
++		if (wake_pins[i].pin < WAKE_PIN_FIRST || wake_pins[i].pin > WAKE_PIN_LAST) {
++			continue;
++		}
++		wake_channel(i, wake_pins[i].pin - WAKE_PIN_FIRST, wake_pins[i].low);
++	}
++
++	/* LDO18, LDO2 and LDO3 off: their EN cleared, PD set; the letter series has them not */
++	if (rev != SF32LB_REV_A4 && rev != SF32LB_REV_B4) {
++		ldo &= ~(PMUC_PERI_LDO_EN_LDO18_Msk | PMUC_PERI_LDO_EN_VDD33_LDO2_Msk |
++			 PMUC_PERI_LDO_EN_VDD33_LDO3_Msk);
++		ldo |= PMUC_PERI_LDO_LDO18_PD_Msk | PMUC_PERI_LDO_VDD33_LDO2_PD_Msk |
++		       PMUC_PERI_LDO_VDD33_LDO3_PD_Msk;
++	}
++
++	/* What woke it last cleared, HIBER_EN low for a while, for the PMUC to see it rise */
++	sys_write32(sys_read32(PMUC_WSR), PMUC_WCR);
++	sys_clear_bit(PMUC_CR, PMUC_CR_HIBER_EN_Pos);
++	k_busy_wait(100 * USEC_PER_MSEC);
++
++#if DT_NODE_HAS_PROP(PMUC_NODE, sifli_poweroff_ram)
++	void (*off)(mem_addr_t, uint32_t, mem_addr_t, uint32_t) = (void *)(OFF_RAM_ADDR | 1U);
++
++	SysTick->CTRL = 0;
++	MPU->CTRL = 0;
++	__DSB();
++	__ISB();
++	memcpy((void *)OFF_RAM_ADDR, sf32lb52x_off_ram, sf32lb52x_off_ram_end - sf32lb52x_off_ram);
++	/* Copied uncached, so that the code bus fetches what was written */
++	sys_cache_data_disable();
++	off(PMUC_PERI_LDO, ldo, PMUC_CR, PMUC_CR_HIBER_EN_Msk);
++#else
++	sys_write32(ldo, PMUC_PERI_LDO);
++	k_busy_wait(8 * USEC_PER_MSEC);
++	sys_set_bit(PMUC_CR, PMUC_CR_HIBER_EN_Pos);
++#endif
++
++	for (;;) {
++		__WFI();
++	}
++}
+--
+2.47.0
+

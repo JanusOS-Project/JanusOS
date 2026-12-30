@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 26 Nov 2026 12:00:00 +0000
+Subject: [PATCH] modules: hal_sifli: give the HAL its millisecond tick
+
+hal_sifli's HAL_GetTick() is a weak counter that its SysTick handler
+advances. Zephyr builds the HAL with NONE_HAL_TICK_INIT and never runs
+that handler, so the tick stays 0 and a timeout the HAL counts in it
+never runs out: ipc_queue_write(), through which the Bluetooth HCI
+driver sends to the LCPU, waits for room in the mailbox buffer until
+its timeout has passed in ticks, and with the buffer full it never
+returns.
+
+Give the HAL Zephyr's uptime in milliseconds, as HAL_GetTick() is
+documented to return and as the STM32 Cube HAL is given it.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ modules/hal_sifli/hal.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/modules/hal_sifli/hal.c b/modules/hal_sifli/hal.c
+--- a/modules/hal_sifli/hal.c
++++ b/modules/hal_sifli/hal.c
+@@ -17,3 +17,13 @@ void HAL_Delay_us(uint32_t us)
+ {
+ 	k_busy_wait(us);
+ }
++
++/*
++ * The HAL's millisecond tick, which its timeouts count, as ipc_queue_write()'s wait for room in
++ * the mailbox: its own is a counter that its SysTick handler would advance, which Zephyr does
++ * not run (NONE_HAL_TICK_INIT), so that it stays 0 and such a wait never ends.
++ */
++uint32_t HAL_GetTick(void)
++{
++	return k_uptime_get_32();
++}
+--
+2.47.0
+

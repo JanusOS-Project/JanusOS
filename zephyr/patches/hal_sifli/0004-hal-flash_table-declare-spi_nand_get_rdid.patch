@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 28 Nov 2026 12:00:00 +0000
+Subject: [PATCH] hal: flash_table: declare spi_nand_get_rdid()
+
+nand_table.c defines spi_nand_get_rdid(), which finds a chip's row of
+the NAND table by its ID and tells which command list it uses, but no
+header declares it: a driver that drives the chip itself from the
+table, and needs both, has to declare it on its own.
+
+Declare it in flash_table.h, next to the other lookups of the table.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ hal/include/flash_table.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/hal/include/flash_table.h b/hal/include/flash_table.h
+--- a/hal/include/flash_table.h
++++ b/hal/include/flash_table.h
+@@ -68,6 +68,7 @@ int spi_nand_get_size_by_id(uint8_t fid, uint8_t did, uint8_t type);
+ int spi_nand_get_plane_select_flag(uint8_t fid, uint8_t did, uint8_t type);
+ int spi_nand_get_big_page_flag(uint8_t fid, uint8_t did, uint8_t type);
+ int spi_nand_get_ecc_mode(uint8_t fid, uint8_t did, uint8_t type);
++FT_CONST FLASH_RDID_TYPE_T *spi_nand_get_rdid(uint8_t fid, uint8_t did, uint8_t type, uint8_t *flash_type);
+ 
+ extern FT_CONST FLASH_RDID_TYPE_T *FT_CONST flash_cmd_id_pool[];
+ extern FT_CONST SPI_FLASH_FACT_CFG_T flash_cmd_table_list[];
+--
+2.47.0
+

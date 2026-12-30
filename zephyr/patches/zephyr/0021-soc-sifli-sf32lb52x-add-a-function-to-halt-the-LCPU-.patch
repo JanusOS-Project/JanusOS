@@ -1,0 +1,165 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 28 Nov 2026 12:00:00 +0000
+Subject: [PATCH] soc: sifli: sf32lb52x: add a function to halt the LCPU and reset the LPSYS
+
+Before the HCPU starts the LCPU, or before the SoC powers off, the LPSYS
+has to be in the state a cold boot leaves it in, whatever ran on it
+before without a power cycle in between: SiFli's boot loader, other
+firmware, or an earlier start of this one. Over an LPSYS left as it was,
+the Bluetooth controller comes up and answers HCI but establishes no
+connection.
+
+Add sf32lb52x_lpsys_reset(), which keeps the LPSYS awake for the HPSYS,
+holds the LCPU in CPUWAIT and resets every LPSYS peripheral, waking the
+LPSYS under the reset if it was asleep. It writes the registers directly
+and gives up each wait after a timeout, returning -ETIMEDOUT, so that a
+LPSYS that does not answer cannot hang the HCPU.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/CMakeLists.txt |  2 +-
+ soc/sifli/sf32/sf32lb52x/lpsys.c        | 87 +++++++++++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/soc.h          | 24 +++++++
+ 3 files changed, 112 insertions(+), 1 deletion(-)
+ create mode 100644 soc/sifli/sf32/sf32lb52x/lpsys.c
+
+diff --git a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+--- a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
++++ b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+@@ -3,7 +3,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ 
+ zephyr_include_directories(.)
+-zephyr_sources(soc.c)
++zephyr_sources(soc.c lpsys.c)
+ 
+ set(SOC_LINKER_SCRIPT ${ZEPHYR_BASE}/include/zephyr/arch/arm/cortex_m/scripts/linker.ld CACHE INTERNAL "")
+ 
+diff --git a/soc/sifli/sf32/sf32lb52x/lpsys.c b/soc/sifli/sf32/sf32lb52x/lpsys.c
+new file mode 100644
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/lpsys.c
+@@ -0,0 +1,87 @@
++/*
++ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include <errno.h>
++#include <stddef.h>
++
++#include <zephyr/devicetree.h>
++#include <zephyr/kernel.h>
++#include <zephyr/sys/sys_io.h>
++
++#include <soc.h>
++
++#define HPSYS_AON_ISSR (DT_REG_ADDR(DT_NODELABEL(aon)) + offsetof(HPSYS_AON_TypeDef, ISSR))
++#define LPSYS_AON_PMR  (LPSYS_AON_BASE + offsetof(LPSYS_AON_TypeDef, PMR))
++#define LPSYS_AON_SLP  (LPSYS_AON_BASE + offsetof(LPSYS_AON_TypeDef, SLP_CTRL))
++#define LPSYS_RCC_RST1 (LPSYS_RCC_BASE + offsetof(LPSYS_RCC_TypeDef, RSTR1))
++
++/* The LPSYS sees a request of the HPSYS within one cycle of its low-power clock, the LRC10 */
++#define REQ_SEEN_US   230
++#define WAIT_STEP_US  10
++#define ACTIVE_WAIT_US 10000
++#define RESET_WAIT_US  1000
++#define WAKE_WAIT_US   10000
++
++/* Whether the bit of the register at addr reads as want within us, polled */
++static bool wait_bit(mem_addr_t addr, unsigned int bit, bool want, uint32_t us)
++{
++	for (uint32_t t = 0; t <= us; t += WAIT_STEP_US) {
++		if ((sys_test_bit(addr, bit) != 0) == want) {
++			return true;
++		}
++		k_busy_wait(WAIT_STEP_US);
++	}
++	return false;
++}
++
++/*
++ * The LPSYS made what a cold boot leaves it, whatever ran on it before without a power cycle
++ * between, in the order of SiFli's HAL_RCC_Reset_and_Halt_LCPU(): the LCPU halted in CPUWAIT,
++ * every LPSYS peripheral reset, the reset released again. The LCPU stays halted until it is
++ * started. WDT2, the LCPU's watchdog, is not among them: no reset the HPSYS makes stops it.
++ *
++ * The LPSYS is woken for the HPSYS first, as its registers cannot be reached while it sleeps.
++ * Every way out leaves it in one of the states soc.h lists.
++ */
++int sf32lb52x_lpsys_reset(void)
++{
++	int ret = 0;
++
++	sys_set_bit(HPSYS_AON_ISSR, HPSYS_AON_ISSR_HP2LP_REQ_Pos);
++	k_busy_wait(REQ_SEEN_US);
++	if (!wait_bit(HPSYS_AON_ISSR, HPSYS_AON_ISSR_LP_ACTIVE_Pos, true, ACTIVE_WAIT_US)) {
++		/* Still asleep: its registers are out of reach, and none is written */
++		ret = -ETIMEDOUT;
++		goto out;
++	}
++
++	sys_set_bit(LPSYS_AON_PMR, LPSYS_AON_PMR_CPUWAIT_Pos);
++	sys_write32(UINT32_MAX, LPSYS_RCC_RST1);
++	for (uint32_t t = 0; sys_read32(LPSYS_RCC_RST1) == 0U; t += WAIT_STEP_US) {
++		if (t >= RESET_WAIT_US) {
++			ret = -ETIMEDOUT;
++			goto release;
++		}
++		k_busy_wait(WAIT_STEP_US);
++	}
++	/* Asleep, it is woken under the reset, which it leaves awake */
++	if (sys_test_bit(LPSYS_AON_SLP, LPSYS_AON_SLP_CTRL_SLEEP_STATUS_Pos)) {
++		sys_set_bit(LPSYS_AON_SLP, LPSYS_AON_SLP_CTRL_WKUP_REQ_Pos);
++		if (!wait_bit(LPSYS_AON_SLP, LPSYS_AON_SLP_CTRL_SLEEP_STATUS_Pos, false,
++			      WAKE_WAIT_US)) {
++			ret = -ETIMEDOUT;
++		}
++	}
++
++release:
++	sys_write32(0U, LPSYS_RCC_RST1);
++out:
++	/* Not kept awake for a start that did not come about */
++	if (ret != 0) {
++		sys_clear_bit(HPSYS_AON_ISSR, HPSYS_AON_ISSR_HP2LP_REQ_Pos);
++	}
++
++	return ret;
++}
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -8,4 +8,28 @@
+ 
+ #include <register.h>
+ 
++#ifndef _ASMLANGUAGE
++
++/**
++ * @brief Halt the LCPU and reset the LPSYS.
++ *
++ * The LPSYS is woken for the HPSYS, then made what a cold boot leaves it, whatever ran on it
++ * before, in the order of SiFli's HAL_RCC_Reset_and_Halt_LCPU(): the LCPU halted in CPUWAIT and
++ * every LPSYS peripheral reset, the reset released again. The LCPU stays halted until it is
++ * started. WDT2, the LCPU's watchdog, is not reset.
++ *
++ * Every way out leaves the LPSYS in one of these states:
++ *  - 0: awake for the HPSYS (HP2LP_REQ set), the LCPU in CPUWAIT, the reset released. Whoever
++ *    starts the LCPU withdraws the request once the LPSYS may sleep again.
++ *  - -ETIMEDOUT after the LPSYS woke: the LCPU in CPUWAIT, the reset released, HP2LP_REQ
++ *    withdrawn so that the LPSYS can sleep; the reset may not have taken in full.
++ *  - -ETIMEDOUT before the LPSYS woke: none of its registers written, HP2LP_REQ withdrawn.
++ *
++ * @retval 0 The LPSYS is reset.
++ * @retval -ETIMEDOUT The LPSYS did not wake, or its reset or its wake-up did not complete.
++ */
++int sf32lb52x_lpsys_reset(void);
++
++#endif /* !_ASMLANGUAGE */
++
+ #endif /* _SOC_SIFLI_SF32_SF32LB52X_SOC_H_ */
+--
+2.47.0
+

@@ -1,0 +1,55 @@
+Subject: [PATCH] settings: file: start before the file system is mounted
+
+The file backend makes the directories of its file as it starts, and
+fails if nothing is mounted there. settings_subsys_init() then fails and
+so does whoever needs it: bt_enable() with CONFIG_BT_SETTINGS brings up no
+Bluetooth at all, on a board whose file system is mounted later or is
+broken. A second attempt registers the same store twice, and loading
+never ends.
+
+Start all the same when the directories cannot be made because there is
+no such path. A setting saved later that finds no directory makes it.
+A file system formatted anew after the start works for the same reason.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/subsys/settings/src/settings_file.c b/subsys/settings/src/settings_file.c
+--- a/subsys/settings/src/settings_file.c
++++ b/subsys/settings/src/settings_file.c
+@@ -29,6 +29,7 @@
+ static int settings_file_save(struct settings_store *cs, const char *name,
+ 			      const char *value, size_t val_len);
+ static void *settings_file_storage_get(struct settings_store *cs);
++static int mkdir_for_file(const char *file_path);
+ 
+ static const struct settings_store_itf settings_file_itf = {
+ 	.csi_load = settings_file_load,
+@@ -399,6 +400,13 @@
+ 	 * Open the file to add this one value.
+ 	 */
+ 	rc = fs_open(&file, cf->cf_name, FS_O_CREATE | FS_O_RDWR);
++	if (rc == -ENOENT) {
++		/* Its file system was mounted, or made anew, after the initialization */
++		rc = mkdir_for_file(cf->cf_name);
++		if (rc == 0) {
++			rc = fs_open(&file, cf->cf_name, FS_O_CREATE | FS_O_RDWR);
++		}
++	}
+ 	if (rc == 0) {
+ 		rc = fs_seek(&file, 0, FS_SEEK_END);
+ 		if (rc == 0) {
+@@ -575,9 +583,12 @@
+ 	settings_mount_file_backend(&config_init_settings_file);
+ 
+ 	/*
+-	 * Must be called after root FS has been initialized.
++	 * The file system need not be mounted yet. Directories that cannot be
++	 * made now are made when the first setting is saved.
+ 	 */
+-	return mkdir_for_file(config_init_settings_file.cf_name);
++	rc = mkdir_for_file(config_init_settings_file.cf_name);
++
++	return rc == -ENOENT ? 0 : rc;
+ }
+ 
+ static void *settings_file_storage_get(struct settings_store *cs)

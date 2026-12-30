@@ -1,0 +1,154 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 28 Nov 2026 12:00:00 +0000
+Subject: [PATCH] dts: arm: sifli: sf32lb52x: add the LCPU's watchdog
+
+WDT2, the LCPU's watchdog, keeps counting through every reset the HCPU
+makes. Whatever ran before may have left it running, and the HCPU has
+to stop it before it starts the LCPU, through the watchdog driver.
+
+Add the node for it, disabled, and one for the LPSYS_CFG, whose SYSCR
+holds the bit that makes WDT2 reset the whole chip. The two watchdogs
+differ in the PMUC's wake-up bit and in where that SYSCR bit is: give
+the binding properties for those, defaulting to WDT1's. WDT2's
+interrupt goes to the LCPU, so interrupts is no longer required.
+
+Point the Bluetooth mailbox at WDT2 with sifli,wdt. It is not a
+dependency of the mailbox: WDT2's registers are reachable only while
+the LPSYS is awake, so a board defers WDT2's device and the HCI driver
+starts it once it has woken the LPSYS.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ dts/arm/sifli/sf32lb52x.dtsi                  | 17 +++++++++++++
+ .../bluetooth/sifli,sf32lb-mailbox.yaml       | 15 +++++++++++
+ .../syscon/sifli,sf32lb-lpsys-cfg.yaml        | 12 +++++++++
+ dts/bindings/watchdog/sifli,sf32lb-wdt.yaml   | 25 ++++++++++++++++---
+ 4 files changed, 66 insertions(+), 3 deletions(-)
+ create mode 100644 dts/bindings/syscon/sifli,sf32lb-lpsys-cfg.yaml
+
+diff --git a/dts/arm/sifli/sf32lb52x.dtsi b/dts/arm/sifli/sf32lb52x.dtsi
+--- a/dts/arm/sifli/sf32lb52x.dtsi
++++ b/dts/arm/sifli/sf32lb52x.dtsi
+@@ -198,6 +198,7 @@
+ 			compatible = "sifli,sf32lb-mailbox";
+ 			reg = <0x50082000 0x1000>;
+ 			interrupts = <58 1>;
++			sifli,wdt = <&wdt2>;
+ 			status = "disabled";
+ 		};
+ 
+@@ -248,6 +249,17 @@
+ 			status = "disabled";
+ 		};
+ 
++		/* The LCPU's watchdog, WDT2: its interrupt is the LCPU's */
++		wdt2: watchdog@4000b000 {
++			compatible = "sifli,sf32lb-wdt";
++			reg = <0x4000b000 0x1000>;
++			sifli,pmuc = <&pmuc>;
++			sifli,pmuc-wer-bit = <2>;
++			sifli,cfg = <&lpsys_cfg>;
++			sifli,cfg-syscr-offset = <0x0>;
++			status = "disabled";
++		};
++
+ 		spi1: spi@50095000 {
+ 			compatible = "sifli,sf32lb-spi";
+ 			#address-cells = <1>;
+@@ -358,6 +370,11 @@
+ 			reg = <0x5000b000 0x1000>;
+ 		};
+ 
++		lpsys_cfg: syscon@4000f000 {
++			compatible = "sifli,sf32lb-lpsys-cfg", "syscon";
++			reg = <0x4000f000 0x1000>;
++		};
++
+ 		gpadc: adc@50087000 {
+ 			compatible = "sifli,sf32lb-gpadc";
+ 			reg = <0x50087000 0x1000>;
+diff --git a/dts/bindings/bluetooth/sifli,sf32lb-mailbox.yaml b/dts/bindings/bluetooth/sifli,sf32lb-mailbox.yaml
+--- a/dts/bindings/bluetooth/sifli,sf32lb-mailbox.yaml
++++ b/dts/bindings/bluetooth/sifli,sf32lb-mailbox.yaml
+@@ -18,6 +18,21 @@ properties:
+       calibration reads it through the GPADC's driver, which then keeps its own users and the
+       calibration from each other; without it, it takes the GPADC over itself.
+ 
++  sifli,wdt:
++    type: phandle
++    dependency-mode: ignore
++    description: |
++      The LCPU's watchdog, WDT2. It belongs to the LCPU: once the LCPU is released from
++      CPUWAIT, the LCPU's ROM starts and feeds it, and the HCPU does not touch it. It survives
++      every reset the HCPU makes, so whatever ran before may have left it counting, and the
++      HCPU stops it only while the LCPU is held in CPUWAIT, before the LCPU is started, so
++      that it does not time out in the middle of the LCPU's start.
++
++      Its registers can be reached only while the LPSYS is awake, so this is not a dependency
++      of the mailbox: the device of a watchdog that is deferred (zephyr,deferred-init) is
++      started by the driver once the LPSYS is awake and reset, which also writes again what
++      the reset of the LPSYS_CFG took away, such as sifli,reset-all.
++
+   bt-hci-name:
+     default: "mailbox"
+   bt-hci-bus:
+diff --git a/dts/bindings/syscon/sifli,sf32lb-lpsys-cfg.yaml b/dts/bindings/syscon/sifli,sf32lb-lpsys-cfg.yaml
+new file mode 100644
+--- /dev/null
++++ b/dts/bindings/syscon/sifli,sf32lb-lpsys-cfg.yaml
+@@ -0,0 +1,12 @@
++# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++# SPDX-License-Identifier: Apache-2.0
++
++description: SiFli LPSYS System Configuration (LPSYS_CFG)
++
++compatible: "sifli,sf32lb-lpsys-cfg"
++
++include: base.yaml
++
++properties:
++  reg:
++    required: true
+diff --git a/dts/bindings/watchdog/sifli,sf32lb-wdt.yaml b/dts/bindings/watchdog/sifli,sf32lb-wdt.yaml
+--- a/dts/bindings/watchdog/sifli,sf32lb-wdt.yaml
++++ b/dts/bindings/watchdog/sifli,sf32lb-wdt.yaml
+@@ -12,9 +12,6 @@ properties:
+   reg:
+     required: true
+ 
+-  interrupts:
+-    required: true
+-
+   sifli,pmuc:
+     required: true
+ 
+@@ -26,3 +23,25 @@ properties:
+     description: |
+       If set, the watchdog will be configured to reset the whole chip, including
+       LCPU. Otherwise, it will only reset HCPU.
++
++  sifli,pmuc-wer-bit:
++    type: int
++    default: 1
++    description: |
++      The bit of the PMUC's WER register that lets this watchdog wake the PMU:
++      1 for WDT1, the HCPU's, 2 for WDT2, the LCPU's.
++
++  sifli,cfg-syscr-offset:
++    type: int
++    default: 0x10
++    description: |
++      The offset in the sifli,cfg block of its SYSCR register, which holds the
++      bit that makes this watchdog reset the whole chip (sifli,reset-all):
++      0x10 in the HPSYS_CFG for WDT1, 0x0 in the LPSYS_CFG for WDT2.
++
++  sifli,cfg-syscr-reboot-bit:
++    type: int
++    default: 0
++    description: |
++      That bit of SYSCR: WDT1_REBOOT in the HPSYS_CFG, WDT2_REBOOT in the
++      LPSYS_CFG, both bit 0.
+--
+2.47.0
+

@@ -1,0 +1,192 @@
+From a124ccdcd13ccb89e9f5d3a4f4c6b58b6b44ff84 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 16:46:00 +0800
+Subject: [PATCH] drivers: adc: gate SF32LB reference and VBAT between users
+
+Release the analog reference and battery monitor only for synchronous
+runtime-managed devices. Restore the supply mode, settling conversions
+and slots before sampling. Leave the shared bandgap and calibration
+intact. Hold a runtime reference until the RF session restores the
+regular slots, including on conversion failure.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/adc_sf32lb.c | 101 +++++++++++++++++++++++++++++++++++----
+ 1 file changed, 92 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+index c74b36abaa4..45487711b53 100644
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -15,6 +15,8 @@
+ #include <zephyr/irq.h>
+ #include <zephyr/nvmem.h>
+ #include <zephyr/pm/policy.h>
++#include <zephyr/pm/device.h>
++#include <zephyr/pm/device_runtime.h>
+ 
+ #include <register.h>
+ 
+@@ -85,6 +87,7 @@ struct adc_sf32lb_data {
+ 	 * CTRL_REG2, the slots
+ 	 */
+ 	bool rf_set_up;
++	bool vbat;
+ 	/*
+ 	 * The channel whose input is the RF's peak detector (SF32LB_ADC_INPUT_RF), which
+ 	 * ANAU_GPADC_P_INT_EN puts on the P input of every slot, for the Bluetooth RF
+@@ -193,6 +196,7 @@ static int adc_sf32lb_channel_setup(const struct device *dev,
+ 	struct adc_sf32lb_data *data = dev->data;
+ 	uint8_t channel_id;
+ 	uint32_t adc_slot = 0;
++	int rc;
+ 
+ 	channel_id = channel_cfg->channel_id;
+ 
+@@ -251,15 +255,21 @@ static int adc_sf32lb_channel_setup(const struct device *dev,
+ 		LOG_ERR("The RF calibration keeps the GPADC");
+ 		return -EBUSY;
+ 	}
+-	sys_write32(adc_slot, config->base + ADC_SLOT_REGX(channel_id));
+-	k_sem_give(&data->rf_hold);
+-
+-	/* Channel 7 reads VBAT once its monitor connects it */
+-	if (channel_id == ADC_VBAT_CH) {
+-		sys_set_bit(config->cfg_base + SYS_CFG_ANAU_CR, HPSYS_CFG_ANAU_CR_EN_VBAT_MON_Pos);
++	rc = pm_device_runtime_get(dev);
++	if (rc == 0) {
++		sys_write32(adc_slot, config->base + ADC_SLOT_REGX(channel_id));
++		if (channel_id == ADC_VBAT_CH && !data->vbat) {
++			data->vbat = true;
++			sys_set_bit(config->cfg_base + SYS_CFG_ANAU_CR,
++				    HPSYS_CFG_ANAU_CR_EN_VBAT_MON_Pos);
++			if (pm_device_runtime_is_enabled(dev)) {
++				k_busy_wait(SF32LB_ADC_WAIT_TIME_US);
++			}
++		}
++		rc = pm_device_runtime_put(dev);
+ 	}
+-
+-	return 0;
++	k_sem_give(&data->rf_hold);
++	return rc;
+ }
+ 
+ static void adc_context_update_buffer_pointer(struct adc_context *ctx, bool repeat_sampling)
+@@ -491,6 +501,8 @@ static int start_read(const struct device *dev, const struct adc_sequence *seque
+ static int rf_hold_take(struct adc_sf32lb_data *data, const struct adc_sequence *sequence,
+ 			bool *taken)
+ {
++	int rc;
++
+ 	*taken = false;
+ 	if (data->rf_set_up && (sequence->channels & BIT(data->rf_ch)) != 0U) {
+ 		return 0;
+@@ -499,6 +511,12 @@ static int rf_hold_take(struct adc_sf32lb_data *data, const struct adc_sequence
+ 		LOG_ERR("The RF calibration keeps the GPADC");
+ 		return -EBUSY;
+ 	}
++	/* A calibration retains this reference across all its conversions. */
++	rc = pm_device_runtime_get(data->dev);
++	if (rc < 0) {
++		k_sem_give(&data->rf_hold);
++		return rc;
++	}
+ 	*taken = true;
+ 	return 0;
+ }
+@@ -507,6 +525,9 @@ static int rf_hold_take(struct adc_sf32lb_data *data, const struct adc_sequence
+ static void rf_hold_done(struct adc_sf32lb_data *data, bool taken)
+ {
+ 	if (taken && !data->rf_set_up) {
++		if (pm_device_runtime_put(data->dev) < 0) {
++			LOG_WRN("ADC reference still active");
++		}
+ 		k_sem_give(&data->rf_hold);
+ 	}
+ }
+@@ -551,6 +572,9 @@ void adc_sf32lb_rf_release(const struct device *dev)
+ 	adc_sf32lb_rf_restore(dev);
+ 	adc_context_release(&data->ctx, 0);
+ 	if (held) {
++		if (pm_device_runtime_put(dev) < 0) {
++			LOG_WRN("RF reference still active");
++		}
+ 		k_sem_give(&data->rf_hold);
+ 	}
+ }
+@@ -635,6 +659,64 @@ static void adc_sf32lb_settle(const struct adc_sf32lb_config *config)
+ 	sys_clear_bit(config->base + ADC_SLOT_REGX(0), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
+ }
+ 
++/* Keep the clock, slot configuration and shared bandgap. Only the ADC
++ * owns the reference LDO and the battery monitor path. The synchronous
++ * driver holds a runtime reference through completion and RF restore.
++ */
++#if defined(CONFIG_PM_DEVICE_RUNTIME) && !defined(CONFIG_ADC_ASYNC)
++static int adc_sf32lb_pm(const struct device *dev, enum pm_device_action action)
++{
++	const struct adc_sf32lb_config *config = dev->config;
++	struct adc_sf32lb_data *data = dev->data;
++	uintptr_t analog = config->cfg_base + SYS_CFG_ANAU_CR;
++	uintptr_t control = config->base + ADC_CFG_REG1;
++
++	switch (action) {
++	case PM_DEVICE_ACTION_SUSPEND:
++		if (data->rf_set_up) {
++			return -EBUSY;
++		}
++		sys_set_bits(config->base + GPADC_IRQ,
++			     GPADC_GPADC_IRQ_GPADC_IMR | GPADC_GPADC_IRQ_GPADC_ICR);
++		sys_clear_bit(analog, HPSYS_CFG_ANAU_CR_EN_VBAT_MON_Pos);
++		sys_clear_bits(control, GPADC_ADC_CFG_REG1_ANAU_GPADC_LDOREF_EN);
++		return 0;
++	case PM_DEVICE_ACTION_RESUME:
++		pm_policy_device_power_lock_get(dev);
++		sys_set_bits(control, GPADC_ADC_CFG_REG1_ANAU_GPADC_LDOREF_EN);
++		if (data->vbat) {
++			sys_set_bit(analog, HPSYS_CFG_ANAU_CR_EN_VBAT_MON_Pos);
++		}
++		k_busy_wait(SF32LB_ADC_WAIT_TIME_US);
++		if (config->avdd_3v3) {
++			uint32_t slots[ADC_MAX_CH];
++
++			/* Repeat the power-on settling conversions without
++			 * sampling any configured input or changing its slot.
++			 */
++			for (uint8_t i = 0; i < ADC_MAX_CH; i++) {
++				slots[i] = sys_read32(config->base + ADC_SLOT_REGX(i));
++				sys_write32(0, config->base + ADC_SLOT_REGX(i));
++			}
++			adc_sf32lb_settle(config);
++			for (uint8_t i = 0; i < ADC_MAX_CH; i++) {
++				sys_write32(slots[i], config->base + ADC_SLOT_REGX(i));
++			}
++		}
++		pm_policy_device_power_lock_put(dev);
++		return 0;
++	default:
++		return -ENOTSUP;
++	}
++}
++
++#define ADC_PM_DEFINE(n) PM_DEVICE_DT_INST_DEFINE(n, adc_sf32lb_pm);
++#define ADC_PM_GET(n) PM_DEVICE_DT_INST_GET(n)
++#else
++#define ADC_PM_DEFINE(n)
++#define ADC_PM_GET(n) NULL
++#endif
++
+ static int adc_sf32lb_init(const struct device *dev)
+ {
+ 	const struct adc_sf32lb_config *config = dev->config;
+@@ -718,7 +800,8 @@ static int adc_sf32lb_init(const struct device *dev)
+ 		IF_ENABLED(CONFIG_NVMEM,                                                           \
+ 			   (.cal_cell = NVMEM_CELL_INST_GET_BY_NAME_OR(n, calibration, {0}),))     \
+ 	};                                                                                         \
+-	DEVICE_DT_INST_DEFINE(n, adc_sf32lb_init, NULL, &adc_sf32lb_data_##n,                      \
++	ADC_PM_DEFINE(n)                                                                           \
++	DEVICE_DT_INST_DEFINE(n, adc_sf32lb_init, ADC_PM_GET(n), &adc_sf32lb_data_##n,             \
+ 			      &adc_sf32lb_config_##n, POST_KERNEL, CONFIG_ADC_INIT_PRIORITY,       \
+ 			      &adc_sf32lb_driver_api);                                             \
+ 	static void adc_sf32lb_irq_config_func_##n(void)                                           \

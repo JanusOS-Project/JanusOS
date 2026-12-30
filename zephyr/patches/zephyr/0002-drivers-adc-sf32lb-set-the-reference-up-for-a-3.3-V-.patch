@@ -1,0 +1,143 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 08:12:31 +0000
+Subject: [PATCH] drivers: adc: sf32lb: set the reference up for a 3.3 V analog
+ supply
+
+The driver sets the GPADC up for a 1.8 V analog supply (ANAU_GPADC_EN_V18)
+whatever the chip's is. On chips whose AVDD is 3.3 V, as the SF32LB525,
+it then reads about half as much again as its input, and noisily.
+
+Add sifli,analog-supply-microvolt to the binding, 1.8 V by default as the
+driver had it. With 3.3 V, set the comparator's and the CDAC's common mode
+as SiFli's SDK does for those chips (VSP 2, CMM 0x10) with EN_V18 off, and
+let the reference settle at init with conversions that are dropped.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/adc_sf32lb.c                 | 54 ++++++++++++++++++++++++
+ dts/bindings/adc/sifli,sf32lb-gpadc.yaml | 11 +++++
+ 2 files changed, 65 insertions(+)
+
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+index 121ec97344b..58e3d62cb58 100644
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -35,6 +35,13 @@ LOG_MODULE_REGISTER(adc_sf32lb, CONFIG_ADC_LOG_LEVEL);
+ 
+ #define SF32LB_ADC_WAIT_TIME_US 200
+ 
++/*
++ * Conversions done and dropped at init, once the reference is set up for a 3.3 V analog
++ * supply: it takes some 30 of them to settle, as read on an SF32LB525.
++ */
++#define SF32LB_ADC_SETTLE_CONVERSIONS 64
++#define SF32LB_ADC_SETTLE_GAP_US      1000
++
+ struct adc_sf32lb_data {
+ 	struct adc_context ctx;
+ 	const struct device *dev;
+@@ -49,6 +56,8 @@ struct adc_sf32lb_config {
+ 	const struct pinctrl_dev_config *pcfg;
+ 	struct sf32lb_clock_dt_spec clock;
+ 	void (*irq_config_func)(void);
++	/* The analog supply is 3.3 V rather than 1.8 V (sifli,analog-supply-microvolt) */
++	bool avdd_3v3;
+ };
+ 
+ static void adc_sf32lb_isr(const struct device *dev)
+@@ -267,6 +276,44 @@ static DEVICE_API(adc, adc_sf32lb_driver_api) = {
+ 	.ref_internal = ADC_SF32LB_DEFAULT_VREF_INTERNAL,
+ };
+ 
++/*
++ * The comparator's and the CDAC's common mode for a 3.3 V analog supply, as SiFli's SDK sets
++ * them on such chips (its HAL_ADC_Init()), the 1.8 V mode off: left in the 1.8 V mode, the
++ * GPADC reads half as much again as its input, and noisily. The factory's calibration in the
++ * eFuse is taken in the mode of the chip's supply.
++ */
++static void adc_sf32lb_set_avdd_3v3(const struct adc_sf32lb_config *config)
++{
++	uint32_t value = sys_read32(config->base + ADC_CFG_REG1);
++
++	value &= ~(GPADC_ADC_CFG_REG1_ANAU_GPADC_VSP_Msk | GPADC_ADC_CFG_REG1_ANAU_GPADC_CMM_Msk |
++		   GPADC_ADC_CFG_REG1_ANAU_GPADC_EN_V18_Msk);
++	value |= FIELD_PREP(GPADC_ADC_CFG_REG1_ANAU_GPADC_VSP_Msk, 2) |
++		 FIELD_PREP(GPADC_ADC_CFG_REG1_ANAU_GPADC_CMM_Msk, 0x10);
++	sys_write32(value, config->base + ADC_CFG_REG1);
++}
++
++/*
++ * Conversions of slot 0 done and dropped, its interrupt masked and its completion polled,
++ * until the reference has settled in the mode adc_sf32lb_set_avdd_3v3() set.
++ */
++static void adc_sf32lb_settle(const struct adc_sf32lb_config *config)
++{
++	sys_set_bit(config->base + ADC_SLOT_REGX(0), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
++	for (int i = 0; i < SF32LB_ADC_SETTLE_CONVERSIONS; i++) {
++		int wait = 0;
++
++		sys_set_bit(config->base + ADC_CTRL_REG, GPADC_ADC_CTRL_REG_ADC_START_Pos);
++		while (!sys_test_bit(config->base + GPADC_IRQ, GPADC_GPADC_IRQ_GPADC_IRSR_Pos) &&
++		       wait++ < SF32LB_ADC_SETTLE_GAP_US) {
++			k_busy_wait(1);
++		}
++		sys_set_bit(config->base + GPADC_IRQ, GPADC_GPADC_IRQ_GPADC_ICR_Pos);
++		k_busy_wait(SF32LB_ADC_SETTLE_GAP_US);
++	}
++	sys_clear_bit(config->base + ADC_SLOT_REGX(0), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
++}
++
+ static int adc_sf32lb_init(const struct device *dev)
+ {
+ 	const struct adc_sf32lb_config *config = dev->config;
+@@ -305,6 +352,9 @@ static int adc_sf32lb_init(const struct device *dev)
+ 	sys_set_bits(config->base + ADC_CFG_REG1, GPADC_ADC_CFG_REG1_ANAU_GPADC_SE |
+ 							  GPADC_ADC_CFG_REG1_ANAU_GPADC_EN_V18 |
+ 							  GPADC_ADC_CFG_REG1_ANAU_GPADC_LDOREF_EN);
++	if (config->avdd_3v3) {
++		adc_sf32lb_set_avdd_3v3(config);
++	}
+ 	k_busy_wait(SF32LB_ADC_WAIT_TIME_US); /* wait for stable */
+ 	/* disable all slots */
+ 	for (uint8_t i = 0; i < 8U; i++) {
+@@ -314,6 +364,9 @@ static int adc_sf32lb_init(const struct device *dev)
+ 	/* Masked until a read starts its conversion */
+ 	sys_set_bits(config->base + GPADC_IRQ,
+ 		     GPADC_GPADC_IRQ_GPADC_IMR | GPADC_GPADC_IRQ_GPADC_ICR);
++	if (config->avdd_3v3) {
++		adc_sf32lb_settle(config);
++	}
+ 	config->irq_config_func();
+ 
+ 	data->dev = dev;
+@@ -337,6 +390,7 @@ static int adc_sf32lb_init(const struct device *dev)
+ 		.pcfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n),                                         \
+ 		.clock = SF32LB_CLOCK_DT_INST_SPEC_GET(n),                                         \
+ 		.irq_config_func = adc_sf32lb_irq_config_func_##n,                                 \
++		.avdd_3v3 = DT_INST_PROP(n, sifli_analog_supply_microvolt) == 3300000,             \
+ 	};                                                                                         \
+ 	DEVICE_DT_INST_DEFINE(n, adc_sf32lb_init, NULL, &adc_sf32lb_data_##n,                      \
+ 			      &adc_sf32lb_config_##n, POST_KERNEL, CONFIG_ADC_INIT_PRIORITY,       \
+diff --git a/dts/bindings/adc/sifli,sf32lb-gpadc.yaml b/dts/bindings/adc/sifli,sf32lb-gpadc.yaml
+index 8e592060f90..e0e9dc0543f 100644
+--- a/dts/bindings/adc/sifli,sf32lb-gpadc.yaml
++++ b/dts/bindings/adc/sifli,sf32lb-gpadc.yaml
+@@ -26,6 +26,17 @@ properties:
+   sifli,cfg:
+     required: true
+ 
++  sifli,analog-supply-microvolt:
++    type: int
++    default: 1800000
++    enum:
++      - 1800000
++      - 3300000
++    description: |
++      The voltage of the chip's analog supply (AVDD), 1.8 V or 3.3 V depending on the chip:
++      the GPADC's reference is set up for it. The default, 1.8 V, is what the driver set up
++      before this property was there.
++
+   "#io-channel-cells":
+     const: 1
+ 

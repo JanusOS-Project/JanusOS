@@ -1,0 +1,119 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 05:07:00 +0000
+Subject: [PATCH] drivers: i2c: sf32lb: support sleep pin control
+
+Allow a dedicated bus to release its pull-ups while its target is
+held in reset. Opt in with a second pinctrl state. Serialize bus
+transfers and recovery with suspend, reject busy transitions and
+restore the active pins before re-enabling the controller.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/i2c/i2c_sf32lb.c b/drivers/i2c/i2c_sf32lb.c
+index c9c12ca25c3..f4b2f57de8a 100644
+--- a/drivers/i2c/i2c_sf32lb.c
++++ b/drivers/i2c/i2c_sf32lb.c
+@@ -16,6 +16,7 @@
+ #include <zephyr/drivers/pinctrl.h>
+ #include <zephyr/drivers/reset.h>
+ #include <zephyr/logging/log.h>
++#include <zephyr/pm/device.h>
+ #include <zephyr/pm/policy.h>
+ #include <zephyr/drivers/dma/sf32lb.h>
+ 
+@@ -66,6 +67,7 @@ struct i2c_sf32lb_data {
+ 	uint8_t *buf_ptr;
+ 	uint32_t remaining;
+ 	bool is_tx;
++	bool suspended;
+ 	int error;
+ };
+ 
+@@ -662,6 +664,10 @@ static int i2c_sf32lb_transfer(const struct device *dev, struct i2c_msg *msgs, u
+ 	int ret = 0;
+ 
+ 	k_mutex_lock(&data->lock, K_FOREVER);
++	if (data->suspended) {
++		k_mutex_unlock(&data->lock);
++		return -EHOSTDOWN;
++	}
+ 	pm_policy_device_power_lock_get(dev);
+ 
+ 	sys_set_bits(cfg->base + I2C_CR, I2C_CR_IUE | I2C_CR_MSDE);
+@@ -737,6 +743,10 @@ static int i2c_sf32lb_recover_bus(const struct device *dev)
+ 	int ret = 0;
+ 
+ 	k_mutex_lock(&data->lock, K_FOREVER);
++	if (data->suspended) {
++		k_mutex_unlock(&data->lock);
++		return -EHOSTDOWN;
++	}
+ 	pm_policy_device_power_lock_get(dev);
+ 	lcr = sys_read32(base + I2C_LCR);
+ 	cr = sys_read32(base + I2C_CR) & ~(I2C_CR_UR | I2C_CR_RSTREQ | I2C_CR_IUE);
+@@ -771,6 +781,50 @@ static DEVICE_API(i2c, i2c_sf32lb_driver_api) = {
+ 	.recover_bus = i2c_sf32lb_recover_bus,
+ };
+ 
++/* Keep the configuration registers accessible. A sleeping bus has no
++ * transfer or recovery in progress and the controller cannot drive its pads.
++ */
++static int __maybe_unused i2c_sf32lb_pm_action(const struct device *dev,
++					       enum pm_device_action action)
++{
++	const struct i2c_sf32lb_config *cfg = dev->config;
++	struct i2c_sf32lb_data *data = dev->data;
++	uintptr_t cr = cfg->base + I2C_CR;
++	int ret;
++
++	if (k_mutex_lock(&data->lock, K_NO_WAIT) != 0) {
++		return -EBUSY;
++	}
++	switch (action) {
++	case PM_DEVICE_ACTION_SUSPEND:
++		if (sys_test_bit(cfg->base + I2C_SR, I2C_SR_UB_Pos)) {
++			ret = -EBUSY;
++			break;
++		}
++		sys_clear_bits(cr, I2C_CR_IUE);
++		ret = pinctrl_apply_state(cfg->pincfg, PINCTRL_STATE_SLEEP);
++		if (ret == 0) {
++			data->suspended = true;
++		} else {
++			(void)pinctrl_apply_state(cfg->pincfg, PINCTRL_STATE_DEFAULT);
++			sys_set_bits(cr, I2C_CR_IUE);
++		}
++		break;
++	case PM_DEVICE_ACTION_RESUME:
++		ret = pinctrl_apply_state(cfg->pincfg, PINCTRL_STATE_DEFAULT);
++		if (ret == 0) {
++			sys_set_bits(cr, I2C_CR_IUE);
++			data->suspended = false;
++		}
++		break;
++	default:
++		ret = -ENOTSUP;
++		break;
++	}
++	k_mutex_unlock(&data->lock);
++	return ret;
++}
++
+ static int i2c_sf32lb_init(const struct device *dev)
+ {
+ 	const struct i2c_sf32lb_config *config = dev->config;
+@@ -855,7 +909,12 @@ static int i2c_sf32lb_init(const struct device *dev)
+ 		.dma_tx = SF32LB_DMA_DT_INST_SPEC_GET_BY_NAME_OR(n, tx, {}),                       \
+ 		.dma_rx = SF32LB_DMA_DT_INST_SPEC_GET_BY_NAME_OR(n, rx, {}),                       \
+ 	};                                                                                         \
+-	DEVICE_DT_INST_DEFINE(n, i2c_sf32lb_init, NULL, &i2c_sf32lb_data_##n,                      \
++	COND_CODE_1(DT_INST_NODE_HAS_PROP(n, pinctrl_1),                                           \
++		    (PM_DEVICE_DT_INST_DEFINE(n, i2c_sf32lb_pm_action);), ())                      \
++	DEVICE_DT_INST_DEFINE(n, i2c_sf32lb_init,                                                  \
++			      COND_CODE_1(DT_INST_NODE_HAS_PROP(n, pinctrl_1),                     \
++					  (PM_DEVICE_DT_INST_GET(n)), (NULL)),                     \
++			      &i2c_sf32lb_data_##n,                                                \
+ 			      &i2c_sf32lb_config_##n, POST_KERNEL, CONFIG_I2C_INIT_PRIORITY,       \
+ 			      &i2c_sf32lb_driver_api);
+ 

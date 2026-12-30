@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 17:37:18 +0000
+Subject: [PATCH] drivers: i2c: sf32lb: complete a message sent only once
+
+Without DMA, the interrupt for a message's last byte sent gave the
+completion, then gave it again if the same status had MSD set too, as
+it has when the interrupt comes late, after the STOP. The next message
+then took that second give at once, and returned while its own byte was
+still going out. An interrupt that came after a message's timeout left
+the same give behind.
+
+Return once the completion is given, and take back any give left over
+before a message's interrupts are enabled.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/i2c/i2c_sf32lb.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/i2c/i2c_sf32lb.c b/drivers/i2c/i2c_sf32lb.c
+index 67448a38622..4d21e040146 100644
+--- a/drivers/i2c/i2c_sf32lb.c
++++ b/drivers/i2c/i2c_sf32lb.c
+@@ -96,6 +96,8 @@ static void i2c_sf32lb_tx_helper(const struct device *dev, uint32_t sr)
+ 			sys_write32(0, config->base + I2C_IER);
+ 			data->current_msg = NULL;
+ 			k_sem_give(&data->i2c_compl);
++			/* Done: an MSD in the same status must not give it again */
++			return;
+ 		}
+ 	}
+ 
+@@ -492,6 +494,8 @@ static int i2c_sf32lb_controller_send(const struct device *dev, uint16_t addr, s
+ 	}
+ 	sys_write32(tcr, cfg->base + I2C_TCR);
+ 
++	/* Nothing left over from a message before: a give of an interrupt after its timeout */
++	k_sem_reset(&data->i2c_compl);
+ 	sys_set_bit(cfg->base + I2C_IER, I2C_IER_TEIE_Pos);
+ 	sys_set_bit(cfg->base + I2C_IER, I2C_IER_MSDIE_Pos);
+ 	sys_set_bit(cfg->base + I2C_IER, I2C_IER_BEDIE_Pos);
+@@ -546,6 +550,7 @@ static int i2c_sf32lb_controller_recv(const struct device *dev, uint16_t addr, s
+ 	sys_write32(I2C_SR_RF | I2C_SR_MSD, cfg->base + I2C_SR);
+ 	sys_write32(i2c_sf32lb_rx_tcr(data), cfg->base + I2C_TCR);
+ 
++	k_sem_reset(&data->i2c_compl);
+ 	sys_set_bits(cfg->base + I2C_IER, I2C_IER_RFIE | I2C_IER_BEDIE);
+ 
+ 	if (k_sem_take(&data->i2c_compl, K_MSEC(SF32LB_I2C_TIMEOUT_MAX_US / 1000)) != 0) {

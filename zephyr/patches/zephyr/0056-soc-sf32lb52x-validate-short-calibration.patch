@@ -1,0 +1,86 @@
+From 5510c8c48b00dc0f4c9a90befc72c3216de578f5 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 17:27:27 +0800
+Subject: [PATCH] soc: sifli: validate the last low speed rate on short active
+ windows
+
+An active interval shorter than a second cannot replace a good
+calibration. Keep the old value only when the current counter slope
+is consistent with it and the clock source has not changed. Preserve
+the conversion remainder for the same denominator. Reject a missing
+or stalled counter as before.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/pm_clock.h | 22 ++++++++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/power.c    |  6 ++++--
+ soc/sifli/sf32/sf32lb52x/soc.h      |  2 +-
+ 3 files changed, 27 insertions(+), 3 deletions(-)
+
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_clock.h b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+index 91af382247a..bb61afc3792 100644
+--- a/soc/sifli/sf32/sf32lb52x/pm_clock.h
++++ b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+@@ -46,4 +46,26 @@ static inline uint32_t sf32lb_rate_mhz(uint32_t ticks, uint32_t ms)
+ 		(rate >= 32000000U && rate <= 33500000U)) ? (uint32_t)rate : 0U;
+ }
+ 
++/* A glance may finish before a fresh one-second calibration is possible.
++ * Keep a full calibration only if the live counter advances at the expected
++ * rate. At 100 ms even a complete tick of timestamp skew fits this bound.
++ * A reset, stalled counter or source change must invalidate the estimate.
++ */
++static inline uint32_t sf32lb_recheck_rate(uint32_t previous, uint32_t ticks,
++					  uint32_t ms)
++{
++	uint64_t expected = (uint64_t)previous * ms;
++	uint64_t observed = (uint64_t)ticks * 1000000U;
++
++	if (ms >= 1000U) {
++		return sf32lb_rate_mhz(ticks, ms);
++	}
++	if (ms < 100U || !previous || observed < expected - expected / 50U ||
++	    observed > expected + expected / 50U) {
++		return 0U;
++	}
++
++	return previous;
++}
++
+ #endif
+diff --git a/soc/sifli/sf32/sf32lb52x/power.c b/soc/sifli/sf32/sf32lb52x/power.c
+index cedd6f005a8..4669b2bcba3 100644
+--- a/soc/sifli/sf32/sf32lb52x/power.c
++++ b/soc/sifli/sf32/sf32lb52x/power.c
+@@ -119,14 +119,16 @@ uint32_t sf32lb_pm_measure_end(void)
+ 	unsigned int key = irq_lock();
+ 	uint32_t elapsed_ms = k_uptime_get_32() - start_ms;
+ 	uint32_t delta = AON_REG->GTIMR - start_count;
+-	uint32_t measured = sf32lb_rate_mhz(delta, elapsed_ms);
++	uint32_t measured = sf32lb_recheck_rate(rate_mhz, delta, elapsed_ms);
+ 	bool crystal = (RTC_REG->CR & RTC_CR_LPCKSEL) != 0U;
+ 
+ 	if (!timer_ready || (measured > 30000000U) != crystal) {
+ 		measured = 0U;
+ 	}
++	if (rate_mhz != measured) {
++		fraction = 0;
++	}
+ 	rate_mhz = measured;
+-	fraction = 0;
+ 	irq_unlock(key);
+ 	return measured;
+ }
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index 431eb9ad8fb..a8b2aded299 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -88,7 +88,7 @@ uint8_t sf32lb_pm_previous_stage(void);
+ /** Start measuring the always-on clock against active uptime. */
+ void sf32lb_pm_measure_begin(void);
+ 
+-/** Return millihertz after a second of uptime, or zero on failure. */
++/** Calibrate or validate the active rate in millihertz, or return zero. */
+ uint32_t sf32lb_pm_measure_end(void);
+ 
+ /** Configure AON pin edges for the next low-power interval. Bit 0 is PA24. */

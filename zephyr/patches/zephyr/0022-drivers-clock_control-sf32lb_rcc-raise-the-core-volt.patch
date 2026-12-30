@@ -1,0 +1,188 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 26 Nov 2026 12:00:00 +0000
+Subject: [PATCH] drivers: clock_control: sf32lb_rcc: raise the core voltage above 144 MHz
+
+The driver takes the system clock straight to the devicetree's
+frequency, 240 MHz on the boards that use DLL1, and leaves the core's
+voltages as the boot ROM or a boot loader left them: SiFli's S0 mode,
+the buck at 1.25 V and the HPSYS LDO at 1.1 V, which is specified up to
+144 MHz. SiFli's HAL raises them to its S1 mode before it goes above
+that (HAL_RCC_HCPU_ConfigSxModeVolt()): the buck to 1.35 V, the LDO to
+the step the factory calibrated in eFuse bank 1.
+
+At S0's voltages some chips run 240 MHz, others do not: on an SF32LB525
+in a watch the core fetched wrong words at random within a millisecond
+of the switch, took a bus fault in the logging core, faulted again in
+the handler and locked up, before a line was out. With the two
+registers set as S1 has them, the same image ran.
+
+Raise the voltages to S1's before the system clock goes above 144 MHz.
+The calibration is read straight from the eFuse, as the eFuse driver
+reads it, at a raised LDO and the longest read hold time: its driver
+starts after the clocks and needs one of them. A chip without the
+calibration gets SiFli's default step. The voltages are never lowered:
+a slower clock at S1's is within the specification.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ .../clock_control/clock_control_sf32lb_rcc.c  | 116 +++++++++++++++++-
+ 1 file changed, 114 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/clock_control/clock_control_sf32lb_rcc.c b/drivers/clock_control/clock_control_sf32lb_rcc.c
+--- a/drivers/clock_control/clock_control_sf32lb_rcc.c
++++ b/drivers/clock_control/clock_control_sf32lb_rcc.c
+@@ -21,8 +21,35 @@
+ 
+ #define HPSYS_CFG_CAU2_CR offsetof(HPSYS_CFG_TypeDef, CAU2_CR)
+ 
+-#define PMUC_CR      offsetof(PMUC_TypeDef, CR)
+-#define PMUC_HXT_CR1 offsetof(PMUC_TypeDef, HXT_CR1)
++#define PMUC_CR         offsetof(PMUC_TypeDef, CR)
++#define PMUC_HXT_CR1    offsetof(PMUC_TypeDef, HXT_CR1)
++#define PMUC_HPSYS_VOUT offsetof(PMUC_TypeDef, HPSYS_VOUT)
++#define PMUC_BUCK_VOUT  offsetof(PMUC_TypeDef, BUCK_VOUT)
++
++#define HPSYS_CFG_IDR offsetof(HPSYS_CFG_TypeDef, IDR)
++
++#define EFUSEC_CR          offsetof(EFUSEC_TypeDef, CR)
++#define EFUSEC_TIMR        offsetof(EFUSEC_TypeDef, TIMR)
++#define EFUSEC_SR          offsetof(EFUSEC_TypeDef, SR)
++#define EFUSEC_BANK1_DATA0 offsetof(EFUSEC_TypeDef, BANK1_DATA0)
++
++/*
++ * The highest system clock of SiFli's S0 mode, the core's voltages as the boot ROM and a boot
++ * loader leave them; above it, up to 240 MHz, the S1 mode's: the buck at 1.35 V and the HPSYS
++ * LDO at the step calibrated for it in eFuse bank 1, or SiFli's default without one (its HAL's
++ * HAL_RCC_HCPU_ConfigSxModeVolt()).
++ */
++#define SF32LB_S0_MAX_HZ      MHZ(144)
++#define SF32LB_S1_BUCK_VOUT   0xfU
++#define SF32LB_S1_LDO_DEFAULT 0xdU
++/* Long enough for the buck to settle, as SiFli's HAL waits */
++#define SF32LB_VOUT_SETTLE_US 250U
++/* The eFuse's read hold time, its longest: the clock is not known yet */
++#define SF32LB_EFUSE_THRCK_MAX 0x7fU
++#define SF32LB_EFUSE_TIMEOUT_US 1000U
++/* The chip revisions of the letter series, whose calibration is elsewhere in the bank */
++#define SF32LB_REV_A4 0x07U
++#define SF32LB_REV_B4 0x0fU
+ 
+ #define RTC_CR offsetof(RTC_TypeDef, CR)
+ 
+@@ -129,6 +156,7 @@ struct clock_control_sf32lb_rcc_config {
+ 	uintptr_t cfg;
+ 	uintptr_t pmuc;
+ 	uintptr_t rtc;
++	uintptr_t efuse;
+ 	uint8_t hdiv;
+ 	uint8_t pdiv1;
+ 	uint8_t pdiv2;
+@@ -358,6 +386,84 @@ static DEVICE_API(clock_control, clock_control_sf32lb_rcc_api) = {
+ 	.get_status = clock_control_sf32lb_rcc_get_status,
+ };
+ 
++/*
++ * Busy for at least us microseconds at any system clock up to 240 MHz: before the system timer
++ * runs, k_busy_wait() would never return
++ */
++static void sf32lb_rcc_spin_us(uint32_t us)
++{
++	for (volatile uint32_t n = us * 240U; n > 0U; n--) {
++	}
++}
++
++/*
++ * The HPSYS LDO's step for S1 from eFuse bank 1, as SiFli's BSP_System_Config() reads it: its
++ * byte 13's high nibble, or on a letter series chip of package 4 bits 3 to 6 of byte 28. 0 if
++ * the bank does not read, or holds none. Read as the eFuse's driver reads, at a raised LDO.
++ */
++static uint8_t sf32lb_rcc_s1_ldo_cal(const struct device *dev)
++{
++	const struct clock_control_sf32lb_rcc_config *config = dev->config;
++	uint16_t efusec = SF32LB52X_CLOCK_EFUSEC;
++	uint32_t idr = sys_read32(config->cfg + HPSYS_CFG_IDR);
++	uint32_t rev = FIELD_GET(HPSYS_CFG_IDR_REVID_Msk, idr);
++	uint32_t pid = FIELD_GET(HPSYS_CFG_IDR_PID_Msk, idr);
++	uint32_t vout, timr, word;
++	uint8_t cal = 0U;
++
++	(void)clock_control_sf32lb_rcc_on(dev, &efusec);
++	vout = sys_read32(config->pmuc + PMUC_HPSYS_VOUT);
++	sys_write32(CLAMP(vout + 3U, 0xeU, 0xfU), config->pmuc + PMUC_HPSYS_VOUT);
++	sf32lb_rcc_spin_us(20U);
++	timr = sys_read32(config->efuse + EFUSEC_TIMR);
++	sys_write32((timr & ~EFUSEC_TIMR_THRCK_Msk) |
++			    FIELD_PREP(EFUSEC_TIMR_THRCK_Msk, SF32LB_EFUSE_THRCK_MAX),
++		    config->efuse + EFUSEC_TIMR);
++
++	sys_write32(FIELD_PREP(EFUSEC_CR_BANKSEL_Msk, 1U), config->efuse + EFUSEC_CR);
++	sys_write32(FIELD_PREP(EFUSEC_CR_BANKSEL_Msk, 1U) | EFUSEC_CR_EN,
++		    config->efuse + EFUSEC_CR);
++	for (uint32_t us = 0U; us < SF32LB_EFUSE_TIMEOUT_US; us++) {
++		if ((sys_read32(config->efuse + EFUSEC_SR) & EFUSEC_SR_DONE) != 0U) {
++			sys_write32(EFUSEC_SR_DONE, config->efuse + EFUSEC_SR);
++			if ((rev == SF32LB_REV_A4 || rev == SF32LB_REV_B4) && pid == 4U) {
++				word = sys_read32(config->efuse + EFUSEC_BANK1_DATA0 + 28U);
++				cal = (word & 0x78U) >> 3;
++			} else {
++				word = sys_read32(config->efuse + EFUSEC_BANK1_DATA0 + 12U);
++				cal = (word >> 12) & 0xfU;
++			}
++			break;
++		}
++		sf32lb_rcc_spin_us(1U);
++	}
++
++	sys_write32(timr, config->efuse + EFUSEC_TIMR);
++	sys_write32(vout, config->pmuc + PMUC_HPSYS_VOUT);
++	return cal;
++}
++
++/*
++ * The core's voltages raised to S1's, for a system clock above S0's 144 MHz: at S0's voltages
++ * the core fails at random on some chips, fetching wrong instructions or data
++ */
++static void sf32lb_rcc_raise_vout(const struct device *dev)
++{
++	const struct clock_control_sf32lb_rcc_config *config = dev->config;
++	uint8_t ldo = sf32lb_rcc_s1_ldo_cal(dev);
++
++	if (ldo == 0U) {
++		ldo = SF32LB_S1_LDO_DEFAULT;
++	}
++	sys_write32((sys_read32(config->pmuc + PMUC_BUCK_VOUT) & ~PMUC_BUCK_VOUT_VOUT_Msk) |
++			    FIELD_PREP(PMUC_BUCK_VOUT_VOUT_Msk, SF32LB_S1_BUCK_VOUT),
++		    config->pmuc + PMUC_BUCK_VOUT);
++	sys_write32((sys_read32(config->pmuc + PMUC_HPSYS_VOUT) & ~PMUC_HPSYS_VOUT_VOUT_Msk) |
++			    FIELD_PREP(PMUC_HPSYS_VOUT_VOUT_Msk, ldo),
++		    config->pmuc + PMUC_HPSYS_VOUT);
++	sf32lb_rcc_spin_us(SF32LB_VOUT_SETTLE_US);
++}
++
+ static int clock_control_sf32lb_rcc_init(const struct device *dev)
+ {
+ 	const struct clock_control_sf32lb_rcc_config *config = dev->config;
+@@ -365,6 +471,10 @@ static int clock_control_sf32lb_rcc_init(const struct device *dev)
+ 	uint32_t val;
+ 	int ret;
+ 
++	if (config->sys_clk_freq > SF32LB_S0_MAX_HZ) {
++		sf32lb_rcc_raise_vout(dev);
++	}
++
+ 	if (need_hxt48) {
+ 		if ((config->hxt48 == NULL) || !device_is_ready(config->hxt48)) {
+ 			return -ENODEV;
+@@ -502,6 +612,8 @@ static const struct clock_control_sf32lb_rcc_config config = {
+ 	.pmuc = DT_REG_ADDR(DT_INST_PHANDLE(0, sifli_pmuc)),
+ 	/* Not a phandle: the RTC's driver, if enabled, depends on clk_rtc, and starts after */
+ 	.rtc = DT_REG_ADDR(DT_INST(0, sifli_sf32lb_rtc)),
++	/* Not a phandle either: read before the eFuse's driver starts, which needs a clock */
++	.efuse = DT_REG_ADDR(DT_INST(0, sifli_sf32lb_efuse)),
+ 	.hxt48 = DEVICE_DT_GET_OR_NULL(DT_INST_CLOCKS_CTLR_BY_NAME(0, hxt48)),
+ 	.lxt32 = DEVICE_DT_GET_OR_NULL(DT_INST_CLOCKS_CTLR_BY_NAME(0, lxt32)),
+ 	.hdiv = DT_INST_PROP(0, sifli_hdiv),
+--
+2.47.0
+

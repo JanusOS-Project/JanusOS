@@ -1,0 +1,133 @@
+Subject: [PATCH] modules: lvgl: allow application-owned display and memory
+
+Disabling automatic initialization still installs a Zephyr-specific
+configuration in every LVGL client and excludes the built-in allocator.
+Provide an opt-in library-only mode for applications with portable
+widget layers and their own display, memory and scheduling integration.
+Keep the default adapter path intact.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/modules/lvgl/CMakeLists.txt b/modules/lvgl/CMakeLists.txt
+index 37d2b29f4e5..28427df81aa 100644
+--- a/modules/lvgl/CMakeLists.txt
++++ b/modules/lvgl/CMakeLists.txt
+@@ -12,14 +12,16 @@ if(CONFIG_LVGL)
+   zephyr_interface_library_named(LVGL)
+   zephyr_library()
+ 
+-  zephyr_include_directories(${LVGL_DIR}/src/)
+-  zephyr_include_directories(include)
+-
+-  add_subdirectory_ifdef(CONFIG_LV_Z_USE_NEMA_GFX nemagfx)
+-
+-  zephyr_compile_definitions(LV_CONF_INCLUDE_SIMPLE=1)
+   zephyr_library_compile_definitions(_POSIX_C_SOURCE=200809L)
+-  zephyr_compile_definitions(LV_CONF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/include/lv_conf.h")
++  if(CONFIG_LV_Z_LIBRARY_ONLY)
++    zephyr_include_directories(${LVGL_DIR} ${LVGL_DIR}/include)
++  else()
++    zephyr_include_directories(${LVGL_DIR}/src/)
++    zephyr_include_directories(include)
++    add_subdirectory_ifdef(CONFIG_LV_Z_USE_NEMA_GFX nemagfx)
++    zephyr_compile_definitions(LV_CONF_INCLUDE_SIMPLE=1)
++    zephyr_compile_definitions(LV_CONF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/include/lv_conf.h")
++  endif()
+ 
+   file(GLOB_RECURSE LVGL_SRC_FILES CONFIGURE_DEPENDS
+     ${LVGL_DIR}/src/*.c
+@@ -30,7 +32,6 @@ if(CONFIG_LVGL)
+       "${LVGL_DIR}/src/osal/lv_freertos.c"
+       "${LVGL_DIR}/src/osal/lv_linux.c"
+       "${LVGL_DIR}/src/osal/lv_mqx.c"
+-      "${LVGL_DIR}/src/osal/lv_os_none.c"
+       "${LVGL_DIR}/src/osal/lv_pthread.c"
+       "${LVGL_DIR}/src/osal/lv_rtthread.c"
+       "${LVGL_DIR}/src/osal/lv_sdl2.c"
+@@ -41,10 +42,6 @@ if(CONFIG_LVGL)
+       # Remove libs/gltf since this leads to build warnings
+       "${LVGL_DIR}/src/libs/gltf/*"
+ 
+-      "${LVGL_DIR}/src/stdlib/builtin/lv_mem_core_builtin.c"
+-      "${LVGL_DIR}/src/stdlib/builtin/lv_sprintf_builtin.c"
+-      "${LVGL_DIR}/src/stdlib/builtin/lv_string_builtin.c"
+-      "${LVGL_DIR}/src/stdlib/clib/lv_mem_core_clib.c"
+ 
+       "${LVGL_DIR}/src/stdlib/rtthread/*"
+       "${LVGL_DIR}/src/stdlib/micropython/*"
+@@ -53,6 +50,16 @@ if(CONFIG_LVGL)
+       "${LVGL_DIR}/src/debugging/test/*"
+   )
+ 
++  if(NOT CONFIG_LV_Z_LIBRARY_ONLY)
++    list(APPEND LVGL_EXCLUDE_PATTERNS
++        "${LVGL_DIR}/src/osal/lv_os_none.c"
++        "${LVGL_DIR}/src/stdlib/builtin/lv_mem_core_builtin.c"
++        "${LVGL_DIR}/src/stdlib/builtin/lv_sprintf_builtin.c"
++        "${LVGL_DIR}/src/stdlib/builtin/lv_string_builtin.c"
++        "${LVGL_DIR}/src/stdlib/clib/lv_mem_core_clib.c"
++    )
++  endif()
++
+   foreach(pattern IN LISTS LVGL_EXCLUDE_PATTERNS)
+     file(GLOB_RECURSE LVGL_EXCLUDED CONFIGURE_DEPENDS ${pattern})
+     list(REMOVE_ITEM LVGL_SRC_FILES ${LVGL_EXCLUDED})
+@@ -60,6 +67,13 @@ if(CONFIG_LVGL)
+ 
+   zephyr_library_sources(${LVGL_SRC_FILES})
+ 
++  zephyr_library_link_libraries(LVGL)
++  target_link_libraries(LVGL INTERFACE zephyr_interface)
++
++  if(CONFIG_LV_Z_LIBRARY_ONLY)
++    return()
++  endif()
++
+   zephyr_library_sources(
+       lvgl.c
+       lvgl_display.c
+@@ -81,7 +95,4 @@ if(CONFIG_LVGL)
+   zephyr_library_sources_ifdef(CONFIG_LV_Z_ENCODER_INPUT input/lvgl_encoder_input.c)
+   zephyr_library_sources_ifdef(CONFIG_LV_Z_KEYPAD_INPUT input/lvgl_keypad_input.c)
+ 
+-  zephyr_library_link_libraries(LVGL)
+-  target_link_libraries(LVGL INTERFACE zephyr_interface)
+-
+ endif()
+diff --git a/modules/lvgl/Kconfig b/modules/lvgl/Kconfig
+index a0ccc61b463..3ed81b7bbf6 100644
+--- a/modules/lvgl/Kconfig
++++ b/modules/lvgl/Kconfig
+@@ -12,6 +12,15 @@ config LVGL
+ 
+ if LVGL
+ 
++config LV_Z_LIBRARY_ONLY
++	bool "Build only the LVGL library"
++	select LV_CONF_SKIP
++	help
++	  Use LVGL's Kconfig choices for memory, drawing and scheduling.
++	  The application supplies its own display, input, tick and event
++	  loop. Do not link Zephyr's optional LVGL adapters or install its
++	  configuration header in this mode.
++
+ config LV_Z_DRAW_BUF_ALIGN
+ 	int
+ 	default 0
+@@ -26,6 +35,8 @@ config LV_Z_DPI_DEF
+ 	  Board default for CONFIG_LV_DPI_DEF. 0 leaves the LVGL default.
+ 	  Applications set CONFIG_LV_DPI_DEF instead.
+ 
++if !LV_Z_LIBRARY_ONLY
++
+ config LV_Z_ATTRIBUTE_MEM_ALIGN_SIZE
+ 	int "Memory alignment size (bytes)"
+ 	default 4
+@@ -243,4 +254,6 @@ rsource "Kconfig.shell"
+ 
+ rsource "nemagfx/Kconfig"
+ 
+-endif
++endif # !LV_Z_LIBRARY_ONLY
++
++endif # LVGL

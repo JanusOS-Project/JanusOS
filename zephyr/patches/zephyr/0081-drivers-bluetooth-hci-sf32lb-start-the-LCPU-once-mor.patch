@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 28 Dec 2026 18:00:00 +0000
+Subject: [PATCH] drivers: bluetooth: hci: sf32lb: start the LCPU once more
+
+Once in a few hundred restarts the LCPU does not say it is ready, over an
+LPSYS that was reset as at every other start, and does at the next one.
+The host does not open a driver again whose open failed, so that Bluetooth
+was gone until the next reset.
+
+Start it over in open(), BT_SF32LB_START_TRIES times in all, two by
+default, from the reset of the LPSYS on, before the open fails.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/bluetooth/hci/Kconfig b/drivers/bluetooth/hci/Kconfig
+--- a/drivers/bluetooth/hci/Kconfig
++++ b/drivers/bluetooth/hci/Kconfig
+@@ -422,3 +422,15 @@
+ 	help
+ 	  How long opening the driver waits, once the LCPU is powered on, for the
+ 	  LCPU to say it is ready, before it gives up and stops the LCPU again.
++
++config BT_SF32LB_START_TRIES
++	int "How often the LCPU is started before the open fails"
++	depends on BT_SF32LB
++	range 1 5
++	default 2
++	help
++	  An LCPU that did not say it is ready in time, or whose bring-up was
++	  given up, is stopped and started over, from the reset of the LPSYS on.
++	  Each try takes up to BT_SF32LB_READY_TIMEOUT_MS and the RF
++	  calibration's second. Only after the last one does opening the driver
++	  fail.
+diff --git a/drivers/bluetooth/hci/hci_sf32lb.c b/drivers/bluetooth/hci/hci_sf32lb.c
+--- a/drivers/bluetooth/hci/hci_sf32lb.c
++++ b/drivers/bluetooth/hci/hci_sf32lb.c
+@@ -820,10 +820,10 @@
+  * The LCPU powered on here, in the caller's thread, which may be preempted, rather than in the
+  * cooperative receive thread; then waited for, until it says it is ready, at most
+  * CONFIG_BT_SF32LB_READY_TIMEOUT_MS. An LCPU that does not come up, or a wait of its bring-up or
+- * of the RF calibration that hal_sifli gives up (HAL_WAIT_WHILE()), fails the open, -EIO or
+- * -ETIMEDOUT, the LCPU stopped again: Bluetooth does not start, and nothing hangs.
++ * of the RF calibration that hal_sifli gives up (HAL_WAIT_WHILE()), ends the try, -EIO or
++ * -ETIMEDOUT, the LCPU stopped again.
+  */
+-static int bt_hci_sf32lb_open(const struct device *dev)
++static int start_once(const struct device *dev)
+ {
+ 	const struct bt_sf32lb_config *cfg = dev->config;
+ 	struct bt_sf32lb_data *hci = dev->data;
+@@ -864,6 +864,24 @@
+ 	return 0;
+ }
+ 
++/*
++ * Once in a few hundred restarts the LCPU does not come up, over an LPSYS that was reset as at
++ * every other one, and does at the next start. The host cannot open a driver again whose open
++ * failed, and its owner would be without Bluetooth until the next reset: it is started over here,
++ * at most CONFIG_BT_SF32LB_START_TRIES times in all. Then the open fails: Bluetooth does not
++ * start, and nothing hangs.
++ */
++static int bt_hci_sf32lb_open(const struct device *dev)
++{
++	int r = start_once(dev);
++
++	for (int i = 1; r != 0 && i < CONFIG_BT_SF32LB_START_TRIES; i++) {
++		LOG_WRN("the LCPU is started again (%d)", r);
++		r = start_once(dev);
++	}
++	return r;
++}
++
+ /* For the host, which closes a controller that does not answer rather than wait for it */
+ static int bt_hci_sf32lb_close(const struct device *dev)
+ {

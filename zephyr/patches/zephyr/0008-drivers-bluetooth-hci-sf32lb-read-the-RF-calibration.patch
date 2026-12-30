@@ -1,0 +1,131 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 09:16:30 +0000
+Subject: [PATCH] drivers: bluetooth: hci: sf32lb: read the RF calibration's
+ GPADC through its driver
+
+The RF calibration run as the LCPU is started reads the GPADC through
+three weak functions of hal_sifli's (ble_rf_cal.h), whose defaults take
+the GPADC over. With a GPADC driver in the system, that races the
+driver's own reads.
+
+Give the mailbox an io-channels property, the GPADC's channel whose input
+is the RF's peak detector; when it is there, the driver gives the three
+functions, which set up and read that channel through the ADC API and
+release it once the calibration is done, and the GPADC's driver holds
+its other users off meanwhile. A GPADC that is not ready reads 0 rather
+than hanging the start of the LCPU.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/bluetooth/hci/Kconfig                 |  1 +
+ drivers/bluetooth/hci/hci_sf32lb.c            | 51 +++++++++++++++++++
+ .../bluetooth/sifli,sf32lb-mailbox.yaml       |  8 +++
+ 3 files changed, 60 insertions(+)
+
+diff --git a/drivers/bluetooth/hci/Kconfig b/drivers/bluetooth/hci/Kconfig
+index f0dd3ad93ef..fa552e9aa53 100644
+--- a/drivers/bluetooth/hci/Kconfig
++++ b/drivers/bluetooth/hci/Kconfig
+@@ -411,5 +411,6 @@ config BT_SF32LB
+ 	depends on DT_HAS_SIFLI_SF32LB_MAILBOX_ENABLED
+ 	select USE_SIFLI_IPC_QUEUE
+ 	select USE_SIFLI_HAL
++	select ADC if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_MAILBOX),io-channels)
+ 	help
+ 	  Bluetooth HCI over ipc mailbox in SiFli SF32LB chipsets.
+diff --git a/drivers/bluetooth/hci/hci_sf32lb.c b/drivers/bluetooth/hci/hci_sf32lb.c
+index 758baf2cc4b..98b1f09ef8f 100644
+--- a/drivers/bluetooth/hci/hci_sf32lb.c
++++ b/drivers/bluetooth/hci/hci_sf32lb.c
+@@ -21,6 +21,8 @@
+ #include <zephyr/bluetooth/bluetooth.h>
+ #include <zephyr/bluetooth/buf.h>
+ #include <zephyr/bluetooth/hci.h>
++#include <zephyr/drivers/adc.h>
++#include <zephyr/drivers/adc/adc_sf32lb.h>
+ #include <zephyr/drivers/bluetooth.h>
+ #include <zephyr/logging/log.h>
+ 
+@@ -29,6 +31,7 @@
+ #include <ipc_queue.h>
+ #include <ipc_hw.h>
+ #include <bf0_mbox_common.h>
++#include <ble_rf_cal.h>
+ 
+ LOG_MODULE_REGISTER(hci_sf32lb, CONFIG_BT_HCI_DRIVER_LOG_LEVEL);
+ 
+@@ -81,6 +84,54 @@ struct bt_sf32lb_config {
+ 	ipc_queue_handle_t ipc_port;
+ };
+ 
++#if DT_INST_NODE_HAS_PROP(0, io_channels)
++/*
++ * The RF calibration's reads of the GPADC (hal_sifli's ble_rf_cal.h), through the GPADC's
++ * driver; rather than hal_sifli's own, which take the GPADC over behind the driver's back. The
++ * driver keeps the GPADC set up for the RF channel from the first read until it is released,
++ * its other users waiting meanwhile.
++ */
++static const struct adc_dt_spec rf_adc = ADC_DT_SPEC_INST_GET(0);
++static uint16_t rf_sample;
++static struct adc_sequence rf_seq = {
++	.buffer = &rf_sample,
++	.buffer_size = sizeof(rf_sample),
++};
++/* The GPADC came up and its channel is set up: else every read is 0, and none waits on it */
++static bool rf_ok;
++
++void bt_rf_cal_adc_open(void)
++{
++	int ret = adc_is_ready_dt(&rf_adc) ? adc_channel_setup_dt(&rf_adc) : -ENODEV;
++
++	if (ret == 0) {
++		ret = adc_sequence_init_dt(&rf_adc, &rf_seq);
++	}
++	rf_ok = ret == 0;
++	if (ret < 0) {
++		LOG_ERR("RF calibration: GPADC channel not set up (%d)", ret);
++	}
++}
++
++uint16_t bt_rf_cal_adc_read(void)
++{
++	int ret = rf_ok ? adc_read_dt(&rf_adc, &rf_seq) : -ENODEV;
++
++	if (ret < 0) {
++		LOG_ERR("RF calibration: GPADC not read (%d)", ret);
++		return 0;
++	}
++	return rf_sample;
++}
++
++void bt_rf_cal_adc_close(void)
++{
++	if (rf_ok) {
++		adc_sf32lb_rf_release(rf_adc.dev);
++	}
++}
++#endif
++
+ static inline void process_tx(const struct device *dev);
+ static inline void process_rx(const struct device *dev);
+ 
+diff --git a/dts/bindings/bluetooth/sifli,sf32lb-mailbox.yaml b/dts/bindings/bluetooth/sifli,sf32lb-mailbox.yaml
+index ac0d9dd2cbb..514150e335a 100644
+--- a/dts/bindings/bluetooth/sifli,sf32lb-mailbox.yaml
++++ b/dts/bindings/bluetooth/sifli,sf32lb-mailbox.yaml
+@@ -10,6 +10,14 @@ compatible: "sifli,sf32lb-mailbox"
+ include: bt-hci.yaml
+ 
+ properties:
++  io-channels:
++    type: phandle-array
++    description: |
++      The GPADC's channel whose input is the RF's peak detector (zephyr,input-positive =
++      SF32LB_ADC_INPUT_RF), which the RF calibration reads as the LCPU is started. Given, the
++      calibration reads it through the GPADC's driver, which then keeps its own users and the
++      calibration from each other; without it, it takes the GPADC over itself.
++
+   bt-hci-name:
+     default: "mailbox"
+   bt-hci-bus:

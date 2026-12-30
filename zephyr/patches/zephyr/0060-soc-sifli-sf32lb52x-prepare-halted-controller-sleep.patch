@@ -1,0 +1,321 @@
+From 9ffe1e1ff71bf2e48150140b2aaa65061a57e4bb Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 19:52:27 +0800
+Subject: [PATCH] soc: sifli: guard access to the halted controller sleep table
+
+The SF32LB52x controller loads its sleep settings before the host
+can use HCI. Support the revision 3 RAM layout in the SoC. Require
+a live HCPU request and LP_ACTIVE before touching the LPSYS. Only
+access the table with CPUWAIT asserted by the boot owner.
+
+Let the caller inspect the input without changing it. Reject an RC
+configuration on crystal boards. Check both tags and the available
+space before appending anything and publish the length last. Return
+the initial values and readback instead of keeping a second copy.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/lcpu_nvds.h | 169 +++++++++++++++++++++++++++
+ soc/sifli/sf32/sf32lb52x/lpsys.c     |  62 ++++++++++
+ soc/sifli/sf32/sf32lb52x/soc.h       |  35 ++++++
+ 3 files changed, 266 insertions(+)
+ create mode 100644 soc/sifli/sf32/sf32lb52x/lcpu_nvds.h
+
+diff --git a/soc/sifli/sf32/sf32lb52x/lcpu_nvds.h b/soc/sifli/sf32/sf32lb52x/lcpu_nvds.h
+new file mode 100644
+index 00000000000..9227cc2d8d7
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/lcpu_nvds.h
+@@ -0,0 +1,169 @@
++/*
++ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#ifndef ZEPHYR_SOC_SF32LB52X_LCPU_NVDS_H_
++#define ZEPHYR_SOC_SF32LB52X_LCPU_NVDS_H_
++
++#include <errno.h>
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#include <zephyr/sys/barrier.h>
++
++/* Revision 3 controller ROM. The first eight bytes are the magic,
++ * the used length (excluding the header) and the writer flag.
++ */
++#define SF32LB_NVDS_SIZE     512U
++#define SF32LB_NVDS_HEADER   8U
++#define SF32LB_NVDS_ADVANCE  0x0dU
++#define SF32LB_NVDS_EXTENDED 0x12U
++
++struct sf32lb_nvds_request {
++	uint16_t advance_us;
++	bool extended;
++	bool crystal;
++	bool halted;
++};
++
++struct sf32lb_nvds_tags {
++	int advance_us;
++	int extended;
++	bool valid;
++};
++
++/* The caller owns the table until CPUWAIT is released. Byte loads also
++ * work when an unknown preceding tag has an odd payload length.
++ */
++static inline int sf32lb_nvds_scan(const volatile uint8_t *ram, struct sf32lb_nvds_tags *tags)
++{
++	struct sf32lb_nvds_tags found = {.advance_us = -1, .extended = -1};
++	size_t end = SF32LB_NVDS_HEADER + ram[4] + ((size_t)ram[5] << 8);
++	size_t pos = SF32LB_NVDS_HEADER;
++
++	*tags = found;
++	if (ram[0] != 'S' || ram[1] != 'D' || ram[2] != 'V' || ram[3] != 'N' || ram[6] != 0U ||
++	    ram[7] != 0U || end > SF32LB_NVDS_SIZE) {
++		return -EBADMSG;
++	}
++
++	while (pos < end) {
++		uint8_t type;
++		uint8_t size;
++
++		if (end - pos < 2U) {
++			return -EBADMSG;
++		}
++		type = ram[pos++];
++		size = ram[pos++];
++		if (size > end - pos) {
++			return -EBADMSG;
++		}
++		switch (type) {
++		case SF32LB_NVDS_ADVANCE:
++			if (size != 2U || found.advance_us >= 0) {
++				return -EBADMSG;
++			}
++			found.advance_us = ram[pos] | ((int)ram[pos + 1] << 8);
++			break;
++		case SF32LB_NVDS_EXTENDED:
++			if (size != 1U || found.extended >= 0) {
++				return -EBADMSG;
++			}
++			found.extended = ram[pos];
++			break;
++		default:
++			break;
++		}
++		pos += size;
++	}
++
++	found.valid = true;
++	*tags = found;
++	return 0;
++}
++
++/* Never access the remote table on another ROM revision or while a
++ * running controller can own it. The caller samples CPUWAIT only after
++ * establishing that the domain is accessible.
++ */
++static inline int sf32lb_nvds_access(unsigned int revision, bool requested, bool active)
++{
++	if (revision != 3U) {
++		return -ENOTSUP;
++	}
++	return requested && active ? 0 : -EBUSY;
++}
++
++/* Check the complete request before touching the shared buffer. Publish
++ * the length only after all requested bytes have reached memory.
++ */
++static inline int sf32lb_nvds_update(volatile uint8_t *ram, const struct sf32lb_nvds_request *req,
++				     struct sf32lb_nvds_tags *before,
++				     struct sf32lb_nvds_tags *after)
++{
++	const uint16_t advance_us = req->advance_us;
++	const bool extended = req->extended;
++	unsigned int pos;
++	unsigned int extra;
++	int rc;
++
++	*before = (struct sf32lb_nvds_tags){.advance_us = -1, .extended = -1};
++	*after = *before;
++	if (!req->halted) {
++		return -EBUSY;
++	}
++	rc = sf32lb_nvds_scan(ram, before);
++	if (rc != 0) {
++		return rc;
++	}
++	*after = *before;
++	if (advance_us == 0U) {
++		return extended ? -EINVAL : 0;
++	}
++	if (req->crystal) {
++		return -ENOTSUP;
++	}
++	if ((before->advance_us >= 0 && before->advance_us != advance_us) ||
++	    (extended && before->extended >= 0 && before->extended != 1)) {
++		return -EEXIST;
++	}
++
++	pos = SF32LB_NVDS_HEADER + ram[4] + ((unsigned int)ram[5] << 8);
++	extra = (before->advance_us < 0 ? 4U : 0U) + (extended && before->extended < 0 ? 3U : 0U);
++	if (extra == 0U) {
++		return 0;
++	}
++	if (pos + extra > SF32LB_NVDS_SIZE) {
++		return -ENOSPC;
++	}
++
++	if (before->advance_us < 0) {
++		ram[pos++] = SF32LB_NVDS_ADVANCE;
++		ram[pos++] = 2;
++		ram[pos++] = (uint8_t)advance_us;
++		ram[pos++] = (uint8_t)(advance_us >> 8);
++	}
++	if (extended && before->extended < 0) {
++		ram[pos++] = SF32LB_NVDS_EXTENDED;
++		ram[pos++] = 1;
++		ram[pos++] = 1;
++	}
++	barrier_dmem_fence_full();
++	pos -= SF32LB_NVDS_HEADER;
++	ram[4] = (uint8_t)pos;
++	ram[5] = (uint8_t)(pos >> 8);
++	barrier_dmem_fence_full();
++
++	if (sf32lb_nvds_scan(ram, after) != 0 || after->advance_us != advance_us ||
++	    (extended && after->extended != 1)) {
++		after->valid = false;
++		return -EIO;
++	}
++
++	return 0;
++}
++
++#endif
+diff --git a/soc/sifli/sf32/sf32lb52x/lpsys.c b/soc/sifli/sf32/sf32lb52x/lpsys.c
+index 24868ed47d9..5daddd6e337 100644
+--- a/soc/sifli/sf32/sf32lb52x/lpsys.c
++++ b/soc/sifli/sf32/sf32lb52x/lpsys.c
+@@ -12,6 +12,10 @@
+ 
+ #include <soc.h>
+ 
++#ifdef CONFIG_BT_SF32LB
++#include "lcpu_nvds.h"
++#endif
++
+ #define HPSYS_AON_ISSR (DT_REG_ADDR(DT_NODELABEL(aon)) + offsetof(HPSYS_AON_TypeDef, ISSR))
+ #define LPSYS_AON_ISSR (LPSYS_AON_BASE + offsetof(LPSYS_AON_TypeDef, ISSR))
+ #define LPSYS_AON_PMR  (LPSYS_AON_BASE + offsetof(LPSYS_AON_TypeDef, PMR))
+@@ -90,3 +94,61 @@ out:
+ 
+ 	return ret;
+ }
++
++#ifdef CONFIG_BT_SF32LB
++#define LPSYS_RAM DT_NODELABEL(lpsys_ram)
++#define NVDS_BASE (DT_REG_ADDR(LPSYS_RAM) + DT_REG_SIZE(LPSYS_RAM) - SF32LB_NVDS_SIZE)
++#define CFG_IDR   (DT_REG_ADDR(DT_NODELABEL(cfg)) + offsetof(HPSYS_CFG_TypeDef, IDR))
++#define RTC_CTRL  (DT_REG_ADDR(DT_NODELABEL(rtc)) + offsetof(RTC_TypeDef, CR))
++
++int sf32lb52x_lcpu_sleep_prepare(uint16_t advance_us, bool extended,
++				 struct sf32lb52x_lcpu_sleep *state)
++{
++	struct sf32lb_nvds_request request = {
++		.advance_us = advance_us,
++		.extended = extended,
++	};
++	struct sf32lb_nvds_tags before;
++	struct sf32lb_nvds_tags after;
++	uint32_t issr;
++	bool requested;
++	bool active;
++	int rc;
++
++	*state = (struct sf32lb52x_lcpu_sleep){
++		.revision = FIELD_GET(HPSYS_CFG_IDR_REVID, sys_read32(CFG_IDR)),
++		.crystal = (sys_read32(RTC_CTRL) & RTC_CR_LPCKSEL) != 0U,
++		.initial_advance_us = -1,
++		.initial_extended = -1,
++		.advance_us = -1,
++		.extended = -1,
++	};
++	if (DT_REG_SIZE(LPSYS_RAM) != 0x10000U) {
++		return -ENOTSUP;
++	}
++
++	/* Only the HCPU status register is safe before LP_ACTIVE is set.
++	 * Do not wake the core or change its ownership here.
++	 */
++	issr = sys_read32(HPSYS_AON_ISSR);
++	requested = (issr & HPSYS_AON_ISSR_HP2LP_REQ) != 0U;
++	active = (issr & HPSYS_AON_ISSR_LP_ACTIVE) != 0U;
++	rc = sf32lb_nvds_access(state->revision, requested, active);
++	if (rc != 0) {
++		return rc;
++	}
++
++	request.crystal = state->crystal;
++	request.halted = sys_test_bit(LPSYS_AON_PMR, LPSYS_AON_PMR_CPUWAIT_Pos) != 0;
++	rc = sf32lb_nvds_update((volatile uint8_t *)NVDS_BASE, &request, &before, &after);
++	state->initial_advance_us = before.advance_us;
++	state->initial_extended = before.extended;
++	state->valid = after.valid;
++	if (state->valid) {
++		state->advance_us = after.advance_us;
++		state->extended = after.extended;
++	}
++
++	return rc;
++}
++#endif
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index fa507b2d308..79f211a7a63 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -30,6 +30,41 @@
+  */
+ int sf32lb52x_lpsys_reset(void);
+ 
++#ifdef CONFIG_BT_SF32LB
++/** Snapshot of the controller's boot table. Missing fields read as -1. */
++struct sf32lb52x_lcpu_sleep {
++	int initial_advance_us;
++	int initial_extended;
++	int advance_us;
++	int extended;
++	uint8_t revision;
++	bool crystal;
++	bool valid;
++};
++
++/**
++ * @brief Inspect or complete the revision 3 controller sleep parameters.
++ *
++ * Call from the controller boot hook only, after halting the LCPU and
++ * before ROM configuration. The caller must keep ownership of the awake
++ * low-power domain until this function returns. Changes affect RAM only.
++ *
++ * @param advance_us RC wake advance in microseconds, or zero to inspect.
++ * @param extended Also request extended sleep, only with an RC advance.
++ * @param[out] state Boot table snapshot. Check valid before using the tags.
++ * @retval 0 Valid table and all requested fields present.
++ * @retval -ENOTSUP Incompatible layout, revision or clock.
++ * @retval -EBUSY The low-power domain is unavailable or the LCPU is running.
++ * @retval -EBADMSG Invalid header, length, writer flag or duplicate tag.
++ * @retval -EINVAL Extended sleep requested without an advance.
++ * @retval -EEXIST A requested field has a conflicting value.
++ * @retval -ENOSPC Insufficient space for all missing fields.
++ * @retval -EIO Readback failed.
++ */
++int sf32lb52x_lcpu_sleep_prepare(uint16_t advance_us, bool extended,
++				 struct sf32lb52x_lcpu_sleep *state);
++#endif
++
+ #ifdef CONFIG_PM
+ /** Most recent interval, read with interrupts locked. */
+ struct sf32lb_wake {

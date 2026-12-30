@@ -1,0 +1,77 @@
+From 1e8df056a8d3956fdfc2055bf552ce846c38091d Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 16:27:28 +0800
+Subject: [PATCH] cpu_freq: allow explicit P-state requests without a periodic
+ timer
+
+Support platforms where device and workload events already determine
+the required performance state. Preserve device tree validation and
+the existing setters. Only omit periodic evaluation when selected
+explicitly and no thermal cap requires the periodic policy hook.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ subsys/cpu_freq/Kconfig    |  8 ++++++++
+ subsys/cpu_freq/cpu_freq.c | 19 ++++++++++++++-----
+ 2 files changed, 22 insertions(+), 5 deletions(-)
+
+diff --git a/subsys/cpu_freq/Kconfig b/subsys/cpu_freq/Kconfig
+index 1c9db7bfebd..976aaf15c35 100644
+--- a/subsys/cpu_freq/Kconfig
++++ b/subsys/cpu_freq/Kconfig
+@@ -75,6 +75,14 @@ config CPU_FREQ_POLICY_NONE
+ 	help
+ 	  Kconfig placeholder if no policy is chosen. This Kconfig will produce a build error
+ 
++config CPU_FREQ_POLICY_MANUAL
++	bool "Explicit P-state requests"
++	help
++	  Let a single application policy issue cpu_freq_pstate_set()
++	  requests at workload boundaries. Do not schedule any periodic
++	  policy evaluation. Use only when the platform has no thermal
++	  constraint layer to arbitrate on the periodic path.
++
+ config CPU_FREQ_POLICY_ON_DEMAND
+ 	bool "On-demand Policy"
+ 	select CPU_LOAD
+diff --git a/subsys/cpu_freq/cpu_freq.c b/subsys/cpu_freq/cpu_freq.c
+index 0965ef2a32b..3f640930a9c 100644
+--- a/subsys/cpu_freq/cpu_freq.c
++++ b/subsys/cpu_freq/cpu_freq.c
+@@ -17,11 +17,6 @@
+ 
+ LOG_MODULE_REGISTER(cpu_freq, CONFIG_CPU_FREQ_LOG_LEVEL);
+ 
+-#ifndef CONFIG_SMP
+-/* Track the last pstate that was applied to avoid unnecessary pstate transitions */
+-static const struct pstate *pstate_last;
+-#endif /* CONFIG_SMP */
+-
+ /* Build-time validation: require performance_states node with at least one child */
+ #define PSTATE_ROOT                         DT_PATH(performance_states)
+ #define CPU_FREQ_COUNT_OKAY_CHILD(_node_id) + 1
+@@ -34,6 +29,18 @@ BUILD_ASSERT(DT_NODE_EXISTS(PSTATE_ROOT),
+ 	     "cpu_freq: performance_states node missing in devicetree");
+ BUILD_ASSERT(CPU_FREQ_PSTATE_COUNT > 0, "cpu_freq: No P-states defined in devicetree");
+ 
++/* A manual policy calls the existing SoC setter directly. Keep all
++ * P-state validation above, without creating a timer or a cached vote.
++ */
++#ifdef CONFIG_CPU_FREQ_POLICY_MANUAL
++BUILD_ASSERT(!IS_ENABLED(CONFIG_CPU_FREQ_THERMAL_CAP),
++	     "Manual P-state requests require a platform without periodic thermal caps");
++#else
++#ifndef CONFIG_SMP
++/* Track the last pstate that was applied to avoid unnecessary pstate transitions */
++static const struct pstate *pstate_last;
++#endif /* CONFIG_SMP */
++
+ #if defined(CONFIG_SMP) && (CONFIG_MP_MAX_NUM_CPUS > 1)
+ 
+ static struct k_ipi_work cpu_freq_work;
+@@ -150,3 +157,5 @@ static int cpu_freq_init(void)
+ }
+ 
+ SYS_INIT(cpu_freq_init, POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT);
++
++#endif /* CONFIG_CPU_FREQ_POLICY_MANUAL */

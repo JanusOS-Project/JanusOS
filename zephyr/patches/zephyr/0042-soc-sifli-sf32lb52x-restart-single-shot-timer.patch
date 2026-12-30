@@ -1,0 +1,146 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 05:07:00 +0000
+Subject: [PATCH] soc: sifli: restart the standby timer without a reset handshake
+
+A warm restart can leave COUNTRST asserted while the single-shot
+counter still reloads and raises overflow normally. Check expiry and
+restart at boot with interrupts disabled on the timer. Use SNGSTRT
+directly and budget four startup edges plus one edge of phase in
+the requested interval. Reject a failed probe before stopping SysTick.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_clock.h b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+index d4b6fa5b688..91af382247a 100644
+--- a/soc/sifli/sf32/sf32lb52x/pm_clock.h
++++ b/soc/sifli/sf32/sf32lb52x/pm_clock.h
+@@ -21,14 +21,14 @@ static inline uint64_t sf32lb_elapsed_us(uint32_t start, uint32_t end,
+ 
+ /* Limit the interval to one minute to keep the hardware counter and
+  * elapsed-time conversion within range, including a forever deadline.
+- * Reserve two edges for phase and programming latency.
++ * Reserve four edges for single-shot startup and one for phase.
+  */
+ static inline uint32_t sf32lb_alarm_ticks(uint64_t us, uint32_t rate_mhz)
+ {
+ 	uint64_t limited = us > 60000000U ? 60000000U : us;
+ 	uint32_t ticks = limited * rate_mhz / 1000000000U;
+ 
+-	return ticks > 2U ? ticks - 2U : 0U;
++	return ticks > 5U ? ticks - 5U : 0U;
+ }
+ 
+ static inline uint32_t sf32lb_rate_mhz(uint32_t ticks, uint32_t ms)
+diff --git a/soc/sifli/sf32/sf32lb52x/power.c b/soc/sifli/sf32/sf32lb52x/power.c
+index 7a0e1b9b8a8..a5505ef082a 100644
+--- a/soc/sifli/sf32/sf32lb52x/power.c
++++ b/soc/sifli/sf32/sf32lb52x/power.c
+@@ -26,6 +26,7 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_SYSTEM_TIMER_RESET_BY_LPM));
+ BUILD_ASSERT(DT_NODE_HAS_STATUS_OKAY(LP));
+ 
+ static struct sf32lb_wake wake;
++static bool timer_ready;
+ static uint32_t start_ms, start_count, rate_mhz;
+ static uint32_t before_stop, fraction, pins;
+ 
+@@ -37,6 +38,44 @@ static void stop_timer(void)
+ 	NVIC_ClearPendingIRQ(DT_IRQN(LP));
+ }
+ 
++/* SNGSTRT reloads the counter, including after an early wake. The
++ * separate COUNTRST handshake can stay asserted across warm resets.
++ * Do not wait for it in the clock handoff.
++ */
++static void start_timer(uint32_t ticks, uint32_t interrupts)
++{
++	stop_timer();
++	TIMER->CFGR = 0;
++	TIMER->IER = interrupts;
++	TIMER->CR = LPTIM_CR_ENABLE;
++	TIMER->ARR = ticks;
++	TIMER->CR = LPTIM_CR_ENABLE | LPTIM_CR_SNGSTRT;
++}
++
++/* Verify both expiry and restart without depending on the kernel clock
++ * or an interrupt. An absent low speed source must not stall boot.
++ */
++static bool probe_timer(void)
++{
++	bool ok = true;
++
++	for (uint32_t ticks = 5; ticks > 1; ticks -= 2) {
++		uint32_t start = AON_REG->GTIMR;
++		uint32_t limit = 16000;
++
++		start_timer(ticks, 0);
++		while (!(TIMER->ISR & LPTIM_ISR_OF) && --limit &&
++		       AON_REG->GTIMR - start < 32U) {
++		}
++		if (!(TIMER->ISR & LPTIM_ISR_OF) || TIMER->CNT != ticks) {
++			ok = false;
++			break;
++		}
++	}
++	stop_timer();
++	return ok;
++}
++
+ static void timer_isr(const void *arg)
+ {
+ 	ARG_UNUSED(arg);
+@@ -56,9 +95,10 @@ static int init(void)
+ 	IRQ_CONNECT(DT_IRQN(HP), DT_IRQ(HP, priority), aon_isr, NULL, 0);
+ 	irq_disable(DT_IRQN(HP));
+ 	stop_timer();
+-	irq_enable(DT_IRQN(LP));
+ 	/* Never reset the shared counter or touch LCPU timekeeping. */
+ 	AON_REG->CR1 |= HPSYS_AON_CR1_GTIM_EN;
++	timer_ready = probe_timer();
++	irq_enable(DT_IRQN(LP));
+ 	return 0;
+ }
+ 
+@@ -82,7 +122,7 @@ uint32_t sf32lb_pm_measure_end(void)
+ 	uint32_t measured = sf32lb_rate_mhz(delta, elapsed_ms);
+ 	bool crystal = (RTC_REG->CR & RTC_CR_LPCKSEL) != 0U;
+ 
+-	if ((measured > 30000000U) != crystal) {
++	if (!timer_ready || (measured > 30000000U) != crystal) {
+ 		measured = 0U;
+ 	}
+ 	rate_mhz = measured;
+@@ -127,7 +167,6 @@ const struct sf32lb_wake *sf32lb_pm_wake(void)
+ void z_sys_clock_lpm_enter(uint64_t max_lpm_time_us)
+ {
+ 	uint32_t ticks = sf32lb_alarm_ticks(max_lpm_time_us, rate_mhz);
+-	uint32_t limit = 32000;
+ 
+ 	wake = (struct sf32lb_wake){
+ 		.planned_us = MIN(max_lpm_time_us, UINT32_MAX),
+@@ -135,22 +174,9 @@ void z_sys_clock_lpm_enter(uint64_t max_lpm_time_us)
+ 		.crystal = (RTC_REG->CR & RTC_CR_LPCKSEL) != 0U,
+ 	};
+ 	if (ticks != 0U && (rate_mhz > 30000000U) == wake.crystal) {
+-		/* With the clock lock held, avoid k_busy_wait()
+-		 * or a timeout API. A failed reset vetoes the wait.
+-		 */
+-		stop_timer();
+-		TIMER->CFGR = 0;
+-		TIMER->CR = LPTIM_CR_COUNTRST;
+-		while ((TIMER->CR & LPTIM_CR_COUNTRST) && --limit != 0U) {
+-		}
+-		if (limit != 0U) {
+-			TIMER->ICR = TIMER_CLEAR;
+-			TIMER->IER = LPTIM_IER_OFIE | LPTIM_IER_OFWE;
+-			TIMER->CR = LPTIM_CR_ENABLE;
+-			TIMER->ARR = ticks;
+-			TIMER->CR |= LPTIM_CR_SNGSTRT;
+-			wake.armed = true;
+-		}
++		start_timer(ticks, LPTIM_IER_OFIE | LPTIM_IER_OFWE);
++		wake.armed = TIMER->ARR == ticks &&
++			     (TIMER->CR & LPTIM_CR_ENABLE) != 0U;
+ 	}
+ 	before_stop = AON_REG->GTIMR;
+ }

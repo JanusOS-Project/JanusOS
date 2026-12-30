@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 08:11:21 +0000
+Subject: [PATCH] drivers: adc: sf32lb: unmask the interrupt only for a read's
+ conversion
+
+The GPADC's interrupt is enabled once at init and stays unmasked, and its
+handler takes every finished conversion as the result of a read: it
+clears the completion flag and stores the data through the buffer of the
+last adc_read(), whether a read waits or not. Another user of the GPADC,
+as the Bluetooth RF calibration in hal_sifli, which starts conversions of
+its own and polls for them, then never sees them complete, and has their
+data written over whatever the last reader's buffer was, its stack.
+
+Keep the interrupt masked (GPADC_IMR) but for the conversion a read
+starts: unmask it as the conversion is started, mask it again once its
+result is taken, and clear what completed meanwhile before unmasking.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/adc_sf32lb.c | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+index b623ae26c0b..121ec97344b 100644
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -63,7 +63,9 @@ static void adc_sf32lb_isr(const struct device *dev)
+ 		return;
+ 	}
+ 
+-	sys_set_bit(config->base + GPADC_IRQ, GPADC_GPADC_IRQ_GPADC_ICR_Pos);
++	/* The read's conversion is in: masked again until the next one is started */
++	sys_set_bits(config->base + GPADC_IRQ,
++		     GPADC_GPADC_IRQ_GPADC_IMR | GPADC_GPADC_IRQ_GPADC_ICR);
+ 
+ 	channels = data->channels;
+ 	while (channels) {
+@@ -153,10 +155,18 @@ static int check_buffer_size(const struct adc_sequence *sequence, uint8_t active
+ 	return 0;
+ }
+ 
++/*
++ * The interrupt is unmasked for the conversions of a read only: the GPADC has other users, as
++ * the Bluetooth RF calibration in hal_sifli, which starts conversions of its own and polls for
++ * them, and which would otherwise have the handler clear their completion before it sees it,
++ * and store their data as a read's. What another left completed is cleared first.
++ */
+ static void adc_sf32lb_start_conversion(const struct device *dev)
+ {
+ 	const struct adc_sf32lb_config *const cfg = dev->config;
+ 
++	sys_set_bit(cfg->base + GPADC_IRQ, GPADC_GPADC_IRQ_GPADC_ICR_Pos);
++	sys_clear_bit(cfg->base + GPADC_IRQ, GPADC_GPADC_IRQ_GPADC_IMR_Pos);
+ 	sys_set_bit(cfg->base + ADC_CTRL_REG, GPADC_ADC_CTRL_REG_ADC_START_Pos);
+ }
+ 
+@@ -301,6 +311,9 @@ static int adc_sf32lb_init(const struct device *dev)
+ 		sys_clear_bit(config->base + ADC_SLOT_REGX(i), GPADC_ADC_SLOT0_REG_SLOT_EN_Pos);
+ 	}
+ 
++	/* Masked until a read starts its conversion */
++	sys_set_bits(config->base + GPADC_IRQ,
++		     GPADC_GPADC_IRQ_GPADC_IMR | GPADC_GPADC_IRQ_GPADC_ICR);
+ 	config->irq_config_func();
+ 
+ 	data->dev = dev;

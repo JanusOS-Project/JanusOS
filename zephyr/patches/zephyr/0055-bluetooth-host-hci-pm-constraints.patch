@@ -1,0 +1,192 @@
+From 317ba70fad65f5a7861cc31c32fba4aef61390d8 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 17:08:13 +0800
+Subject: [PATCH] Bluetooth: host: retain HCI state constraints during queued
+ work
+
+Use the controller device's power constraints for commands from
+submission through completion, including purge and send failure.
+Account for deferred receive processing separately. Hold constraints
+for queued connections and individual TX contexts until completion
+or disconnect cleanup. Boards without HCI constraints keep existing
+sleep behavior.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ subsys/bluetooth/host/conn.c     | 10 ++++++++++
+ subsys/bluetooth/host/hci_core.c | 29 +++++++++++++++++++++++++++--
+ 2 files changed, 37 insertions(+), 2 deletions(-)
+
+diff --git a/subsys/bluetooth/host/conn.c b/subsys/bluetooth/host/conn.c
+index 9e476b5d5c9..539a961e39b 100644
+--- a/subsys/bluetooth/host/conn.c
++++ b/subsys/bluetooth/host/conn.c
+@@ -28,6 +28,7 @@
+ #include <zephyr/bluetooth/l2cap.h>
+ #include <zephyr/irq.h>
+ #include <zephyr/kernel.h>
++#include <zephyr/pm/policy.h>
+ #include <zephyr/logging/log.h>
+ #include <zephyr/net_buf.h>
+ #include <zephyr/sys/atomic.h>
+@@ -276,6 +277,7 @@ static void tx_free(struct bt_conn_tx *tx)
+ 	LOG_DBG("%p", tx);
+ 	tx->cb = NULL;
+ 	tx->user_data = NULL;
++	pm_policy_device_power_lock_put(bt_dev.hci);
+ 	k_fifo_put(&free_tx, tx);
+ }
+ 
+@@ -523,6 +525,12 @@ static struct bt_conn_tx *conn_tx_alloc(void)
+ {
+ 	struct bt_conn_tx *ret = k_fifo_get(&free_tx, K_NO_WAIT);
+ 
++	/* A fragment remains in flight through its controller completion
++	 * or disconnect cleanup, even after the transport FIFO drains.
++	 */
++	if (ret) {
++		pm_policy_device_power_lock_get(bt_dev.hci);
++	}
+ 	LOG_DBG("%p", ret);
+ 
+ 	return ret;
+@@ -884,6 +892,7 @@ void bt_conn_data_ready(struct bt_conn *conn)
+ 	bt_dev_lock();
+ 
+ 	if (!sys_slist_find(&bt_dev.le.conn_ready, &conn->_conn_ready, NULL)) {
++		pm_policy_device_power_lock_get(bt_dev.hci);
+ 		sys_slist_append(&bt_dev.le.conn_ready, &conn->_conn_ready);
+ 
+ 		added = true;
+@@ -1014,6 +1023,7 @@ static struct bt_conn *get_conn_ready(void)
+ 			/* Move reference off the list */
+ 			__ASSERT_NO_MSG(prev != &conn->_conn_ready);
+ 			sys_slist_remove(&bt_dev.le.conn_ready, prev, &conn->_conn_ready);
++			pm_policy_device_power_lock_put(bt_dev.hci);
+ 
+ 			/* Append connection to list if it is connected and still has data */
+ 			if (conn->has_data(conn) && (conn->state == BT_CONN_CONNECTED)) {
+diff --git a/subsys/bluetooth/host/hci_core.c b/subsys/bluetooth/host/hci_core.c
+index 34417cbbe0e..a4fbe7a09c3 100644
+--- a/subsys/bluetooth/host/hci_core.c
++++ b/subsys/bluetooth/host/hci_core.c
+@@ -32,6 +32,7 @@
+ #include <zephyr/devicetree.h>
+ #include <zephyr/drivers/bluetooth.h>
+ #include <zephyr/kernel.h>
++#include <zephyr/pm/policy.h>
+ #include <zephyr/kernel/thread.h>
+ #include <zephyr/kernel/thread_stack.h>
+ #include <zephyr/logging/log.h>
+@@ -424,6 +425,7 @@ static void hci_cmd_queue_purge(void)
+ 			break;
+ 		}
+ 
++		pm_policy_device_power_lock_put(bt_dev.hci);
+ 		LOG_WRN("Dropping queued command 0x%04x: HCI transport closed", cmd(buf)->opcode);
+ 
+ 		if (cmd(buf)->sync != NULL) {
+@@ -435,6 +437,16 @@ static void hci_cmd_queue_purge(void)
+ 	}
+ }
+ 
++static void drop_pending_command(void)
++{
++	struct net_buf *sent = net_buf_take(&bt_dev.sent_cmd);
++
++	if (sent) {
++		pm_policy_device_power_lock_put(bt_dev.hci);
++		net_buf_unref(sent);
++	}
++}
++
+ /* Complete the command that was on its way to the controller when the HCI
+  * transport was closed. Its response cannot arrive any more, and its sender
+  * would otherwise wait for the command timeout.
+@@ -448,6 +460,7 @@ static void hci_cmd_sent_purge(void)
+ 		return;
+ 	}
+ 
++	pm_policy_device_power_lock_put(bt_dev.hci);
+ 	LOG_WRN("Dropping sent command 0x%04x: HCI transport closed", cmd(buf)->opcode);
+ 
+ 	if (cmd(buf)->sync != NULL) {
+@@ -505,6 +518,10 @@ int bt_hci_cmd_send(uint16_t opcode, struct net_buf *buf)
+ 		return err;
+ 	}
+ 
++	/* Retain the controller's DT constraints from enqueue to the
++	 * matching command complete/status, including deferred sends.
++	 */
++	pm_policy_device_power_lock_get(bt_dev.hci);
+ 	k_fifo_put(&bt_dev.cmd_tx_queue, buf);
+ 
+ 	/* bt_disable() clears BT_DEV_OPEN before purging the queue, so a
+@@ -515,6 +532,7 @@ int bt_hci_cmd_send(uint16_t opcode, struct net_buf *buf)
+ 	 */
+ 	if (!atomic_test_bit(bt_dev.flags, BT_DEV_OPEN) &&
+ 	    k_queue_remove(&bt_dev.cmd_tx_queue._queue, buf)) {
++		pm_policy_device_power_lock_put(bt_dev.hci);
+ 		net_buf_unref(buf);
+ 		return -EHOSTDOWN;
+ 	}
+@@ -572,7 +590,7 @@ static bool close_silent_transport(void)
+ 		return false;
+ 	}
+ 
+-	net_buf_drop(&bt_dev.sent_cmd);
++	drop_pending_command();
+ 	bt_monitor_send(BT_MONITOR_CLOSE_INDEX, NULL, 0);
+ 
+ 	return true;
+@@ -2840,6 +2858,7 @@ static void hci_cmd_done(uint16_t opcode, uint8_t status, struct net_buf *evt_bu
+ 
+ exit:
+ 	if (buf) {
++		pm_policy_device_power_lock_put(bt_dev.hci);
+ 		net_buf_unref(buf);
+ 	}
+ }
+@@ -3532,7 +3551,7 @@ static void hci_core_send_cmd(void)
+ 	/* Clear out any existing sent command */
+ 	if (bt_dev.sent_cmd) {
+ 		LOG_ERR("Uncleared pending sent_cmd");
+-		net_buf_drop(&bt_dev.sent_cmd);
++		drop_pending_command();
+ 	}
+ 
+ 	bt_dev.sent_cmd = net_buf_ref(buf);
+@@ -4763,6 +4782,8 @@ static void rx_queue_put(struct net_buf *buf)
+ 		return;
+ 	}
+ 
++	/* The transport may park as soon as this callback returns. */
++	pm_policy_device_power_lock_get(bt_dev.hci);
+ 	net_buf_slist_put(&bt_dev.rx_queue, net_buf_take(&buf));
+ 
+ 	const int err = bt_work_submit(&rx_work);
+@@ -4948,6 +4969,7 @@ static void rx_work_handler(struct k_work *work)
+ 		 * that is being torn down. No need to resubmit the work:
+ 		 * bt_disable() purges whatever remains on the queue.
+ 		 */
++		pm_policy_device_power_lock_put(bt_dev.hci);
+ 		net_buf_unref(buf);
+ 		return;
+ 	}
+@@ -4976,6 +4998,8 @@ static void rx_work_handler(struct k_work *work)
+ 		break;
+ 	}
+ 
++	pm_policy_device_power_lock_put(bt_dev.hci);
++
+ 	/* Schedule the work handler to be executed again if there are
+ 	 * additional items in the queue. This allows for other users of the
+ 	 * work queue to get a chance at running, which wouldn't be possible if
+@@ -5161,6 +5185,7 @@ int bt_disable(void)
+ 	 */
+ 	buf = net_buf_slist_get(&bt_dev.rx_queue);
+ 	while (buf != NULL) {
++		pm_policy_device_power_lock_put(bt_dev.hci);
+ 		net_buf_unref(buf);
+ 		buf = net_buf_slist_get(&bt_dev.rx_queue);
+ 	}

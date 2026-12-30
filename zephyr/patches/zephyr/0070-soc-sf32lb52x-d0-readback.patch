@@ -1,0 +1,90 @@
+Subject: [PATCH] soc: sifli: qualify retained D0 intervals on both sides of sleep
+
+Report D0 independently from the temporary D1 rail. Validate both
+selectors and the calibrated point before and after the handoff so
+a nominal rate alone cannot be mistaken for a low-voltage wait.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.c b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+index 08c6f33..4a8e64c 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.c
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+@@ -9,6 +9,7 @@
+ #include <soc.h>
+ #include "deep_sleep.h"
+ #include "pm_dvfs.h"
++#include "dvfs.h"
+ #include "pm_guard.h"
+ #include <zephyr/drivers/clock_control/sf32lb.h>
+ 
+@@ -403,6 +404,12 @@ uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
+ 		result->declined = SF32LB_PM_CACHE;
+ 		return 0U;
+ 	}
++#ifdef CONFIG_SF32LB52X_DVFS
++	/* Sample the actual point on both sides of the handoff. The only
++	 * temporary rail change that can occur during it is D1.
++	 */
++	result->d0 = sf32lb_dvfs_at_d0();
++#endif
+ 	mark(SF32LB_PM_HANDOFF);
+ 	ticks = sf32lb_sleep_stack(step);
+ 	mark(SF32LB_PM_KERNEL);
+@@ -413,6 +420,10 @@ uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
+ 		result->declined = SF32LB_PM_SHORT;
+ 	}
+ 	result->d1 = (ticks & SF32LB_WAIT_D1) != 0U;
++#ifdef CONFIG_SF32LB52X_DVFS
++	result->d0 = result->d0 && !result->d1 && (ticks & SF32LB_WAIT_TICKS) &&
++		     sf32lb_dvfs_at_d0();
++#endif
+ 	mark(SF32LB_PM_NONE);
+ 	return ticks & SF32LB_WAIT_TICKS;
+ }
+diff --git a/soc/sifli/sf32/sf32lb52x/dvfs.c b/soc/sifli/sf32/sf32lb52x/dvfs.c
+index 7772906..23f54da 100644
+--- a/soc/sifli/sf32/sf32lb52x/dvfs.c
++++ b/soc/sifli/sf32/sf32lb52x/dvfs.c
+@@ -113,6 +113,13 @@ RETAIN bool matches(const struct sf32lb_point *p)
+ 	       (RCC->DLL2CR & DLL_MASK) == (dll_bits(p->mpi) | HPSYS_RCC_DLL2CR_READY);
+ }
+ 
++bool sf32lb_dvfs_at_d0(void)
++{
++	struct sf32lb_point point;
++
++	return sf32lb_point_init(24U, sf32lb_rcc_sleep_trims(), &point) && matches(&point);
++}
++
+ RETAIN bool enable_dll(volatile uint32_t *reg, uint32_t mhz)
+ {
+ 	uint32_t value = (*reg & ~DLL_MASK) | dll_bits(mhz);
+diff --git a/soc/sifli/sf32/sf32lb52x/dvfs.h b/soc/sifli/sf32/sf32lb52x/dvfs.h
+index fe294e2..7f2384d 100644
+--- a/soc/sifli/sf32/sf32lb52x/dvfs.h
++++ b/soc/sifli/sf32/sf32lb52x/dvfs.h
+@@ -8,6 +8,9 @@
+ #include <stdbool.h>
+ #include "pm_dvfs.h"
+ 
++/* Check the complete point, including memory, source and rail selectors. */
++bool sf32lb_dvfs_at_d0(void);
++
+ /* Clock units in this file are MHz. Keep the board-independent mapping
+  * here so that both validation and the retained path use the same limits.
+  */
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index c668f78..ee3dec3 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -83,7 +83,8 @@ struct sf32lb_wake {
+ 	bool crystal;
+ 	bool expired;
+ 	bool deep;
+-	bool d1; /* Retained wait in the alternate supply mode */
++	bool d1; /* Retained wait with D1 supply */
++	bool d0; /* Verified D0 point before and after retention */
+ 	bool armed;
+ 	bool entered;
+ };

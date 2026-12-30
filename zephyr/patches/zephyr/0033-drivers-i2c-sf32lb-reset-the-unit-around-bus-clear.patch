@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 03:43:00 +0000
+Subject: [PATCH] drivers: i2c: sf32lb: reset the unit around bus clear
+
+Serialize recovery with transfers and reset the unit on both sides
+of the bus clear. The SF32LB uses the standard-mode divider during
+recovery, so select the slowest clock for the pulses and restore the
+saved timing on all exits. Keep the existing timeout and report it
+to the caller. No transfer is replayed by the controller.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/i2c/i2c_sf32lb.c b/drivers/i2c/i2c_sf32lb.c
+index ec5ac43..b64e10a 100644
+--- a/drivers/i2c/i2c_sf32lb.c
++++ b/drivers/i2c/i2c_sf32lb.c
+@@ -715,17 +715,47 @@ static int i2c_sf32lb_transfer(const struct device *dev, struct i2c_msg *msgs, u
+ 	return ret;
+ }
+ 
++static void i2c_sf32lb_unit_reset(uintptr_t base)
++{
++	/* Hold the unit in reset for at least nine peripheral clocks. */
++	sys_set_bits(base + I2C_CR, I2C_CR_UR);
++	k_busy_wait(1);
++	sys_clear_bits(base + I2C_CR, I2C_CR_UR);
++}
++
+ static int i2c_sf32lb_recover_bus(const struct device *dev)
+ {
+ 	const struct i2c_sf32lb_config *config = dev->config;
++	struct i2c_sf32lb_data *data = dev->data;
++	uintptr_t base = config->base;
++	uint32_t lcr;
++	uint32_t cr;
++	int ret = 0;
++
++	k_mutex_lock(&data->lock, K_FOREVER);
++	lcr = sys_read32(base + I2C_LCR);
++	cr = sys_read32(base + I2C_CR) & ~(I2C_CR_UR | I2C_CR_RSTREQ | I2C_CR_IUE);
+ 
+-	sys_set_bit(config->base + I2C_CR, I2C_CR_RSTREQ_Pos);
+-	if (!WAIT_FOR(!sys_test_bit(config->base + I2C_CR, I2C_CR_RSTREQ_Pos),
++	/* The bus clear always uses the standard-mode divider. Save the
++	 * transfer timing and use the slowest clock for the recovery pulses.
++	 */
++	sys_write32(lcr | I2C_LCR_SLV_Msk, base + I2C_LCR);
++	sys_write32(cr | I2C_CR_IUE, base + I2C_CR);
++	i2c_sf32lb_unit_reset(base);
++	sys_set_bits(base + I2C_CR, I2C_CR_RSTREQ);
++	if (!WAIT_FOR(!sys_test_bit(base + I2C_CR, I2C_CR_RSTREQ_Pos),
+ 		      SF32LB_I2C_TIMEOUT_MAX_US, NULL)) {
+-		return -ETIMEDOUT;
++		ret = -ETIMEDOUT;
+ 	}
+ 
+-	return 0;
++	/* Leave the state machine ready for a new START, even on timeout. */
++	i2c_sf32lb_unit_reset(base);
++	sys_write32(cr, base + I2C_CR);
++	sys_write32(lcr, base + I2C_LCR);
++	data->rw_flags = I2C_MSG_READ;
++	k_mutex_unlock(&data->lock);
++
++	return ret;
+ }
+ 
+ static DEVICE_API(i2c, i2c_sf32lb_driver_api) = {

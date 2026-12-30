@@ -1,0 +1,83 @@
+From e699719654cc99c3bf5b818f6280096e2ece4a6b Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sun, 13 Dec 2026 11:47:36 +0000
+Subject: [PATCH] drivers: adc: sf32lb: respect device power constraints
+
+Hold the configured power states while the GPADC samples. Release
+on asynchronous completion or when the blocking wait returns, even
+if it times out.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/adc/adc_sf32lb.c | 31 ++++++++++++++++++++++++++++++-
+ 1 file changed, 30 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/adc/adc_sf32lb.c b/drivers/adc/adc_sf32lb.c
+index 28bec11..c74b36a 100644
+--- a/drivers/adc/adc_sf32lb.c
++++ b/drivers/adc/adc_sf32lb.c
+@@ -14,11 +14,15 @@
+ #include <zephyr/logging/log.h>
+ #include <zephyr/irq.h>
+ #include <zephyr/nvmem.h>
++#include <zephyr/pm/policy.h>
+ 
+ #include <register.h>
+ 
+ LOG_MODULE_REGISTER(adc_sf32lb, CONFIG_ADC_LOG_LEVEL);
+ 
++#if defined(CONFIG_ADC_ASYNC) && defined(CONFIG_PM_POLICY_DEVICE_CONSTRAINTS)
++#define ADC_CONTEXT_ENABLE_ON_COMPLETE
++#endif
+ #define ADC_CONTEXT_USES_KERNEL_TIMER
+ /* A read whose conversions do not end, the GPADC's interrupt not coming: -EAGAIN */
+ #define ADC_CONTEXT_WAIT_FOR_COMPLETION_TIMEOUT K_MSEC(CONFIG_ADC_SF32LB_READ_TIMEOUT_MS)
+@@ -418,12 +422,28 @@ static void adc_sf32lb_rf_restore(const struct device *dev)
+ 	}
+ }
+ 
++#ifdef ADC_CONTEXT_ENABLE_ON_COMPLETE
++static void adc_context_on_complete(struct adc_context *ctx, int status)
++{
++	struct adc_sf32lb_data *data =
++		CONTAINER_OF(ctx, struct adc_sf32lb_data, ctx);
++
++	ARG_UNUSED(status);
++	if (ctx->asynchronous) {
++		pm_policy_device_power_lock_put(data->dev);
++	}
++}
++#endif
++
+ static int start_read(const struct device *dev, const struct adc_sequence *sequence)
+ {
+ 	struct adc_sf32lb_data *data = dev->data;
+ 	uint8_t num_active_channels;
+ 	bool rf = data->rf_ch != ADC_RF_NONE && (sequence->channels & BIT(data->rf_ch)) != 0;
+ 	int error;
++#ifdef ADC_CONTEXT_ENABLE_ON_COMPLETE
++	bool async = data->ctx.asynchronous;
++#endif
+ 
+ 	if (rf && sequence->channels != BIT(data->rf_ch)) {
+ 		LOG_ERR("The RF channel is read alone");
+@@ -449,9 +469,18 @@ static int start_read(const struct device *dev, const struct adc_sequence *seque
+ 	}
+ 	/* A completion left by a read that timed out is not this one's */
+ 	k_sem_reset(&data->ctx.sync);
++	pm_policy_device_power_lock_get(dev);
+ 	adc_context_start_read(&data->ctx, sequence);
+ 
+-	return adc_context_wait_for_completion(&data->ctx);
++#ifdef ADC_CONTEXT_ENABLE_ON_COMPLETE
++	if (async) {
++		/* The completion callback releases the constraint. */
++		return 0;
++	}
++#endif
++	error = adc_context_wait_for_completion(&data->ctx);
++	pm_policy_device_power_lock_put(dev);
++	return error;
+ }
+ 
+ /*

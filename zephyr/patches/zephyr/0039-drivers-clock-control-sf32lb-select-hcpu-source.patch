@@ -1,0 +1,163 @@
+From 331823be9a360e46b36244ce309457d1b97e603d Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sun, 13 Dec 2026 12:20:06 +0000
+Subject: [PATCH] drivers: clock_control: sf32lb: select HXT48 or DLL1 at
+ runtime
+
+Offer a rate-only HCPU clock and synchronize the Cortex-M timer
+under the same interrupt lock. Only use running parents with the
+boot voltage and dividers. Derive bus rates from the active source.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ .../clock_control/clock_control_sf32lb_rcc.c  | 72 +++++++++++++++++++
+ include/zephyr/drivers/clock_control/sf32lb.h |  8 +++
+ 2 files changed, 80 insertions(+)
+
+diff --git a/drivers/clock_control/clock_control_sf32lb_rcc.c b/drivers/clock_control/clock_control_sf32lb_rcc.c
+index 1db1a0e..4dbd86f 100644
+--- a/drivers/clock_control/clock_control_sf32lb_rcc.c
++++ b/drivers/clock_control/clock_control_sf32lb_rcc.c
+@@ -14,6 +14,8 @@
+ #include <zephyr/drivers/clock_control/sf32lb.h>
+ #include <zephyr/dt-bindings/clock/sf32lb-clocks-common.h>
+ #include <zephyr/dt-bindings/clock/sf32lb52x-clocks.h>
++#include <zephyr/drivers/timer/system_timer.h>
++#include <zephyr/irq.h>
+ #include <zephyr/sys/util.h>
+ #include <zephyr/toolchain.h>
+ 
+@@ -221,6 +223,14 @@ static bool sf32lb_rcc_needs_hxt48(const struct clock_control_sf32lb_rcc_config
+ 
+ static uint32_t sf32lb_get_sys_clk(const struct clock_control_sf32lb_rcc_config *config)
+ {
++#if defined(CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE) && \
++	defined(CONFIG_CORTEX_M_SYSTICK)
++	uint32_t csr = sys_read32(config->base + HPSYS_RCC_CSR);
++
++	if (FIELD_GET(HPSYS_RCC_CSR_SEL_SYS_Msk, csr) == SF32LB_SYS_CLK_IDX_HXT48) {
++		return config->hxt48_freq;
++	}
++#endif
+ 	return config->sys_clk_freq;
+ }
+ 
+@@ -278,6 +288,9 @@ static int clock_control_sf32lb_rcc_on(const struct device *dev, clock_control_s
+ 	const struct clock_control_sf32lb_rcc_config *config = dev->config;
+ 	uint16_t id = *(uint16_t *)sys;
+ 
++	if (id == SF32LB_CLOCK_HCPU) {
++		return -ENOTSUP;
++	}
+ 	sys_set_bit(config->base + FIELD_GET(SF32LB_CLOCK_OFFSET_MSK, id),
+ 		    FIELD_GET(SF32LB_CLOCK_BIT_MSK, id));
+ 
+@@ -289,6 +302,9 @@ static int clock_control_sf32lb_rcc_off(const struct device *dev, clock_control_
+ 	const struct clock_control_sf32lb_rcc_config *config = dev->config;
+ 	uint16_t id = *(uint16_t *)sys;
+ 
++	if (id == SF32LB_CLOCK_HCPU) {
++		return -ENOTSUP;
++	}
+ 	sys_clear_bit(config->base + FIELD_GET(SF32LB_CLOCK_OFFSET_MSK, id),
+ 		      FIELD_GET(SF32LB_CLOCK_BIT_MSK, id));
+ 
+@@ -302,6 +318,7 @@ int clock_control_sf32lb_rcc_get_rate(const struct device *dev, clock_control_su
+ 	uint16_t id = *(uint16_t *)sys;
+ 
+ 	switch (id) {
++	case SF32LB_CLOCK_HCPU:
+ 	case SF32LB52X_CLOCK_DMAC1:
+ 	case SF32LB52X_CLOCK_EXTDMA:
+ 	case SF32LB52X_CLOCK_EPIC:
+@@ -371,6 +388,9 @@ static enum clock_control_status clock_control_sf32lb_rcc_get_status(const struc
+ 	const struct clock_control_sf32lb_rcc_config *config = dev->config;
+ 	uint16_t id = *(uint16_t *)sys;
+ 
++	if (id == SF32LB_CLOCK_HCPU) {
++		return CLOCK_CONTROL_STATUS_ON;
++	}
+ 	if (sys_test_bit(config->base + FIELD_GET(SF32LB_CLOCK_OFFSET_MSK, id),
+ 			 FIELD_GET(SF32LB_CLOCK_BIT_MSK, id)) != 0) {
+ 		return CLOCK_CONTROL_STATUS_ON;
+@@ -379,9 +399,61 @@ static enum clock_control_status clock_control_sf32lb_rcc_get_status(const struc
+ 	return CLOCK_CONTROL_STATUS_OFF;
+ }
+ 
++#if defined(CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE) && \
++	defined(CONFIG_CORTEX_M_SYSTICK)
++/* Only switch between already running sources. Keep the boot voltage,
++ * bus dividers, MPI parents and peripheral clock unchanged.
++ */
++static int sf32lb_set_rate(const struct device *dev, clock_control_subsys_t sys,
++			   clock_control_subsys_rate_t rate)
++{
++	const struct clock_control_sf32lb_rcc_config *cfg = dev->config;
++	uint32_t hz = (uintptr_t)rate;
++	uint32_t source;
++	uint32_t csr;
++	unsigned int key;
++	int rc = 0;
++
++	if (sys == NULL || *(uint16_t *)sys != SF32LB_CLOCK_HCPU ||
++	    cfg->sys_clk_src != SF32LB_SYS_CLK_IDX_DLL1 || cfg->hdiv != 1U) {
++		return -ENOTSUP;
++	}
++	if (hz == cfg->sys_clk_freq) {
++		source = SF32LB_SYS_CLK_IDX_DLL1;
++	} else if (hz == cfg->hxt48_freq) {
++		source = SF32LB_SYS_CLK_IDX_HXT48;
++	} else {
++		return -EINVAL;
++	}
++
++	key = irq_lock();
++	csr = sys_read32(cfg->base + HPSYS_RCC_CSR);
++	if ((sys_read32(cfg->base + HPSYS_RCC_DLL1CR) & HPSYS_RCC_DLLXCR_READY) == 0U) {
++		rc = -EAGAIN;
++	} else if (FIELD_GET(HPSYS_RCC_CSR_SEL_SYS_Msk, csr) != source) {
++		csr &= ~HPSYS_RCC_CSR_SEL_SYS_Msk;
++		csr |= FIELD_PREP(HPSYS_RCC_CSR_SEL_SYS_Msk, source);
++		sys_write32(csr, cfg->base + HPSYS_RCC_CSR);
++		__DSB();
++		__ISB();
++		if (sf32lb_get_hclk(cfg) == hz) {
++			z_sys_clock_hw_cycles_per_sec_update(hz);
++		} else {
++			rc = -EIO;
++		}
++	}
++	irq_unlock(key);
++	return rc;
++}
++#endif
++
+ static DEVICE_API(clock_control, clock_control_sf32lb_rcc_api) = {
+ 	.on = clock_control_sf32lb_rcc_on,
+ 	.off = clock_control_sf32lb_rcc_off,
++#if defined(CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE) && \
++	defined(CONFIG_CORTEX_M_SYSTICK)
++	.set_rate = sf32lb_set_rate,
++#endif
+ 	.get_rate = clock_control_sf32lb_rcc_get_rate,
+ 	.get_status = clock_control_sf32lb_rcc_get_status,
+ };
+diff --git a/include/zephyr/drivers/clock_control/sf32lb.h b/include/zephyr/drivers/clock_control/sf32lb.h
+index c7521d0..96d1cd7 100644
+--- a/include/zephyr/drivers/clock_control/sf32lb.h
++++ b/include/zephyr/drivers/clock_control/sf32lb.h
+@@ -25,6 +25,14 @@
+  * @{
+  */
+ 
++/**
++ * HCPU clock ID for clock_control_get_rate() and clock_control_set_rate().
++ * Pass the address of a uint16_t as the subsystem and the requested rate
++ * in Hz as an integer cast to clock_control_subsys_rate_t. Quiesce clients
++ * of the system and peripheral bus clocks before switching sources.
++ */
++#define SF32LB_CLOCK_HCPU UINT16_MAX
++
+ /** @brief SF32LB Clock DT spec */
+ struct sf32lb_clock_dt_spec {
+ 	/** Clock controller (RCC) */

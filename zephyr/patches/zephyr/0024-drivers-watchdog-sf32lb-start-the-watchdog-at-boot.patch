@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Fri, 27 Nov 2026 03:30:00 +0000
+Subject: [PATCH] drivers: watchdog: sf32lb: start the watchdog at boot
+
+A driver that hangs as it initializes holds the SoC for good: nothing
+starts WDT1 before the application does, long after every driver has
+come up. The boot loader stops WDT1 before it starts an image.
+
+Add WDT_SF32LB_START_AT_BOOT, which starts WDT1 at the very start of the
+system, in EARLY, with WDT_SF32LB_START_AT_BOOT_TIMEOUT_MS. The
+application takes it over as at any other time: wdt_disable() stops it,
+then a timeout is installed and it is set up again.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/watchdog/Kconfig.sf32lb | 19 +++++++++++++++++++
+ drivers/watchdog/wdt_sf32lb.c   | 31 +++++++++++++++++++++++++++++--
+ 2 files changed, 48 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/watchdog/Kconfig.sf32lb b/drivers/watchdog/Kconfig.sf32lb
+--- a/drivers/watchdog/Kconfig.sf32lb
++++ b/drivers/watchdog/Kconfig.sf32lb
+@@ -9,3 +9,22 @@ config WDT_SF32LB
+ 	select HAS_WDT_NO_CALLBACKS
+ 	help
+ 	  Enable WDT driver for SF32LB series MCUs.
++
++config WDT_SF32LB_START_AT_BOOT
++	bool "Start the watchdog as the system starts"
++	depends on WDT_SF32LB && !WDT_DISABLE_AT_BOOT
++	help
++	  Start WDT1 at the very start of the system, before any driver is
++	  initialized, with the timeout WDT_SF32LB_START_AT_BOOT_TIMEOUT_MS,
++	  so that a driver that hangs as it starts resets the SoC rather than
++	  holding it for good. The application then takes the watchdog over:
++	  wdt_disable() stops it, and it is set up again as any other time.
++	  Until the clock driver selects the LRC10 for the watchdog, the
++	  timeout runs on whatever low power clock is selected, possibly
++	  faster.
++
++config WDT_SF32LB_START_AT_BOOT_TIMEOUT_MS
++	int "Timeout of the watchdog started at boot, in milliseconds"
++	depends on WDT_SF32LB_START_AT_BOOT
++	range 1 1677721
++	default 8000
+diff --git a/drivers/watchdog/wdt_sf32lb.c b/drivers/watchdog/wdt_sf32lb.c
+--- a/drivers/watchdog/wdt_sf32lb.c
++++ b/drivers/watchdog/wdt_sf32lb.c
+@@ -6,6 +6,7 @@
+ 
+ #include <zephyr/arch/cpu.h>
+ #include <zephyr/drivers/watchdog.h>
++#include <zephyr/init.h>
+ #include <zephyr/logging/log.h>
+ 
+ #include <register.h>
+@@ -146,9 +147,8 @@ static DEVICE_API(wdt, wdt_sf32lb_api) = {
+ 	.feed = wdt_sf32lb_feed,
+ };
+ 
+-static int wdt_sf32lb_init(const struct device *dev)
++static void wdt_sf32lb_configure(const struct wdt_sf32lb_config *config)
+ {
+-	const struct wdt_sf32lb_config *config = dev->config;
+ 	uint32_t cr;
+ 
+ 	cr = sys_read32(config->base + WDT_CR);
+@@ -163,6 +163,11 @@ static int wdt_sf32lb_init(const struct device *dev)
+ 	} else {
+ 		sys_clear_bit(config->cfg + HPSYS_CFG_SYSCR, HPSYS_CFG_SYSCR_WDT1_REBOOT_Pos);
+ 	}
++}
++
++static int wdt_sf32lb_init(const struct device *dev)
++{
++	wdt_sf32lb_configure(dev->config);
+ 
+ 	return 0;
+ }
+@@ -180,3 +185,25 @@ static int wdt_sf32lb_init(const struct device *dev)
+ 			      CONFIG_KERNEL_INIT_PRIORITY_DEVICE, &wdt_sf32lb_api);
+ 
+ DT_INST_FOREACH_STATUS_OKAY(WDT_SF32LB_INIT)
++
++#ifdef CONFIG_WDT_SF32LB_START_AT_BOOT
++/* Before any device: a driver that hangs in its init then resets the SoC */
++static int wdt_sf32lb_start_at_boot(void)
++{
++	static const struct wdt_sf32lb_config config = {
++		.base = DT_INST_REG_ADDR(0),
++		.pmuc = DT_REG_ADDR(DT_INST_PHANDLE(0, sifli_pmuc)),
++		.cfg = DT_REG_ADDR(DT_INST_PHANDLE(0, sifli_cfg)),
++		.reset_all = DT_INST_PROP(0, sifli_reset_all),
++	};
++
++	wdt_sf32lb_configure(&config);
++	sys_write32(CONFIG_WDT_SF32LB_START_AT_BOOT_TIMEOUT_MS * WDT_CLK_KHZ,
++		    config.base + WDT_CVR0);
++	sys_write32(WDT_CMD_START, config.base + WDT_CCR);
++
++	return 0;
++}
++
++SYS_INIT(wdt_sf32lb_start_at_boot, EARLY, 0);
++#endif
+--
+2.47.0
+

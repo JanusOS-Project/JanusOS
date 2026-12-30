@@ -1,0 +1,64 @@
+From 2550f3f902bfeb12f1130b524bf60e7ed8f51661 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sun, 29 Nov 2026 09:45:15 +0000
+Subject: [PATCH] soc: sifli: sf32lb52x: make the NOR ftab only on a board that
+ has one
+
+The SoC made the NOR flash's ftab, gen_ftab.py over the devicetree's
+ptable partition, for every board, and gave it to sftool to flash. A
+board that boots from NAND keeps its table elsewhere, and has no such
+partition in its devicetree: there gen_ftab.py finds no ptable and the
+build fails.
+
+Add the table's post-build command and sftool's --flash-file only when
+the devicetree has the ptable partition, which is the board's NOR
+table's.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ soc/sifli/sf32/sf32lb52x/CMakeLists.txt | 30 +++++++++++++++----------
+ 1 file changed, 18 insertions(+), 12 deletions(-)
+
+diff --git a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+--- a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
++++ b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+@@ -8,18 +8,24 @@ zephyr_sources_ifdef(CONFIG_POWEROFF poweroff.c)
+ 
+ set(SOC_LINKER_SCRIPT ${ZEPHYR_BASE}/include/zephyr/arch/arm/cortex_m/scripts/linker.ld CACHE INTERNAL "")
+ 
+-set(SF32LB52X_FTAB_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/../gen_ftab.py)
+-set(SF32LB52X_FTAB_HEX ${PROJECT_BINARY_DIR}/sf32lb52x_ftab.hex)
++# The NOR flash's ftab is the board's: gen_ftab.py makes it from the devicetree's ptable
++# partition, which a board that boots from NOR has. A board that boots from NAND, with a table
++# elsewhere, has no such partition, and gets no table to flash.
++dt_nodelabel(sf32lb52x_ptable NODELABEL ptable)
++if(DEFINED sf32lb52x_ptable)
++  set(SF32LB52X_FTAB_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/../gen_ftab.py)
++  set(SF32LB52X_FTAB_HEX ${PROJECT_BINARY_DIR}/sf32lb52x_ftab.hex)
+ 
+-set(SF32LB52X_FTAB_GEN_COMMAND
+-  ${CMAKE_COMMAND} -E env ZEPHYR_BASE=${ZEPHYR_BASE}
+-  ${PYTHON_EXECUTABLE} ${SF32LB52X_FTAB_SCRIPT}
+-  --edt-pickle ${EDT_PICKLE}
+-  --output ${SF32LB52X_FTAB_HEX}
+-)
++  set(SF32LB52X_FTAB_GEN_COMMAND
++    ${CMAKE_COMMAND} -E env ZEPHYR_BASE=${ZEPHYR_BASE}
++    ${PYTHON_EXECUTABLE} ${SF32LB52X_FTAB_SCRIPT}
++    --edt-pickle ${EDT_PICKLE}
++    --output ${SF32LB52X_FTAB_HEX}
++  )
+ 
+-set_property(GLOBAL APPEND PROPERTY extra_post_build_commands COMMAND ${SF32LB52X_FTAB_GEN_COMMAND})
++  set_property(GLOBAL APPEND PROPERTY extra_post_build_commands COMMAND ${SF32LB52X_FTAB_GEN_COMMAND})
+ 
+-string(MAKE_C_IDENTIFIER sftool SF32LB52X_SFTOOL_RUNNER_ID)
+-set_property(GLOBAL APPEND PROPERTY BOARD_RUNNER_ARGS_${SF32LB52X_SFTOOL_RUNNER_ID}
+-  --flash-file=${SF32LB52X_FTAB_HEX})
++  string(MAKE_C_IDENTIFIER sftool SF32LB52X_SFTOOL_RUNNER_ID)
++  set_property(GLOBAL APPEND PROPERTY BOARD_RUNNER_ARGS_${SF32LB52X_SFTOOL_RUNNER_ID}
++    --flash-file=${SF32LB52X_FTAB_HEX})
++endif()
+-- 
+2.47.0
+

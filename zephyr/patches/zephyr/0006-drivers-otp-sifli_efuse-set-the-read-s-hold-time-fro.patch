@@ -1,0 +1,142 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 19 Nov 2026 09:02:42 +0000
+Subject: [PATCH] drivers: otp: sifli_efuse: set the read's hold time from the
+ clock
+
+The driver left the controller's timing at its reset value, which is
+right for a 48 MHz clock only: on an SF32LB525 with PCLK at 120 MHz, a
+read's hold time (THRCK, at least 500 ns) was 6 cycles, 50 ns, and some
+banks read as zeros now and then. Bank 1, where SiFli puts the GPADC's
+factory calibration, read as empty on most boots.
+
+Give the eFuse its clock in the devicetree, turn it on, and set THRCK
+from its rate as SiFli's HAL does (HAL_EFUSE_Init()): 61 cycles at
+120 MHz. Bank 1 then read the same on every boot tried.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/otp/otp_sifli_efuse.c            | 49 ++++++++++++++++++++++++
+ dts/arm/sifli/sf32lb52x.dtsi             |  1 +
+ dts/bindings/otp/sifli,sf32lb-efuse.yaml |  3 ++
+ 3 files changed, 53 insertions(+)
+
+diff --git a/drivers/otp/otp_sifli_efuse.c b/drivers/otp/otp_sifli_efuse.c
+index d2cabde1cc2..f5d9248f651 100644
+--- a/drivers/otp/otp_sifli_efuse.c
++++ b/drivers/otp/otp_sifli_efuse.c
+@@ -10,6 +10,7 @@
+ 
+ #include <zephyr/device.h>
+ #include <zephyr/devicetree.h>
++#include <zephyr/drivers/clock_control/sf32lb.h>
+ #include <zephyr/drivers/otp.h>
+ #include <zephyr/kernel.h>
+ #include <zephyr/sys/byteorder.h>
+@@ -24,6 +25,10 @@ LOG_MODULE_REGISTER(otp_sifli_efuse, CONFIG_OTP_LOG_LEVEL);
+ /* eFuse controller register offsets (derived from CMSIS structure) */
+ #define EFUSEC_REG_CR offsetof(EFUSEC_TypeDef, CR)
+ #define EFUSEC_REG_SR offsetof(EFUSEC_TypeDef, SR)
++#define EFUSEC_REG_TIMR offsetof(EFUSEC_TypeDef, TIMR)
++
++/* The hold time of a read the eFuse needs (THRCK), at least 500 ns */
++#define EFUSE_READ_HOLD_NS 500
+ 
+ /* PMUC register offsets (derived from CMSIS structure) */
+ #define PMUC_REG_HPSYS_VOUT offsetof(PMUC_TypeDef, HPSYS_VOUT)
+@@ -33,6 +38,7 @@ LOG_MODULE_REGISTER(otp_sifli_efuse, CONFIG_OTP_LOG_LEVEL);
+ 
+ struct otp_sifli_efuse_config {
+ 	uintptr_t base;
++	struct sf32lb_clock_dt_spec clock;
+ 	uintptr_t pmuc_base;
+ 	uint8_t *cache;
+ 	const uint32_t *bank_offsets;
+@@ -185,11 +191,53 @@ static int otp_sifli_efuse_read(const struct device *dev, off_t offset, void *bu
+ 	return 0;
+ }
+ 
++/*
++ * The read's hold time in the controller's clock cycles: the reset value of THRCK is right at
++ * 48 MHz only, and a faster clock leaves reads short of their hold time, which then read
++ * some banks as zeros, now and then.
++ */
++static int efuse_set_timing(const struct otp_sifli_efuse_config *config)
++{
++	uint32_t rate, thrck, timr;
++	int ret;
++
++	ret = sf32lb_clock_control_get_rate_dt(&config->clock, &rate);
++	if (ret < 0) {
++		return ret;
++	}
++	thrck = (uint32_t)((uint64_t)EFUSE_READ_HOLD_NS * rate / 1000000000U) + 1U;
++	if (thrck > FIELD_GET(EFUSEC_TIMR_THRCK_Msk, EFUSEC_TIMR_THRCK_Msk)) {
++		return -ERANGE;
++	}
++	timr = efuse_read_reg(config, EFUSEC_REG_TIMR);
++	timr &= ~EFUSEC_TIMR_THRCK_Msk;
++	timr |= FIELD_PREP(EFUSEC_TIMR_THRCK_Msk, thrck);
++	LOG_DBG("clock %u Hz, TIMR %08x then %08x", rate, efuse_read_reg(config, EFUSEC_REG_TIMR),
++		timr);
++	efuse_write_reg(config, EFUSEC_REG_TIMR, timr);
++
++	return 0;
++}
++
+ static int otp_sifli_efuse_init(const struct device *dev)
+ {
++	const struct otp_sifli_efuse_config *config = dev->config;
+ 	struct otp_sifli_efuse_data *data = dev->data;
+ 	int ret;
+ 
++	if (!sf32lb_clock_is_ready_dt(&config->clock)) {
++		return -ENODEV;
++	}
++	ret = sf32lb_clock_control_on_dt(&config->clock);
++	if (ret < 0) {
++		return ret;
++	}
++	ret = efuse_set_timing(config);
++	if (ret < 0) {
++		LOG_ERR("eFuse read timing not set: %d", ret);
++		return ret;
++	}
++
+ 	k_mutex_init(&data->lock);
+ 	data->cached = false;
+ 
+@@ -223,6 +271,7 @@ static DEVICE_API(otp, otp_sifli_efuse_api) = {
+                                                                                                    \
+ 	static const struct otp_sifli_efuse_config otp_sifli_efuse_config_##n = {                  \
+ 		.base = DT_INST_REG_ADDR(n),                                                       \
++		.clock = SF32LB_CLOCK_DT_INST_SPEC_GET(n),                                         \
+ 		.pmuc_base = DT_REG_ADDR(DT_INST_PHANDLE(n, sifli_pmuc)),                          \
+ 		.cache = otp_sifli_efuse_cache_##n,                                                \
+ 		.bank_offsets = otp_sifli_efuse_bank_offsets_##n,                                  \
+diff --git a/dts/arm/sifli/sf32lb52x.dtsi b/dts/arm/sifli/sf32lb52x.dtsi
+index e4d6b768af8..9eecb504e08 100644
+--- a/dts/arm/sifli/sf32lb52x.dtsi
++++ b/dts/arm/sifli/sf32lb52x.dtsi
+@@ -345,6 +345,7 @@
+ 		efuse: otp@5000c000 {
+ 			compatible = "sifli,sf32lb-efuse";
+ 			reg = <0x5000c000 0x100>;
++			clocks = <&rcc_clk SF32LB52X_CLOCK_EFUSEC>;
+ 			sifli,pmuc = <&pmuc>;
+ 			sifli,bank-size = <32>;
+ 			sifli,bank-offsets = <0x30 0x50 0x70 0x90>;
+diff --git a/dts/bindings/otp/sifli,sf32lb-efuse.yaml b/dts/bindings/otp/sifli,sf32lb-efuse.yaml
+index 3da28a2b80c..a52e67f9d06 100644
+--- a/dts/bindings/otp/sifli,sf32lb-efuse.yaml
++++ b/dts/bindings/otp/sifli,sf32lb-efuse.yaml
+@@ -11,6 +11,9 @@ properties:
+   reg:
+     required: true
+ 
++  clocks:
++    required: true
++
+   sifli,pmuc:
+     type: phandle
+     required: true

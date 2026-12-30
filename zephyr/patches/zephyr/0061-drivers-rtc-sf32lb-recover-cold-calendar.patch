@@ -1,0 +1,224 @@
+Subject: [PATCH] drivers: rtc: sf32lb: detect an unset calendar on cold boot
+
+An unset clock can report midnight and a valid-looking day forever.
+Return -ENODATA for the uninitialized reset tuple so the RTC consumer
+can supply its initial time. Preserve calendar state on warm starts.
+
+Write time and date together and bound both clock handshakes. Pair the
+mirror reads, reject invalid snapshots and convert the subsecond field
+using DIVB with wide arithmetic. Map Sunday to the hardware encoding.
+
+Checked cold and running calendars on SF32LB525, and exercised all 256
+subsecond values and both timeout paths with RAM registers under QEMU.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/drivers/rtc/rtc_sf32lb.c b/drivers/rtc/rtc_sf32lb.c
+index 64c3c14ab82..7c9eabaaef4 100644
+--- a/drivers/rtc/rtc_sf32lb.c
++++ b/drivers/rtc/rtc_sf32lb.c
+@@ -10,6 +10,7 @@
+ #include <zephyr/arch/cpu.h>
+ #include <zephyr/device.h>
+ #include <zephyr/drivers/rtc.h>
++#include <zephyr/kernel.h>
+ #include <zephyr/logging/log.h>
+ #include <zephyr/sys/atomic.h>
+ 
+@@ -44,6 +45,13 @@ LOG_MODULE_REGISTER(rtc_sf32lb, CONFIG_RTC_LOG_LEVEL);
+ #define LXT32_DIVA_FRAC 0U
+ #define LXT32_DIVB 256U
+ 
++/* INIT and shadow transfers each take a few low-speed clock periods. */
++#define RTC_SYNC_TIMEOUT_US 5000U
++#define RTC_TIME_FIELDS \
++	(RTC_ALARM_TIME_MASK_SECOND | RTC_ALARM_TIME_MASK_MINUTE | RTC_ALARM_TIME_MASK_HOUR | \
++	 RTC_ALARM_TIME_MASK_MONTHDAY | RTC_ALARM_TIME_MASK_MONTH | RTC_ALARM_TIME_MASK_YEAR | \
++	 RTC_ALARM_TIME_MASK_WEEKDAY | RTC_ALARM_TIME_MASK_NSEC)
++
+ #ifdef CONFIG_RTC_ALARM
+ #define RTC_SF32LB_ALRM_MASK_ALL                                                                   \
+ 	(RTC_ALRMDR_MSKS | RTC_ALRMDR_MSKMN | RTC_ALRMDR_MSKH |                                    \
+@@ -96,52 +104,57 @@ static void rtc_irq_handler(const struct device *dev)
+ }
+ #endif
+ 
+-static inline int rtc_sf32lb_enter_init_mode(const struct device *dev)
++static int rtc_sf32lb_enter_init_mode(const struct device *dev)
+ {
+ 	const struct rtc_sf32lb_config *config = dev->config;
++	uintptr_t isr = config->base + RTC_ISR;
+ 
+-	sys_set_bit(config->base + RTC_ISR, RTC_ISR_INIT_Pos);
+-
+-	while (!sys_test_bit(config->base + RTC_ISR, RTC_ISR_INITF_Pos)) {
++	sys_set_bit(isr, RTC_ISR_INIT_Pos);
++	if (!WAIT_FOR(sys_test_bit(isr, RTC_ISR_INITF_Pos), RTC_SYNC_TIMEOUT_US,
++		      k_busy_wait(10))) {
++		sys_clear_bit(isr, RTC_ISR_INIT_Pos);
++		return -ETIMEDOUT;
+ 	}
+ 
+ 	return 0;
+ }
+ 
+-static inline int rtc_sf32lb_exit_init_mode(const struct device *dev)
++static int rtc_sf32lb_wait_for_sync(const struct device *dev)
+ {
+ 	const struct rtc_sf32lb_config *config = dev->config;
++	uintptr_t isr = config->base + RTC_ISR;
+ 
+-	sys_clear_bit(config->base + RTC_ISR, RTC_ISR_INIT_Pos);
+-
+-	return 0;
+-}
++	if (sys_test_bit(config->base + RTC_CR, RTC_CR_BYPSHAD_Pos)) {
++		return 0;
++	}
+ 
+-static inline void rtc_sf32lb_wait_for_sync(const struct device *dev)
+-{
+-	const struct rtc_sf32lb_config *config = dev->config;
++	sys_clear_bit(isr, RTC_ISR_RSF_Pos);
++	if (!WAIT_FOR(sys_test_bit(isr, RTC_ISR_RSF_Pos), RTC_SYNC_TIMEOUT_US, k_busy_wait(10))) {
++		return -ETIMEDOUT;
++	}
+ 
+-	sys_clear_bit(config->base + RTC_ISR, RTC_ISR_RSF_Pos);
++	return 0;
+ }
+ 
+ static int rtc_sf32lb_set_time(const struct device *dev, const struct rtc_time *timeptr)
+ {
+ 	const struct rtc_sf32lb_config *config = dev->config;
+-	uint32_t tr = 0;
++	uint32_t div = FIELD_GET(RTC_PSCLR_DIVB_Msk, sys_read32(config->base + RTC_PSCLR));
++	uint32_t tr;
+ 	uint32_t dr = 0;
++	int ret;
++
++	if (div == 0U) {
++		return -EIO;
++	}
++	if (!rtc_utils_validate_rtc_time(timeptr, RTC_TIME_FIELDS) || timeptr->tm_year < 70) {
++		return -EINVAL;
++	}
+ 
+ 	tr = FIELD_PREP(RTC_TR_HT_Msk | RTC_TR_HU_Msk, bin2bcd(timeptr->tm_hour)) |
+ 	     FIELD_PREP(RTC_TR_MNT_Msk | RTC_TR_MNU_Msk, bin2bcd(timeptr->tm_min)) |
+ 	     FIELD_PREP(RTC_TR_ST_Msk | RTC_TR_SU_Msk, bin2bcd(timeptr->tm_sec)) |
+-	     FIELD_PREP(RTC_TR_SS_Msk, timeptr->tm_nsec * RC10K_DIVA_FRAC / 1000000000U);
+-
+-	rtc_sf32lb_enter_init_mode(dev);
+-	sys_write32(tr, config->base + RTC_TIMER);
+-	rtc_sf32lb_exit_init_mode(dev);
+-
+-	if (!sys_test_bit(config->base + RTC_CR, RTC_CR_BYPSHAD_Pos)) {
+-		rtc_sf32lb_wait_for_sync(dev);
+-	}
++	     FIELD_PREP(RTC_TR_SS_Msk, (uint64_t)timeptr->tm_nsec * div / NSEC_PER_SEC);
+ 
+ 	if (timeptr->tm_year < 100) { /* 20th century */
+ 		dr |= RTC_DR_CB;
+@@ -151,40 +164,57 @@ static int rtc_sf32lb_set_time(const struct device *dev, const struct rtc_time *
+ 	}
+ 	dr |= FIELD_PREP(RTC_DR_MT_Msk | RTC_DR_MU_Msk, bin2bcd(timeptr->tm_mon + 1)) |
+ 	      FIELD_PREP(RTC_DR_DT_Msk | RTC_DR_DU_Msk, bin2bcd(timeptr->tm_mday)) |
+-	      FIELD_PREP(RTC_DR_WD_Msk, timeptr->tm_wday);
+-
+-	rtc_sf32lb_enter_init_mode(dev);
+-	sys_write32(dr, config->base + RTC_DATER);
+-	rtc_sf32lb_exit_init_mode(dev);
++	      FIELD_PREP(RTC_DR_WD_Msk, timeptr->tm_wday == 0 ? 7 : timeptr->tm_wday);
+ 
+-	if (!sys_test_bit(config->base + RTC_CR, RTC_CR_BYPSHAD_Pos)) {
+-		rtc_sf32lb_wait_for_sync(dev);
++	ret = rtc_sf32lb_enter_init_mode(dev);
++	if (ret < 0) {
++		return ret;
+ 	}
+ 
+-	return 0;
++	sys_write32(tr, config->base + RTC_TIMER);
++	sys_write32(dr, config->base + RTC_DATER);
++	sys_clear_bit(config->base + RTC_ISR, RTC_ISR_INIT_Pos);
++
++	return rtc_sf32lb_wait_for_sync(dev);
+ }
+ 
+ static int rtc_sf32lb_get_time(const struct device *dev, struct rtc_time *timeptr)
+ {
+ 	const struct rtc_sf32lb_config *config = dev->config;
++	uint32_t div = FIELD_GET(RTC_PSCLR_DIVB_Msk, sys_read32(config->base + RTC_PSCLR));
++	uint32_t tr;
+ 	uint32_t reg;
+ 
+-	reg = sys_read32(config->cfg + SYS_CFG_RTC_TR);
++	/* Reading the date releases the time snapshot, even on error. */
++	for (int i = 0; i < 3; i++) {
++		tr = sys_read32(config->cfg + SYS_CFG_RTC_TR);
++		reg = sys_read32(config->cfg + SYS_CFG_RTC_DR);
++		if ((reg & RTC_DR_ERR) == 0U) {
++			break;
++		}
++	}
++	if ((reg & RTC_DR_ERR) != 0U || div == 0U) {
++		return -EIO;
++	}
+ 
+-	timeptr->tm_hour = bcd2bin(FIELD_GET(RTC_TR_HT_Msk | RTC_TR_HU_Msk, reg));
+-	timeptr->tm_min = bcd2bin(FIELD_GET(RTC_TR_MNT_Msk | RTC_TR_MNU_Msk, reg));
+-	timeptr->tm_sec = bcd2bin(FIELD_GET(RTC_TR_ST_Msk | RTC_TR_SU_Msk, reg));
+-	timeptr->tm_nsec = FIELD_GET(RTC_TR_SS_Msk, reg) * 1000000000U / RC10K_DIVA_FRAC;
++	/* A cold calendar holds midnight on Monday 01/01/00. Year 00
++	 * alone is ambiguous, so also check the reset date and time.
++	 */
++	if (!sys_test_bit(config->base + RTC_ISR, RTC_ISR_INITS_Pos) && tr == 0U &&
++	    reg == (BIT(RTC_DR_WD_Pos) | BIT(RTC_DR_MU_Pos) | BIT(RTC_DR_DU_Pos))) {
++		return -ENODATA;
++	}
+ 
+-	reg = sys_read32(config->cfg + SYS_CFG_RTC_DR);
++	timeptr->tm_hour = bcd2bin(FIELD_GET(RTC_TR_HT_Msk | RTC_TR_HU_Msk, tr));
++	timeptr->tm_min = bcd2bin(FIELD_GET(RTC_TR_MNT_Msk | RTC_TR_MNU_Msk, tr));
++	timeptr->tm_sec = bcd2bin(FIELD_GET(RTC_TR_ST_Msk | RTC_TR_SU_Msk, tr));
++	timeptr->tm_nsec = (uint64_t)FIELD_GET(RTC_TR_SS_Msk, tr) * NSEC_PER_SEC / div;
+ 
+ 	if (reg & RTC_DR_CB) { /* 20th century */
+ 		uint8_t year = bcd2bin(FIELD_GET(RTC_DR_YT_Msk | RTC_DR_YU_Msk, reg));
+ 
+ 		if (year < 70) {
+-			/* Year is 00-69, which should be 2000-2069. Clear CB bit */
+-			sys_clear_bit(config->base + RTC_DATER, RTC_DR_CB_Pos);
+-
++			/* Year 00-69 is interpreted as 2000-2069. */
+ 			timeptr->tm_year = year + 100;
+ 		} else {
+ 			/* Year is 70-99, which is 1970-1999. Keep CB bit set */
+@@ -195,9 +225,11 @@ static int rtc_sf32lb_get_time(const struct device *dev, struct rtc_time *timept
+ 	}
+ 	timeptr->tm_mon = bcd2bin(FIELD_GET(RTC_DR_MT_Msk | RTC_DR_MU_Msk, reg)) - 1;
+ 	timeptr->tm_mday = bcd2bin(FIELD_GET(RTC_DR_DT_Msk | RTC_DR_DU_Msk, reg));
+-	timeptr->tm_wday = FIELD_GET(RTC_DR_WD_Msk, reg);
++	timeptr->tm_wday = FIELD_GET(RTC_DR_WD_Msk, reg) % 7;
++	timeptr->tm_isdst = -1;
++	timeptr->tm_yday = -1;
+ 
+-	return 0;
++	return rtc_utils_validate_rtc_time(timeptr, RTC_TIME_FIELDS) ? 0 : -EIO;
+ }
+ 
+ #ifdef CONFIG_RTC_ALARM
+@@ -383,10 +415,8 @@ static int rtc_sf32lb_init(const struct device *dev)
+ 		psclr |= FIELD_PREP(RTC_PSCLR_DIVA_FRAC_Msk, RC10K_DIVA_FRAC);
+ 		psclr |= FIELD_PREP(RTC_PSCLR_DIVB_Msk, RC10K_DIVB);
+ 	}
+-	sys_write32(psclr, config->base + RTC_PSCLR);
+-
+-	if (!sys_test_bit(config->base + RTC_CR, RTC_CR_BYPSHAD_Pos)) {
+-		rtc_sf32lb_wait_for_sync(dev);
++	if (sys_read32(config->base + RTC_PSCLR) != psclr) {
++		sys_write32(psclr, config->base + RTC_PSCLR);
+ 	}
+ 
+ #ifdef CONFIG_RTC_ALARM

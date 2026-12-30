@@ -1,0 +1,128 @@
+Subject: [PATCH] soc: sifli: latch early radio wakes before restoring WER
+
+A low core wake can reach the always-on domain before LPTIM1
+advances. Preserve whether WFI ran and the low core wake bits in the
+return register alongside the 24-bit count. Also sample pending
+requests before restoring the wake mask.
+
+An interrupted shot still needs to reach the scheduler. Do not issue
+another WFI if the first one returned with no measurable ticks.
+A zero result receives no retained time or alternate supply credit.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.c b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+index b2ba4245310..c0b097910bd 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.c
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+@@ -20,10 +20,7 @@
+ #define RCC ((HPSYS_RCC_TypeDef *)DT_REG_ADDR(DT_NODELABEL(rcc)))
+ #define REQ (HPSYS_AON_ISSR_HP2LP_REQ | HPSYS_AON_ISSR_LP2HP_REQ | HPSYS_AON_ISSR_LP_ACTIVE)
+ #define LP_WAKE (HPSYS_AON_WER_LP2HP_REQ | HPSYS_AON_WER_LP2HP_IRQ)
+-/* LPTIM1 has 24 data bits. Return the observed supply on the same
+- * register so no store to the ordinary stack is needed in SRAM.
+- */
+-#define D1_WAIT BIT(31)
++BUILD_ASSERT(LP_WAKE == (HPSYS_AON_WSR_LP2HP_REQ | HPSYS_AON_WSR_LP2HP_IRQ));
+ #define MODE_DEEP 2U
+ #define SLEEP_MUX (HPSYS_RCC_CSR_SEL_SYS | HPSYS_RCC_CSR_SEL_MPI1 | HPSYS_RCC_CSR_SEL_MPI2)
+ #define BANKS DIV_ROUND_UP(CONFIG_NUM_IRQS, 32U)
+@@ -261,7 +258,8 @@ SF32LB_RETAIN uint32_t sf32lb_sleep_core(uint32_t step)
+ 		__WFI();
+ 		__asm__ volatile (".rept 10\n nop\n .endr" ::: "memory");
+ 		elapsed = TIMER->CNT;
+-		elapsed = elapsed > before ? elapsed - before : 0U;
++		elapsed = sf32lb_pm_wait_result(before, elapsed,
++						FIELD_GET(LP_WAKE, AON->WSR));
+ 	}
+ 	AON->ANACR &= ~HPSYS_AON_ANACR_PA_ISO;
+ 	AON->ANACR = analog;
+@@ -317,8 +315,8 @@ restore_mux:
+ 	}
+ #endif
+ #ifdef CONFIG_SF32LB52X_RETAIN_D1
+-	if (switched && elapsed != 0U) {
+-		elapsed |= D1_WAIT;
++	if (switched && (elapsed & SF32LB_WAIT_TICKS)) {
++		elapsed |= SF32LB_WAIT_D1;
+ 	}
+ #endif
+ 	return elapsed;
+@@ -376,17 +374,21 @@ uint32_t sf32lb_deep_sleep(struct sf32lb_wake *result)
+ 	} else {
+ 		ticks = sf32lb_sleep_stack(step);
+ 		mark(SF32LB_PM_KERNEL);
+-		if (!ticks) {
++		result->entered = (ticks & SF32LB_WAIT_WFI) != 0U;
++		result->status = FIELD_PREP(LP_WAKE, FIELD_GET(SF32LB_WAIT_LP, ticks));
++		if (!(ticks & SF32LB_WAIT_TICKS)) {
+ 			result->declined = SF32LB_PM_SHORT;
+ 		}
+ 	}
++	/* Restoring WER can remove the evidence of a transient request. */
++	result->status |= AON->WSR & LP_WAKE;
+ 	AON->WER = wer;
+ 	for (size_t i = 0; i < BANKS; i++) {
+ 		NVIC->ISER[i] = enable[i];
+ 	}
+ 	__DSB();
+ 	__ISB();
+-	result->d1 = (ticks & D1_WAIT) != 0U;
++	result->d1 = (ticks & SF32LB_WAIT_D1) != 0U;
+ 	mark(SF32LB_PM_NONE);
+-	return ticks & ~D1_WAIT;
++	return ticks & SF32LB_WAIT_TICKS;
+ }
+diff --git a/soc/sifli/sf32/sf32lb52x/pm_guard.h b/soc/sifli/sf32/sf32lb52x/pm_guard.h
+index b01ee49b677..852a1dbc38d 100644
+--- a/soc/sifli/sf32/sf32lb52x/pm_guard.h
++++ b/soc/sifli/sf32/sf32lb52x/pm_guard.h
+@@ -10,6 +10,22 @@
+ 
+ #define SF32LB_PM_PROBE_BYTES 32U
+ 
++/* One register crosses the SRAM stack boundary. LPTIM1 uses bits
++ * 0..23. A wake can occur before the counter advances by one tick.
++ */
++#define SF32LB_WAIT_TICKS 0x00ffffffU
++#define SF32LB_WAIT_LP    0x03000000U
++#define SF32LB_WAIT_WFI   0x40000000U
++#define SF32LB_WAIT_D1    0x80000000U
++
++static __always_inline uint32_t sf32lb_pm_wait_result(uint32_t before, uint32_t after,
++						      uint32_t lp)
++{
++	uint32_t ticks = after > before ? after - before : 0U;
++
++	return SF32LB_WAIT_WFI | ((lp & 3U) << 24) | (ticks & SF32LB_WAIT_TICKS);
++}
++
+ /* Read the actual bytes. A library comparison could fetch instructions
+  * from the external memory we have yet to verify.
+  */
+diff --git a/soc/sifli/sf32/sf32lb52x/power.c b/soc/sifli/sf32/sf32lb52x/power.c
+index fd07387aadd..ce077d7c044 100644
+--- a/soc/sifli/sf32/sf32lb52x/power.c
++++ b/soc/sifli/sf32/sf32lb52x/power.c
+@@ -294,7 +294,7 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
+ 	}
+ 	wake.vector = FIELD_GET(SCB_ICSR_VECTPENDING_Msk, SCB->ICSR);
+ 	wake.expired = (TIMER->ISR & (LPTIM_ISR_OF | LPTIM_ISR_OFWKUP)) != 0U;
+-	wake.status = AON_REG->WSR;
++	wake.status |= AON_REG->WSR;
+ 	status = AON_REG->ISSR;
+ 	wake.lp_active = (status & HPSYS_AON_ISSR_LP_ACTIVE) != 0U;
+ 	wake.hp_request = (status & HPSYS_AON_ISSR_HP2LP_REQ) != 0U;
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index 79f211a7a63..b936b45cdba 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -70,7 +70,7 @@ int sf32lb52x_lcpu_sleep_prepare(uint16_t advance_us, bool extended,
+ struct sf32lb_wake {
+ 	uint8_t declined;    /* enum sf32lb_pm_decline for a rejected retained wait */
+ 	uint32_t pins;       /* AON pin numbers, bit 0 is PA24 */
+-	uint32_t status;     /* Unmodified wake status */
++	uint32_t status;     /* Wake status including early LCPU events */
+ 	uint32_t vector;     /* Highest priority pending exception */
+ 	uint32_t rate_mhz;   /* Measured millihertz */
+ 	uint32_t idle_us;    /* Wait instruction only */

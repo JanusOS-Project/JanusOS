@@ -1,0 +1,248 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Sat, 28 Nov 2026 12:00:00 +0000
+Subject: [PATCH] drivers: watchdog: sf32lb: use the watchdog's status and write protection
+
+A watchdog of this SoC may have been started by another core: WDT2, the
+LCPU's, is started by the LCPU and survives the resets the HCPU makes,
+so whatever ran before may have left it counting, with its write
+protection set. The driver took a watchdog for running if its command
+register read back the start command, and wrote its registers whether
+or not they were protected.
+
+Do as SiFli's HAL does:
+ - take a watchdog for running if its status says it is active, and for
+   stopped otherwise;
+ - after the start command wait until the status says active, and after
+   the stop command until it says not, at most 20 ms each, as the
+   watchdog follows the command on its own clock; fail with -ETIMEDOUT
+   if it does not;
+ - write every register of the watchdog through one function that
+   releases the write protection if it is set, and sets it again after
+   the write.
+
+Stopping a watchdog that is not running returns -EFAULT, as the
+watchdog API has it, and logs at debug level: it is no error of the
+driver. The watchdog started at boot is written the same way, but not
+waited for, as the timer the wait runs on is not up that early.
+
+Support de-initialization: with CONFIG_DEVICE_DEINIT_SUPPORT the driver
+clears its own state, so that the device can be initialized again after
+the SoC configuration it wrote has been reset.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ drivers/watchdog/wdt_sf32lb.c | 109 +++++++++++++++++++++++++++-------
+ 1 file changed, 89 insertions(+), 20 deletions(-)
+
+diff --git a/drivers/watchdog/wdt_sf32lb.c b/drivers/watchdog/wdt_sf32lb.c
+--- a/drivers/watchdog/wdt_sf32lb.c
++++ b/drivers/watchdog/wdt_sf32lb.c
+@@ -8,6 +8,7 @@
+ #include <zephyr/drivers/syscon.h>
+ #include <zephyr/drivers/watchdog.h>
+ #include <zephyr/init.h>
++#include <zephyr/kernel.h>
+ #include <zephyr/logging/log.h>
+ 
+ #include <register.h>
+@@ -17,12 +18,26 @@ LOG_MODULE_REGISTER(wdt_sf32lb, CONFIG_WDT_LOG_LEVEL);
+ #define WDT_CVR0        offsetof(WDT_TypeDef, WDT_CVR0)
+ #define WDT_CR          offsetof(WDT_TypeDef, WDT_CR)
+ #define WDT_CCR         offsetof(WDT_TypeDef, WDT_CCR)
++#define WDT_ICR         offsetof(WDT_TypeDef, WDT_ICR)
++#define WDT_SR          offsetof(WDT_TypeDef, WDT_SR)
++#define WDT_WP          offsetof(WDT_TypeDef, WDT_WP)
+ 
+ #define PMUC_WER        offsetof(PMUC_TypeDef, WER)
+ 
+ #define WDT_CMD_START 0x00000076U
+ #define WDT_CMD_STOP  0x00000034U
+ 
++/* What WDT_WP takes to release its write protection, and to set it again */
++#define WDT_WP_RELEASE 0x51ff8621U
++#define WDT_WP_PROTECT 0x58ab99fcU
++
++/*
++ * A watchdog follows its start and stop commands on its own clock, the LRC10: its status changes
++ * within a few of that clock's cycles, waited for 20 ms at most
++ */
++#define WDT_WAIT_US      20000U
++#define WDT_WAIT_STEP_US 100U
++
+ #define WDT_CVR0_MAX 0xFFFFFF
+ 
+ #define WDT_WDT_CR_RESPONSE_MODE1 0U
+@@ -47,19 +62,52 @@ struct wdt_sf32lb_data {
+ 	bool timeout_valid;
+ };
+ 
+-static inline bool wdt_sf32lb_is_enabled(const struct device *dev)
++/* A write to the watchdog's register at off, its write protection, if set, released for it */
++static void wdt_sf32lb_write(const struct wdt_sf32lb_config *config, uint32_t val, uint32_t off)
+ {
+-	const struct wdt_sf32lb_config *config = dev->config;
+-	uint32_t cr;
++	uintptr_t wp = config->base + WDT_WP;
++	bool locked = sys_test_bit(wp, WDT_WDT_WP_WRPT_ST_Pos) != 0;
++
++	if (locked) {
++		sys_write32(WDT_WP_RELEASE, wp);
++	}
++	sys_write32(val, config->base + off);
++	if (locked) {
++		sys_write32(WDT_WP_PROTECT, wp);
++	}
++}
+ 
+-	cr = sys_read32(config->base + WDT_CCR);
++/* Whether the status says the watchdog is counting, whichever core started it */
++static bool wdt_sf32lb_active(const struct wdt_sf32lb_config *config)
++{
++	return sys_test_bit(config->base + WDT_SR, WDT_WDT_SR_WDT_ACTIVE_Pos) != 0;
++}
+ 
+-	return (cr == WDT_CMD_START);
++/* The start or stop command written, then waited for until the status follows it */
++static int wdt_sf32lb_command(const struct wdt_sf32lb_config *config, uint32_t cmd)
++{
++	bool want = (cmd == WDT_CMD_START);
++
++	wdt_sf32lb_write(config, cmd, WDT_CCR);
++	for (uint32_t us = 0U; wdt_sf32lb_active(config) != want; us += WDT_WAIT_STEP_US) {
++		if (us >= WDT_WAIT_US) {
++			return -ETIMEDOUT;
++		}
++		k_busy_wait(WDT_WAIT_STEP_US);
++	}
++
++	return 0;
++}
++
++static inline bool wdt_sf32lb_is_enabled(const struct device *dev)
++{
++	return wdt_sf32lb_active(dev->config);
+ }
+ 
+ static int wdt_sf32lb_setup(const struct device *dev, uint8_t options)
+ {
+ 	const struct wdt_sf32lb_config *config = dev->config;
++	int ret;
+ 
+ 	if (options != 0U) {
+ 		LOG_ERR("Options not supported");
+@@ -71,22 +119,31 @@ static int wdt_sf32lb_setup(const struct device *dev, uint8_t options)
+ 		return -EBUSY;
+ 	}
+ 
+-	sys_write32(WDT_CMD_START, config->base + WDT_CCR);
++	ret = wdt_sf32lb_command(config, WDT_CMD_START);
++	if (ret < 0) {
++		LOG_ERR("Watchdog did not start");
++	}
+ 
+-	return 0;
++	return ret;
+ }
+ 
+ static int wdt_sf32lb_disable(const struct device *dev)
+ {
+ 	const struct wdt_sf32lb_config *config = dev->config;
+ 	struct wdt_sf32lb_data *data = dev->data;
++	int ret;
+ 
+ 	if (!wdt_sf32lb_is_enabled(dev)) {
+-		LOG_ERR("Watchdog already disabled");
++		LOG_DBG("Watchdog already disabled");
+ 		return -EFAULT;
+ 	}
+ 	data->timeout_valid = false;
+-	sys_write32(WDT_CMD_STOP, config->base + WDT_CCR);
++	ret = wdt_sf32lb_command(config, WDT_CMD_STOP);
++	if (ret < 0) {
++		LOG_ERR("Watchdog did not stop");
++		return ret;
++	}
++	wdt_sf32lb_write(config, WDT_WDT_ICR_INT_CLR, WDT_ICR);
+ 
+ 	return 0;
+ }
+@@ -123,7 +180,7 @@ static int wdt_sf32lb_install_timeout(const struct device *dev,
+ 
+ 	data->timeout_valid = true;
+ 
+-	sys_write32(wdt_cfg->window.max * WDT_CLK_KHZ, config->base + WDT_CVR0);
++	wdt_sf32lb_write(config, wdt_cfg->window.max * WDT_CLK_KHZ, WDT_CVR0);
+ 
+ 	return 0;
+ }
+@@ -138,9 +195,7 @@ static int wdt_sf32lb_feed(const struct device *dev, int channel_id)
+ 		return -EINVAL;
+ 	}
+ 
+-	sys_write32(WDT_CMD_START, config->base + WDT_CCR);
+-
+-	return 0;
++	return wdt_sf32lb_command(config, WDT_CMD_START);
+ }
+ 
+ static DEVICE_API(wdt, wdt_sf32lb_api) = {
+@@ -157,7 +212,7 @@ static void wdt_sf32lb_configure(const struct wdt_sf32lb_config *config)
+ 	cr = sys_read32(config->base + WDT_CR);
+ 	cr &= ~WDT_WDT_CR_RESPONSE_MODE_Msk;
+ 	cr |= WDT_WDT_CR_RESPONSE_MODE1;
+-	sys_write32(cr, config->base + WDT_CR);
++	wdt_sf32lb_write(config, cr, WDT_CR);
+ 
+ 	sys_set_bit(config->pmuc + PMUC_WER, config->wer_bit);
+ }
+@@ -180,6 +235,18 @@ static int wdt_sf32lb_init(const struct device *dev)
+ 	return wdt_sf32lb_set_reset_all(config);
+ }
+ 
++#ifdef CONFIG_DEVICE_DEINIT_SUPPORT
++/* What the driver keeps is its own state: the registers are for the next init to set */
++static int wdt_sf32lb_deinit(const struct device *dev)
++{
++	struct wdt_sf32lb_data *data = dev->data;
++
++	data->timeout_valid = false;
++
++	return 0;
++}
++#endif
++
+ #define WDT_SF32LB_CONFIG(node)                                                                    \
+ 	{                                                                                          \
+ 		.base = DT_REG_ADDR(node),                                                         \
+@@ -196,9 +263,10 @@ static int wdt_sf32lb_init(const struct device *dev)
+ 	static const struct wdt_sf32lb_config wdt_sf32lb_config_##index =                          \
+ 		WDT_SF32LB_CONFIG(DT_DRV_INST(index));                                             \
+ 	static struct wdt_sf32lb_data wdt_sf32lb_data_##index;                                     \
+-	DEVICE_DT_INST_DEFINE(index, wdt_sf32lb_init, NULL, &wdt_sf32lb_data_##index,              \
+-			      &wdt_sf32lb_config_##index, POST_KERNEL,                             \
+-			      CONFIG_KERNEL_INIT_PRIORITY_DEVICE, &wdt_sf32lb_api);
++	DEVICE_DT_INST_DEINIT_DEFINE(index, wdt_sf32lb_init, &wdt_sf32lb_deinit, NULL,             \
++				     &wdt_sf32lb_data_##index, &wdt_sf32lb_config_##index,         \
++				     POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEVICE,              \
++				     &wdt_sf32lb_api);
+ 
+ DT_INST_FOREACH_STATUS_OKAY(WDT_SF32LB_INIT)
+ 
+@@ -215,9 +283,10 @@ static int wdt_sf32lb_start_at_boot(void)
+ 	} else {
+ 		sys_clear_bit(config.cfg_base + config.syscr_offset, config.reboot_bit);
+ 	}
+-	sys_write32(CONFIG_WDT_SF32LB_START_AT_BOOT_TIMEOUT_MS * WDT_CLK_KHZ,
+-		    config.base + WDT_CVR0);
+-	sys_write32(WDT_CMD_START, config.base + WDT_CCR);
++	wdt_sf32lb_write(&config, CONFIG_WDT_SF32LB_START_AT_BOOT_TIMEOUT_MS * WDT_CLK_KHZ,
++			 WDT_CVR0);
++	/* Not waited for: the timer the wait runs on is not up yet this early */
++	wdt_sf32lb_write(&config, WDT_CMD_START, WDT_CCR);
+ 
+ 	return 0;
+ }
+--
+2.47.0
+

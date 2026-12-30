@@ -1,0 +1,835 @@
+Subject: [PATCH] soc: sifli: run calibrated operating points from internal RAM
+
+Use CPUFreq and clock control to sequence the HCPU supply, bus clocks
+and OPI memory timing on revision 3. The platform must supply memory
+callbacks and hold off transfers. Verify the clock domains and a clean
+memory line before returning to an external stack.
+
+Assisted-by: Codex:GPT-6
+---
+diff --git a/drivers/clock_control/clock_control_sf32lb_rcc.c b/drivers/clock_control/clock_control_sf32lb_rcc.c
+index ae7823c..4632416 100644
+--- a/drivers/clock_control/clock_control_sf32lb_rcc.c
++++ b/drivers/clock_control/clock_control_sf32lb_rcc.c
+@@ -20,6 +20,9 @@
+ #include <zephyr/toolchain.h>
+ 
+ #include <register.h>
++#ifdef CONFIG_SF32LB52X_DVFS
++#include <soc.h>
++#endif
+ 
+ #define HPSYS_CFG_CAU2_CR offsetof(HPSYS_CFG_TypeDef, CAU2_CR)
+ 
+@@ -221,12 +224,35 @@ static bool sf32lb_rcc_needs_hxt48(const struct clock_control_sf32lb_rcc_config
+ 	       (config->dll2_freq != 0U);
+ }
+ 
++#ifdef CONFIG_SF32LB52X_DVFS
++static uint32_t live_dll(uintptr_t address)
++{
++	uint32_t ctl = sys_read32(address);
++	uint32_t mask = HPSYS_RCC_DLLXCR_EN | HPSYS_RCC_DLLXCR_READY;
++
++	if ((ctl & mask) != mask) {
++		return 0U;
++	}
++	return (FIELD_GET(HPSYS_RCC_DLLXCR_STG_Msk, ctl) + 1U) * HPSYS_RCC_DLLXCR_STG_STEP;
++}
++#endif
++
+ static uint32_t sf32lb_get_sys_clk(const struct clock_control_sf32lb_rcc_config *config)
+ {
+ #if defined(CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE) && \
+ 	defined(CONFIG_CORTEX_M_SYSTICK)
+ 	uint32_t csr = sys_read32(config->base + HPSYS_RCC_CSR);
+ 
++#ifdef CONFIG_SF32LB52X_DVFS
++	switch (FIELD_GET(HPSYS_RCC_CSR_SEL_SYS_Msk, csr)) {
++	case SF32LB_SYS_CLK_IDX_HRC48:
++		return config->hrc48_freq;
++	case SF32LB_SYS_CLK_IDX_DLL1:
++		return live_dll(config->base + HPSYS_RCC_DLL1CR);
++	case SF32LB_SYS_CLK_IDX_LPCLK:
++		return 0U;
++	}
++#endif
+ 	if (FIELD_GET(HPSYS_RCC_CSR_SEL_SYS_Msk, csr) == SF32LB_SYS_CLK_IDX_HXT48) {
+ 		return config->hxt48_freq;
+ 	}
+@@ -238,6 +264,9 @@ static uint32_t sf32lb_get_hclk(const struct clock_control_sf32lb_rcc_config *co
+ {
+ 	uint32_t hdiv = config->hdiv;
+ 
++#ifdef CONFIG_SF32LB52X_DVFS
++	hdiv = FIELD_GET(HPSYS_RCC_CFGR_HDIV_Msk, sys_read32(config->base + HPSYS_RCC_CFGR));
++#endif
+ 	if (hdiv == 0U) {
+ 		return sf32lb_get_sys_clk(config);
+ 	}
+@@ -249,17 +278,40 @@ static uint32_t sf32lb_get_pclk1(const struct clock_control_sf32lb_rcc_config *c
+ {
+ 	uint32_t divisor = BIT(config->pdiv1);
+ 
++#ifdef CONFIG_SF32LB52X_DVFS
++	divisor = BIT(FIELD_GET(HPSYS_RCC_CFGR_PDIV1_Msk,
++				sys_read32(config->base + HPSYS_RCC_CFGR)));
++#endif
+ 	return sf32lb_get_hclk(config) / MAX(divisor, 1U);
+ }
+ 
+ static uint32_t sf32lb_get_clk_peri(const struct clock_control_sf32lb_rcc_config *config)
+ {
++#ifdef CONFIG_SF32LB52X_DVFS
++	uint32_t csr = sys_read32(config->base + HPSYS_RCC_CSR);
++
++	return (csr & HPSYS_RCC_CSR_SEL_PERI) ? config->hxt48_freq : config->hrc48_freq;
++#else
+ 	return config->peri_clk_freq;
++#endif
+ }
+ 
+ static uint32_t sf32lb_get_mpi_clk(const struct clock_control_sf32lb_rcc_config *config,
+-				   uint8_t src)
++				   bool first)
+ {
++	uint8_t src = first ? config->mpi1_clk_src : config->mpi2_clk_src;
++
++#ifdef CONFIG_SF32LB52X_DVFS
++	uint32_t csr = sys_read32(config->base + HPSYS_RCC_CSR);
++
++	src = first ? FIELD_GET(HPSYS_RCC_CSR_SEL_MPI1, csr)
++		    : FIELD_GET(HPSYS_RCC_CSR_SEL_MPI2, csr);
++	if (src == SF32LB_MPI_CLK_IDX_DLL1 || src == SF32LB_MPI_CLK_IDX_DLL2) {
++		return live_dll(config->base + (src == SF32LB_MPI_CLK_IDX_DLL1
++						       ? HPSYS_RCC_DLL1CR : HPSYS_RCC_DLL2CR));
++	}
++	return src == SF32LB_MPI_CLK_IDX_PERI ? sf32lb_get_clk_peri(config) : 0U;
++#else
+ 	switch (src) {
+ 	case SF32LB_MPI_CLK_IDX_DLL1:
+ 		return config->dll1_freq;
+@@ -268,6 +320,7 @@ static uint32_t sf32lb_get_mpi_clk(const struct clock_control_sf32lb_rcc_config
+ 	default:
+ 		return config->peri_clk_freq;
+ 	}
++#endif
+ }
+ 
+ static uint32_t sf32lb_get_usb_clk(const struct clock_control_sf32lb_rcc_config *config)
+@@ -276,6 +329,11 @@ static uint32_t sf32lb_get_usb_clk(const struct clock_control_sf32lb_rcc_config
+ 			       ? config->dll2_freq
+ 			       : sf32lb_get_sys_clk(config);
+ 
++#ifdef CONFIG_SF32LB52X_DVFS
++	if (config->usb_clk_src == SF32LB_USB_CLK_IDX_DLL2) {
++		src = live_dll(config->base + HPSYS_RCC_DLL2CR);
++	}
++#endif
+ 	if (config->usb_div == 0U) {
+ 		return src;
+ 	}
+@@ -331,10 +389,10 @@ int clock_control_sf32lb_rcc_get_rate(const struct device *dev, clock_control_su
+ 		*rate = sf32lb_get_hclk(config);
+ 		return 0;
+ 	case SF32LB52X_CLOCK_MPI1:
+-		*rate = sf32lb_get_mpi_clk(config, config->mpi1_clk_src);
++		*rate = sf32lb_get_mpi_clk(config, true);
+ 		return 0;
+ 	case SF32LB52X_CLOCK_MPI2:
+-		*rate = sf32lb_get_mpi_clk(config, config->mpi2_clk_src);
++		*rate = sf32lb_get_mpi_clk(config, false);
+ 		return 0;
+ 	case SF32LB52X_CLOCK_USBC:
+ 		*rate = sf32lb_get_usb_clk(config);
+@@ -401,23 +459,26 @@ static enum clock_control_status clock_control_sf32lb_rcc_get_status(const struc
+ 
+ #if defined(CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE) && \
+ 	defined(CONFIG_CORTEX_M_SYSTICK)
+-/* Only switch between already running sources. Keep the boot voltage,
+- * bus dividers, MPI parents and peripheral clock unchanged.
+- */
++/* Boards without calibrated supply transitions retain the clock-only path. */
+ static int sf32lb_set_rate(const struct device *dev, clock_control_subsys_t sys,
+ 			   clock_control_subsys_rate_t rate)
+ {
+ 	const struct clock_control_sf32lb_rcc_config *cfg = dev->config;
+ 	uint32_t hz = (uintptr_t)rate;
++#ifndef CONFIG_SF32LB52X_DVFS
+ 	uint32_t source;
+ 	uint32_t csr;
+ 	unsigned int key;
+ 	int rc = 0;
++#endif
+ 
+ 	if (sys == NULL || *(uint16_t *)sys != SF32LB_CLOCK_HCPU ||
+ 	    cfg->sys_clk_src != SF32LB_SYS_CLK_IDX_DLL1 || cfg->hdiv != 1U) {
+ 		return -ENOTSUP;
+ 	}
++#ifdef CONFIG_SF32LB52X_DVFS
++	return sf32lb_dvfs_set_rate(hz);
++#else
+ 	if (hz == cfg->sys_clk_freq) {
+ 		source = SF32LB_SYS_CLK_IDX_DLL1;
+ 	} else if (hz == cfg->hxt48_freq) {
+@@ -444,6 +505,7 @@ static int sf32lb_set_rate(const struct device *dev, clock_control_subsys_t sys,
+ 	}
+ 	irq_unlock(key);
+ 	return rc;
++#endif
+ }
+ #endif
+ 
+diff --git a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+index c44d62a..3f0d41f 100644
+--- a/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
++++ b/soc/sifli/sf32/sf32lb52x/CMakeLists.txt
+@@ -11,6 +11,7 @@ if(CONFIG_CPU_FREQ_PSTATE_SET_SOC)
+     message(FATAL_ERROR "SF32LB52x CPUFreq requires runtime SysTick frequency updates")
+   endif()
+   zephyr_sources(cpu_freq.c)
++  zephyr_sources_ifdef(CONFIG_SF32LB52X_DVFS dvfs.c)
+ endif()
+ if(CONFIG_SF32LB52X_DEEP_SLEEP)
+   zephyr_sources(deep_sleep.c sleep_stack.S)
+diff --git a/soc/sifli/sf32/sf32lb52x/Kconfig b/soc/sifli/sf32/sf32lb52x/Kconfig
+index 247ecce..57217a6 100644
+--- a/soc/sifli/sf32/sf32lb52x/Kconfig
++++ b/soc/sifli/sf32/sf32lb52x/Kconfig
+@@ -27,6 +27,17 @@ config SF32LB52X_DEEP_SLEEP
+ 	  The region must hold both the retained code and private stack.
+ 	  Early wake is supported through AON and the LPTIM1 companion.
+ 
++config SF32LB52X_DVFS
++	bool "Scale HCPU supply and MPI clocks with the CPU frequency"
++	depends on SF32LB52X_DEEP_SLEEP && CLOCK_CONTROL_SF32LB_RCC
++	depends on CPU_FREQ_PSTATE_SET_SOC && CORTEX_M_SYSTICK && TICKLESS_KERNEL
++	depends on SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE && !SMP
++	help
++	  Enable the calibrated S1, S0, D1 and D0 points on revision 3.
++	  Requires HXT48 for peripherals, OPI memory with SRAM-resident
++	  retiming hooks and clients that exclude changes during transfers.
++	  Other boards retain the clock-only setter.
++
+ config SF32LB52X_PM_STAMP
+ 	bool "Remember interrupted sleep transitions in PM SRAM"
+ 	depends on SF32LB52X_DEEP_SLEEP
+diff --git a/soc/sifli/sf32/sf32lb52x/cpu_freq.c b/soc/sifli/sf32/sf32lb52x/cpu_freq.c
+index f083f2a..53e8bdc 100644
+--- a/soc/sifli/sf32/sf32lb52x/cpu_freq.c
++++ b/soc/sifli/sf32/sf32lb52x/cpu_freq.c
+@@ -5,16 +5,16 @@
+ #include <zephyr/drivers/clock_control/sf32lb.h>
+ #include <zephyr/kernel.h>
+ 
+-/* Both performance states use the existing HCPU clock driver. It owns
+- * the mux switch, IRQ exclusion and the SysTick frequency update.
++/* Performance IDs follow decreasing HCLK. A clock-only installation
++ * exposes S1 and the 48 MHz point without changing the voltage bank.
+  */
+ #define NOMINAL DT_PROP(DT_NODELABEL(cpu0), clock_frequency)
+ #define LOW DT_PROP(DT_NODELABEL(hxt48), clock_frequency)
+-#define DEFINE_PSTATE(node)                                                  \
+-	BUILD_ASSERT(DT_NODE_HAS_COMPAT(node, zephyr_generic_pstate));        \
+-	BUILD_ASSERT(DT_PROP(node, pstate_id) < 2);                           \
+-	static const uint32_t _CONCAT(rate_, node) =                          \
+-		DT_PROP(node, pstate_id) == 0 ? NOMINAL : LOW;                \
++#define RATE(id) ((id) == 0 ? NOMINAL : (id) == 1 ? MHZ(144) : (id) == 2 ? LOW : MHZ(24))
++#define DEFINE_PSTATE(node)                                                                      \
++	BUILD_ASSERT(DT_NODE_HAS_COMPAT(node, zephyr_generic_pstate));                            \
++	BUILD_ASSERT(DT_PROP(node, pstate_id) < 4);                                               \
++	static const uint32_t _CONCAT(rate_, node) = RATE(DT_PROP(node, pstate_id));              \
+ 	PSTATE_DT_DEFINE(node, &_CONCAT(rate_, node))
+ 
+ DT_FOREACH_CHILD_STATUS_OKAY(DT_PATH(performance_states), DEFINE_PSTATE)
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.c b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+index ce4fc43..08c6f33 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.c
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.c
+@@ -27,6 +27,13 @@ BUILD_ASSERT(LP_WAKE == (HPSYS_AON_WSR_LP2HP_REQ | HPSYS_AON_WSR_LP2HP_IRQ));
+ 
+ static bool ready;
+ 
++#ifdef CONFIG_SF32LB52X_DVFS
++bool sf32lb_sram_ready(void)
++{
++	return ready;
++}
++#endif
++
+ #ifdef CONFIG_SF32LB52X_PM_STAMP
+ extern volatile uint32_t __sf32lb_pm_note;
+ static uint8_t previous_stage;
+@@ -185,9 +192,9 @@ static SF32LB_RETAIN __noinline uint32_t retained_wait(uint32_t step)
+ 	uint32_t analog = AON->ANACR;
+ 	uint32_t context, before, elapsed = 0U;
+ 	int rc;
++	bool switched = false;
+ #ifdef CONFIG_SF32LB52X_RETAIN_D1
+ 	struct supply saved;
+-	bool switched = false;
+ #else
+ 	ARG_UNUSED(step);
+ #endif
+@@ -314,11 +321,11 @@ restore_mux:
+ 		reset_from_sram();
+ 	}
+ #endif
+-#ifdef CONFIG_SF32LB52X_RETAIN_D1
+-	if (switched && (elapsed & SF32LB_WAIT_TICKS)) {
++	if ((switched || (IS_ENABLED(CONFIG_SF32LB52X_DVFS) &&
++			  (CFG->SYSCR & HPSYS_CFG_SYSCR_LDO_VSEL) &&
++			  CFG->ULPMCR == SF32LB_RAM_D1)) && (elapsed & SF32LB_WAIT_TICKS)) {
+ 		elapsed |= SF32LB_WAIT_D1;
+ 	}
+-#endif
+ 	return elapsed;
+ }
+ 
+diff --git a/soc/sifli/sf32/sf32lb52x/deep_sleep.h b/soc/sifli/sf32/sf32lb52x/deep_sleep.h
+index a5fccb2..ecd6e9a 100644
+--- a/soc/sifli/sf32/sf32lb52x/deep_sleep.h
++++ b/soc/sifli/sf32/sf32lb52x/deep_sleep.h
+@@ -5,8 +5,14 @@
+ #define ZEPHYR_SOC_SF32LB52X_DEEP_SLEEP_H_
+ 
+ #include <stdint.h>
++#include <stdbool.h>
+ 
+ extern uint8_t __sf32lb_pm_begin[], __sf32lb_pm_end[], __sf32lb_pm_load[];
++#ifdef CONFIG_SF32LB52X_DVFS
++bool sf32lb_sram_ready(void);
++uint64_t sf32lb_dvfs_stack(uint32_t rates, uint32_t trims);
++uint64_t sf32lb_dvfs_core(uint32_t rates, uint32_t trims);
++#endif
+ extern uint32_t sf32lb_sleep_stack(uint32_t step);
+ uint32_t sf32lb_sleep_core(uint32_t step);
+ 
+diff --git a/soc/sifli/sf32/sf32lb52x/dvfs.c b/soc/sifli/sf32/sf32lb52x/dvfs.c
+new file mode 100644
+index 0000000..a9acbb4
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/dvfs.c
+@@ -0,0 +1,371 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
++
++#include <zephyr/cache.h>
++#include <zephyr/drivers/clock_control/sf32lb.h>
++#include <zephyr/drivers/timer/cortex_m_systick.h>
++#include <zephyr/kernel.h>
++#include <zephyr/sys/sys_io.h>
++#include <soc.h>
++#include "deep_sleep.h"
++#include "dvfs.h"
++#include "pm_guard.h"
++
++#define PM ((PMUC_TypeDef *)DT_REG_ADDR(DT_NODELABEL(pmuc)))
++#define CFG ((HPSYS_CFG_TypeDef *)DT_REG_ADDR(DT_NODELABEL(cfg)))
++#define RCC ((HPSYS_RCC_TypeDef *)DT_REG_ADDR(DT_NODELABEL(rcc)))
++#define AON ((HPSYS_AON_TypeDef *)DT_REG_ADDR(DT_NODELABEL(aon)))
++#define DIV_MASK (HPSYS_RCC_CFGR_HDIV | HPSYS_RCC_CFGR_PDIV1 | HPSYS_RCC_CFGR_PDIV2)
++#define MPI_MASK (HPSYS_RCC_CSR_SEL_MPI1 | HPSYS_RCC_CSR_SEL_MPI2)
++#define MPI_DLL2 (FIELD_PREP(HPSYS_RCC_CSR_SEL_MPI1, 2) | FIELD_PREP(HPSYS_RCC_CSR_SEL_MPI2, 2))
++#define SYS_XTAL FIELD_PREP(HPSYS_RCC_CSR_SEL_SYS, 1)
++#define SYS_DLL1 FIELD_PREP(HPSYS_RCC_CSR_SEL_SYS, 3)
++#define DLL_MASK (HPSYS_RCC_DLL1CR_EN | HPSYS_RCC_DLL1CR_STG | HPSYS_RCC_DLL1CR_IN_DIV2_EN | \
++		  HPSYS_RCC_DLL1CR_OUT_DIV2_EN | HPSYS_RCC_DLL1CR_READY)
++#define DLL_READY (HPSYS_RCC_DLL1CR_READY | HPSYS_RCC_DLL1CR_EN)
++#define XTRDY (HPSYS_AON_ACR_HXT48_REQ | HPSYS_AON_ACR_HXT48_RDY)
++#define RETAIN static SF32LB_RETAIN
++
++/* 720 MHz is a common multiple of every intermediate and final rate.
++ * Keep fractional cycles until the clock is stable. SysTick is on a
++ * temporary 24-bit load and all successful waits take less than one wrap.
++ */
++struct duration {
++	uint32_t previous;
++	uint32_t scale;
++	uint32_t units;
++};
++
++static __always_inline void account(struct duration *time, uint32_t mhz)
++{
++	uint32_t current = SysTick->VAL;
++
++	time->units += (time->previous - current) * time->scale;
++	time->previous = current;
++	time->scale = 720U / mhz;
++}
++
++RETAIN bool wait_cycles(uint32_t cycles)
++{
++	uint32_t start = SysTick->VAL;
++
++	for (unsigned int i = 0; i < 100000U; ++i) {
++		if (start - SysTick->VAL >= cycles) {
++			return true;
++		}
++	}
++	return false;
++}
++
++RETAIN bool wait_ready(volatile uint32_t *reg, uint32_t bits)
++{
++	for (unsigned int i = 0; i < 20000U; ++i) {
++		if ((*reg & bits) == bits) {
++			return true;
++		}
++	}
++	return false;
++}
++
++RETAIN FUNC_NORETURN void reset_clock_failure(void)
++{
++	/* No verified fetch path for a return to the normal stack. */
++	__DSB();
++	SCB->AIRCR = (0x5faUL << SCB_AIRCR_VECTKEY_Pos) | SCB_AIRCR_SYSRESETREQ_Msk;
++	__DSB();
++	for (;;) {
++		__WFI();
++	}
++}
++
++static __always_inline uint32_t dividers(const struct sf32lb_point *p)
++{
++	return FIELD_PREP(HPSYS_RCC_CFGR_HDIV, p->hdiv) |
++	       FIELD_PREP(HPSYS_RCC_CFGR_PDIV1, p->pdiv1) |
++	       FIELD_PREP(HPSYS_RCC_CFGR_PDIV2, p->pdiv2);
++}
++
++static __always_inline uint32_t dll_bits(uint32_t mhz)
++{
++	return FIELD_PREP(HPSYS_RCC_DLL1CR_STG, mhz / 24U - 1U) |
++	       HPSYS_RCC_DLL1CR_EN | HPSYS_RCC_DLL1CR_IN_DIV2_EN;
++}
++
++RETAIN bool matches(const struct sf32lb_point *p)
++{
++	if ((RCC->CFGR & DIV_MASK) != dividers(p) || CFG->ULPMCR != p->ram ||
++	    !(RCC->CSR & HPSYS_RCC_CSR_SEL_PERI) || (AON->ACR & XTRDY) != XTRDY) {
++		return false;
++	}
++	if (p->low) {
++		return (CFG->SYSCR & HPSYS_CFG_SYSCR_LDO_VSEL) &&
++		       FIELD_GET(PMUC_BUCK_CR2_SET_VOUT_M, PM->BUCK_CR2) == p->buck &&
++		       FIELD_GET(PMUC_HPSYS_LDO_VREF, PM->HPSYS_LDO) == p->ldo &&
++		       (RCC->CSR & (MPI_MASK | HPSYS_RCC_CSR_SEL_SYS)) == SYS_XTAL &&
++		       !(RCC->DLL1CR & HPSYS_RCC_DLL1CR_EN) &&
++		       !(RCC->DLL2CR & HPSYS_RCC_DLL2CR_EN);
++	}
++	return !(CFG->SYSCR & HPSYS_CFG_SYSCR_LDO_VSEL) &&
++	       FIELD_GET(PMUC_BUCK_VOUT_VOUT, PM->BUCK_VOUT) == p->buck &&
++	       FIELD_GET(PMUC_HPSYS_VOUT_VOUT, PM->HPSYS_VOUT) == p->ldo &&
++	       (RCC->CSR & (MPI_MASK | HPSYS_RCC_CSR_SEL_SYS)) == (MPI_DLL2 | SYS_DLL1) &&
++	       (RCC->DLL1CR & DLL_MASK) == (dll_bits(p->mhz) | HPSYS_RCC_DLL1CR_READY) &&
++	       (RCC->DLL2CR & DLL_MASK) == (dll_bits(p->mpi) | HPSYS_RCC_DLL2CR_READY);
++}
++
++RETAIN bool enable_dll(volatile uint32_t *reg, uint32_t mhz)
++{
++	uint32_t value = (*reg & ~DLL_MASK) | dll_bits(mhz);
++
++	*reg = value;
++	__DSB();
++	return wait_cycles(48U * 10U) && wait_ready(reg, DLL_READY) &&
++	       (*reg & DLL_MASK) == (dll_bits(mhz) | HPSYS_RCC_DLL1CR_READY);
++}
++
++RETAIN bool park(struct duration *time)
++{
++	/* Source zero is the independent 48 MHz peripheral clock for MPI.
++	 * Reuse HXT48 for SYS as well. A ready HRC48 can still be far
++	 * below its nominal frequency without oscillator calibration.
++	 */
++	RCC->CSR = (RCC->CSR & ~(HPSYS_RCC_CSR_SEL_SYS | MPI_MASK)) | SYS_XTAL;
++	__DSB();
++	__ISB();
++	account(time, 48U / FIELD_GET(HPSYS_RCC_CFGR_HDIV, RCC->CFGR));
++	if ((RCC->CSR & (HPSYS_RCC_CSR_SEL_SYS | MPI_MASK)) != SYS_XTAL) {
++		return false;
++	}
++	RCC->DLL2CR &= ~HPSYS_RCC_DLL2CR_EN;
++	RCC->DLL1CR &= ~HPSYS_RCC_DLL1CR_EN;
++	__DSB();
++	return !(RCC->DLL1CR & HPSYS_RCC_DLL1CR_EN) &&
++	       !(RCC->DLL2CR & HPSYS_RCC_DLL2CR_EN);
++}
++
++RETAIN bool high(const struct sf32lb_point *p, struct duration *time, bool bridge)
++{
++	/* Allow both references to settle on the safe source. The D0
++	 * divider remains in place until the higher supply is valid. */
++	PM->BUCK_VOUT = (PM->BUCK_VOUT & ~PMUC_BUCK_VOUT_VOUT) |
++			FIELD_PREP(PMUC_BUCK_VOUT_VOUT, p->buck);
++	PM->HPSYS_VOUT = (PM->HPSYS_VOUT & ~PMUC_HPSYS_VOUT_VOUT) |
++			 FIELD_PREP(PMUC_HPSYS_VOUT_VOUT, p->ldo);
++	CFG->SYSCR &= ~HPSYS_CFG_SYSCR_LDO_VSEL;
++	__DSB();
++	if (!wait_cycles(250U * (720U / time->scale)) ||
++	    (CFG->SYSCR & HPSYS_CFG_SYSCR_LDO_VSEL) ||
++	    FIELD_GET(PMUC_BUCK_VOUT_VOUT, PM->BUCK_VOUT) != p->buck ||
++	    FIELD_GET(PMUC_HPSYS_VOUT_VOUT, PM->HPSYS_VOUT) != p->ldo ||
++	    (AON->ACR & XTRDY) != XTRDY) {
++		return false;
++	}
++	CFG->ULPMCR = p->ram;
++	__DSB();
++	if (CFG->ULPMCR != p->ram || !enable_dll(&RCC->DLL1CR, p->mhz)) {
++		return false;
++	}
++	if (!bridge) {
++		if (!enable_dll(&RCC->DLL2CR, p->mpi)) {
++			return false;
++		}
++		RCC->CSR |= MPI_DLL2;
++		__DSB();
++	}
++	RCC->CFGR = (RCC->CFGR & ~DIV_MASK) | dividers(p);
++	__DSB();
++	__ISB();
++	account(time, 48U);
++	if ((RCC->CFGR & DIV_MASK) != dividers(p)) {
++		return false;
++	}
++	RCC->CSR = (RCC->CSR & ~HPSYS_RCC_CSR_SEL_SYS) | SYS_DLL1;
++	__DSB();
++	__ISB();
++	account(time, p->mhz);
++	return (RCC->CSR & HPSYS_RCC_CSR_SEL_SYS) == SYS_DLL1;
++}
++
++RETAIN bool low(const struct sf32lb_point *p, struct duration *time)
++{
++	PM->BUCK_CR2 = (PM->BUCK_CR2 & ~PMUC_BUCK_CR2_SET_VOUT_M) |
++		       FIELD_PREP(PMUC_BUCK_CR2_SET_VOUT_M, p->buck);
++	PM->HPSYS_LDO = (PM->HPSYS_LDO & ~PMUC_HPSYS_LDO_VREF) |
++			FIELD_PREP(PMUC_HPSYS_LDO_VREF, p->ldo);
++	RCC->CFGR = (RCC->CFGR & ~DIV_MASK) | dividers(p);
++	__DSB();
++	__ISB();
++	account(time, p->mhz);
++	CFG->ULPMCR = p->ram;
++	__DSB();
++	if ((RCC->CFGR & DIV_MASK) != dividers(p) || CFG->ULPMCR != p->ram ||
++	    FIELD_GET(PMUC_BUCK_CR2_SET_VOUT_M, PM->BUCK_CR2) != p->buck ||
++	    FIELD_GET(PMUC_HPSYS_LDO_VREF, PM->HPSYS_LDO) != p->ldo) {
++		return false;
++	}
++	CFG->SYSCR |= HPSYS_CFG_SYSCR_LDO_VSEL;
++	__DSB();
++	__ISB();
++	return (CFG->SYSCR & HPSYS_CFG_SYSCR_LDO_VSEL) != 0U;
++}
++
++RETAIN bool set_point(const struct sf32lb_point *p, uint16_t trims, struct duration *time,
++		      uint32_t memory)
++{
++	if (!park(time)) {
++		return false;
++	}
++	if (p->low) {
++		if (CFG->SYSCR & HPSYS_CFG_SYSCR_LDO_VSEL) {
++			struct sf32lb_point bridge;
++
++			/* D0 and D1 share the same reference registers. Only
++			 * reprogram them from S0 with DLL2 still parked. */
++			if (!sf32lb_point_init(144U, trims, &bridge) ||
++			    !high(&bridge, time, true) || !park(time)) {
++				return false;
++			}
++		}
++		if (!low(p, time)) {
++			return false;
++		}
++	} else if (!high(p, time, false)) {
++		return false;
++	}
++	if (!matches(p) || sf32lb_memory_retime(memory, MHZ(p->mpi), p->mhz)) {
++		return false;
++	}
++	__DSB();
++	__ISB();
++	return sf32lb_pm_same_image(__sf32lb_pm_load, __sf32lb_pm_begin);
++}
++
++/* Return the elapsed cycles at the old rate, the final 24-bit timer
++ * sample and an errno byte in registers. Never pass an external pointer
++ * to a function that can run with memory disconnected.
++ */
++SF32LB_RETAIN uint64_t sf32lb_dvfs_core(uint32_t rates, uint32_t trims)
++{
++	struct sf32lb_point old, target;
++	uint32_t initial = rates >> 16;
++	struct duration time = {.previous = 0xffffffU, .scale = 720U / initial};
++	uint32_t memory, ticks;
++	int rc = -ENOTSUP;
++
++	if (!sf32lb_point_init(initial, trims, &old) ||
++	    !sf32lb_point_init(rates & 0xffffU, trims, &target) || !matches(&old)) {
++		goto done;
++	}
++	rc = sf32lb_memory_prepare(&memory);
++	if (rc != 0) {
++		goto done;
++	}
++	if (!set_point(&target, trims, &time, memory)) {
++		rc = -EIO;
++		/* Recover only on a verified bus. A second bad read cannot
++		 * safely be handled by returning into external code. */
++		if (!set_point(&old, trims, &time, memory)) {
++			reset_clock_failure();
++		}
++	}
++done:
++	account(&time, initial);
++	ticks = time.units / (720U / initial);
++	return ((uint64_t)(uint8_t)-rc << 56) | ((uint64_t)time.previous << 32) | ticks;
++}
++
++/* The policy normally excludes these devices. Recheck bus masters
++ * under PRIMASK to cover a transfer starting just before the handoff.
++ * A completed boot copy can leave EXTDMA enabled with no elements
++ * pending. Do not reset it or acknowledge any pending interrupt.
++ */
++static bool busy(void)
++{
++	uint32_t one = RCC->ENR1;
++	uint32_t two = RCC->ENR2;
++
++	if ((two & HPSYS_RCC_ENR2_USBC) ||
++	    ((one & HPSYS_RCC_ENR1_LCDC1) && (hwp_lcdc1->STATUS & LCD_IF_STATUS_LCD_BUSY)) ||
++	    ((one & HPSYS_RCC_ENR1_EPIC) &&
++	     (hwp_epic->STATUS & (EPIC_STATUS_IA_BUSY | EPIC_STATUS_LCD_BUSY))) ||
++	    ((one & HPSYS_RCC_ENR1_EXTDMA) && (hwp_extdma->CCR & EXTDMA_CCR_EN) &&
++	     hwp_extdma->CNDTR != 0U) ||
++	    ((two & HPSYS_RCC_ENR2_GPADC) &&
++	     (hwp_gpadc->ADC_CTRL_REG & GPADC_ADC_CTRL_REG_ADC_START)) ||
++	    ((one & HPSYS_RCC_ENR1_I2C1) && (hwp_i2c1->SR & I2C_SR_UB)) ||
++	    ((one & HPSYS_RCC_ENR1_I2C2) && (hwp_i2c2->SR & I2C_SR_UB)) ||
++	    ((two & HPSYS_RCC_ENR2_I2C3) && (hwp_i2c3->SR & I2C_SR_UB)) ||
++	    ((two & HPSYS_RCC_ENR2_I2C4) && (hwp_i2c4->SR & I2C_SR_UB))) {
++		return true;
++	}
++	if (one & HPSYS_RCC_ENR1_DMAC1) {
++		for (uint32_t i = 0U; i < 8U; ++i) {
++			uintptr_t addr = (uintptr_t)&hwp_dmac1->CCR1 +
++					 i * (offsetof(DMAC_TypeDef, CCR2) -
++					      offsetof(DMAC_TypeDef, CCR1));
++
++			if ((sys_read32(addr) & DMAC_CCR1_EN) &&
++			    sys_read32(addr + sizeof(uint32_t))) {
++				return true;
++			}
++		}
++	}
++	/* Keep the boot prescaler. Even while a parent changes it must
++	 * cover the maximum parent, including on an aborted transition.
++	 */
++	return !(two & HPSYS_RCC_ENR2_MPI1) ||
++	       ((two & HPSYS_RCC_ENR2_MPI2) &&
++		((hwp_mpi2->SR & MPI_SR_BUSY) || hwp_mpi2->PSCLR < 5U ||
++		 (hwp_mpi2->CR & (MPI_CR_DMAE | MPI_CR_CMD2E | MPI_CR_ABORT))));
++}
++
++static int apply_rate(uint32_t old, uint32_t target, uint32_t *spent)
++{
++	uint32_t rates = ((old / MHZ(1)) << 16) | (target / MHZ(1));
++	uint32_t trims = sf32lb_rcc_sleep_trims();
++	uint64_t result;
++	uint32_t tail;
++	int rc;
++
++	/* The timer lock and callback both save registers on the caller's
++	 * external stack. Clean only after those frames exist. Drop cached
++	 * copies as well so the readback must reach the retimed device.
++	 * Keep the path into the SRAM trampoline free of intervening stores.
++	 */
++	if (IS_ENABLED(CONFIG_DCACHE) && sys_cache_data_flush_and_invd_all()) {
++		*spent = 0xffffffU - SysTick->VAL;
++		return -EIO;
++	}
++	result = sf32lb_dvfs_stack(rates, trims);
++	tail = ((result >> 32) & 0xffffffU) - SysTick->VAL;
++	rc = -(int)(result >> 56);
++
++	*spent = (uint32_t)result + (rc ? tail : tail * (old / MHZ(1)) / (target / MHZ(1)));
++	return rc;
++}
++
++int sf32lb_dvfs_set_rate(uint32_t hz)
++{
++	struct sf32lb_point point;
++	uint32_t primask;
++	int rc;
++
++	if (hz % MHZ(1) || !sf32lb_point_init(hz / MHZ(1), sf32lb_rcc_sleep_trims(), &point) ||
++	    FIELD_GET(HPSYS_CFG_IDR_REVID, CFG->IDR) != 3U) {
++		return -ENOTSUP;
++	}
++	if (!sf32lb_sram_ready()) {
++		return -EAGAIN;
++	}
++	primask = __get_PRIMASK();
++	__disable_irq();
++	if (hz == sys_clock_hw_cycles_per_sec()) {
++		rc = matches(&point) ? 0 : -EIO;
++	} else if ((AON->PMR & HPSYS_AON_PMR_MODE) || busy()) {
++		rc = -EBUSY;
++	} else {
++		rc = z_arm_systick_change_rate(hz, apply_rate);
++	}
++	__set_PRIMASK(primask);
++	return rc;
++}
+diff --git a/soc/sifli/sf32/sf32lb52x/dvfs.h b/soc/sifli/sf32/sf32lb52x/dvfs.h
+new file mode 100644
+index 0000000..fe294e2
+--- /dev/null
++++ b/soc/sifli/sf32/sf32lb52x/dvfs.h
+@@ -0,0 +1,54 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
++
++#ifndef ZEPHYR_SOC_SF32LB52X_DVFS_H_
++#define ZEPHYR_SOC_SF32LB52X_DVFS_H_
++
++#include <stdint.h>
++#include <stdbool.h>
++#include "pm_dvfs.h"
++
++/* Clock units in this file are MHz. Keep the board-independent mapping
++ * here so that both validation and the retained path use the same limits.
++ */
++struct sf32lb_point {
++	uint32_t mhz, ram;
++	uint8_t buck, ldo, hdiv, pdiv1, pdiv2;
++	uint16_t mpi;
++	bool low;
++};
++
++static __attribute__((always_inline)) inline bool sf32lb_point_init(uint32_t mhz, uint16_t trims,
++								   struct sf32lb_point *p)
++{
++	uint8_t s1 = trims >> 8;
++	uint8_t s0 = trims & 0xffU;
++
++	if (s0 <= 5U || s1 <= s0 || s1 > 15U) {
++		return false;
++	}
++	p->mhz = mhz;
++	p->low = mhz <= 48U;
++	if (p->low) {
++		bool d0 = mhz == 24U;
++
++		p->hdiv = d0 ? 2U : 1U;
++		p->pdiv1 = 0U;
++		p->pdiv2 = 4U;
++		p->buck = d0 ? 9U : SF32LB_BUCK_D1;
++		p->ldo = s0 - (d0 ? 5U : 3U);
++		p->ram = d0 ? 0x00100330U : SF32LB_RAM_D1;
++		p->mpi = 48U;
++		return d0 || mhz == 48U;
++	}
++	p->hdiv = 1U;
++	p->pdiv1 = 1U;
++	p->pdiv2 = 6U;
++	p->buck = mhz == 240U ? 15U : 13U;
++	p->ldo = mhz == 240U ? s1 : s0;
++	p->ram = SF32LB_RAM_S1;
++	p->mpi = mhz == 240U ? 288U : 240U;
++	return mhz == 144U || mhz == 240U;
++}
++
++#endif
+diff --git a/soc/sifli/sf32/sf32lb52x/sleep.ld b/soc/sifli/sf32/sf32lb52x/sleep.ld
+index fc91441..8bdad53 100644
+--- a/soc/sifli/sf32/sf32lb52x/sleep.ld
++++ b/soc/sifli/sf32/sf32lb52x/sleep.ld
+@@ -10,6 +10,7 @@
+ {
+ 	__sf32lb_pm_begin = .;
+ 	KEEP(*(.sf32lb_pm.text))
++	KEEP(*(.sf32lb_pm.rodata))
+ 	. = ALIGN(32);
+ 	__sf32lb_pm_end = .;
+ } > PM_REGION AT > FLASH
+diff --git a/soc/sifli/sf32/sf32lb52x/sleep_stack.S b/soc/sifli/sf32/sf32lb52x/sleep_stack.S
+index 238ad1e..361b586 100644
+--- a/soc/sifli/sf32/sf32lb52x/sleep_stack.S
++++ b/soc/sifli/sf32/sf32lb52x/sleep_stack.S
+@@ -31,3 +31,43 @@ sf32lb_sleep_stack:
+ 	bx lr
+ 	.size sf32lb_sleep_stack, .-sf32lb_sleep_stack
+ 	.ltorg
++
++#ifdef CONFIG_SF32LB52X_DVFS
++	/* A latency request can arrive in an ISR (MSP) or a thread
++	 * (PSP). Preserve both input and result register pairs. */
++	.macro transition limit
++	mrs r2, \limit
++	mov r3, sp
++	mov r12, #0
++	msr \limit, r12
++	ldr r12, =__sf32lb_stack_end
++	mov sp, r12
++	ldr r12, =__sf32lb_stack_begin
++	msr \limit, r12
++	isb
++	push {r2, r3, r4, lr}
++	bl sf32lb_dvfs_core
++	pop {r2, r3, r4, lr}
++	mov r12, #0
++	msr \limit, r12
++	mov sp, r3
++	msr \limit, r2
++	isb
++	bx lr
++	.endm
++
++	.balign 4
++	.global sf32lb_dvfs_stack
++	.type sf32lb_dvfs_stack, %function
++	.thumb_func
++sf32lb_dvfs_stack:
++	mrs r2, ipsr
++	cbnz r2, 1f
++	mrs r2, control
++	tst r2, #2
++	beq 1f
++	transition psplim
++1:	transition msplim
++	.size sf32lb_dvfs_stack, .-sf32lb_dvfs_stack
++	.ltorg
++#endif
+diff --git a/soc/sifli/sf32/sf32lb52x/soc.h b/soc/sifli/sf32/sf32lb52x/soc.h
+index b936b45..c668f78 100644
+--- a/soc/sifli/sf32/sf32lb52x/soc.h
++++ b/soc/sifli/sf32/sf32lb52x/soc.h
+@@ -89,7 +89,7 @@ struct sf32lb_wake {
+ };
+ 
+ #ifdef CONFIG_SF32LB52X_DEEP_SLEEP
+-/* The memory controller supplies these two functions. Calls, data and
++/* The memory controller supplies these functions. Calls, data and
+  * literals must stay in internal memory until resume has succeeded.
+  */
+ #define SF32LB_RETAIN Z_GENERIC_SECTION(.sf32lb_pm.text)
+@@ -100,6 +100,17 @@ SF32LB_RETAIN int sf32lb_memory_suspend(uint32_t *context);
+ /** Restore memory. An error here precludes return to the kernel stack. */
+ SF32LB_RETAIN int sf32lb_memory_resume(uint32_t context);
+ 
++#ifdef CONFIG_SF32LB52X_DVFS
++/** Check the active memory and save its mode bits, or veto the transition. */
++SF32LB_RETAIN int sf32lb_memory_prepare(uint32_t *context);
++
++/** Match the memory to the selected parent in Hz. Return zero after readback. */
++SF32LB_RETAIN int sf32lb_memory_retime(uint32_t context, uint32_t parent, uint32_t cpu_mhz);
++
++/** Called only by the clock controller. Set a calibrated HCPU point in Hz. */
++int sf32lb_dvfs_set_rate(uint32_t hz);
++#endif
++
+ /** Calibrated alternate supply code for the current S1 state, zero
+  * if unqualified. Does not enable a supply change.
+  */

@@ -1,0 +1,80 @@
+Subject: [PATCH] drivers: rtc: sf32lb: count the sync limit in uptime
+
+The shadow registers can wait for the first subsecond count after init.
+At 256 counts a second that takes 3.9 ms at the nominal rate and a few
+low-speed clock periods more: 4.2 ms measured on an LRC10 of 9.3 kHz,
+in half of the updates, and 6 ms at 7 kHz. The limit was 5 ms.
+
+WAIT_FOR() turns its limit into CPU cycles once, at the rate it starts
+at. Where the CPU clock can change, an interrupt that raises it from 24
+to 240 MHz leaves a tenth of the limit. The update then returned
+-ETIMEDOUT although it was written, and the fraction of the second it
+had saved was lost.
+
+Poll until a timepoint, which follows a change of the rate, and allow
+20 ms.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/rtc/rtc_sf32lb.c b/drivers/rtc/rtc_sf32lb.c
+index 473bc932ebb..08935f707ec 100644
+--- a/drivers/rtc/rtc_sf32lb.c
++++ b/drivers/rtc/rtc_sf32lb.c
+@@ -50,8 +50,11 @@ LOG_MODULE_REGISTER(rtc_sf32lb, CONFIG_RTC_LOG_LEVEL);
+  */
+ BUILD_ASSERT(BIT(RTC_FRAC_BITS) % RTC_DIVB == 0U);
+ 
+-/* INIT and shadow transfers each take a few low-speed clock periods. */
+-#define RTC_SYNC_TIMEOUT_US 5000U
++/* INIT is acknowledged within a few low-speed clock periods. The shadow can wait
++ * for the first subsecond count after it, a 256th of a second at the nominal
++ * rate: 4.2 ms in all on an LRC10 near its nominal frequency, and 6 ms at 7 kHz.
++ */
++#define RTC_SYNC_TIMEOUT K_MSEC(20)
+ #define RTC_TIME_FIELDS \
+ 	(RTC_ALARM_TIME_MASK_SECOND | RTC_ALARM_TIME_MASK_MINUTE | RTC_ALARM_TIME_MASK_HOUR | \
+ 	 RTC_ALARM_TIME_MASK_MONTHDAY | RTC_ALARM_TIME_MASK_MONTH | RTC_ALARM_TIME_MASK_YEAR | \
+@@ -110,6 +113,24 @@ static void rtc_irq_handler(const struct device *dev)
+ }
+ #endif
+ 
++/* The limit is in uptime. WAIT_FOR() counts CPU cycles at the rate it starts at,
++ * and an interrupt that raises the CPU clock would cut the wait short.
++ */
++static bool rtc_sf32lb_wait_flag(uintptr_t isr, unsigned int flag)
++{
++	k_timepoint_t end = sys_timepoint_calc(RTC_SYNC_TIMEOUT);
++
++	while (!sys_test_bit(isr, flag)) {
++		if (sys_timepoint_expired(end)) {
++			/* It can have come while this thread was preempted. */
++			return sys_test_bit(isr, flag);
++		}
++		k_busy_wait(10);
++	}
++
++	return true;
++}
++
+ /* The direct registers can hold an older shadow, so read the system mirror.
+  * Reading the date releases the time snapshot, even on error.
+  */
+@@ -145,8 +166,7 @@ static int rtc_sf32lb_enter_init_mode(const struct device *dev)
+ 	}
+ 
+ 	sys_set_bit(isr, RTC_ISR_INIT_Pos);
+-	if (!WAIT_FOR(sys_test_bit(isr, RTC_ISR_INITF_Pos), RTC_SYNC_TIMEOUT_US,
+-		      k_busy_wait(10))) {
++	if (!rtc_sf32lb_wait_flag(isr, RTC_ISR_INITF_Pos)) {
+ 		sys_clear_bit(isr, RTC_ISR_INIT_Pos);
+ 		atomic_clear(&data->updating);
+ 		return -ETIMEDOUT;
+@@ -165,7 +185,7 @@ static int rtc_sf32lb_wait_for_sync(const struct device *dev)
+ 	}
+ 
+ 	sys_clear_bit(isr, RTC_ISR_RSF_Pos);
+-	if (!WAIT_FOR(sys_test_bit(isr, RTC_ISR_RSF_Pos), RTC_SYNC_TIMEOUT_US, k_busy_wait(10))) {
++	if (!rtc_sf32lb_wait_flag(isr, RTC_ISR_RSF_Pos)) {
+ 		return -ETIMEDOUT;
+ 	}
+ 

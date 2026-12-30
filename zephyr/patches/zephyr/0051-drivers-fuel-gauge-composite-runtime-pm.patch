@@ -1,0 +1,80 @@
+From 302cb419d934f6e2e907b89b87f5bc4c3ab9cba0 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Mon, 14 Dec 2026 16:48:36 +0800
+Subject: [PATCH] drivers: fuel_gauge: retain primary sensor for grouped reads
+
+Allow clients to take one runtime reference across a sampling
+window. Keep per-fetch references for independent callers and
+secondary sensors. A failed resume propagates to the client
+before starting another conversion.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+ .../composite/fuel_gauge_composite.c          | 33 ++++++++++++++++++-
+ 1 file changed, 32 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/fuel_gauge/composite/fuel_gauge_composite.c b/drivers/fuel_gauge/composite/fuel_gauge_composite.c
+index cdcde58ad68..b67ca7c9128 100644
+--- a/drivers/fuel_gauge/composite/fuel_gauge_composite.c
++++ b/drivers/fuel_gauge/composite/fuel_gauge_composite.c
+@@ -11,6 +11,7 @@
+ #include <zephyr/drivers/fuel_gauge.h>
+ #include <zephyr/drivers/sensor.h>
+ #include <zephyr/drivers/sensor/battery.h>
++#include <zephyr/pm/device.h>
+ #include <zephyr/pm/device_runtime.h>
+ #include <zephyr/kernel.h>
+ #include <zephyr/logging/log.h>
+@@ -245,6 +246,31 @@ static int composite_get_prop(const struct device *dev, fuel_gauge_prop_t prop,
+ 	return rc;
+ }
+ 
++/* A caller may group several properties or fresh measurements into
++ * one active interval. Individual fetches keep their own references
++ * for callers that do not use runtime PM and for optional sources.
++ */
++#ifdef CONFIG_PM_DEVICE_RUNTIME
++static int composite_pm(const struct device *dev, enum pm_device_action action)
++{
++	const struct composite_config *config = dev->config;
++
++	switch (action) {
++	case PM_DEVICE_ACTION_RESUME:
++		return pm_device_runtime_get(config->source_primary);
++	case PM_DEVICE_ACTION_SUSPEND:
++		return pm_device_runtime_put(config->source_primary);
++	default:
++		return -ENOTSUP;
++	}
++}
++#define COMPOSITE_PM_DEFINE(i) PM_DEVICE_DT_INST_DEFINE(i, composite_pm);
++#define COMPOSITE_PM_GET(i) PM_DEVICE_DT_INST_GET(i)
++#else
++#define COMPOSITE_PM_DEFINE(i)
++#define COMPOSITE_PM_GET(i) NULL
++#endif
++
+ static int fuel_gauge_composite_init(const struct device *dev)
+ {
+ 	const struct composite_config *config = dev->config;
+@@ -256,6 +282,9 @@ static int fuel_gauge_composite_init(const struct device *dev)
+ 	if (config->source_secondary && !device_is_ready(config->source_secondary)) {
+ 		return -ENODEV;
+ 	}
++#ifdef CONFIG_PM_DEVICE_RUNTIME
++	pm_device_init_suspended(dev);
++#endif
+ 	return 0;
+ }
+ 
+@@ -282,7 +311,9 @@ static DEVICE_API(fuel_gauge, composite_api) = {
+ 		.fg_channels = DT_INST_PROP(inst, fuel_gauge_channels),                            \
+ 	};                                                                                         \
+ 	static struct composite_data composite_##inst##_data;                                      \
+-	DEVICE_DT_INST_DEFINE(inst, fuel_gauge_composite_init, NULL, &composite_##inst##_data,     \
++	COMPOSITE_PM_DEFINE(inst)                                                                  \
++	DEVICE_DT_INST_DEFINE(inst, fuel_gauge_composite_init, COMPOSITE_PM_GET(inst),             \
++			      &composite_##inst##_data,                                            \
+ 			      &composite_##inst##_config, POST_KERNEL,                             \
+ 			      CONFIG_SENSOR_INIT_PRIORITY, &composite_api);
+ 
