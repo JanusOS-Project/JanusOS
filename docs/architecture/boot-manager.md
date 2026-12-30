@@ -357,6 +357,13 @@ there and then, also on a watch that is [not taken over](#back-to-the-watchs-own
 It goes to no slot but one that is whole. It cannot copy: from a JBM in slot B that hangs over a slot A
 that is not whole there is no way back, and nothing is written.
 
+JBM tells the JanusOS it starts nothing of itself. JanusOS reads the version of the JBM beside it from the
+flash ([jbm.h](../../boot/include/boot/jbm.h)): the table in effect says which slot runs, the table at 0x0 says
+[where the slots are](#a-watch-from-before-001), and the program there has its version in its own bytes. There
+is no version if that slot is empty, if a page of it does not read, or if its program says none. The version
+of the other slot is never taken for it. There is none either if the backup does not read, because nobody can
+tell then which table the boot loader took. The next start of JBM writes that backup again.
+
 ## QEMU coverage
 
 The [JBM bridge tests](../../jbm/tests/mps2.cmake) seed emulated NAND

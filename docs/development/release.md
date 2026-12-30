@@ -87,7 +87,8 @@ whoever made the copy wrote: `1a2b3c4`, `1a2b3c4-dirty` or, for a commit with a
 release's tag, `1a2b3c4 v0.0.1`.
 
 Every reader of a version holds the longest one, `0.0.1-1a2b3c4-dirty+trace`:
-JBM's look into an image, its screen, About, the web page and the companion.
+JBM's look into an image, JanusOS's look into JBM's slot, JBM's screen, About,
+the web page and the companion.
 [version.h](../../boot/include/boot/version.h) has the length. The boot record
 has 32 bytes for a name and a version and the power diary 23 for a version. Both
 cut the end off a longer one. A JBM built before the length was raised holds 23
