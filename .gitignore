@@ -1,0 +1,10 @@
+/build/
+/out/
+/compile_commands.json
+/.cache/
+/.venv/
+/.west/
+/third_party/
+__pycache__/
+# The commit of a copy that is no checkout, for JBM's version
+/.janus-rev
