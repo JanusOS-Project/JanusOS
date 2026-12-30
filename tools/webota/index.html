@@ -1,0 +1,533 @@
+<!doctype html>
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The HK10 over Bluetooth, from the browser: what runs on the watch and what to do next, and a
+  page for each thing the watch's own firmware, JBM or JanusOS does: JBM onto
+  the watch's own firmware; JanusOS installed, started, updated, run from RAM; JBM's own
+  update; the watch's screen and buttons; the flash backed up, its own firmware put back; the
+  log and crashes; a development build's command line, and its power diary. A page or a button that cannot be used
+  with what the watch runs is off, and says why (src/rules.js). The task under way is at the
+  foot, with the only Stop.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Janus · Bluetooth</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e9ef;
+    --dim: #8b93a7; --faint: #5b6273; --blue: #2d6cf6; --green: #3fbf6f; --amber: #f5a524;
+    --red: #f24a4a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; background: var(--blue); color: #fff; border: 0; border-radius: 7px;
+    padding: 8px 16px; cursor: pointer; font-weight: 600; }
+  button.ghost { background: var(--line); color: var(--text); }
+  button.danger { background: #4a1f24; color: #ffb4b4; }
+  /* After the kinds above, which would else draw a button that is off as on */
+  button:disabled, button.ghost:disabled, button.danger:disabled { background: #2a303c; color: var(--faint);
+    cursor: not-allowed; }
+  button.small { padding: 4px 12px; font-size: 12px; }
+  code, .mono { font: 12px ui-monospace, Menlo, monospace; }
+  [hidden] { display: none !important; }
+
+  /* The frame: a bar at the top, the pages on the left, the page, the task and activity below */
+  .app { display: grid; height: 100%; grid-template-rows: 56px 1fr auto;
+    grid-template-columns: 232px 1fr; grid-template-areas: "top top" "nav main" "foot foot"; }
+  header { grid-area: top; display: flex; align-items: center; gap: 14px; padding: 0 18px;
+    border-bottom: 1px solid var(--line); background: #12151b; }
+  header .brand { font-weight: 700; font-size: 16px; }
+  header .model { background: var(--line); border-radius: 20px; padding: 4px 12px; color: var(--text);
+    font-weight: 500; font-size: 13px; }
+  header .spacer { flex: 1; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
+  .dot.on { background: var(--green); } .dot.busy { background: var(--amber); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+  .status .what { font-weight: 600; } .status .ver { color: var(--dim); }
+  .battery { color: var(--dim); font-size: 13px; }
+
+  nav { grid-area: nav; border-right: 1px solid var(--line); padding: 14px 10px; display: flex;
+    flex-direction: column; gap: 2px; overflow: auto; }
+  nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--text); text-decoration: none;
+    cursor: pointer; }
+  nav a small { display: block; color: var(--faint); font-size: 11px; line-height: 1.3; }
+  nav a:hover { background: #1b1f27; }
+  nav a.here { background: #1e2a45; }
+  nav a.off { color: var(--faint); cursor: not-allowed; }
+  nav a.off:hover { background: none; }
+  header .model:disabled { background: var(--line); color: var(--dim); cursor: not-allowed; }
+  .banner { display: flex; gap: 14px; align-items: center; justify-content: space-between;
+    border: 1px solid #2d4a8a; background: #141c2e; border-radius: 10px; padding: 12px 16px;
+    margin-bottom: 16px; max-width: 880px; font-size: 13px; }
+  .ask .box { width: min(520px, 92vw); }
+  .ask h2 { margin: 0 0 8px; font-size: 17px; }
+  .ask p { color: #b7bdcb; font-size: 13px; margin: 0 0 18px; }
+  .ask .row { justify-content: flex-end; }
+  .cards2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 880px; }
+  .cards2 .card { margin: 0; }
+  .slots td:first-child { color: var(--dim); width: 90px; }
+  .quick { display: flex; gap: 10px; flex-wrap: wrap; }
+  nav .group { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    padding: 14px 12px 4px; }
+
+  main { grid-area: main; overflow: auto; padding: 24px 32px 40px; }
+  main h1 { font-size: 20px; margin: 0 0 4px; }
+  main .lead { color: var(--dim); margin: 0 0 20px; max-width: 720px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px;
+    margin-bottom: 16px; max-width: 880px; }
+  .card h2 { font-size: 15px; margin: 0 0 6px; }
+  .card p { margin: 0 0 12px; color: #b7bdcb; font-size: 13px; }
+  .card .note { color: var(--dim); font-size: 12px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .why { color: var(--amber); font-size: 12px; }
+  .ok { color: var(--green); } .warn { color: var(--amber); } .err { color: var(--red); }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; font-size: 13px; }
+  .facts dt { color: var(--dim); } .facts dd { margin: 0; }
+  .next { border-color: #2d4a8a; background: #141c2e; }
+  .empty { text-align: center; padding: 48px 18px; color: var(--dim); }
+  .empty b { display: block; color: var(--text); font-size: 15px; margin-bottom: 6px; }
+
+  /* Steps of the install, one after another */
+  .steps { counter-reset: step; }
+  .step { display: grid; grid-template-columns: 34px 1fr; gap: 0 14px; }
+  .step .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--line); color: var(--dim); font-weight: 700; font-size: 13px; }
+  .step.done .n { background: #17402a; color: var(--green); }
+  .step.now .n { background: var(--blue); color: #fff; }
+  .step.later { opacity: .55; }
+
+  /* A package: dropped or picked, then what it is */
+  .drop { border: 1px dashed #3a4150; border-radius: 8px; padding: 14px; display: flex; gap: 14px;
+    align-items: center; flex-wrap: wrap; }
+  .drop.over { border-color: var(--blue); background: #141c2e; }
+  .drop .file { flex: 1; min-width: 220px; font-size: 13px; }
+  .drop .file b { display: block; }
+  .drop .file span { color: var(--dim); font-size: 12px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th { text-align: left; color: var(--dim); font-weight: 500; font-size: 12px; }
+  td, th { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
+  td.r { text-align: right; }
+  .pill { padding: 1px 8px; border-radius: 20px; font-size: 11px; background: var(--line); color: var(--dim); }
+
+  /* The watch's screen, as JBM sends it */
+  .watch { display: flex; flex-direction: column; background: black; border: 10px solid #22262f;
+    color: white; text-align: center; overflow-wrap: anywhere; font-weight: 500; }
+  .watch .b { color: #b7bdcb; white-space: pre-wrap; }
+  .watch button { width: 100%; background: #1d222c; font-weight: 500; }
+  .watch button.main { background: var(--blue); }
+  .watch button:disabled { background: #1d222c; color: var(--faint); }
+  #screenBattery[data-power="battery"] { color: #ffd60a; }
+  #screenBattery[data-power="charging"] { color: #30d158; }
+  #screenBattery[data-power="charging"]::before {
+    content: ""; display: inline-block; width: .65em; height: 1em; vertical-align: -.1em;
+    margin-right: .22em; background: currentColor;
+    clip-path: polygon(20% 0, 77% 0, 60% 37%, 100% 37%, 28% 100%, 42% 54%, 0 54%);
+  }
+
+  /* 410 x 494 inside the bezel. Scale the groups together on narrower pages. */
+  .watch { container-type: inline-size; width: min(430px, 100%); aspect-ratio: 430 / 514;
+    justify-content: center; border-radius: 16% / 13%; }
+  .watch > * { margin-inline: 6.83cqw; flex: none; }
+  .watch .t, #screenValue { font-size: 7.8cqw; line-height: 1.19; text-wrap: balance; }
+  #screenBody, #screenBattery { font-size: 5.85cqw; line-height: 1.2; }
+  #screenBody { margin-top: 1.95cqw; text-wrap: balance; }
+  #screenBody:empty, #screenWarn:empty, #screenButtons:empty { display: none; }
+  #screenProgress, #screenBusy, #screenWarn, #screenButtons, #screenBattery { margin-top: 6.34cqw; }
+  #screenWarn { color: #ffb020; font-size: 4.88cqw; line-height: 1.25; text-wrap: balance; }
+  #screenBar { height: 2.93cqw; margin: 3.17cqw 0 0; background: #1d222c; }
+  #screenBar i { background: #2d6cf6; }
+  #screenBusy { align-self: center; width: 10.73cqw; aspect-ratio: 1; border-radius: 50%;
+    border: 1.22cqw solid #1d222c; border-top-color: #2d6cf6; border-right-color: #2d6cf6; }
+  @media (prefers-reduced-motion: no-preference) {
+    #screenBusy { animation: checkSpin 1.35s linear infinite; }
+  }
+  @keyframes checkSpin { to { transform: rotate(360deg); } }
+  #screenButtons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.93cqw; }
+  .watch.menu:has(#screenButtons > :nth-child(4)) :is(#screenButtons, #screenBattery) { margin-top: 3.41cqw; }
+  #screenButtons button { padding: 0; height: 15.12cqw; font-size: 6.34cqw; line-height: 1.15; border-radius: 2.93cqw; }
+  #screenButtons button:only-child, .watch.menu #screenButtons button:not(.power) { grid-column: 1 / -1; }
+
+  pre.out { background: #0b0d11; border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+    height: 300px; overflow: auto; font: 12px ui-monospace, Menlo, monospace; margin: 10px 0 0;
+    white-space: pre-wrap; }
+  input[type=search], input.line { background: #0b0d11; color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 10px; font-size: 13px; }
+  input.line { flex: 1; font-family: ui-monospace, Menlo, monospace; }
+
+  /* Below: the task under way, and the page's own log */
+  footer { grid-area: foot; border-top: 1px solid var(--line); background: #12151b; }
+  .task { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+  .task .name { font-weight: 600; min-width: 200px; }
+  .bar { flex: 1; height: 8px; background: var(--line); border-radius: 5px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--blue); transition: width .3s; }
+  .task .nums { color: var(--dim); font-size: 12px; min-width: 260px; text-align: right; }
+  .task.stopped .bar > i { background: var(--amber); }
+  .task.stopped .name, .task.stopped .nums { color: var(--amber); }
+  .task.failed .bar > i { background: var(--red); }
+  .task.failed .name, .task.failed .nums { color: var(--red); }
+  .acts { display: flex; align-items: center; gap: 10px; padding: 6px 18px; font-size: 12px; color: var(--dim);
+    cursor: pointer; user-select: none; }
+  .acts .last { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #b7bdcb; }
+  #activity { height: 180px; overflow: auto; margin: 0; padding: 6px 18px 10px;
+    font: 12px ui-monospace, Menlo, monospace; white-space: pre-wrap; color: #b7bdcb; }
+
+  /* First of all: which watch */
+  .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: grid; place-items: center; }
+  .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px;
+    width: min(720px, 92vw); }
+  .models { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .models button { text-align: left; background: #12151b; border: 1px solid var(--line); font-weight: 400;
+    padding: 14px; }
+  .models button:hover { border-color: var(--blue); }
+  .models b { display: block; font-size: 15px; }
+  .models span { color: var(--dim); font-size: 12px; }
+  #activity .warn { color: var(--amber); } #activity .err { color: var(--red); }
+  .watchlog .note { color: var(--amber); }
+  /* The number to compare with the watch's */
+  #compare .box { width: min(420px, 92vw); text-align: center; }
+  #compare .row { justify-content: center; }
+  #number { color: var(--text); font-size: 56px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; margin: 14px 0; }
+  #number > :last-child { margin-left: .25em; }
+  details summary { cursor: pointer; color: var(--dim); font-size: 12px; }
+  .checks div { font-size: 13px; margin-top: 4px; }
+
+  /* The power diary: tables with a bar under each name, and the hours of a day as columns. An hour that
+     is low has a mark as well as a colour */
+  .usage h3 { font-size: 13px; margin: 22px 0 6px; }
+  .usage p.after { margin-top: 10px; }
+  .usage details { margin-top: 10px; }
+  .usage details > table, .usage details > p { margin-top: 6px; }
+  .usage p.warn { color: var(--amber); }
+  .usage .item { margin-top: 10px; }
+  .usage .item strong { color: var(--text); }
+  .usage .item span { display: block; }
+  .usage .findings { margin: 0; padding-left: 18px; }
+  .usage .pick { margin-bottom: 8px; }
+  .usage button.here { background: #1e2a45; }
+  .use .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .use th { vertical-align: bottom; }
+  .use th.num { white-space: normal; }
+  /* Before a last column that takes the room, a first one of names keeps some */
+  .use td:not(.wide):first-child:nth-last-child(4) { min-width: 88px; }
+  .use .wide { width: 100%; overflow-wrap: anywhere; }
+  .use td { vertical-align: top; }
+  .use tr > :last-child { padding-right: 0; }
+  .use .note { font-size: 12px; color: var(--dim); }
+  .use button { white-space: nowrap; }
+  .meter { height: 4px; margin-top: 4px; border-radius: 2px; background: #1e2a45; overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 2px; background: var(--blue); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 12px 0; }
+  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .tile .label { color: var(--dim); font-size: 12px; }
+  .tile .value { font-size: 22px; font-weight: 600; line-height: 1.35; }
+  .tile .note { color: var(--dim); font-size: 12px; }
+  .usage .reading { min-height: 3em; margin: 0; color: var(--text); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; color: var(--dim); font-size: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--blue); }
+  .plot .col i { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--blue); }
+  .legend .low i, .plot .col.low i { background: var(--amber); }
+  .legend .short i, .plot .col.short i { background: #6b7488; }
+  .usage .mark { color: var(--text); font-size: 12px; font-weight: 700; line-height: 14px; }
+  .legend .mark { margin-right: 4px; }
+  /* The numbers of the axis stand in the margin; the mark of a low column may stand above the top */
+  .plot { position: relative; height: 160px; margin: 18px 0 0 36px; border-bottom: 1px solid #3a4150; }
+  .plot .tick { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+  .plot .limit { position: absolute; left: 0; right: 0; pointer-events: none; height: 1.5px;
+    background: repeating-linear-gradient(90deg, var(--dim) 0 6px, transparent 6px 10px); }
+  .plot .tick span, .plot .limit span { position: absolute; right: 100%; top: -7px; padding-right: 6px; color: var(--dim);
+    font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
+  .plot .cols { position: absolute; inset: 0; display: grid; grid-template: 100% / repeat(24, minmax(0, 1fr)); }
+  .plot .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 1px; }
+  .plot .col > * { flex: none; }
+  .plot .col.at { background: rgba(255, 255, 255, .08); }
+  .hoursx { display: grid; grid-template-columns: repeat(4, 1fr); margin-left: 36px; color: var(--dim); font-size: 11px; }
+
+  /* A phone: the pages in a row above the page, which has the whole width */
+  @media (max-width: 760px) {
+    .app { grid-template: "top" auto "nav" auto "main" 1fr "foot" auto / minmax(0, 1fr); }
+    header { flex-wrap: wrap; gap: 8px 12px; padding: 8px 14px; }
+    nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+    nav a { flex: none; white-space: nowrap; }
+    nav .group { display: none; }
+    main { padding: 16px 12px 32px; }
+    .card { padding: 14px; }
+    .task { flex-wrap: wrap; gap: 6px 12px; padding: 8px 14px; }
+    .task .bar { flex-basis: 100%; order: 1; }
+    .task .name, .task .nums { min-width: 0; flex: 1; }
+    .models { grid-template-columns: 1fr; }
+    .acts { padding: 6px 14px; }
+  }
+  .waitnote { color: var(--dim); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="brand">Janus</span>
+    <button class="model" id="model"></button>
+    <span class="spacer"></span>
+    <span class="status"><span class="dot" id="dot"></span><span class="what" id="what">Not connected</span>
+      <span class="ver" id="ver"></span></span>
+    <span class="pill" id="build" hidden style="background:#3a2a10;color:var(--amber)">development build</span>
+    <span class="battery" id="battery"></span>
+    <button id="connect">Connect</button>
+  </header>
+
+  <nav id="nav"></nav>
+
+  <main>
+    <section data-page="overview">
+      <h1>Overview</h1><p class="lead">What runs on the watch, and what to do next.</p>
+      <div class="card next"><h2 id="nextTitle"></h2><p id="nextText"></p><div class="quick" id="nextActs"></div></div>
+      <div class="card" id="factsCard"><h2>The watch</h2><dl class="facts" id="facts"></dl>
+        <div class="checks" id="checks"></div></div>
+    </section>
+
+    <section data-page="install" hidden>
+      <h1>Install</h1><p class="lead">The watch runs the stock firmware. JBM goes onto
+        it as one of the stock firmware's own updates, and the watch restarts into it. Nothing else on
+        the watch changes: from JBM the stock firmware can be put back, or JanusOS installed.</p>
+      <div class="card"><h2>Send JBM</h2><p>About 15–20 s. Then pick "Janus Boot Manager"
+        when the page asks: it is another Bluetooth device.</p>
+        <div class="drop" data-drop="stock">
+          <div class="file"><b id="stockName">No package picked</b><span id="stockInfo"></span></div>
+          <label><input type="file" accept=".zip" id="stockFile" hidden />
+            <span class="pill" style="cursor:pointer;padding:6px 12px;font-size:12px">Choose file…</span></label>
+          <button id="stockSend">Send JBM</button>
+          <span class="why" id="stockWhy"></span>
+        </div></div>
+    </section>
+
+    <section data-page="janus" hidden>
+      <h1>JanusOS</h1>
+      <div id="janusFromJbm">
+        <p class="lead">From JBM: start JanusOS, or install it.</p>
+        <div class="card"><h2>Start JanusOS</h2><p id="startText"></p>
+          <div class="row"><button id="start" class="ghost">Start JanusOS</button><span class="why" id="startWhy"></span></div></div>
+        <div class="card"><h2 id="installTitle">Install or update JanusOS</h2>
+          <p>JanusOS with /sys, or its program alone, which goes with the /sys there. Of /sys the pages
+            that hold data go, some 2 minutes (the link goes at 37–75 KB/s). The watch must be on its
+            charger with 50%, else it says so and nothing begins. JBM checks it, starts it on
+            trial, and it is confirmed once it has come up; until then the one before stays. Stopped or
+            failed, the watch goes back to its menu: send it again, from its start.</p>
+          <p class="note" id="firstNote">The first install takes the watch over first: JBM makes itself
+            the program the watch starts, and the stock firmware is written over. You are asked whether to
+            back the flash up before.</p>
+          <div class="drop" data-drop="janus">
+          <div class="file"><b id="janusName">No package picked</b><span id="janusInfo"></span></div>
+          <label><input type="file" accept=".zip" id="janusFile" hidden />
+            <span class="pill" style="cursor:pointer;padding:6px 12px;font-size:12px">Choose file…</span></label>
+          <button id="janusSend">Install JanusOS</button>
+          <span class="why" id="janusWhy"></span>
+        </div></div>
+        <div class="card" id="ramCard" hidden><h2>Run a program from RAM</h2><p>Loaded into RAM and started there. JBM writes
+          nothing for it, and the next restart comes back to what is installed. A JanusOS without
+          <code>+ram</code> in its version saves its settings all the same and may confirm a slot.
+          Its package: a release's <code>-ram.zip</code> for the watch, or <code>mkpkg.mjs --ram</code>.
+          Shown only where JBM says it takes one, as every JBM but an old one does.</p>
+          <div class="drop" data-drop="ram">
+          <div class="file"><b id="ramName">No package picked</b><span id="ramInfo"></span></div>
+          <label><input type="file" accept=".zip" id="ramFile" hidden />
+            <span class="pill" style="cursor:pointer;padding:6px 12px;font-size:12px">Choose file…</span></label>
+          <button id="ramSend">Run from RAM</button>
+          <span class="why" id="ramWhy"></span>
+        </div></div>
+      </div>
+      <div id="janusRunning">
+        <p class="lead" id="janusLead"></p>
+        <div class="card" id="resourceCard" hidden>
+          <h2>Resource overrides</h2>
+          <p>Development build · /user only. Removing a file restores the system version if present.
+            Reopen a system page to reload its XML. Cached fonts, faces and language packs may need a restart.</p>
+          <div class="row"><button class="ghost" id="resourceList">Browse /user</button>
+            <span id="resourceDir"></span></div>
+          <div id="resourceRows"></div>
+          <div class="row"><input class="line" id="resourcePath" aria-label="Destination under /user"
+            placeholder="system/example.xml" autocomplete="off" spellcheck="false" />
+            <input type="file" id="resourceFile" aria-label="Resource file" />
+            <button id="resourcePut">Upload</button></div>
+          <p class="note">Use apps, faces, fonts, images, lang, system or themes. Maximum 8 MiB.</p>
+          <pre id="resourceText" hidden style="overflow:auto;max-height:18rem;white-space:pre-wrap"></pre>
+        </div>
+        <div class="card"><h2>Update JanusOS</h2><p>JanusOS takes no package itself: the watch restarts
+          into JBM, which installs it, with /sys or its program alone, into the slot not in
+          use, and starts it on trial, as from JBM. The watch must be on its charger with
+          50%. The one before stays until the new one is confirmed; with /sys, it cannot come back
+          after.</p>
+          <div class="drop" data-drop="update">
+          <div class="file"><b id="updateName">No package picked</b><span id="updateInfo"></span></div>
+          <label><input type="file" accept=".zip" id="updateFile" hidden />
+            <span class="pill" style="cursor:pointer;padding:6px 12px;font-size:12px">Choose file…</span></label>
+          <button id="updateSend">Update JanusOS</button>
+          <span class="why" id="updateWhy"></span>
+        </div></div>
+        <div class="card"><h2>Restart</h2><div class="row"><button id="janusRestart" class="ghost">Restart JanusOS</button>
+          <button id="toJbm" class="ghost">Restart into JBM</button><span class="why" id="restartWhy"></span></div></div>
+      </div>
+    </section>
+
+    <section data-page="jbm" hidden>
+      <h1>JBM</h1>
+      <div id="jbmHere">
+        <p class="lead" id="jbmLead"></p>
+        <div class="card"><h2>Update JBM</h2><p>About 11 s, into its other slot, on its charger
+          with 50%. The watch restarts into the new one, which takes over once it has come up; one that
+          does not come up is given up, and this one stays.</p>
+          <div class="drop" data-drop="self">
+          <div class="file"><b id="selfName">No package picked</b><span id="selfInfo"></span></div>
+          <label><input type="file" accept=".zip" id="selfFile" hidden />
+            <span class="pill" style="cursor:pointer;padding:6px 12px;font-size:12px">Choose file…</span></label>
+          <button id="selfSend">Send update</button>
+          <span class="why" id="selfWhy"></span>
+        </div></div>
+        <div class="card"><h2>Restart or power off</h2>
+          <div class="row"><button id="reboot" class="ghost">Restart</button><button id="powerOff" class="ghost">Power off</button>
+          <span class="why" id="menuWhy"></span></div></div>
+      </div>
+      <div id="jbmAway">
+        <p class="lead">JBM updates itself, backs the flash up and restores it: restart into
+          it for those. JanusOS comes back from its menu.</p>
+        <div class="card"><h2>Restart into JBM</h2><p>About 5 s; the page connects to it again by itself.</p>
+          <button id="toJbm2">Restart into JBM</button></div>
+      </div>
+    </section>
+
+    <section data-page="screen" hidden>
+      <h1>Watch screen</h1><p class="lead">What JBM shows, kept up to date. A press here is a tap on the watch.</p>
+      <div class="row" style="align-items:flex-start;gap:28px">
+        <div class="watch" id="watchScreen"><div class="t" id="screenTitle"></div><div class="b" id="screenBody"></div>
+          <div id="screenBusy" hidden></div>
+          <div id="screenProgress" hidden><div id="screenValue"></div><div class="bar" id="screenBar"><i></i></div></div>
+          <div id="screenWarn"></div>
+          <div id="screenButtons"></div>
+          <div class="b" id="screenBattery"></div></div>
+        <div class="card" style="flex:1;min-width:240px"><h2>About the screen</h2>
+          <button class="ghost" id="screenToMenu" hidden>Back to the menu</button>
+          <p class="note">The buttons are the watch's own; the other pages do the same with more said. A press
+            turns them off until the watch shows its next screen. What the page asked for (an install,
+            an update, a backup) has none on the watch: the page's Stop, at the foot, sends it back to
+            its menu. Back to the menu is the page's own, for a screen no task of this page's is on,
+            as after a reload.</p></div>
+      </div>
+    </section>
+
+    <section data-page="backup" hidden>
+      <h1>Backup &amp; restore</h1>
+      <div class="banner" id="installBanner" hidden><span>Back up what you need, then go on with the install of
+        JanusOS: it is not asked again.</span><span class="quick">
+        <button class="ghost small" id="dropInstall">Do not install</button>
+        <button id="goInstall">Go on with the install</button></span></div>
+      <p class="lead">Read the flash as it is, with its spare bytes, into a file on this computer; or put the
+        stock firmware back. Each needs the watch on its charger with 50%.</p>
+      <div class="card"><h2>Back up the whole chip</h2><p id="wholeText">If the link drops, the backup ends:
+        press it again, and it starts from the first page.</p>
+        <div class="row"><button id="backupWhole">Back up the whole chip</button><span class="why" id="backupWhy"></span></div></div>
+      <div class="card"><h2>Back up a partition</h2>
+        <p class="note">Read at its offsets on the chip, not through the stock firmware's bad block layer. Each
+          comes as a flat <code>.bin</code> and a <code>.jnsbk</code> with every page's spare bytes and flags.</p>
+        <table><thead><tr><th>partition</th><th>offset</th><th>size</th><th>time, about</th><th></th></tr></thead>
+          <tbody id="parts"></tbody></table>
+        <p class="note" id="partsNone" hidden></p></div>
+      <div class="card"><h2>Restore the stock firmware</h2><p>Points the watch back at the stock firmware still on
+        it, about a second; then it restarts into it.</p>
+        <div class="row"><button id="restore" class="danger">Restore stock firmware</button><span class="why" id="restoreWhy"></span></div></div>
+    </section>
+
+    <section data-page="log" hidden>
+      <h1>Log &amp; crashes</h1><p class="lead">What JBM or JanusOS logs, from the oldest line the
+        watch still holds (some 64 KB, across restarts), then each line as it comes.</p>
+      <div class="card"><div class="row">
+        <button id="logFollow">Follow the log</button><button id="logPause" class="ghost">Pause</button>
+        <input id="logFind" type="search" placeholder="search" /><button id="logSave" class="ghost">Save</button>
+        <span id="logState" class="pill">not following</span></div>
+        <pre class="out watchlog" id="watchLog" style="height:360px;white-space:pre"></pre></div>
+      <div class="card"><h2>Crashes</h2><p>The last crash the watch holds in RAM.</p>
+        <div class="row"><button id="crashRead" class="ghost">Read the last crash</button>
+          <button id="crashSave" class="ghost" hidden>Download it</button></div>
+        <pre class="out" id="crashText" style="height:auto;max-height:240px" hidden></pre></div>
+    </section>
+
+    <section data-page="shell" hidden>
+      <h1>Command line</h1><p class="lead">The program's shell, a line at a time. A development build has it
+        (<code>shell/shell.conf</code>); a release build has none, as anyone in Bluetooth range could use it.</p>
+      <div class="card"><p class="note"><code>help</code>, <code>devmem ADDR [WIDTH [VALUE]]</code>, <code>i2c</code>,
+        <code>gpio</code>, <code>lcd id</code>, <code>level MODULE [LEVEL]</code>, <code>mem</code>, <code>reset</code>; ↑ ↓ go through the last lines.</p>
+        <form class="row" id="shellForm"><input class="line" id="shellLine" autocomplete="off" spellcheck="false" placeholder="help" />
+          <button id="shellRun" class="ghost">Run</button></form>
+        <pre class="out" id="shellOut" style="height:360px"></pre></div>
+    </section>
+
+    <section data-page="usage" hidden>
+      <h1>Power diary</h1><p class="lead">What the watch did in each hour, from the diary a development JanusOS
+        keeps, to find what is worth changing. Its times, counts and battery percentages are the watch's own.
+        It cannot measure energy, so no time here is a share of the battery.</p>
+      <div class="card"><p id="usageState"></p>
+        <div class="row"><button id="usageRead">Read the diary</button>
+          <button id="usageJson" class="ghost" hidden>Save as JSON</button>
+          <button id="usageCsv" class="ghost" hidden>Save as CSV</button>
+          <span class="why" id="usageWhy"></span></div></div>
+      <div id="usageReport"></div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="task" id="task" hidden>
+      <span class="name" id="taskName"></span>
+      <div class="bar"><i id="taskBar"></i></div>
+      <span class="nums" id="taskNums"></span>
+      <button class="danger small" id="taskStop">Stop</button>
+      <button class="ghost small" id="taskDrop" hidden title="Clear it">×</button>
+    </div>
+    <div class="acts" id="actsHead"><span>Activity</span><span class="last" id="actsLast"></span>
+      <span id="actsArrow">▴</span></div>
+    <pre id="activity" hidden></pre>
+  </footer>
+</div>
+
+<div class="modal" id="pick" hidden>
+  <div class="box">
+    <h1 style="margin:0;font-size:18px">Which watch?</h1>
+    <p style="color:var(--dim);margin:6px 0 0;font-size:13px">Each model's stock firmware lays the flash out
+      differently. The page checks the watch against the one picked once it connects, and writes nothing to
+      another. For any other watch, pick the unsupported model: JBM then says what the watch is,
+      and what may be done with it.</p>
+    <div class="models" id="models"></div>
+  </div>
+</div>
+
+<div class="modal ask" id="ask" hidden>
+  <div class="box">
+    <h2>Back up the flash first?</h2>
+    <p>Installing JanusOS takes the watch over first, which changes its tables, then writes over the stock
+      firmware. A backup made now is the way back to the watch as it is: the whole chip, <span id="askChip">its size told once the backup starts</span>,
+      or only the partitions you choose. This is asked once: after the backup, the install goes on from
+      Backup &amp; restore.</p>
+    <div class="row"><button class="ghost" id="askCancel">Cancel</button>
+      <button class="ghost" id="askNo">No, install now</button><button id="askYes">Yes, back up first</button></div>
+  </div>
+</div>
+
+<div class="modal ask" id="sure" hidden>
+  <div class="box"><h2 id="sureTitle"></h2><p id="sureText"></p>
+    <div class="row"><button class="ghost" id="sureNo">Cancel</button><button id="sureYes"></button></div></div>
+</div>
+
+<div class="modal ask" id="compare" hidden>
+  <div class="box">
+    <h2>Compare the number</h2>
+    <p id="number"><span></span><span></span></p>
+    <p>Look at your watch: tap Allow there if it shows the same number.</p>
+    <div class="row"><button class="ghost" id="numberCancel">Cancel</button></div>
+  </div>
+</div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

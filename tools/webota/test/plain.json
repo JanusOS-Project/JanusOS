@@ -1,0 +1,34 @@
+{
+  "stock": {
+    "cases": 63,
+    "sha256": "4d1c046d84677cdf302b3b8798e159a2f9c5accd494e15407398078c02890be8"
+  },
+  "stock-again": {
+    "cases": 63,
+    "sha256": "34f78ac43b668b8e075e1f32effea6ee7ad4ef244c0af030ab57f65556503e2f"
+  },
+  "takeover": {
+    "cases": 51,
+    "sha256": "b6c7e8e9393e400e414404bacf902a289e6fa82401e5ffe32ea2dd6e2ca1b5bd"
+  },
+  "backup": {
+    "cases": 67,
+    "sha256": "b51b444faa4e4b75bbbfa54e3bfa9e22a4e934033e1fe0a6d0aeb45cb2861070"
+  },
+  "update": {
+    "cases": 54,
+    "sha256": "d814da91b613816b290f25e3a8969bd9da5d88cde2e2122a644536ddb2029a99"
+  },
+  "repair": {
+    "cases": 51,
+    "sha256": "6350238123ce7db055c6e49698891924b9837aa9bf5225b1d8fd58e630e14024"
+  },
+  "self-update": {
+    "cases": 35,
+    "sha256": "8942e13562068df065b5d4434ed1235dbaaddbde647b3d4f19ea3f0020d0b107"
+  },
+  "ram": {
+    "cases": 33,
+    "sha256": "6ba368874bc4b0fabd08d75870032766086b94a783866acdebb42094f6e4ad12"
+  }
+}
