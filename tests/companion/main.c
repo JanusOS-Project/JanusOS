@@ -80,6 +80,8 @@ static void runner(void *arg)
 	run("vectors: messages", test_vectors_messages);
 	run("vectors: odd payloads", test_vectors_odd);
 	run("packets: every size", test_packets_sizes);
+	/* Before anybody has said which JBM is beside the watch, and before any other phone */
+	run("hello: boot manager", test_hello_boot_manager);
 	run("hello", test_hello);
 	/* Before any group that sets the clock */
 	run("history: none", test_history_none);

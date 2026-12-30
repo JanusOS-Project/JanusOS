@@ -32,6 +32,7 @@ enum companion_change {
 	COMPANION_TODAY = 1 << 1, /**< feature_today() */
 	COMPANION_SETTINGS = 1 << 2, /**< feature_settings() */
 	COMPANION_LOCATE = 1 << 3, /**< feature_locating() */
+	COMPANION_BOOT_MANAGER = 1 << 4, /**< boot_manager of feature_identity() */
 };
 
 /** @brief Why the watch ends a session by itself. */

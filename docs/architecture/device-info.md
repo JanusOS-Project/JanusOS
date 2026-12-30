@@ -58,7 +58,8 @@ the system runs, as only JBM changes JBM, and a restart follows.
 | `version` | `DC_STR`, 32 | The version alone, as `system/device` has JanusOS's; "" where it is [not known](boot-manager.md#jbms-update-and-the-partition-tables) |
 
 It is for whoever compares it with the newest one: the web page hears it in
-[DEVICE_INFO](link-session.md#device_info). No page of the watch shows it.
+[DEVICE_INFO](link-session.md#device_info), the phone in
+[Hello](companion-protocol.md#deviceinfo). No page of the watch shows it.
 
 JBM says nothing of itself to the JanusOS it starts, so the version is read
 from JBM's program in the flash, some hundred KB. The way to the first picture

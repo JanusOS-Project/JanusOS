@@ -317,7 +317,7 @@ are at most 1024 bytes in both directions and the window is 4.
 | `max_message` | Longest message it takes, header included, at least 1024 | Same |
 | `window` | Its window, 1 to 127 | Same |
 | `max_requests` | Requests it lets wait, at least 1 | Same |
-| Who | Platform, phone name, app name and version | Model, firmware version, serial number, name |
+| Who | Platform, phone name, app name and version | [`DeviceInfo`](#deviceinfo): model, firmware version, serial number, name, version of the boot manager |
 | `services` | What the phone serves | What the watch serves |
 
 The watch picks the major version. If it does not speak that of the phone, it
@@ -335,6 +335,28 @@ directions. Packets that were on their way by then stay so until they are
 credited. A receiver whose new window is smaller than 4 sends at once the CREDIT
 that is due by it. Requests the phone sent before it had the whole response get
 `NOT_READY` too, so it waits for that. A second Hello in a session gets `INVALID`.
+
+A watch that has just started may keep Hello's answer back until it knows which boot
+manager it has. After 3 s it answers without that. Until the answer, everything is as
+before Hello.
+
+#### `DeviceInfo`
+
+| Number | Field | Content | At most |
+| --- | --- | --- | --- |
+| 1 | `model` | The board's model, as the watch shows it | 31 |
+| 2 | `firmware` | The version of JanusOS, such as "0.0.2" or "0.0.2-1a2b3c4" | 31 |
+| 3 | `serial` | The serial number. Absent if the watch has none | 23 |
+| 4 | `name` | The name its user gave it | 31 |
+| 5 | `boot_manager` | The version of the boot manager (JBM) that starts this JanusOS, in the form of `firmware`. Absent if it is not known | 31 |
+
+`boot_manager` is absent from every JanusOS up to 0.0.1, which does not have the field.
+A later one leaves it out if it cannot tell which JBM is there, or could not yet when it
+answered. An app that finds the field absent does not know the version. It says so, and
+never that the boot manager is up to date. The next session may bring it.
+
+The value holds for the whole session: only JBM replaces JBM, and the watch restarts
+then.
 
 ### Subscribe
 

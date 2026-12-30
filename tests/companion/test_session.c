@@ -11,6 +11,7 @@
 
 #include "datacenter/topics/phone.h"
 #include "datacenter/topics/settings.h"
+#include "datacenter/topics/system.h"
 
 #include <string.h>
 
@@ -61,6 +62,99 @@ static int ping(uint8_t size)
 
 /* ---------------------------------------------------------------- Hello */
 
+/* What the watch's start would have found, "" for nothing */
+static void publish_jbm(const char *version)
+{
+	struct dc_system_boot_manager jbm = { 0 };
+
+	snprintf(jbm.version, sizeof(jbm.version), "%s", version);
+	CHECK_EQ(dc_publish(&dc_system_boot_manager, &jbm, sizeof(jbm)), DC_OK);
+}
+
+/* Say Hello and wait: how long its answer took, in ms */
+static uint32_t time_hello(jcp_HelloResponse *r)
+{
+	jcp_HelloRequest request = phone_hello_request();
+	const struct phone_message *m;
+	uint32_t start;
+	uint16_t id;
+
+	phone_connect();
+	start = osal_time_ms();
+	id = phone_ask(0, 1, jcp_HelloRequest_fields, &request);
+	m = phone_answer(id, 10000);
+	CHECK(m != NULL && m->status == OK);
+	if (m != NULL)
+		CHECK(phone_decode(m, jcp_HelloResponse_fields, r));
+	return osal_time_ms() - start;
+}
+
+/*
+ * The watch reads which JBM is beside it some time after its start, and a phone may be faster. Its
+ * Hello, the only one of a session, waits for that, but not for long
+ */
+void test_hello_boot_manager(void)
+{
+	jcp_HelloRequest request = phone_hello_request();
+	jcp_HelloResponse r = jcp_HelloResponse_init_zero;
+	const struct phone_message *m;
+	uint32_t took;
+	uint16_t hello;
+
+	/* Nothing is read in time: the answer goes without it, and the session is like any other */
+	took = time_hello(&r);
+	CHECK(took >= 3000 && took < 3100);
+	CHECK(!r.device.has_boot_manager);
+	CHECK(strlen(r.device.model) > 0 && strlen(r.device.firmware) > 0);
+	CHECK_EQ(ping(3), OK);
+	phone_leave();
+
+	/* Meanwhile it is as before Hello, and there is one. The phone may leave */
+	phone_connect();
+	hello = phone_ask(0, 1, jcp_HelloRequest_fields, &request);
+	CHECK_EQ(ping(3), NOT_READY);
+	CHECK_EQ(phone_call(0, 1, jcp_HelloRequest_fields, &request, NULL, NULL), INVALID);
+	phone_listen(1000);
+	CHECK(phone_answer(hello, 0) == NULL);
+	phone_leave();
+
+	/* It is read while the phone waits: the answer goes at once, with it */
+	phone_connect();
+	hello = phone_ask(0, 1, jcp_HelloRequest_fields, &request);
+	phone_listen(1000);
+	CHECK(phone_answer(hello, 0) == NULL);
+	publish_jbm("0.0.2");
+	m = phone_answer(hello, 100);
+	CHECK(m != NULL && m->status == OK);
+	if (m != NULL)
+		CHECK(phone_decode(m, jcp_HelloResponse_fields, &r));
+	CHECK(r.device.has_boot_manager);
+	CHECK_STR(r.device.boot_manager, "0.0.2");
+	/* Longer than the wait: nothing of it is left */
+	phone_listen(5000);
+	CHECK_EQ(ping(3), OK);
+	phone_leave();
+
+	/* The watch has looked and does not know it: no wait, and no field */
+	publish_jbm("");
+	took = time_hello(&r);
+	CHECK(took < 100);
+	CHECK(!r.device.has_boot_manager);
+	phone_leave();
+
+	/* The longest there is */
+	publish_jbm("255.255.65535-1a2b3c4d5e6+debug");
+	took = time_hello(&r);
+	CHECK(took < 100);
+	CHECK(r.device.has_boot_manager);
+	CHECK_STR(r.device.boot_manager, "255.255.65535-1a2b3c4d5e6+debug");
+	phone_leave();
+
+	/* From here on as on any watch, and without a phone, as at the start */
+	publish_jbm("0.0.1-1a2b3c4+debug");
+	link_set_known(false);
+}
+
 /* What each side learns, and what the watch shows of it: phone/link */
 void test_hello(void)
 {
@@ -90,6 +184,8 @@ void test_hello(void)
 	CHECK_STR(r.device.name, settings.name);
 	/* The board has no serial number */
 	CHECK(!r.device.has_serial);
+	CHECK(r.device.has_boot_manager);
+	CHECK_STR(r.device.boot_manager, "0.0.1-1a2b3c4+debug");
 	CHECK_EQ(r.services_count, 5);
 	for (unsigned int i = 0; i < r.services_count; i++) {
 		CHECK_EQ(r.services[i].id, i < 4 ? i + 1 : 0x21);

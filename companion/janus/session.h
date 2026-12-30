@@ -163,11 +163,14 @@ struct jcp_session {
 	struct companion_session *host;
 	enum {
 		JCP_BEFORE_HELLO,
+		JCP_HELLO_WAITING, /* Its answer waits for COMPANION_BOOT_MANAGER, hello_ms */
 		JCP_HELLO_SENDING, /* Its answer is not out yet */
 		JCP_OPEN,
 		JCP_ENDED, /* The host has been told to end it */
 	} state;
 	uint32_t opened_ms;
+	/* Since when Hello's answer waits */
+	uint32_t hello_ms;
 	struct jcp_packets packets;
 	/* The other side's */
 	uint32_t tx_max;

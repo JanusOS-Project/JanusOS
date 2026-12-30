@@ -27,8 +27,9 @@ static uint32_t s_until_ms;
 
 int feature_identity(struct feature_identity *out)
 {
-	struct dc_system_device device;
+	struct dc_system_boot_manager jbm;
 	struct dc_settings_device settings;
+	struct dc_system_device device;
 
 	if (dc_read(&dc_system_device, &device, sizeof(device)) != DC_OK ||
 	    dc_read(&dc_settings_device, &settings, sizeof(settings)) != DC_OK)
@@ -40,6 +41,9 @@ int feature_identity(struct feature_identity *out)
 	if (strcmp(device.serial, DC_SYSTEM_UNKNOWN) != 0)
 		text_clean(out->serial, sizeof(out->serial), device.serial);
 	text_clean(out->name, sizeof(out->name), settings.name);
+	/* The watch reads it some time after its start, and says "" if it cannot tell */
+	if (dc_read(&dc_system_boot_manager, &jbm, sizeof(jbm)) == DC_OK)
+		text_clean(out->boot_manager, sizeof(out->boot_manager), jbm.version);
 	return 0;
 }
 

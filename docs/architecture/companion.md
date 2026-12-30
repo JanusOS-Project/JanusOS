@@ -240,7 +240,7 @@ value, and end in a data center command, state or query.
 
 | Feature | Offers | Topics |
 | --- | --- | --- |
-| Device | Identity, battery, draw attention | `system/device`, `power/battery`, `phone/locate` |
+| Device | Identity, battery, draw attention | `system/device`, [`system/boot_manager`](device-info.md#systemboot_manager), `power/battery`, `phone/locate` |
 | Time | Set clock and zone together, to the full second, if the user leaves it to the phone | `time/set`, `time/clock`, `time/zone`, `settings/time`, `settings/time_set` |
 | Activity | Today, history from a moment on, the daily goal | `health/steps`, `health/hr`, `health/history`, `settings/health` |
 | Settings | Read all, change some, hear of changes; [the phone's own language](#whose-language-the-watch-speaks), if the user leaves it to the phone | `settings/*` |

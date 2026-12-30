@@ -30,6 +30,11 @@ LOG_MODULE_DECLARE(companion, CONFIG_JANUS_COMPANION_LOG_LEVEL);
 /* How long the phone has for its Hello, and for an answer */
 #define HELLO_MS  20000
 #define ANSWER_MS 10000
+/*
+ * How long the answer to Hello waits for the version of JBM at most, which the watch reads soon
+ * after its start. The phone gives its question up after 10 s
+ */
+#define HELLO_WAIT_MS 3000
 /* Packets sent in one go, before what has come in meanwhile gets its turn */
 #define BURST 16
 /* Longest time set with companion_session_wake() at once */
@@ -340,6 +345,8 @@ static void schedule(struct jcp_session *s, bool at_once)
 
 	if (s->state == JCP_BEFORE_HELLO)
 		after = least(after, left_of(HELLO_MS, s->opened_ms));
+	if (s->state == JCP_HELLO_WAITING)
+		after = least(after, left_of(HELLO_WAIT_MS, s->hello_ms));
 	for (size_t i = 0; i < COMPANION_REQUESTS_MAX; i++) {
 		if (s->asks[i].state != JCP_ASK_FREE)
 			after = least(after, left_of(ANSWER_MS, s->asks[i].asked_ms));
@@ -361,6 +368,14 @@ static void answered(struct jcp_session *s, struct jcp_ask *ask, const struct co
 	companion_session_answered(s->host, ask->token, a);
 }
 
+/* It has waited long enough, or for what it waited for */
+static void answer_hello(struct jcp_session *s)
+{
+	s->state = JCP_HELLO_SENDING;
+	(void)companion_session_watch(s->host, 0);
+	jcp_answer(s, JCP_CORE, JCP_HELLO, JCP_OK, NULL);
+}
+
 static void run(struct jcp_session *s)
 {
 	static const struct companion_answer none = { .rc = -ETIMEDOUT };
@@ -370,6 +385,10 @@ static void run(struct jcp_session *s)
 		return;
 	if (s->state == JCP_BEFORE_HELLO && left_of(HELLO_MS, s->opened_ms) == 0) {
 		jcp_end(s, JCP_NO_HELLO);
+		return;
+	}
+	if (s->state == JCP_HELLO_WAITING && left_of(HELLO_WAIT_MS, s->hello_ms) == 0) {
+		answer_hello(s);
 		return;
 	}
 	for (size_t i = 0; i < COMPANION_REQUESTS_MAX; i++) {
@@ -594,7 +613,10 @@ static void on_changed(struct companion_session *host, unsigned int what)
 
 	for (size_t i = 0; i < JCP_EVENTS; i++)
 		s->events[i].dirty |= (s_events[i].what & what) != 0;
-	run(s);
+	if (s->state == JCP_HELLO_WAITING && (what & COMPANION_BOOT_MANAGER) != 0)
+		answer_hello(s);
+	else
+		run(s);
 }
 
 static void on_wake(struct companion_session *host)

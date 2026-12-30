@@ -27,6 +27,7 @@ void test_vectors_messages(void);
 void test_vectors_odd(void);
 void test_packets_sizes(void);
 
+void test_hello_boot_manager(void);
 void test_hello(void);
 void test_hello_first(void);
 void test_hello_bad(void);

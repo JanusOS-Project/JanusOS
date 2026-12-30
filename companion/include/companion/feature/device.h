@@ -23,6 +23,8 @@ struct feature_identity {
 	char serial[24];
 	/** The name its user gave it. */
 	char name[32];
+	/** The version of the JBM beside it, empty if it is not known, or not yet. */
+	char boot_manager[32];
 };
 
 /**

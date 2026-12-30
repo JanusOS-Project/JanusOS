@@ -11,6 +11,7 @@
 #include "datacenter/topics/phone.h"
 #include "datacenter/topics/power.h"
 #include "datacenter/topics/settings.h"
+#include "datacenter/topics/system.h"
 
 #include <errno.h>
 
@@ -18,11 +19,16 @@ static const struct {
 	const struct dc_topic *topic;
 	unsigned int what;
 } s_topics[] = {
-	{ &dc_power_battery, COMPANION_BATTERY },    { &dc_health_steps, COMPANION_TODAY },
-	{ &dc_health_hr, COMPANION_TODAY },	     { &dc_settings_display, COMPANION_SETTINGS },
-	{ &dc_settings_locale, COMPANION_SETTINGS }, { &dc_settings_device, COMPANION_SETTINGS },
-	{ &dc_settings_health, COMPANION_SETTINGS }, { &dc_settings_time, COMPANION_SETTINGS },
+	{ &dc_power_battery, COMPANION_BATTERY },
+	{ &dc_health_steps, COMPANION_TODAY },
+	{ &dc_health_hr, COMPANION_TODAY },
+	{ &dc_settings_display, COMPANION_SETTINGS },
+	{ &dc_settings_locale, COMPANION_SETTINGS },
+	{ &dc_settings_device, COMPANION_SETTINGS },
+	{ &dc_settings_health, COMPANION_SETTINGS },
+	{ &dc_settings_time, COMPANION_SETTINGS },
 	{ &dc_phone_locate, COMPANION_LOCATE },
+	{ &dc_system_boot_manager, COMPANION_BOOT_MANAGER },
 };
 
 _Static_assert(DC_ARRAY_SIZE(s_topics) == WATCH_TOPICS, "a session's subscriptions");
