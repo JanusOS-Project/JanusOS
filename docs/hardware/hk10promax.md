@@ -31,6 +31,10 @@ partition. Inspect the effective partition layout in each build.
   a busy bus, I/O failure or timeout, the driver requests a bounded bus
   clear before retrying once. It never replays setup writes. PA27 is the
   active-low interrupt input with a pull-up. Keep it as an input.
+  JanusOS sets the charger up as its driver starts. JBM is built with
+  `CONFIG_CHARGER_ETA4662_AS_FOUND`: its driver writes nothing until JBM
+  asks for the setup, on a watch it
+  [knows](../architecture/boot-manager.md#the-charger-of-a-watch-jbm-does-not-know).
 - The voltage divider feeds an independent ADC gauge. A voltage reading
   alone cannot establish whether an external supply is present or the
   battery is charging. Check both input and charge status in register

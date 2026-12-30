@@ -73,6 +73,16 @@ int sim_cmd_battery(const char *args)
 	return 0;
 }
 
+/* The chip's registers, and how often it was written to: for a test that it is left alone */
+static void charger_regs(void)
+{
+	char regs[SIM_CHARGER_REGS * 3 + 1];
+
+	for (uint8_t i = 0; i < SIM_CHARGER_REGS; i++)
+		(void)snprintf(&regs[i * 3], 4, " %02x", emul_eta4662_get(SIM_CHARGER, i));
+	sim_echo("charger: regs%s, %d writes\n", regs, emul_eta4662_writes(SIM_CHARGER));
+}
+
 int sim_cmd_charger(const char *args)
 {
 	enum emul_eta4662_charge state;
@@ -84,8 +94,12 @@ int sim_cmd_charger(const char *args)
 			 SIM_CHARGER_ICHG_MA(emul_eta4662_get(SIM_CHARGER, SIM_CHARGER_REG_ICHG)));
 		return 0;
 	}
+	if (!strcmp(args, "regs")) {
+		charger_regs();
+		return 0;
+	}
 	if (charger_word(args, &on, &state) != 0) {
-		sim_echo_error("charger: expected nothing, off, charging or full\n");
+		sim_echo_error("charger: expected nothing, regs, off, charging or full\n");
 		return -1;
 	}
 	(void)voltage_set(state == EMUL_ETA4662_DONE ? 100 : s_percent, on);

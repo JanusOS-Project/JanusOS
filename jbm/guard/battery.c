@@ -6,6 +6,8 @@
  */
 #include "jbm/guard/battery.h"
 
+#include "janus/drivers/charger_eta4662.h"
+
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/charger.h>
@@ -26,6 +28,11 @@ bool power_charger_online(void)
 	return device_is_ready(s_charger) &&
 	       charger_get_prop(s_charger, CHARGER_PROP_ONLINE, &online) == 0 &&
 	       online.online != CHARGER_ONLINE_OFFLINE;
+}
+
+int power_charger_set_up(void)
+{
+	return eta4662_set_up(s_charger);
 }
 
 int power_charge_ma(unsigned int ma)

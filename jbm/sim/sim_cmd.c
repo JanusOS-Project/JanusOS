@@ -13,8 +13,8 @@
  *   battery PCT [charging|full|keep]
  *                    the fake battery's charge, and whether it is on the charger, as JanusOS's
  *                    "battery"
- *   charger [off|charging|full]
- *                    the charger alone, as JanusOS's "charger"
+ *   charger [regs|off|charging|full]
+ *                    the charger alone, or its registers, as JanusOS's "charger"
  *   screen           "screen: NAME", what JBM shows, and a client's number while it is asked
  *                    about
  *   send_janus NAME [unplug]

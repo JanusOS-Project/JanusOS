@@ -110,6 +110,17 @@ log. Look at that first. A dark screen says nothing about the program: the web p
 driver at a time, and load each try from RAM. Install nothing on the watch before its own firmware is backed
 up and can be put back.
 
+The charger is the one part to think of before the first try. JBM
+[leaves it alone](../architecture/boot-manager.md#the-charger-of-a-watch-jbm-does-not-know) on a watch it does
+not know, but a program from RAM has a charger driver of its own. One built for the HK10 sets the charger up as
+it starts, with the HK10's limits, 4.35 V for the battery among them, and an ETA4662 on another watch takes them
+as well. The image of a release is such a program. For a watch nobody knows, build the image with
+`-DCONFIG_CHARGER_ETA4662_AS_FOUND=y`, and in a program of your own do not call `eta4662_set_up()`
+([charger_eta4662.h](../../drivers/include/janus/drivers/charger_eta4662.h)) before you know the battery. The
+driver then writes nothing: the battery and the charger still read, and charging goes on or stays off as it was.
+It leaves the charger's interrupt alone too, so JanusOS sees the watch put on the charger only when it next
+reads the battery.
+
 ## Options
 
 | Option | Effect |
@@ -118,6 +129,7 @@ up and can be put back.
 | `-DJANUS_TEST_RAM_STEPS=<name>`, `-DJANUS_TEST_RAM_HAPTICS=ON` | A [watch test](testing.md#step-tables-on-the-watch) in the image. Its screen is dim |
 | `-DJANUS_RAM_IMAGE_SUBSET_FONTS=<families>` | The font families to cut, `noto-sans-sc` by default |
 | `-DJANUS_RAM_IMAGE_SKIP_FONTS=<families>` | The font families to leave out, none by default |
+| `-DCONFIG_CHARGER_ETA4662_AS_FOUND=y` | The charger is only read, for [a watch nobody knows](#a-watch-nobody-knows) |
 
 ## The volume
 

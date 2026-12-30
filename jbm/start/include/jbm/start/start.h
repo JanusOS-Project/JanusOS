@@ -25,8 +25,8 @@
 void start_power_on(uint32_t cause);
 
 /**
- * @brief Start the start's thread, and the restore's. The screen stays off until the start has
- *        something to show.
+ * @brief Find the regions, set the charger up on a watch JBM has taken over, and start the start's
+ *        thread, and the restore's. The screen stays off until the start has something to show.
  *
  * @return 0, or a negative errno.
  */

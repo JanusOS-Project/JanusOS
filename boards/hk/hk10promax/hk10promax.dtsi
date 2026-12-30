@@ -485,8 +485,9 @@
 };
 
 /*
- * The charger, an ETA4662 at 0x07 on i2c3 at 100 kHz, left as it is found
- * unless CONFIG_CHARGER_ETA4662_SETUP; the power service's charger0. Its interrupt on
+ * The charger, an ETA4662 at 0x07 on i2c3 at 100 kHz; the power service's charger0. Its limits are
+ * set with CONFIG_CHARGER_ETA4662_SETUP only, as it starts, or with CONFIG_CHARGER_ETA4662_AS_FOUND,
+ * as in JBM, once that asks for it: until then not a register is written. Its interrupt on
  * PA27, falling, with a pull-up (the pin also resets the
  * battery's FET when held low, which only the charger does).
  */

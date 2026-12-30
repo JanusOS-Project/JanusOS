@@ -26,7 +26,9 @@
 #define SIM_CHARGER	 EMUL_DT_GET(DT_ALIAS(charger0))
 #define SIM_GAUGE_NODE	 DT_ALIAS(fuel_gauge0)
 
-/* The ETA4662's ICHG, the fast charge current: 8 mA and 8 mA a step */
+/* The ETA4662's registers, R00 to R0B */
+#define SIM_CHARGER_REGS 12
+/* Its ICHG, the fast charge current: 8 mA and 8 mA a step */
 #define SIM_CHARGER_REG_ICHG	 0x02
 #define SIM_CHARGER_ICHG_MA(reg) (8U * (1U + ((reg) & 0x3fU)))
 

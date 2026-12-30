@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * Between the start's files: the boot's decision (start.c), bringing the screen and the link up
- * (wake.c) and leaving JBM (launch.c).
+ * (wake.c), the charger (power.c) and leaving JBM (launch.c).
  */
 #ifndef JBM_START_INTERNAL_H
 #define JBM_START_INTERNAL_H
@@ -12,6 +12,7 @@
 
 #include "boot/record.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /*
@@ -39,6 +40,29 @@ const char *wake(bool menu);
  * installs nothing on, where a client was let in before, there is no end to the wait.
  */
 void wake_page(void);
+
+/*
+ * The charger is set up on a watch JBM took over for certain or installs on. On any other it is
+ * left as the watch's own firmware left it, not one register written: the limits are for the HK10's
+ * battery, and the chip does not tell which watch it is in. The two are asked at two times, for the
+ * model may take much of the watch's own firmware read, seconds of it, for which the screen and
+ * the motor are not to wait. A wake-up that may turn the watch off again asks for the model at
+ * once, and has the charger set up by it (power_on_check()).
+ */
+
+/*
+ * First, before the start's thread, a silent start among it: set up if takeover_certain_raw(), a
+ * few pages read. After region_init(), whose places it goes by, with a flash device or without.
+ */
+void charger_if_taken_over(void);
+
+/*
+ * Then, once model_detect() has the model, the screen up and the gui thread running: set up if
+ * known, whether JBM installs on it, unless it is already, and tried again if it failed before;
+ * then the current again for the screen as it is. One nothing was tried on is left as it was found,
+ * and the log says so, with why, model_detect()'s reason.
+ */
+void charger_if_known(bool known, const char *why);
 
 /*
  * Start a slot's JanusOS, its program code, counted in the boot state as one more start of that

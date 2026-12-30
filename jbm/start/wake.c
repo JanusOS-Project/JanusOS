@@ -156,6 +156,8 @@ const char *wake(bool menu)
 	screen_up();
 	session_battery(&pct, &plugged);
 	m = model_detect(&unknown);
+	/* Not before the screen: the model may take seconds to find */
+	charger_if_known(model_installable(m), unknown);
 	/* The tables read from the chip itself: there may be no flash device */
 	s_only_backed_up = !model_installable(m) && !takeover_begun_raw();
 	model_device_info(m, &s_info);

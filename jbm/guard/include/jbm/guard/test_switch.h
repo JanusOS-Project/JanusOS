@@ -20,6 +20,14 @@
 bool test_takeover_allowed(void);
 
 /**
+ * @brief Whether the charger is left as it was found on every watch, as on one JBM does not know
+ * (CONFIG_JBM_TEST_CHARGER_AS_FOUND).
+ *
+ * @return true if it is never set up.
+ */
+bool test_charger_as_found(void);
+
+/**
  * @brief Whether to stall during startup (CONFIG_JBM_TEST_STALL).
  *
  * @return true to hang.

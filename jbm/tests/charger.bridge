@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What JBM makes of the charger, on a watch it knows and on one it does not, by the same script: in
+# the menu, with the screen dark and lit again, the charger unplugged and plugged in, and a package
+# of another model refused. That the screen is dark is seen on it: JBM says it with the current it
+# sets, which it sets on a watch it knows only.
+
+x screen
+until 30000 screen: menu
+x echo charger 1 menu
+x charger regs
+until 3000 charger: regs
+wait 35000
+shot charger_dark.png
+x echo charger 2 dark
+x charger regs
+until 3000 charger: regs
+k side down
+k side up
+wait 500
+shot charger_lit.png
+x echo charger 3 lit
+x charger regs
+until 3000 charger: regs
+x charger off
+wait 1000
+x charger
+until 3000 charger: unplugged
+x charger charging
+wait 1000
+x charger
+until 3000 charger: plugged in
+x send_janus pick-promax-good
+until 10000 refused
+x screen
+until 10000 screen: menu
+x echo charger 4 after
+x charger regs
+until 3000 charger: regs
+x echo bridge done
+until 3000 bridge done

@@ -176,6 +176,16 @@ config JBM_TEST_STALL
 	  runs as ever: a hang by time, as CONFIG_JANUS_TEST_FAULT_MS's, would
 	  stop it too. Never in a build given out.
 
+config JBM_TEST_CHARGER_AS_FOUND
+	bool "Leave the charger of every watch as it was found, for a test of that"
+	help
+	  JBM treats every watch, for its charger alone, as one it does not
+	  know (docs/architecture/boot-manager.md, "The charger of a watch
+	  JBM does not know"): it only reads the charger, and never sets it
+	  up. For a test of that on a watch JBM knows, whose battery is then
+	  charged as the program before left the charger, or not at all.
+	  Never in a build given out.
+
 config JBM_TEST_EARLY_FAULT
 	bool "Crash as soon as the start is counted, for a test of the way back"
 	help

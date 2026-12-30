@@ -80,7 +80,14 @@ The RAM test `jbm_q_ram` rejects installation on an unknown model, receives a
 RAM package off the charger, checks its contents and reports the handoff
 through semihosting. It verifies that both partition tables remain unchanged.
 The [boot chain](#jbms-boot-chain) does the same on the other kinds of watch. A
-JBM built without the RAM load refuses the package. `jbm_q_menu_shot` captures the
+JBM built without the RAM load refuses the package. `jbm_q_charger_unknown` and
+`jbm_q_charger_known` run one script on a watch JBM does not know and on one it
+does: the first one's charger gets no register write, the second one's is set up
+once its model is known, its current going with the screen. `jbm_chain_charger`
+looks at that over whole starts, a watch taken over and a silent start among
+them. All three check that a start looks for the model once at most, and with
+the screen on by then. The simulator has no reset cause, so none of them wakes
+up from power-off. `jbm_q_menu_shot` captures the
 menu screen with `--shot` and asserts non-blank lit pixels. QEMU does not execute the
 transferred watch image. The suite does not interrupt every step of a
 whole-chip restore. Validate reset retention, physical flash recovery,

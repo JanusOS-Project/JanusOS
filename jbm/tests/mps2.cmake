@@ -6,7 +6,8 @@
 # ---- Tests: ctest --test-dir <build directory> ----
 set(jbm_scripts ${CMAKE_CURRENT_LIST_DIR})
 set(jbm_flashes "")
-foreach(t full sparse backup bench ram ram_refused unknown plus pick battery stop_abort wait_gone menu_shot rest keys client client_keys page)
+foreach(t full sparse backup bench ram ram_refused unknown plus pick battery stop_abort wait_gone menu_shot rest keys client client_keys page
+          charger_unknown charger_known)
     set(${t}_flash ${CMAKE_BINARY_DIR}/jbm_q_${t}.bin)
     list(APPEND jbm_flashes ${${t}_flash})
 endforeach()
@@ -137,6 +138,30 @@ jbm_model_test(plus promaxplus 0x680000 menu.bridge
     "model HK10 Pro Max[+].*id 6529, firmware 3[.]02, from slot B.*screen: menu.*bridge done")
 jbm_model_test(pick promax 0x660000 pick.bridge
     "model HK10 Pro Max:.*not hk10promax: refused.*screen: waiting.*sending pick-promax-good.*JanusOS is in, slot A.*bridge: QEMU exited, status 77")
+# The charger: on a watch JBM does not know not one register written, from its start on, and nothing
+# said of a current; on one it knows its limits, with 96 mA while the screen is dark and else 8 mA.
+# The model is looked for once, with the screen on by then, and the regions are listed once: seconds
+# on a watch, which its screen is not to wait for. This one not taken over yet, the charger is set up
+# once the model is known, and has the current of the lit screen again after that
+set(regs_found "charger: regs 9f ac 0f 91 a3 7a c0 37 [0-9a-f][0-9a-f] 00 e0 00, 0 writes\n")
+set(regs_8ma "charger: regs af 07 00 f5 c8 1a 40 b6 [0-9a-f][0-9a-f] 40 e4 00, [1-9][0-9]* writes\n")
+string(REPLACE "07 00" "07 0b" regs_96ma "${regs_8ma}")
+set(charger_steps "charger 1 menu\n.*REGS_LIT.*charger_dark.png, 0 lit pixels\n.*charger 2 dark\n.*REGS_DARK")
+string(APPEND charger_steps ".*charger_lit.png, [1-9][0-9]+ lit pixels\n.*charger 3 lit\n.*REGS_LIT")
+string(APPEND charger_steps ".*unplugged.*plugged in.*refused.*screen: menu.*charger 4 after\n.*REGS_LIT.*bridge done")
+string(REPLACE "REGS_LIT" "${regs_found}" charger_left "${charger_steps}")
+string(REPLACE "REGS_DARK" "${regs_found}" charger_left "${charger_left}")
+string(REPLACE "REGS_LIT" "${regs_8ma}" charger_set "${charger_steps}")
+string(REPLACE "REGS_DARK" "${regs_96ma}" charger_set "${charger_set}")
+set(charger_twice "jbm: NAND .*jbm: NAND |jbm: region ftab: .*jbm: region ftab: ")
+string(APPEND charger_twice "|charger is left as it was found.*charger is left as it was found")
+string(APPEND charger_twice "|charger: set up: .*charger: set up: |the charger is not set up")
+jbm_model_test(charger_unknown unknown 0 charger.bridge
+    "jbm: display on\n.*jbm: NAND .*jbm: model unknown: .*the charger is left as it was found: The vendor's firmware says nothing of the watch.*${charger_left}"
+    FAIL "charge current|charger: set up|${charger_twice}")
+jbm_model_test(charger_known promaxplus 0x680000 charger.bridge
+    "jbm: display on\n.*jbm: NAND .*jbm: model HK10 Pro Max[+].*charger: set up: .*jbm: charge current set to 8 mA, the screen on\n.*${charger_set}"
+    FAIL "charger is left as it was found|charge current not set|${charger_twice}")
 # A program into RAM on a watch JBM installs nothing on, off the charger with the battery empty; the
 # web page is told that JBM takes one (DEVICE_INFO, bit 0 of its flags). In a build without it, refused
 if(CONFIG_JBM_RAM_LOAD)

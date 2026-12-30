@@ -43,6 +43,9 @@
  *             and has less now, which charges. JanusOS reads both at once
  *             (services_read_battery()), and JBM within 2 s
  *   charger   "charger: plugged in|unplugged, N mA", the fast charge current last set
+ *   charger regs
+ *             "charger: regs XX ... XX, N writes", the charger's registers R00 to R0B in hex, and
+ *             how many register writes it was sent since the board started
  *   charger off|charging|full
  *             the fake charger alone, the charge as it is, but 100 with "full"
  *   health BPM [STEPS]

@@ -2,8 +2,9 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # JBM's regions, model and choice at power-on (jbm/guard/region.c, jbm/watch/model.c,
-# jbm/start/recovery.c), and when its screen goes dark (jbm/front/rest.c), on the flash as JBM has it, but for the log, which test.overlay makes
-# reach past the watch's own firmware
+# jbm/start/recovery.c), when its screen goes dark (jbm/front/rest.c) and the charger's current with
+# it (jbm/front/screen_power.c, over a charger of the test's own), on the flash as JBM has it, but
+# for the log, which test.overlay makes reach past the watch's own firmware
 
 cmake_minimum_required(VERSION 3.20.0)
 # prj.conf and the board files are shared by every test, in ../common
@@ -21,7 +22,7 @@ set(jbm ${CMAKE_CURRENT_LIST_DIR}/../../jbm)
 target_sources(app PRIVATE main.c ${jbm}/guard/region.c ${jbm}/guard/bytes.c
                            ${jbm}/watch/model.c ${jbm}/watch/devinfo.c
                            ${jbm}/watch/vendor.c ${jbm}/start/recovery.c
-                           ${jbm}/front/rest.c
+                           ${jbm}/front/rest.c ${jbm}/front/screen_power.c
                            ${jbm}/jobs/takeover/devinfo_write.c ../common/check.c
                            ../common/exit.c)
 target_include_directories(app PRIVATE ${jbm}/guard/include ${jbm}/watch/include

@@ -110,10 +110,22 @@ bool takeover_begun(void);
 
 /**
  * @brief takeover_begun() on a flash that is only read, the tables and the record read from the
- * chip itself.
+ * chip itself. For what a watch taken over is refused: true too where the flash does not say.
  *
  * @return true if the watch's own firmware can no longer be restored.
  */
 bool takeover_begun_raw(void);
+
+/**
+ * @brief Whether JBM took this watch over for certain, which it did only on a watch it knew: for
+ * what is done on such a watch alone. Read from the chip itself, as takeover_begun_raw() is, but
+ * what does not read is a no: only the slots in the old places (layout_is_old()), a table that
+ * reads and is of such a watch (layout_table_old()), a backup table that reads and runs one of
+ * JBM's slots, or, where the backup does not read, a boot record that does and has anything begun.
+ * region_init() is to have been called: the places of the slots are from it.
+ *
+ * @return true if the flash says so, false if it does not or cannot be read.
+ */
+bool takeover_certain_raw(void);
 
 #endif /* JBM_TAKEOVER_H */
