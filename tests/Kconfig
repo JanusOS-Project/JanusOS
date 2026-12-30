@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Options only the tests look at.
+
+menu "tests"
+
+config JANUS_TEST_FAULT_MS
+	int "JanusOS fails on purpose this long after it starts, in ms"
+	default 0
+	range 0 600000
+	help
+	  For the trial of JanusOS or of JBM's own update on a
+	  watch, which has no debug command: this long after the kernel
+	  starts, JanusOS (or JBM) crashes, or with
+	  JANUS_TEST_FAULT_HANG hangs until the watchdog resets it, before
+	  it can confirm itself, whatever it is doing then. Not for the
+	  JBM's way back to the watch's own firmware, which it would stop
+	  as well: JBM_TEST_STALL is that test's. Give it at
+	  least 1000, by when main() has started the watchdog. 0, as in
+	  every other build, for never.
+
+config JANUS_TEST_FAULT_HANG
+	bool "Hang rather than crash"
+	depends on JANUS_TEST_FAULT_MS > 0
+	help
+	  At JANUS_TEST_FAULT_MS, hang with interrupts off rather than
+	  crash, for the tests of the watchdog's reset and of the hang's
+	  record. Off, the fault is a crash (k_panic()).
+
+config JANUS_TEST_CODE_PAD
+	int "Bytes of constant data added to the program"
+	default 0
+	range 0 16777216
+	help
+	  For the tests of the watch's layout of the PSRAM
+	  (boards/hk/hk10promax/psram.ld): a program made this much larger,
+	  whose build is to fail once it is more than its room. 0, as in
+	  every other build, for none.
+
+config JANUS_TEST_DATA_PAD
+	int "Bytes of zeroed data added to the program"
+	default 0
+	range 0 16777216
+	help
+	  The same for the program's data, which is to fail to link once it
+	  reaches the code.
+
+config JANUS_TEST_OVERRIDES
+	bool "Read the resources of /user without the resource editor"
+	select JANUS_RESOURCE_OVERRIDES
+	help
+	  For the tests of what a file on /user does in place of the one on
+	  /sys, which a build without the resource editor passes over.
+
+config JANUS_FAULT_LOG_LEVEL
+	int "fault: the faults JanusOS is made to have for its tests"
+	range 0 4
+	default 3
+	help
+	  The level the log module fault logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JANUS_COMPANION_ECHO
+	bool "Echo what a phone sends to the companion's service"
+	depends on JANUS_COMPANION && !JANUS_COMPANION_HOST
+	help
+	  Test firmware only. Own the companion's GATT service with a thread
+	  that sends each packet back, and report sessions on the console, to
+	  test pairing and the link without the companion's protocol
+	  (tests/scripts/companion_link.py).
+
+config JANUS_ECHO_LOG_LEVEL
+	int "echo: the companion's service without a companion"
+	depends on JANUS_COMPANION_ECHO
+	range 0 4
+	default 3
+	help
+	  The level the log module echo logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also sessions and bonds, which the tests wait for,
+	  4 also what helps debug it.
+
+config JANUS_TEST_APPS
+	bool "Build the applications of the tests in, in place of the firmware's"
+	depends on JANUS_GUI
+	help
+	  Test firmware only. The applications of tests/apps stand in the
+	  catalog, in the launcher and on the root's strip, for the tests of
+	  what an application does, on QEMU and on a development watch. Off,
+	  the firmware has those given out (apps/builtin.c).
+
+config JANUS_LAUNCHER_REPLAY
+	bool "Replay launcher and power interactions on a development watch"
+	depends on JANUS_GUI && !JANUS_EPIC_BENCHMARK && !JANUS_EPIC_DRAW_TEST
+	select JANUS_GUI_PROFILE
+	select JANUS_TEST_APPS
+	help
+	  Drive the watch through face selection, launcher navigation, app
+	  transitions and the power menu. No resource editor is required.
+
+config JANUS_REPLAY_CADENCE
+	bool "Keep the launcher cadence log within the retained buffer"
+	depends on JANUS_LAUNCHER_REPLAY && JANUS_TIMER_IDLE && POWEROFF && INPUT
+	help
+	  Send crown and button input through the Zephyr input thread.
+	  Keep frame timestamps, memory use, input latency and failures for an
+	  untethered replay. Omit the individual renderer stage breakdown.
+
+config JANUS_REPLAY_BUDGET
+	bool "Record per-stage totals during a cadence replay"
+	depends on JANUS_REPLAY_CADENCE
+	help
+	  Include drawing, flush waits, transport and page preparation in
+	  the same input windows as the device cadence run. Emit summaries
+	  only after the window closes. Requires extra retained log space.
+
+config JANUS_REPLAY_LOG_LEVEL
+	int "replay: launcher input and timing diagnostics"
+	depends on JANUS_LAUNCHER_REPLAY
+	range 0 4
+	default 3
+	help
+	  Set to 3 to record all timing and state results. Use 1 to keep
+	  only errors when evaluating logging overhead.
+
+config JANUS_PANEL_BENCHMARK
+	bool "Paint diagnostic rectangles to measure panel bandwidth"
+	depends on JANUS_LAUNCHER_REPLAY
+	help
+	  This visibly covers the UI with four shrinking test areas.
+	  Leave disabled for interactive tests and launcher replay.
+
+config JANUS_EPIC_DRAW_TEST
+	bool "Compare software and EPIC through LVGL on the device"
+	depends on JANUS_EPIC_DRAW && LV_USE_CANVAS
+	select JANUS_GUI_PROFILE
+	help
+	  Compare hardware and software pixels on separate test canvases.
+	  This changes the visible application until the test ends.
+
+config JANUS_DRAW_TEST_LOG_LEVEL
+	int "Log level for the draw unit test"
+	depends on JANUS_EPIC_DRAW_TEST
+	range 0 4
+	default 3
+	help
+	  Include per-image dispatch and timing results at level three.
+	  Use lower levels for failure diagnostics only.
+
+config JANUS_EPIC_BENCHMARK
+	bool "Run EPIC correctness and timing diagnostics"
+	depends on BLIT_SF32LB_EPIC && JANUS_GUI
+	select THREAD_RUNTIME_STATS
+	select JANUS_GUI_PROFILE
+	help
+	  Use a separate low-priority worker and private test surfaces. The
+	  diagnostic build owns EPIC, so leave the LVGL draw unit disabled.
+
+config JANUS_EPIC_BENCH_LOG_LEVEL
+	int "Log level for engine timing and reference comparisons"
+	depends on JANUS_EPIC_BENCHMARK
+	range 0 4
+	default 3
+	help
+	  Record the full set of performance results at level three.
+	  Lower levels retain failures while reducing transport overhead.
+
+config JANUS_EPIC_MATRIX_LOG_LEVEL
+	int "Log level for the blit pixel matrix"
+	depends on JANUS_EPIC_BENCHMARK
+	range 0 4
+	default 3
+	help
+	  Include per-case reference differences at level three.
+	  Use lower levels for transfer and guard failures only.
+
+config JANUS_EPIC_CLOCK_MATRIX
+	bool "Measure software and hardware at every manual CPU point"
+	depends on JANUS_EPIC_BENCHMARK && CPU_FREQ_POLICY_MANUAL && !JANUS_CPU_FREQ
+	help
+	  Replace the full matrix with repeated measurements of the same
+	  operations at every enabled performance state. Run after the
+	  default display timeout. Only the benchmark can change the rate.
+	  Restore the first point before returning, including on errors.
+
+endmenu
+
+config JANUS_LIFECYCLE_TEST
+	bool "Run app lifecycle stress with a read-only RAM catalog"
+	depends on JANUS_GUI && !JANUS_LAUNCHER_REPLAY && !JANUS_EPIC_DRAW_TEST && !JANUS_EPIC_BENCHMARK
+	select JANUS_TEST_APPS
+	help
+	  Test firmware only. Mount generated test resources from RAM,
+	  exercise independent runtimes and return to the root layer.
+
+config JANUS_LIFECYCLE_LOG_LEVEL
+	int "lifecycle: RAM catalog stress diagnostics"
+	depends on JANUS_LIFECYCLE_TEST
+	range 0 4
+	default 3
+	help
+	  Level 3 includes progress, memory peaks and timing from the lifecycle
+	  exercise. Use level 1 for failures only.

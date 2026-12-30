@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Two words in the last page of QEMU's 16 MiB PSRAM, outside the Janus
+ * board's 8 MiB application area and its host link at 0x80800000.
+ */
+/ {
+	test_rcc: rcc@80fff000 {
+		reg = <0x80fff000 8>;
+
+		test_reset: reset-controller {
+			compatible = "sifli,sf32lb-rcc-rctl";
+			#reset-cells = <1>;
+		};
+	};
+};

@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Use a page above the watch program and the QEMU bridge.
+ * The test completes the conversions and raises the interrupt.
+ */
+/ {
+	adc_clock: test-clock {
+		compatible = "janus,test-clock";
+		#clock-cells = <1>;
+	};
+
+	adc_cfg: test-cfg@80ffe000 {
+		reg = <0x80ffe000 0x400>;
+	};
+
+	adc_chip: adc@80ffe400 {
+		compatible = "sifli,sf32lb-gpadc";
+		reg = <0x80ffe400 0x400>;
+		interrupt-parent = <&nvic>;
+		interrupts = <49 0>;
+		clocks = <&adc_clock 0>;
+		pinctrl-0 = <&uart3_default>;
+		pinctrl-names = "default";
+		sifli,cfg = <&adc_cfg>;
+		sifli,analog-supply-microvolt = <3300000>;
+		#io-channel-cells = <1>;
+		zephyr,pm-device-runtime-auto;
+	};
+};

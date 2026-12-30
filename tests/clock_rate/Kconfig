@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Supply the test board's idle callbacks locally.
+
+config HAS_PM
+	default y
+
+source "Kconfig.zephyr"

@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Use a page above the watch program and the QEMU bridge.
+ * No interrupt is enabled. The test supplies each calendar snapshot.
+ */
+/ {
+	rtc_cfg: test-cfg@80ffe000 {
+		reg = <0x80ffe000 0x400>;
+	};
+
+	rtc_chip: rtc@80ffe400 {
+		compatible = "sifli,sf32lb-rtc";
+		reg = <0x80ffe400 0x400>;
+		interrupt-parent = <&nvic>;
+		interrupts = <49 0>;
+		sifli,cfg = <&rtc_cfg>;
+	};
+};

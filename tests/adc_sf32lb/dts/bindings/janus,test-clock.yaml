@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A clock controller whose clocks are always on, with the cell of the SF32LB's.
+
+description: Clock controller of the SF32LB driver tests
+
+compatible: "janus,test-clock"
+
+include: [base.yaml, clock-controller.yaml]
+
+clock-cells:
+  - id

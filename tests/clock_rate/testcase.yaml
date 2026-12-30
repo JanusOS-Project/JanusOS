@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A rate change after SysTick wraps, and a clock that never goes back.
+
+common:
+  extra_configs:
+    - CONFIG_SYSTEM_CLOCK_HW_CYCLES_PER_SEC_RUNTIME_UPDATE=y
+    - CONFIG_TICKLESS_KERNEL=y
+    - CONFIG_PM=y
+    - CONFIG_PM_POLICY_CUSTOM=y
+    - CONFIG_SYSTEM_TIMER_LPM_COMPANION_HOOKS=y
+    - CONFIG_SYSTEM_TIMER_RESET_BY_LPM=y
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.clock_rate: {}
