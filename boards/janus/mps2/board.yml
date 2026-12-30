@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# QEMU's mps2-an521 with the watch's parts (../janus-sim.dtsi), its Cortex-M33 as the watch's
+# CPU:
+#
+#   west build -b mps2/an521/cpu0/janus main
+
+board:
+  extend: mps2
+  variants:
+    - name: janus
+      qualifier: an521/cpu0

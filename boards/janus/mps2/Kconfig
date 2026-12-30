@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The options of mps2/an521/cpu0/janus, the QEMU board with the watch's parts.
+
+# Run in QEMU, as mps2/an521/cpu0 is (Zephyr's boards/arm/mps2/Kconfig), and powered off as the
+# watch is: QEMU ends (board.c)
+config BOARD_MPS2
+	select QEMU_TARGET if BOARD_MPS2_AN521_CPU0_JANUS
+	select HAS_POWEROFF if BOARD_MPS2_AN521_CPU0_JANUS
+
+config JANUS_BOARD_LOG_LEVEL
+	int "board: the board's power off and restart (board.c)"
+	range 0 4
+	default 3
+	help
+	  The level the log module board logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.

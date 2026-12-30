@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# mps2/an521/cpu0/janus for twister: what it has and how it runs, in QEMU.
+
+identifier: mps2/an521/cpu0/janus
+name: ARM V2M MPS2-AN521, with the watch's parts
+type: mcu
+arch: arm
+ram: 4096
+flash: 4096
+simulation:
+  - name: qemu
+toolchain:
+  - gnuarmemb
+  - zephyr
+supported:
+  - adc
+  - gpio
+  - i2c
+testing:
+  default: true
+vendor: arm

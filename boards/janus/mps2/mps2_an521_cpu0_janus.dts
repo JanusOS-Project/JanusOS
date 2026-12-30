@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * mps2/an521/cpu0 with the watch's parts: the NAND, the battery and the heart rate sensor
+ * (../janus-sim.dtsi), and memory as the watch's. The machine has 16 MB of RAM and no more, so
+ * the NAND is a file of the host, flash.bin in the directory QEMU runs in, which the program reads
+ * and writes through semihosting (CONFIG_SEMIHOST); the screen bridge, and the build for
+ * twister's QEMU, make that file and put the /sys image of the build into it.
+ */
+
+#include <../boards/arm/mps2/mps2_an521_cpu0.dts>
+#include "../janus-sim.dtsi"
+
+/*
+ * The board's name, which system/device publishes as the watches' boards publish theirs; its own
+ * compatible first, whose binding declares the model (dts/bindings/board/).
+ */
+/ {
+	compatible = "janus,mps2-an521", "arm,mps2";
+	model = "QEMU MPS2-AN521";
+};
+
+/* FPGAIO's MMIO buttons have no GPIO interrupts in QEMU. The watch
+ * buttons on the emulated controller provide both edges without polling.
+ */
+&{/gpio_keys} {
+	status = "disabled";
+};
+
+&{/aliases} {
+	sw0 = &key_crown;
+	sw1 = &key_down;
+};
+
+/*
+ * The board's data goes into the first 8 MB of the machine's 16 MB RAM, the size of the
+ * SF32LB52's PSRAM. The screen bridge shares that RAM with QEMU, which is how it reads the frame
+ * buffer. Past those 8 MB, out of the board's way, is what the bridge writes for the board to
+ * read: the page's touch points and the boxes it has copied (ports/mps2/screen_link.h).
+ */
+/ {
+	chosen {
+		zephyr,sram = &psram;
+	};
+
+	host_link: memory@80800000 {
+		reg = <0x80800000 DT_SIZE_K(4)>;
+	};
+};
+
+&psram {
+	reg = <0x80000000 DT_SIZE_M(8)>;
+};
+
+/*
+ * QEMU's mps2-an521 runs the CPU, and so SysTick, at 20 MHz, where Zephyr's board has the
+ * 25 MHz of Arm's FPGA image: counting 25 million cycles a second, the board's clock went at
+ * 0.8 of the host's, and every animation took a quarter longer than it says
+ */
+&{/cpus/cpu@0} {
+	timebase-frequency = <DT_FREQ_M(20)>;
+};
+
+/*
+ * The RTC the time service keeps UTC in, Zephyr's emulated one: it counts seconds from when it
+ * is set, and reads as never set until then.
+ */
+/ {
+	aliases {
+		rtc = &rtc;
+	};
+
+	rtc: rtc {
+		compatible = "zephyr,rtc-emul";
+	};
+};

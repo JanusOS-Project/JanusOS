@@ -4,6 +4,9 @@
 # Zephyr module build. A Zephyr application turns on CONFIG_JANUS and links the layers it
 # needs, e.g. target_link_libraries(app PRIVATE janus_datacenter).
 
+# The module supplies the QEMU board extension for both applications
+add_subdirectory(boards/janus)
+
 if(NOT CONFIG_JANUS)
     return()
 endif()

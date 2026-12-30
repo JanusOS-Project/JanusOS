@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The defaults of what janus-sim.dtsi models, the QEMU board: the emulated ADC, I2C bus
+# and GPIO the battery and its charger are on, there for a program with a fuel gauge or a
+# charger, as on the watch
+
+configdefault ADC
+	default y if FUEL_GAUGE
+
+configdefault SENSOR
+	default y if FUEL_GAUGE
+
+configdefault I2C
+	default y if CHARGER
+
+configdefault EMUL
+	default y if CHARGER
+
+configdefault GPIO
+	default y if CHARGER
+
+# The emulated chip's nINT does not bounce
+configdefault CHARGER_ETA4662_DEBOUNCE_MS
+	default 10

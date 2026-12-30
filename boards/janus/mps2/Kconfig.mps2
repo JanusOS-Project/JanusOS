@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The mps2/an521/cpu0/janus board's selection: its SoC.
+
+config BOARD_MPS2
+	select SOC_AN521_CPU0 if BOARD_MPS2_AN521_CPU0_JANUS

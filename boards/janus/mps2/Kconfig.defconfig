@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# As mps2/an521/cpu0's (Zephyr's boards/arm/mps2/Kconfig.defconfig)
+
+if BOARD_MPS2_AN521_CPU0_JANUS
+
+# QEMU maps 0x0 to 0x400, so the MPU cannot catch a NULL pointer there
+choice NULL_POINTER_EXCEPTION_DETECTION
+	bool
+	default NULL_POINTER_EXCEPTION_DETECTION_NONE if QEMU_TARGET
+endchoice
+
+config UART_INTERRUPT_DRIVEN
+	default y if SERIAL
+
+config ISR_STACK_SIZE
+	default 4096 if QEMU_TARGET
+
+rsource "../Kconfig.janus-sim"
+
+endif # BOARD_MPS2_AN521_CPU0_JANUS

@@ -1,0 +1,293 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * QEMU models the watch NAND, battery, charger, keys, crown, motor and heart rate sensor
+ * through Zephyr device interfaces.
+ */
+
+#include <zephyr/dt-bindings/adc/adc.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/*
+ * The flash, the watch's 1 Gbit NAND, 1024 blocks of 64 pages of 2048 bytes and 128 spare
+ * bytes, a model of it (janus,sim-nand, the chip a file of the host), and the flash device over
+ * it (janus,nand-bbm), sifli_bbm swapping the blocks that go bad for some of the chip's last
+ * 1/32, laid out with the watch's partition table in the 124 MB before those: the original first
+ * 768 KB (the ftab the boot ROM reads and its backup, the boot loader, secure_data and
+ * upay_safety), the crash record, the log, JBM's slots, the code slots A and B, only kept free
+ * here, as the simulator does not run from them, the boot record, /sys, the system's read only
+ * resources, the device info and /user.
+ */
+/ {
+	/*
+	 * The raw NAND, for what reads the chip as it is, JBM's backup, by its label as the
+	 * watch's: never changing the blocks the watch's does not
+	 * (boards/hk/hk10promax/hk10promax-layout.dtsi)
+	 */
+	nand: sim-nand {
+		compatible = "janus,sim-nand";
+		protected-blocks = <0 1>, <2 4>;
+	};
+
+	sim_flash: nand-flash {
+		compatible = "janus,nand-bbm";
+		nand = <&nand>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		flash@0 {
+			compatible = "soc-nv-flash";
+			reg = <0x00000000 DT_SIZE_M(124)>;
+			erase-block-size = <DT_SIZE_K(128)>;
+			write-block-size = <2048>;
+
+			partitions {
+				ranges;
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				ftab_partition: partition@0 {
+					compatible = "zephyr,mapped-partition";
+					label = "ftab";
+					reg = <0x00000000 DT_SIZE_K(128)>;
+					read-only;
+				};
+
+				ftab_backup_partition: partition@20000 {
+					compatible = "zephyr,mapped-partition";
+					label = "ftab-backup";
+					reg = <0x00020000 DT_SIZE_K(128)>;
+					read-only;
+				};
+
+				vendor_boot_partition: partition@40000 {
+					compatible = "zephyr,mapped-partition";
+					label = "vendor-boot";
+					reg = <0x00040000 DT_SIZE_K(256)>;
+					read-only;
+				};
+
+				secure_partition: partition@80000 {
+					compatible = "zephyr,mapped-partition";
+					label = "secure-data";
+					reg = <0x00080000 DT_SIZE_K(128)>;
+					read-only;
+				};
+
+				upay_partition: partition@a0000 {
+					compatible = "zephyr,mapped-partition";
+					label = "upay-safety";
+					reg = <0x000a0000 DT_SIZE_K(128)>;
+					read-only;
+				};
+
+				crash_partition: partition@c0000 {
+					compatible = "zephyr,mapped-partition";
+					label = "crash";
+					reg = <0x000c0000 DT_SIZE_K(512)>;
+				};
+
+				log_partition: partition@140000 {
+					compatible = "zephyr,mapped-partition";
+					label = "log";
+					reg = <0x00140000 DT_SIZE_K(1536)>;
+				};
+
+				/*
+				 * Where the watch's own slot A begins, which the table at 0x0 runs for
+				 * good: what the boot loader starts without a backup table
+				 */
+				jbm_a_partition: partition@2c0000 {
+					compatible = "zephyr,mapped-partition";
+					label = "jbm-a";
+					reg = <0x002c0000 DT_SIZE_M(2)>;
+				};
+
+				jbm_b_partition: partition@4c0000 {
+					compatible = "zephyr,mapped-partition";
+					label = "jbm-b";
+					reg = <0x004c0000 DT_SIZE_M(2)>;
+				};
+
+				code_a_partition: partition@6c0000 {
+					compatible = "zephyr,mapped-partition";
+					label = "code-a";
+					reg = <0x006c0000 0x003c0000>;
+				};
+
+				code_b_partition: partition@a80000 {
+					compatible = "zephyr,mapped-partition";
+					label = "code-b";
+					reg = <0x00a80000 0x003c0000>;
+				};
+
+				boot_record_partition: partition@e40000 {
+					compatible = "zephyr,mapped-partition";
+					label = "boot-record";
+					reg = <0x00e40000 DT_SIZE_K(256)>;
+				};
+
+				sys_partition: partition@e80000 {
+					compatible = "zephyr,mapped-partition";
+					label = "sys";
+					reg = <0x00e80000 DT_SIZE_M(32)>;
+				};
+
+				/*
+				 * What the watch's own firmware said of the watch, written once as
+				 * the JBM takes it over (jbm/watch/devinfo.h), never again
+				 */
+				device_info_partition: partition@2e80000 {
+					compatible = "zephyr,mapped-partition";
+					label = "device-info";
+					reg = <0x02e80000 DT_SIZE_K(128)>;
+				};
+
+				/*
+				 * To the end of the flash device, whatever the chip: the size here is a
+				 * 1 Gbit chip's, for the simulator and the build's checks
+				 */
+				user_partition: partition@2ea0000 {
+					compatible = "janus,mapped-partition", "zephyr,mapped-partition";
+					label = "user";
+					reg = <0x02ea0000 0x04d60000>;
+					janus,to-end;
+				};
+			};
+		};
+	};
+};
+
+/*
+ * The battery as the watch's: its voltage on an ADC behind a divider of 2, the charge from the
+ * voltage on a curve (zephyr,fuel-gauge-composite), here a straight line from 3.4 V empty to
+ * 4.2 V full; the ADC is Zephyr's emulated one, 1 mV of the battery a step
+ * (ref-internal-mv, the resolution and the divider together), which the debug commands and the
+ * tests set (ports/sim/sim_vbat.h). The charger is the watch's ETA4662 on an emulated I2C bus,
+ * the emulated chip of drivers/charger/emul_eta4662.c, its nINT on an emulated GPIO.
+ */
+/ {
+	aliases {
+		fuel-gauge0 = &battery;
+		charger0 = &charger;
+	};
+
+	gpadc: sim-adc {
+		compatible = "zephyr,adc-emul";
+		nchannels = <1>;
+		ref-internal-mv = <32768>;
+		#io-channel-cells = <1>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		channel@0 {
+			reg = <0>;
+			zephyr,gain = "ADC_GAIN_1";
+			zephyr,reference = "ADC_REF_INTERNAL";
+			zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+			zephyr,resolution = <16>;
+		};
+	};
+
+	vbat: vbat {
+		compatible = "voltage-divider";
+		io-channels = <&gpadc 0>;
+		output-ohms = <1>;
+		full-ohms = <2>;
+	};
+
+	battery: battery {
+		compatible = "zephyr,fuel-gauge-composite";
+		source-primary = <&vbat>;
+		device-chemistry = "lithium-ion-polymer";
+		ocv-capacity-table-0 = <3400000 3480000 3560000 3640000 3720000 3800000
+					3880000 3960000 4040000 4120000 4200000>;
+		charger-status = <&charger>;
+	};
+
+	sim_gpio: gpio@7100 {
+		compatible = "zephyr,gpio-emul";
+		reg = <0x7100 4>;
+		rising-edge;
+		falling-edge;
+		high-level;
+		low-level;
+		gpio-controller;
+		#gpio-cells = <2>;
+	};
+
+	sim_i2c: i2c@7000 {
+		compatible = "zephyr,i2c-emul-controller";
+		reg = <0x7000 4>;
+		clock-frequency = <I2C_BITRATE_STANDARD>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		charger: battery-charger@7 {
+			compatible = "eta,eta4662";
+			reg = <0x07>;
+			int-gpios = <&sim_gpio 0 GPIO_ACTIVE_LOW>;
+		};
+	};
+};
+
+/*
+ * The crown's press and the down key beside it, the crown's rotation, and the vibration motor, as
+ * the watch's (boards/hk/hk10promax/hk10promax.dtsi), on the emulated GPIO the charger's nINT is
+ * on: a simulator's port holds a key by its pin's input and turns the crown by its two contacts'
+ * (ports/mps2/keys.c); the motor is the pin's output.
+ */
+/ {
+	aliases {
+		crown-key = &key_crown;
+		down-key = &key_down;
+	};
+
+	buttons {
+		compatible = "gpio-keys";
+
+		key_crown: key-crown {
+			label = "Crown press";
+			gpios = <&sim_gpio 1 GPIO_ACTIVE_HIGH>;
+			zephyr,code = <INPUT_KEY_ENTER>;
+		};
+
+		key_down: key-down {
+			label = "Down key";
+			gpios = <&sim_gpio 2 GPIO_ACTIVE_HIGH>;
+			zephyr,code = <INPUT_KEY_1>;
+		};
+	};
+
+	crown: crown {
+		compatible = "janus,gpio-crown";
+		gpios = <&sim_gpio 8 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>,
+			<&sim_gpio 9 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+		zephyr,axis = <INPUT_REL_WHEEL>;
+	};
+
+	vibrator: vibrator {
+		compatible = "gpio-erm";
+		gpios = <&sim_gpio 3 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/*
+ * The heart rate and step sensor, a model behind Zephyr's sensor interface: the debug command
+ * "health BPM [STEPS]" changes it, and the health service reads it as it will read the watch's.
+ */
+/ {
+	aliases {
+		health-sensor0 = &sim_health;
+	};
+
+	sim_health: sim-health {
+		compatible = "janus,sim-health";
+		bpm = <72>;
+		confidence = <90>;
+		steps = <8432>;
+	};
+};
