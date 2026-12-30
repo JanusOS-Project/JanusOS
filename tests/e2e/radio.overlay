@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The Bluetooth controller of JBM and JanusOS in tests/e2e/: two files of the host, in place of
+ * the serial line of main/boards/mps2_radio.overlay, which would have an install take minutes.
+ */
+
+/ {
+	chosen {
+		zephyr,bt-hci = &bt_hci;
+	};
+
+	bt_hci: sim-hci {
+		compatible = "janus,sim-hci";
+	};
+};
+
+/*
+ * The watch's log RAM (logram/logram.h), which a reset keeps, as large as there: in the part of the
+ * machine's RAM that the board leaves alone (boards/janus/mps2/), after the bridge's own
+ */
+/ {
+	log_ram: memory@80810000 {
+		reg = <0x80810000 DT_SIZE_K(68)>;
+	};
+};
