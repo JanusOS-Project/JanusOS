@@ -33,6 +33,7 @@ add_custom_target(janus_check_prints ALL
 add_subdirectory(osal)
 add_subdirectory(power)
 add_subdirectory(trace)
+add_subdirectory(resources)
 add_subdirectory(runtime)
 add_subdirectory(sdk)
 add_subdirectory(datacenter)

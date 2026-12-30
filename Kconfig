@@ -39,6 +39,7 @@ rsource "osal/Kconfig"
 rsource "trace/Kconfig"
 rsource "datacenter/Kconfig"
 rsource "drivers/Kconfig"
+rsource "resources/Kconfig"
 rsource "runtime/Kconfig"
 rsource "tests/Kconfig"
 endif # JANUS

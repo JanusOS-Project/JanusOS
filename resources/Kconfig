@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Where the resources are read from.
+
+config JANUS_RESOURCE_OVERRIDES
+	bool
+	default y if JANUS_RESOURCE_EDITOR || JANUS_RAM_IMAGE
+	help
+	  Look for a resource on /user first and take the file there in
+	  place of the one on /sys. For the builds that put such files on
+	  /user: with the resource editor, or a RAM image, which has all of
+	  its own there. Any other, a release among them, reads /sys alone:
+	  files left on /user are from another build, may be of a format
+	  this one does not read, and could keep it from coming up.
