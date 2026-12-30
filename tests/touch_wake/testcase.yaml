@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Touch wake and standby traffic.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.touch_wake: {}
+  janus.touch_wake.runtime:
+    extra_configs:
+      - CONFIG_PM_DEVICE=y
+      - CONFIG_PM_DEVICE_RUNTIME=y
+  janus.touch_wake.runtime_enabled:
+    extra_configs:
+      - CONFIG_PM_DEVICE=y
+      - CONFIG_PM_DEVICE_RUNTIME=y
+      - CONFIG_JANUS_TOUCH_WAKE=y
+  janus.touch_wake.pm:
+    extra_configs:
+      - CONFIG_PM_DEVICE=y
+  janus.touch_wake.pm_enabled:
+    extra_configs:
+      - CONFIG_PM_DEVICE=y
+      - CONFIG_JANUS_TOUCH_WAKE=y

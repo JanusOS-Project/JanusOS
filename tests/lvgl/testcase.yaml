@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The test of LVGL as it is built, for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.lvgl:
+    extra_configs:
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_LV_FONT_MONTSERRAT_16=y

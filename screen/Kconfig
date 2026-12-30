@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The screen and the touch panel under LVGL, JanusOS's and JBM's (janus_screen).
+
+menu "screen"
+
+config JANUS_SCREEN
+	bool "screen"
+	depends on LVGL && JANUS_OSAL
+	help
+	  Build janus_screen: the devicetree's display and touch panel
+	  under LVGL (screen/screen.h), which the default port brings up
+	  (ports/port.h), and the queue of a touch panel's points that LVGL
+	  reads (screen/pointer.h), which the QEMU display reports
+	  into too.
+
+if JANUS_SCREEN
+
+config JANUS_EPIC_DRAW
+	bool "Dispatch LVGL work to the SiFli EPIC engine"
+	depends on BLIT_SF32LB_EPIC && LV_USE_DRAW_SW && !JANUS_EPIC_BENCHMARK
+	default y if JANUS_GUI
+	help
+	  Let the GUI thread submit supported tasks to the chosen blitter.
+	  Other draw units remain available for unsupported tasks.
+
+config JANUS_EPIC_POLICY
+	int "EPIC policy (0 software, 1 automatic, 2 all supported tasks)"
+	depends on JANUS_EPIC_DRAW
+	range 0 2
+	default 1
+	help
+	  Select software, measured dispatch or all supported tasks.
+	  The last setting is for device comparisons.
+
+config JANUS_SCREEN_IDLE_MS
+	int "Panel idle timeout in milliseconds"
+	range 0 3600000
+	default 0
+	help
+	  Blank the default display until a key press. Zero keeps it on.
+
+config JANUS_SCREEN_FRAME_BUFFER
+	bool "Pipeline full-sized draw buffers"
+	help
+	  Allocate enough space to send a full redraw as one transfer. The
+	  display must accept pixels while blanked and preserve a full write
+	  on unblank. Smaller invalidations still update just their own area.
+	  A second buffer allows rendering during transfer. If memory is
+	  tight, fall back to synchronous writes and then smaller buffers.
+
+# Declaring managed inputs keeps their PM independent of panel retention.
+JANUS_SCREEN_USER_NODE := /zephyr,user
+
+config JANUS_SCREEN_DEVICE_PM
+	def_bool PM_DEVICE && (JANUS_SCREEN_POWER_DOWN || $(dt_node_has_prop,$(JANUS_SCREEN_USER_NODE),screen-inputs))
+
+config JANUS_SCREEN_POWER_DOWN
+	bool "Suspend the blanked display, its inputs and dedicated controller"
+	depends on PM_DEVICE && JANUS_SCREEN_FRAME_BUFFER && JANUS_SCREEN_IDLE_MS > 0
+	help
+	  Use the display worker for idle power transitions. Enable only for
+	  a PM-capable panel with its own PM-capable bus. Optional input
+	  devices in zephyr,user screen-inputs suspend before the panel.
+	  Keep temporary blanks and single-buffer fallback displays powered.
+
+config JANUS_SCREEN_TOUCH
+	bool "Touch panel input"
+	default y
+	help
+	  Register the devicetree's chosen touch panel (zephyr,touch) with
+	  LVGL through the point queue. On by default so the touch panel
+	  drives the UI; turn off when the touch panel is not wanted, as
+	  in the development JBM build, so screen_start() leaves the
+	  chosen touch node unused and its driver can be disabled.
+
+config JANUS_SCREEN_POINTER_QUEUE_LEN
+	int "Touch points kept for LVGL, at most"
+	range 4 64
+	default 16
+	help
+	  How many points of a touch panel wait for LVGL, which reads
+	  them all, in order, every few ms. When there are more, points
+	  that only move the finger go first, the oldest of them; a
+	  finger going down or up is kept.
+
+config JANUS_SCREEN_LOG_LEVEL
+	int "screen: the display and the touch panel brought up"
+	range 0 4
+	default 3
+	help
+	  The level the log module screen logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endif # JANUS_SCREEN
+
+endmenu

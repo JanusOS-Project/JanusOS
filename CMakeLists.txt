@@ -52,3 +52,7 @@ if(CONFIG_JANUS_LINK)
 endif()
 add_subdirectory(logram)
 add_subdirectory(shell)
+# The screen and the touch panel, under LVGL
+if(CONFIG_JANUS_SCREEN)
+    add_subdirectory(screen)
+endif()

@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The watch's two panels, as its board has them, on a bus main.c stands in for.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	chosen {
+		zephyr,display = &test_ili8688f;
+	};
+
+	test_lcd: mspi@5000 {
+		compatible = "zephyr,mspi-emul-controller";
+		reg = <0x5000 0x500>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		test_ili8688f: panel@0 {
+			compatible = "ilitek,ili8688f";
+			reg = <0>;
+			mspi-max-frequency = <48000000>;
+			mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+			mspi-endian = "MSPI_BIG_ENDIAN";
+			width = <410>;
+			height = <494>;
+			pixel-align = <2>;
+			reset-gpios = <&sim_gpio 8 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		test_ft2308: panel@1 {
+			compatible = "focaltech,ft2308";
+			reg = <1>;
+			mspi-max-frequency = <40000000>;
+			mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+			mspi-data-rate = "MSPI_DATA_RATE_S_S_D";
+			mspi-endian = "MSPI_BIG_ENDIAN";
+			width = <410>;
+			height = <494>;
+			pixel-align = <2>;
+			reset-gpios = <&sim_gpio 9 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+	};
+};

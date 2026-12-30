@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Exercise an isolated FT3168 on the simulated bus.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+/ {
+	test_supply: test-supply {
+		compatible = "regulator-fixed";
+		regulator-name = "touch-io";
+		enable-gpios = <&sim_gpio 6 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+&charger {
+	status = "disabled";
+};
+
+&sim_i2c {
+	test_touch: touch@38 {
+		zephyr,pm-device-runtime-auto;
+		vin-supply = <&test_supply>;
+		compatible = "focaltech,ft3168";
+		reg = <0x38>;
+		screen-width = <410>;
+		screen-height = <494>;
+		int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+		reset-gpios = <&sim_gpio 5 GPIO_ACTIVE_LOW>;
+	};
+};
