@@ -57,7 +57,7 @@ For the next try, "Restart into JBM" and go on at step 5.
 Look for `+ram` in the version before you load an image. An ordinary JanusOS runs from RAM as well, but
 nothing keeps it from writing the flash, and it is at the watch's own address. `mkpkg.mjs` warns of one.
 
-A release has such an image ready, [`janus-<model>-<version>-ram.zip`](release.md#which-file-for-which-watch),
+A release of JanusOS has such an image ready, [`janus-<model>-<version>-ram.zip`](release.md#which-file-for-which-watch),
 to look at a watch without a workspace: go on from step 3 with it.
 
 ## What is lost at a restart

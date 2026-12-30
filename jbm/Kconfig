@@ -12,9 +12,10 @@ config JBM_VERSION
 	  Major, minor and patch only. A build of the release's own commit
 	  says just this; any other adds the commit the tree is at, and
 	  "-dirty" if it has changes, as JBM shows it:
-	  0.0.1-1a2b3c4 (cmake/janus_version.cmake). Equal to
-	  CONFIG_JANUS_VERSION. Changed here only, after a release
-	  (docs/development/release.md), never on a build's command line.
+	  0.0.1-1a2b3c4 (cmake/janus_version.cmake). JBM is released by
+	  itself: CONFIG_JANUS_VERSION may be another. Changed here only,
+	  after a release of JBM (docs/development/release.md), never on a
+	  build's command line.
 
 config JBM_VARIANT
 	string "What sets this build apart, at the end of the version"

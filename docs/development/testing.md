@@ -54,7 +54,7 @@ runs the fixture check early and runs `RealBoardBuilds` against its own fresh
 | --- | --- |
 | Source checks and checker tests | Diagnostics by rule, file and line |
 | Browser tools | Node test results and skipped optional fixtures |
-| Release scripts | The version of each kind of commit, what stops a release and what stops its files from going out ([Releases](release.md)) |
+| Release scripts | The version of each program at each kind of commit, what stops a release and what stops its files from going out ([Releases](release.md)) |
 | Twister on QEMU | Full Cortex-M33 suite and portable power policy on Cortex-M3, with matching output on both runs |
 | JanusOS and JBM CTest | Script assertions, screenshots, boot and recovery behavior |
 | CTest label `companion`, in builds of their own | The link to a phone over a virtual radio ([below](#a-phone-for-qemu)). Not part of `tests/run.sh` |
@@ -212,7 +212,7 @@ docker pull ghcr.io/catthehacker/ubuntu:act-24.04
 ```
 
 act takes the tree as it is, uncommitted changes too, without what `.gitignore`
-names. A release needs a clone with the tag in it
+names. The release of a tag needs a clone with the tag in it, and its rehearsal none
 ([Make a release](release.md#make-a-release)). The first run fetches the
 toolchain and the dependencies and compiles QEMU. `build/act` keeps them for the
 next one, some 2 GB. Remove it to start over. With 4 processors a job, a whole run

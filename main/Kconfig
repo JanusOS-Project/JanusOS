@@ -12,8 +12,9 @@ config JANUS_VERSION
 	  Major, minor and patch only. A build of the release's own commit
 	  says just this; any other adds the commit the tree is at, and
 	  "-dirty" if it has changes, as JanusOS tells the web page and
-	  JBM: 0.0.1-1a2b3c4 (cmake/janus_version.cmake). Equal to
-	  CONFIG_JBM_VERSION. Changed here only, after a release
+	  JBM: 0.0.1-1a2b3c4 (cmake/janus_version.cmake). JanusOS is
+	  released by itself: CONFIG_JBM_VERSION may be another. Changed
+	  here only, after a release of JanusOS
 	  (docs/development/release.md), never on a build's command line.
 
 config JANUS_VARIANT

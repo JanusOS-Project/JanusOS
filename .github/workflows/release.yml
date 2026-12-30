@@ -1,17 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# A release: a tag v<major>.<minor>.<patch> pushed is looked at, goes through all of ci.yml, and
-# the firmware built there is packaged, verified and given out. Started by hand it is a rehearsal:
-# the same of the commit as it is, up to the verification, and nothing is given out.
+# A release of JBM or of JanusOS, each by itself: a tag jbm-v<major>.<minor>.<patch> or
+# janusos-v<...> pushed is looked at, goes through all of ci.yml, and that program of the firmware
+# built there is packaged, verified and given out. Started by hand it is a rehearsal for the program
+# chosen, or both: the same of the commit as it is, up to the verification, and nothing is given out.
 # docs/development/release.md is how to make one and what to do where it stops; the scripts are
 # tools/release/'s.
 name: Release
 
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['jbm-v*.*.*', 'janusos-v*.*.*']
   workflow_dispatch:
+    inputs:
+      program:
+        description: What to rehearse the release of. Nothing is given out
+        type: choice
+        options: [both, jbm, janusos]
+        default: both
 
 permissions:
   contents: read
@@ -25,8 +32,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      version: ${{ steps.prepare.outputs.version }}
       release: ${{ steps.prepare.outputs.release }}
+      # The program and the version of each release: one of a tag's, or two of a rehearsal's
+      releases: ${{ steps.prepare.outputs.releases }}
     steps:
       # With all the tags, and main: this one is to be higher than the last, and on main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,8 +47,12 @@ jobs:
       - id: prepare
         name: Whether this can be released
         env:
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: python3 -I tools/release/prepare.py ${TAG:+--tag "$TAG"} --github "$GITHUB_OUTPUT"
+          # Not when started by hand, on a tag either
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          PROGRAM: ${{ inputs.program }}
+        run: |
+          python3 -I tools/release/prepare.py ${TAG:+--tag "$TAG"} \
+            ${PROGRAM:+--program "$PROGRAM"} --github "$GITHUB_OUTPUT"
 
   ci:
     name: CI
@@ -48,10 +60,14 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   package:
-    name: Package
+    name: Package, ${{ matrix.program }}
     needs: [prepare, ci]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.releases) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,21 +82,23 @@ jobs:
           path: out/release/firmware
       - name: Make the files of the release
         env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          python3 -I tools/release/package.py --version "$VERSION"
-          mkdir out/release/given
-          mv out/release/dist out/release/notes.md out/release/given
+          PROGRAM: ${{ matrix.program }}
+          VERSION: ${{ matrix.version }}
+        run: python3 -I tools/release/package.py --program "$PROGRAM" --version "$VERSION"
       - uses: ./.github/actions/handover
         with:
-          put: release
-          path: out/release/given
+          put: release-${{ matrix.program }}
+          path: out/release/${{ matrix.program }}
 
   verify:
-    name: Verify
+    name: Verify, ${{ matrix.program }}
     needs: [prepare, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.releases) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,20 +117,21 @@ jobs:
           path: build/ci
       - uses: ./.github/actions/handover
         with:
-          get: release
-          path: out/release
+          get: release-${{ matrix.program }}
+          path: out/release/${{ matrix.program }}
       - name: Verify and install in QEMU
         env:
-          VERSION: ${{ needs.prepare.outputs.version }}
+          PROGRAM: ${{ matrix.program }}
+          VERSION: ${{ matrix.version }}
         run: |
           for t in build/ci/main.tar build/ci/jbm.tar; do tar -C build/ci -xf "$t"; done
-          python3 -I tools/release/verify.py --version "$VERSION" --jbm build/ci/jbm \
-            --janus build/ci/main
+          python3 -I tools/release/verify.py --program "$PROGRAM" --version "$VERSION" \
+            --jbm build/ci/jbm --janus build/ci/main
       - name: Keep what went wrong
         uses: ./.github/actions/handover
         if: ${{ failure() }}
         with:
-          put: failed-verify
+          put: failed-verify-${{ matrix.program }}
           missing: ignore
           path: |
             out/release/install/*.log
@@ -132,8 +151,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/handover
         with:
-          get: release
-          path: out/release
+          get: release-${{ fromJSON(needs.prepare.outputs.releases)[0].program }}
+          path: out/release/${{ fromJSON(needs.prepare.outputs.releases)[0].program }}
       # act has nowhere to publish: there it says what would go out
       - name: Give it out
         env:

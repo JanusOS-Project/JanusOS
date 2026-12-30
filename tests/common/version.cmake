@@ -10,7 +10,7 @@
 
 set(test_version_dir ${ZEPHYR_BINARY_DIR}/include/generated/janus)
 add_custom_target(janus_version
-    COMMAND ${CMAKE_COMMAND} -DVERSION=0.0.1-test-version-longer-than-its-field
+    COMMAND ${CMAKE_COMMAND} -DPROGRAM=janusos -DVERSION=0.0.1-test-version-longer-than-its-field
             -DMACRO=JANUS_VERSION_FULL -DROOT=${CMAKE_CURRENT_LIST_DIR}/../..
             -DOUT=${test_version_dir}/janus_version.h
             -P ${CMAKE_CURRENT_LIST_DIR}/../../cmake/janus_version.cmake

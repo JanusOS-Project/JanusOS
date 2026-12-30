@@ -2,20 +2,23 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Usage: verify.py [--version VERSION] [--out DIR] [--jbm DIR --janus DIR]
+# Usage: verify.py --program jbm|janusos [--version VERSION] [--out DIR] [--jbm DIR --janus DIR]
 #
-# Whether what package.py made in DIR/dist may be given out, against the firmware build.py left in
-# DIR/firmware, out/release by default. It stops, exit status 1, with every reason found, unless
-#   - dist/ has the files of variants.json and no others, and each has its sum in SHA256SUMS;
+# Whether what package.py made of a program in DIR/<program>/dist may be given out, against the
+# firmware build.py left in DIR/firmware, out/release by default. It stops, exit status 1, with
+# every reason found, unless
+#   - dist/ has the program's files of variants.json and no others, and each has its sum in
+#     SHA256SUMS;
 #   - the web page's own code (read.mjs) reads each package back as the kind, the version and the
 #     model it is to be, its images, byte for byte, those that were built;
 #   - each image fits the partition it goes into, by the build's devicetree;
 #   - each configuration is one to give out: no shell, no bench supply, no option for tests in any,
-#     of the plain ones nothing that records or measures, every JBM loads a program into RAM, and the
-#     JanusOS made to be loaded there is one, and nothing else is (rules());
+#     of the plain ones nothing that records or measures, every JBM loads a program into RAM, and
+#     the JanusOS made to be loaded there is one, and nothing else is (rules());
 #   - the symbols are those of the programs in the packages, and NOTICE names every part;
-#   - release.json says what the packages are: their version, the day of their commit, the watches
-#     that have all the install page takes, and what changes.json has of the number.
+#   - about.json says what the packages are: their program and version, the day of their commit, the
+#     watches that have all the install page takes, the JBM that a JanusOS needs, and what
+#     changes.json has of the number.
 #
 # With --jbm and --janus, build directories of both for QEMU, it then installs each of JanusOS's
 # packages through JBM in QEMU, and starts a JanusOS built for QEMU installed the same way
@@ -143,12 +146,13 @@ def package(k, got, b, version):
     return wrong
 
 
-def symbols(path, version, builds):
+def symbols(path, program, version, builds):
     """What is wrong with the symbols archive, against each build's sums."""
     want = {}
     for (m, f), b in builds.items():
         for n in ('zephyr.elf', 'zephyr.map', 'config'):
-            want['symbols-v%s/%s/%s/%s' % (version, m, f, n)] = b['sha256'][n]
+            want['symbols-%s/%s/%s/%s' % (release.tag_of(program, version), m, f, n)] = \
+                b['sha256'][n]
     wrong = []
     with tarfile.open(path, 'r:xz') as t:
         for i in t:
@@ -159,15 +163,16 @@ def symbols(path, version, builds):
     return wrong + ['%s is missing' % n for n in sorted(want)]
 
 
-def about(path, version, builds, packages):
+def about(path, t, program, version, builds, packages):
     """What is wrong with what the release says of itself, against the packages as the page reads
     them and the time of the commit they were built of."""
     kinds = {}
     for p in packages:
         if p['version'] == version:
             kinds.setdefault(p['model'], set()).add(p['kind'])
-    want = release.about(version, max(b['time'] for b in builds.values()),
-                         sorted(m for m, have in kinds.items() if have >= release.PAGE_KINDS))
+    want = release.about(t, program, version, max(b['time'] for b in builds.values()),
+                         sorted(m for m, have in kinds.items()
+                                if have >= release.PROGRAMS[program]['page']))
     try:
         with open(path, encoding='utf-8') as f:
             got = dict(json.load(f))
@@ -179,10 +184,10 @@ def about(path, version, builds, packages):
             for key in sorted(set(want) | set(got)) if got.get(key) != want.get(key)]
 
 
-def verify(out, version=None, t=None, say=print):
+def verify(out, program, version=None, t=None, say=print):
     """Everything that needs no QEMU; the packages of JanusOS and what they were made of."""
-    t = t or release.table()
-    dist = os.path.join(out, 'dist')
+    t = release.only(t or release.table(), program)
+    dist = os.path.join(out, program, 'dist')
     if not os.path.isdir(dist):
         raise Stop('nothing packaged: there is no %s' % dist)
     builds = {(m['name'], f['name']): release.built(out, m, f)
@@ -190,7 +195,7 @@ def verify(out, version=None, t=None, say=print):
     if version is None:
         version = next(iter(builds.values()))['version'].split('+')[0]
     packages = release.packages(t, version)
-    others = [release.symbols_name(version), release.NOTICE, release.ABOUT]
+    others = [release.symbols_name(program, version), release.NOTICE, release.ABOUT]
     wrong = sums(dist, [k['file'] for k in packages] + others)
     if any('is missing' in w for w in wrong):
         raise Stop('not to be given out:\n  - ' + '\n  - '.join(wrong))
@@ -204,8 +209,8 @@ def verify(out, version=None, t=None, say=print):
     for k, got in zip(packages, have):
         b = builds[k['model']['name'], k['firmware']['name']]
         wrong += ['%s: %s' % (k['file'], w) for w in package(k, got, b, version)]
-    wrong += symbols(os.path.join(dist, others[0]), version, builds)
-    wrong += about(os.path.join(dist, release.ABOUT), version, builds, have)
+    wrong += symbols(os.path.join(dist, others[0]), program, version, builds)
+    wrong += about(os.path.join(dist, release.ABOUT), t, program, version, builds, have)
     with open(os.path.join(dist, release.NOTICE), encoding='utf-8') as f:
         text = f.read()
     with open(os.path.join(release.HERE, 'notices.json'), encoding='utf-8') as f:
@@ -213,7 +218,8 @@ def verify(out, version=None, t=None, say=print):
                   for n in json.load(f) if n['name'] not in text]
     if wrong:
         raise Stop('not to be given out:\n  - ' + '\n  - '.join(wrong))
-    say('%d packages of version %s: each what it is to be' % (len(packages), version), flush=True)
+    say('%d packages of %s %s: each what it is to be' % (len(packages), program, version),
+        flush=True)
     return [(os.path.join(dist, k['file']),
              release.firmware_dir(out, k['model'], k['firmware']))
             for k in packages if k['kind'] == 'janus']
@@ -221,13 +227,14 @@ def verify(out, version=None, t=None, say=print):
 
 def main():
     p = argparse.ArgumentParser()
+    p.add_argument('--program', required=True, choices=release.PROGRAMS)
     p.add_argument('--version')
     p.add_argument('--out', default=release.OUT)
     p.add_argument('--jbm')
     p.add_argument('--janus')
     a = p.parse_args()
     out = os.path.abspath(a.out)
-    janus = verify(out, a.version)
+    janus = verify(out, a.program, a.version)
     if a.jbm:
         logs = os.path.join(out, 'install')
         os.makedirs(logs, exist_ok=True)

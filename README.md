@@ -76,7 +76,8 @@ You need an HK10 Pro Max+, its charger, and Chrome or Edge on a computer or an A
 2. Open **[janusos-project.github.io/Janus-WebOTA](https://janusos-project.github.io/Janus-WebOTA/)** and follow the steps.
 
 The same page updates JanusOS and repairs a watch on which it does not start.
-All files are in the [releases](https://github.com/JanusOS-Project/JanusOS/releases), and
+All files are in the [releases](https://github.com/JanusOS-Project/JanusOS/releases). JanusOS and the boot
+manager, JBM, each have their own, and
 [which file is for what](docs/development/release.md#which-file-for-which-watch) says what each is.
 
 ## Try it without a watch

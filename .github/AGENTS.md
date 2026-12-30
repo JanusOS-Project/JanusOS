@@ -1,6 +1,6 @@
 # Workflows
 
-`workflows/ci.yml` checks a commit and `workflows/release.yml` gives out a tag.
+`workflows/ci.yml` checks a commit and `workflows/release.yml` gives out the program of a tag.
 They say which job runs where, in what order and for how long. What a job does
 is in a script that runs without GitHub: `ci.sh` here and those of
 [tools/release](../tools/release/AGENTS.md).
@@ -20,7 +20,9 @@ is in a script that runs without GitHub: `ci.sh` here and those of
 - Hand files from job to job through `actions/handover`, which knows act's way as well. Put what a
   failed job leaves there too, as `failed-<job>`.
 - Take the models and variants from `tools/release/variants.json`, through the scripts. A new
-  variant needs no change here.
+  variant needs no change here. Take the program of a release from what `prepare.py` puts out, and
+  test both programs whichever is released.
+- Give nothing out of a run that somebody started by hand, on a tag either.
 - Keep from run to run only what `actions/setup` fetches (the toolchain, QEMU, Bumble, the west
   workspace and the example keys), each by the content of the files that pin it. The firmware is compiled
   anew every time.

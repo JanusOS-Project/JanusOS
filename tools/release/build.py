@@ -5,8 +5,8 @@
 # Usage: build.py [--model NAME]... [--firmware NAME]... [--out DIR] [--jobs N] [--ctest]
 #        build.py --matrix
 #
-# Builds the firmware of variants.json, all of it or what is named, in the activated workspace
-# (docs/development/getting-started.md), each from nothing and outside the source tree:
+# Builds the firmware of variants.json, both programs' or what is named, in the activated
+# workspace (docs/development/getting-started.md), each from nothing and outside the source tree:
 # DIR/build/<model>/<firmware>, DIR out/release by default. Any warning stops it, but for
 # those of the configuration step named below (KNOWN). What a package is made of is then in
 # DIR/firmware/<model>/<firmware>: zephyr.bin, zephyr.elf, zephyr.map, config, sys.img of JanusOS,
@@ -161,7 +161,7 @@ def build(model, firmware, out, jobs, ctest, say=print):
         header = f.read()
     with open(os.path.join(build_dir, 'compile_commands.json'), encoding='utf-8') as f:
         used = third_party(json.load(f))
-    version = release.version(variant=firmware['variant'])
+    version = release.version(release.program_of(firmware), variant=firmware['variant'])
     head, when = commit(release.ROOT)
     with open(os.path.join(to, 'zephyr.bin'), 'rb') as f:
         if version.encode() + b'\0' not in f.read():
@@ -195,8 +195,9 @@ def main():
     if a.matrix:
         print(json.dumps([m['name'] for m in t['models']]))
         return
-    # Said before the first build: the numbers may differ
-    release.number()
+    # Said before the first build: a number that is none
+    for program in release.PROGRAMS:
+        release.number(program)
     for m in release.pick(t['models'], a.model, 'model'):
         for f in release.pick(t['firmware'], a.firmware, 'firmware'):
             build(m, f, os.path.abspath(a.out), a.jobs, a.ctest)

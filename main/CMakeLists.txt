@@ -143,8 +143,8 @@ if(JANUS_RAM_IMAGE AND janus_variant STREQUAL "trace")
 endif()
 set(version_dir ${ZEPHYR_BINARY_DIR}/include/generated/janus)
 add_custom_target(janus_version
-    COMMAND ${CMAKE_COMMAND} -DVERSION=${CONFIG_JANUS_VERSION} -DVARIANT=${janus_variant}
-            -DMACRO=JANUS_VERSION_FULL -DROOT=${janus_root}
+    COMMAND ${CMAKE_COMMAND} -DPROGRAM=janusos -DVERSION=${CONFIG_JANUS_VERSION}
+            -DVARIANT=${janus_variant} -DMACRO=JANUS_VERSION_FULL -DROOT=${janus_root}
             -DOUT=${version_dir}/janus_version.h
             -P ${janus_root}/cmake/janus_version.cmake
     BYPRODUCTS ${version_dir}/janus_version.h)

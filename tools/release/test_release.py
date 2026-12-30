@@ -11,6 +11,7 @@
 # verify.py is there to stop at; publish.sh on a gh played by a script. Nothing is built, QEMU does
 # not run (install.py), and nothing is asked of the network.
 
+import fnmatch
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -68,33 +70,39 @@ class Quiet(unittest.TestCase):
 
 
 class Tree(Quiet):
-    """A repository of what a version is made of, with one commit on main and a remote's main."""
+    """A repository of what a version is made of, with the joint release's commit behind the one
+    that is on main, and a remote's main."""
 
     def setUp(self):
         super().setUp()
         self.git('init', '-q', '-b', 'main')
-        for app, option in release.NUMBER_OPTION.items():
-            (self.top / app).mkdir()
-            self.number(app, '0.0.1')
+        for program in release.PROGRAMS:
+            (self.top / release.kconfig(program)).parent.mkdir()
+            self.number(program, '0.0.1')
         (self.top / 'cmake').mkdir()
         shutil.copy(Path(ROOT, 'cmake', 'janus_version.cmake'), self.top / 'cmake')
         (self.top / 'tools' / 'release').mkdir(parents=True)
-        self.page('https://example.org/page/')
-        self.changes({n: NEW for n in ('0.0.1', '0.0.10')})
+        self.table(page='https://example.org/page/', needs={'jbm': '0.0.1'})
+        self.changes({p: {n: NEW for n in ('0.0.1', '0.0.2', '0.0.10')} for p in release.PROGRAMS})
         self.commit('first')
-        self.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        self.git('tag', 'v0.0.1')
+        for program in release.PROGRAMS:
+            self.number(program, '0.0.2')
+        self.commit('next')
+        self.on_main()
 
     def git(self, *args):
         return subprocess.run(['git', '-C', str(self.top), *args], env=GIT, check=True,
                               capture_output=True, text=True).stdout.strip()
 
-    def number(self, app, n):
-        (self.top / app / 'Kconfig').write_text(KCONFIG % (release.NUMBER_OPTION[app], n))
+    def number(self, program, n):
+        (self.top / release.kconfig(program)).write_text(
+            KCONFIG % (release.PROGRAMS[program]['option'], n))
 
-    def page(self, address):
-        t = release.table()
-        t['page'] = address
-        (self.top / release.TABLE).write_text(json.dumps(t))
+    def table(self, **changed):
+        path = self.top / release.TABLE
+        t = json.loads(path.read_text()) if path.exists() else release.table()
+        path.write_text(json.dumps(dict(t, **changed)))
 
     def changes(self, c):
         (self.top / release.CHANGES).write_text(json.dumps(c))
@@ -107,102 +115,168 @@ class Tree(Quiet):
     def on_main(self):
         self.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
 
-    def version(self, variant=''):
-        return release.version(str(self.top), variant)
+    def version(self, program, variant=''):
+        return release.version(program, str(self.top), variant)
 
-    def prepare(self, tag=None):
-        return prepare.prepare(str(self.top), tag, say=self.say)
+    def versions(self):
+        """JBM's and JanusOS's."""
+        return tuple(self.version(p) for p in release.PROGRAMS)
+
+    def prepare(self, tag=None, program=None):
+        return prepare.prepare(str(self.top), program or release.release_of(tag)[0], tag,
+                               say=self.say)
 
 
 class Version(Tree):
     def test_commit(self):
-        self.assertEqual(self.version(), '0.0.1-' + self.hash)
-        self.assertEqual(self.version('trace'), '0.0.1-%s+trace' % self.hash)
+        build = '0.0.2-' + self.hash
+        self.assertEqual(self.versions(), (build, build))
+        self.assertEqual(self.version('janusos', 'trace'), build + '+trace')
         append(self.top / 'main' / 'Kconfig')
-        self.assertEqual(self.version(), '0.0.1-%s-dirty' % self.hash)
-        longest = self.version('trace')
-        self.assertEqual(longest, '0.0.1-%s-dirty+trace' % self.hash)
+        self.assertEqual(self.versions(), (build + '-dirty', build + '-dirty'))
+        longest = self.version('janusos', 'trace')
+        self.assertEqual(longest, build + '-dirty+trace')
         # What the firmware's readers hold (boot/include/boot/version.h), a longer number too
         text = Path(ROOT, 'boot/include/boot/version.h').read_text()
         limit = int(re.search(r'#define BOOT_VERSION_LEN +(\d+)', text).group(1))
-        self.assertLessEqual(len(longest) + len('10.10.10') - len('0.0.1'), limit)
+        self.assertLessEqual(len(longest) + len('10.10.10') - len('0.0.2'), limit)
 
-    def test_tag(self):
-        self.git('tag', 'v0.0.2')
-        self.assertEqual(self.version(), '0.0.1-' + self.hash)
-        self.git('tag', 'v0.0.1')
-        self.assertEqual(self.version(), '0.0.1')
-        self.assertEqual(self.version('debug'), '0.0.1+debug')
-        # A file git does not know changes nothing; one it does makes it no release
+    def test_own_tag_alone(self):
+        build = '0.0.2-' + self.hash
+        self.git('tag', 'jbm-v0.0.2')
+        self.assertEqual(self.versions(), ('0.0.2', build))
+        self.assertEqual(self.version('jbm', 'debug'), '0.0.2+debug')
+        self.assertEqual(self.version('janusos', 'trace'), build + '+trace')
+        self.git('tag', '-d', 'jbm-v0.0.2')
+        self.git('tag', 'janusos-v0.0.2')
+        self.assertEqual(self.versions(), (build, '0.0.2'))
+        self.git('tag', 'jbm-v0.0.2')
+        self.assertEqual(self.versions(), ('0.0.2', '0.0.2'))
+
+    def test_own_tag_of_another_number(self):
+        self.number('jbm', '0.0.3')
+        self.commit('ahead')
+        for tag in ('jbm-v0.0.2', 'janusos-v0.0.3', 'jbm-v0.0.31', 'xjbm-v0.0.3'):
+            self.git('tag', tag)
+        self.assertEqual(self.versions(), ('0.0.3-' + self.hash, '0.0.2-' + self.hash))
+
+    def test_joint_tag(self):
+        # No program's own, whatever number it has
+        for tag in ('v0.0.2', 'jbm-0.0.2', 'janus-v0.0.2'):
+            self.git('tag', tag)
+        self.assertEqual(self.versions(), ('0.0.2-' + self.hash,) * 2)
+
+    def test_changed(self):
+        self.git('tag', 'jbm-v0.0.2')
+        self.git('tag', 'janusos-v0.0.2')
+        # A file git does not know changes nothing; one it does makes it no release, the other
+        # program's too
         (self.top / 'note').write_text('x')
-        self.assertEqual(self.version(), '0.0.1')
-        self.number('jbm', '0.0.1')
+        self.assertEqual(self.versions(), ('0.0.2', '0.0.2'))
         append(self.top / 'jbm' / 'Kconfig')
-        self.assertEqual(self.version(), '0.0.1-%s-dirty' % self.hash)
+        self.assertEqual(self.versions(), ('0.0.2-%s-dirty' % self.hash,) * 2)
         self.git('checkout', '-q', 'jbm')
         self.commit('after')
-        self.assertEqual(self.version(), '0.0.1-' + self.hash)
+        self.assertEqual(self.versions(), ('0.0.2-' + self.hash,) * 2)
 
     def test_annotated_tag(self):
-        self.git('tag', '-a', '-m', 'JanusOS 0.0.1', 'v0.0.1')
-        self.assertEqual(self.version(), '0.0.1')
+        self.git('tag', '-a', '-m', 'JanusOS 0.0.2', 'janusos-v0.0.2')
+        self.assertEqual(self.versions(), ('0.0.2-' + self.hash, '0.0.2'))
 
     def test_no_git(self):
         shutil.rmtree(self.top / '.git')
         rev = self.top / '.janus-rev'
-        self.assertEqual(self.version(), '0.0.1-nogit')
-        for line, want in (('1a2b3c4\n', '0.0.1-1a2b3c4'),
-                           ('1a2b3c4-dirty\n', '0.0.1-1a2b3c4-dirty'),
-                           ('1a2b3c4 v0.0.1\n', '0.0.1'),
-                           ('1a2b3c4 v0.0.2\n', '0.0.1-1a2b3c4'),
-                           ('1a2b3c4-dirty v0.0.1\n', '0.0.1-1a2b3c4-dirty')):
-            rev.write_text(line)
-            self.assertEqual(self.version(), want, line)
-        self.assertEqual(self.version('trace'), '0.0.1-1a2b3c4-dirty+trace')
+        self.assertEqual(self.versions(), ('0.0.2-nogit', '0.0.2-nogit'))
+        build, dirty = '0.0.2-1a2b3c4', '0.0.2-1a2b3c4-dirty'
+        for line, jbm, janusos in (
+                ('', '0.0.2-nogit', '0.0.2-nogit'), ('1a2b3c4', build, build),
+                ('1a2b3c4-dirty', dirty, dirty),
+                ('1a2b3c4 jbm-v0.0.2', '0.0.2', build), ('1a2b3c4 janusos-v0.0.2', build, '0.0.2'),
+                ('1a2b3c4 jbm-v0.0.2 janusos-v0.0.2', '0.0.2', '0.0.2'),
+                ('1a2b3c4  janusos-v0.0.2 jbm-v0.0.2 ', '0.0.2', '0.0.2'),
+                ('1a2b3c4 v0.0.1 jbm-v0.0.2', '0.0.2', build),
+                ('1a2b3c4 v0.0.2', build, build),
+                ('1a2b3c4 jbm-v0.0.3 janusos-v0.0.20', build, build),
+                ('1a2b3c4-dirty jbm-v0.0.2 janusos-v0.0.2', dirty, dirty)):
+            with self.subTest(line=line):
+                rev.write_text(line + '\n')
+                self.assertEqual(self.versions(), (jbm, janusos))
+        self.assertEqual(self.version('janusos', 'trace'), dirty + '+trace')
 
     def test_header(self):
         out = self.top / 'v.h'
-        args = ['cmake', '-DVERSION=0.0.1', '-DVARIANT=trace', '-DROOT=%s' % self.top,
-                '-DMACRO=A_VERSION', '-DOUT=%s' % out, '-P', 'cmake/janus_version.cmake']
+        args = ['cmake', '-DPROGRAM=janusos', '-DVERSION=0.0.2', '-DVARIANT=trace',
+                '-DROOT=%s' % self.top, '-DMACRO=A_VERSION', '-DOUT=%s' % out, '-P',
+                'cmake/janus_version.cmake']
         subprocess.run(args, cwd=self.top, check=True)
-        self.assertIn('#define A_VERSION "0.0.1-%s+trace"\n' % self.hash, out.read_text())
+        self.assertIn('#define A_VERSION "0.0.2-%s+trace"\n' % self.hash, out.read_text())
         when = out.stat().st_mtime_ns
         subprocess.run(args, cwd=self.top, check=True)
         self.assertEqual(out.stat().st_mtime_ns, when)
 
+    def test_whose(self):
+        for program, why in ((['-DPROGRAM=janus'], "is jbm or janusos, not 'janus'"),
+                             ([], 'PROGRAM not given')):
+            r = subprocess.run(['cmake', *program, '-DVERSION=0.0.2', '-DROOT=%s' % self.top, '-P',
+                                'cmake/janus_version.cmake'], cwd=self.top, capture_output=True,
+                               text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(why, r.stderr)
+
 
 class Prepare(Tree):
     def test_release(self):
-        self.git('tag', 'v0.0.1')
-        self.assertEqual(self.prepare('v0.0.1'), '0.0.1')
-        self.assertIn('the last release none', self.said[-1])
+        for tag in ('jbm-v0.0.2', 'janusos-v0.0.2'):
+            self.git('tag', tag)
+            self.assertEqual(self.prepare(tag), '0.0.2')
+            self.assertIn('release %s: version 0.0.2' % tag, self.said[-1])
+            self.assertIn('the last release v0.0.1', self.said[-1])
+
+    def test_other_number_is_any(self):
+        self.git('tag', 'janusos-v0.0.9')
+        # The last release's own, a lower one and a higher one
+        for other in ('0.0.9', '0.0.1', '1.0.0'):
+            with self.subTest(other=other):
+                self.number('janusos', other)
+                self.commit('JanusOS is at ' + other)
+                self.on_main()
+                self.git('tag', '-f', 'jbm-v0.0.2')
+                self.assertEqual(self.prepare('jbm-v0.0.2'), '0.0.2')
 
     def test_next_release(self):
-        self.git('tag', 'v0.0.1')
-        self.git('tag', 'v0.0.1-rc1')
-        for app in release.NUMBER_OPTION:
-            self.number(app, '0.0.10')
+        self.git('tag', 'jbm-v0.0.2')
+        self.git('tag', 'janusos-v0.0.30')
+        self.git('tag', 'jbm-v0.0.11-rc1')
+        # Neither form releases anything
+        self.git('tag', 'v0.0.11')
+        self.git('tag', 'jbm-0.0.11')
+        self.number('jbm', '0.0.10')
         self.commit('next')
         self.on_main()
-        self.git('tag', 'v0.0.9')
-        self.git('tag', 'v0.0.10')
-        self.assertEqual(self.prepare('v0.0.10'), '0.0.10')
-        self.assertIn('the last release v0.0.9', self.said[-1])
+        self.git('tag', 'jbm-v0.0.9')
+        self.git('tag', 'jbm-v0.0.10')
+        self.assertEqual(self.prepare('jbm-v0.0.10'), '0.0.10')
+        self.assertIn('the last release jbm-v0.0.9', self.said[-1])
 
     def test_rehearsal(self):
-        self.assertEqual(self.prepare(), '0.0.1-' + self.hash)
+        for program in release.PROGRAMS:
+            self.assertEqual(self.prepare(program=program), '0.0.2-' + self.hash)
         self.git('checkout', '-q', '-b', 'side')
         self.commit('beside')
-        self.assertEqual(self.prepare(), '0.0.1-' + self.hash)
+        self.assertEqual(self.prepare(program='jbm'), '0.0.2-' + self.hash)
         self.assertRegex(self.said[-2], 'note: .* is not on origin/main')
 
     def test_nothing_said_of_it(self):
-        self.changes({'0.0.2': NEW})
+        self.changes({'jbm': {'0.0.3': NEW}, 'janusos': {'0.0.2': NEW}})
         self.commit('of the next only')
         self.on_main()
-        self.git('tag', 'v0.0.1')
-        for tag in ('v0.0.1', None):
-            self.stops('changes.json does not say what is new in 0.0.1', self.prepare, tag)
+        self.git('tag', 'jbm-v0.0.2')
+        for tag in ('jbm-v0.0.2', None):
+            self.stops('changes.json does not say what is new in jbm 0.0.2', self.prepare, tag,
+                       'jbm')
+        self.changes({'0.0.2': NEW})
+        self.stops('changes.json does not say what is new in janusos 0.0.2', self.prepare,
+                   program='janusos')
 
     def test_what_is_new_is_not_in_both(self):
         for new, why in (({'en': ['one', 'two'], 'zh': ['一']}, 'has 2 en and 1 zh lines'),
@@ -213,73 +287,182 @@ class Prepare(Tree):
                          ({'en': ['a\nb'], 'zh': ['一']}, 'is not one or more lines'),
                          (dict(NEW, de=['eins', 'zwei']), 'is not one or more lines')):
             with self.subTest(new=new):
-                self.changes({'0.0.1': new})
+                self.changes({'jbm': {'0.0.2': new}, 'janusos': {'0.0.2': NEW}})
                 self.commit('changed')
                 self.on_main()
-                self.stops('what is new in 0.0.1 ' + why, self.prepare)
-        (self.top / release.CHANGES).write_text('{')
-        self.commit('broken')
-        self.on_main()
-        self.stops('changes.json does not read', self.prepare)
+                self.stops('what is new in jbm 0.0.2 ' + why, self.prepare, program='jbm')
+                self.prepare(program='janusos')
+        for text in ('{', '[]', '{"jbm": []}'):
+            (self.top / release.CHANGES).write_text(text)
+            self.commit('broken')
+            self.on_main()
+            self.stops('changes.json does not read', self.prepare, program='jbm')
 
     def test_no_address_of_the_page(self):
         for address in ('not set yet: https:// and the address', '', 'http://example.org/',
                         'https://', 'https:///page/'):
             with self.subTest(address=address):
-                self.page(address)
+                self.table(page=address)
                 self.commit('no address')
                 self.on_main()
-                self.git('tag', 'v0.0.1')
-                self.stops('does not have the address of the install page', self.prepare, 'v0.0.1')
-                self.git('tag', '-d', 'v0.0.1')
-                self.assertEqual(self.prepare(), '0.0.1-' + self.hash)
+                self.git('tag', 'jbm-v0.0.2')
+                self.stops('does not have the address of the install page', self.prepare,
+                           'jbm-v0.0.2')
+                self.git('tag', '-d', 'jbm-v0.0.2')
+                self.assertEqual(self.prepare(program='jbm'), '0.0.2-' + self.hash)
                 self.assertRegex(self.said[-2], 'note: .* the address of the install page')
 
-    def test_form(self):
-        for tag in ('0.0.1', 'v0.1', 'v0.0.1-rc1', 'v0.0.01', 'v0.0.1.0', 'va.b.c'):
-            self.stops('not of the form', self.prepare, tag)
-
-    def test_numbers_differ(self):
-        self.number('jbm', '0.0.2')
-        self.commit('one only')
+    def needs(self, jbm):
+        self.table(needs=jbm)
+        self.commit('needs another')
         self.on_main()
-        self.git('tag', 'v0.0.1')
-        self.stops('main/Kconfig has 0.0.1 and jbm/Kconfig 0.0.2', self.prepare, 'v0.0.1')
+        self.git('tag', '-f', 'janusos-v0.0.2')
+
+    def test_needs_a_released_jbm(self):
+        self.needs({'jbm': '0.0.0'})
+        for tag in ('janusos-v0.0.2', None):
+            self.stops('JanusOS needs JBM 0.0.0, which has no release', self.prepare, tag,
+                       'janusos')
+        # JanusOS's own releases are none of JBM's
+        self.git('tag', 'janusos-v0.0.0')
+        self.stops('there is no tag jbm-v0.0.0', self.prepare, 'janusos-v0.0.2')
+        self.git('tag', 'jbm-v0.0.0')
+        self.assertEqual(self.prepare('janusos-v0.0.2'), '0.0.2')
+
+    def test_needs_the_jbm_of_this_tree(self):
+        self.needs({'jbm': '0.0.2'})
+        self.stops('JanusOS needs JBM 0.0.2, which has no release', self.prepare, 'janusos-v0.0.2')
+        self.git('tag', '-d', 'janusos-v0.0.2')
+        # To be released first: a rehearsal of either may be before it
+        for program in release.PROGRAMS:
+            self.assertEqual(self.prepare(program=program), '0.0.2-' + self.hash)
+            self.assertRegex(self.said[-2], 'note: .* needs JBM 0.0.2, which has no release')
+        self.git('tag', 'jbm-v0.0.2')
+        self.git('tag', 'janusos-v0.0.2')
+        self.assertEqual(self.prepare('jbm-v0.0.2'), '0.0.2')
+        self.assertEqual(self.prepare('janusos-v0.0.2'), '0.0.2')
+
+    def test_needs_a_newer_jbm_than_this_tree_s(self):
+        self.git('tag', 'jbm-v0.0.10')
+        self.needs({'jbm': '0.0.10'})
+        self.stops('JanusOS needs JBM 0.0.10, and the one of this tree is 0.0.2', self.prepare,
+                   'janusos-v0.0.2')
+
+    def test_does_not_say_what_it_needs(self):
+        for needs in ({}, None, '0.0.1', {'jbm': '0.1'}, {'jbm': None}, {'jbm': 'v0.0.1'}):
+            with self.subTest(needs=needs):
+                self.needs(needs)
+                self.stops('needs.jbm is no number', self.prepare, 'janusos-v0.0.2')
+
+    def test_form(self):
+        for tag in ('v0.0.2', 'v0.0.1', '0.0.2', 'jbm-0.0.2', 'janus-v0.0.2', 'jbm-v0.0.2-rc1',
+                    'jbm-v00.0.2', 'jbm-v0.2', 'jbm-v0.0.2.0', 'jbm-va.b.c', 'janusos-v',
+                    'jbm-v0.0.2 ', 'jbm-v0.0.2-v0.0.2', 'JBM-v0.0.2', 'both-v0.0.2', ''):
+            with self.subTest(tag=tag):
+                self.stops('not of the form', prepare.programs, tag, None)
+
+    def test_what_to_look_at(self):
+        self.assertEqual(prepare.programs('jbm-v0.0.2', None), ['jbm'])
+        self.assertEqual(prepare.programs('janusos-v10.20.30', None), ['janusos'])
+        self.assertEqual(prepare.programs(None, 'both'), ['jbm', 'janusos'])
+        self.assertEqual(prepare.programs(None, 'janusos'), ['janusos'])
 
     def test_number_is_not_the_tag(self):
-        self.git('tag', 'v0.0.2')
-        self.stops('the tag is v0.0.2 and the number', self.prepare, 'v0.0.2')
+        self.number('janusos', '0.0.3')
+        self.commit('JanusOS is ahead')
+        self.on_main()
+        self.git('tag', 'janusos-v0.0.2')
+        self.stops('the tag is janusos-v0.0.2 and the number in main/Kconfig 0.0.3', self.prepare,
+                   'janusos-v0.0.2')
+        self.git('tag', 'jbm-v0.0.3')
+        self.stops('the tag is jbm-v0.0.3 and the number in jbm/Kconfig 0.0.2', self.prepare,
+                   'jbm-v0.0.3')
 
     def test_lower_than_the_last(self):
-        self.git('tag', 'v0.0.1')
-        self.git('tag', 'v0.0.12')
-        self.stops('0.0.1 is not higher than the last release, v0.0.12', self.prepare, 'v0.0.1')
-        self.stops('0.0.1 is not higher than the last release, v0.0.12', self.prepare)
+        self.git('tag', 'jbm-v0.0.2')
+        self.git('tag', 'janusos-v0.0.2')
+        self.git('tag', 'jbm-v0.0.12')
+        for tag in ('jbm-v0.0.2', None):
+            self.stops('0.0.2 is not higher than the last release of jbm, jbm-v0.0.12',
+                       self.prepare, tag, 'jbm')
+        self.assertEqual(self.prepare('janusos-v0.0.2'), '0.0.2')
+
+    def test_joint_release_counts_for_both(self):
+        for program in release.PROGRAMS:
+            self.number(program, '0.0.1')
+        self.commit('as it was')
+        self.on_main()
+        for program in release.PROGRAMS:
+            self.git('tag', program + '-v0.0.1')
+            self.stops('0.0.1 is not higher than the last release of %s, v0.0.1' % program,
+                       self.prepare, program + '-v0.0.1')
 
     def test_number_left_as_it_was(self):
-        self.git('tag', 'v0.0.1')
+        self.git('tag', 'jbm-v0.0.2')
         self.commit('after')
-        self.stops('0.0.1 is not higher than the last release, v0.0.1', self.prepare)
+        self.stops('0.0.2 is not higher than the last release of jbm, jbm-v0.0.2', self.prepare,
+                   program='jbm')
+        self.prepare(program='janusos')
 
     def test_dirty(self):
-        self.git('tag', 'v0.0.1')
+        self.git('tag', 'jbm-v0.0.2')
         (self.top / 'note').write_text('x')
-        self.stops(r'(?s)differs from its commit.*\?\? note', self.prepare, 'v0.0.1')
+        self.stops(r'(?s)differs from its commit.*\?\? note', self.prepare, 'jbm-v0.0.2')
         (self.top / 'note').unlink()
         append(self.top / 'main' / 'Kconfig')
-        self.stops('(?s)differs from its commit.*M main/Kconfig', self.prepare, 'v0.0.1')
+        self.stops('(?s)differs from its commit.*M main/Kconfig', self.prepare, 'jbm-v0.0.2')
 
     def test_not_on_main(self):
         self.commit('ahead of the server')
-        self.git('tag', 'v0.0.1')
-        self.stops('is not on origin/main', self.prepare, 'v0.0.1')
+        self.git('tag', 'janusos-v0.0.2')
+        self.stops('is not on origin/main', self.prepare, 'janusos-v0.0.2')
 
     def test_tag_elsewhere(self):
-        self.stops('there is no tag v0.0.1 here', self.prepare, 'v0.0.1')
-        self.git('tag', 'v0.0.1')
+        self.stops('there is no tag jbm-v0.0.2 here', self.prepare, 'jbm-v0.0.2')
+        self.git('tag', 'jbm-v0.0.2')
         self.commit('after')
         self.on_main()
-        self.stops('the tag v0.0.1 is on', self.prepare, 'v0.0.1')
+        self.stops('the tag jbm-v0.0.2 is on', self.prepare, 'jbm-v0.0.2')
+
+    def script(self, *args):
+        """prepare.py of this tree as the workflow runs it: its output for the jobs after it."""
+        to = self.top / 'tools' / 'release'
+        for name in ('prepare.py', 'release.py'):
+            shutil.copy(Path(release.HERE, name), to)
+        (self.top / '.git' / 'info' / 'exclude').write_text('*.py\n__pycache__\n/github\n')
+        r = subprocess.run([sys.executable, '-I', str(to / 'prepare.py'), *args, '--github',
+                            str(self.top / 'github')], env=GIT, capture_output=True, text=True)
+        out = self.top / 'github'
+        return r, dict(line.split('=', 1) for line in out.read_text().split('\n')[:-1]) \
+            if out.exists() else None
+
+    def test_output_of_a_tag(self):
+        self.git('tag', 'janusos-v0.0.2')
+        r, out = self.script('--tag', 'janusos-v0.0.2')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(out['release'], 'true')
+        self.assertEqual(json.loads(out['releases']), [{'program': 'janusos', 'version': '0.0.2'}])
+
+    def test_output_of_a_rehearsal(self):
+        # On a tag too: nothing is given out
+        self.number('janusos', '0.0.10')
+        self.commit('JanusOS is ahead')
+        self.on_main()
+        r, out = self.script('--program', 'both')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(out['release'], 'false')
+        self.assertEqual(json.loads(out['releases']),
+                         [{'program': 'jbm', 'version': '0.0.2-' + self.hash},
+                          {'program': 'janusos', 'version': '0.0.10-' + self.hash}])
+
+    def test_both_say_why(self):
+        self.changes({'jbm': {}, 'janusos': {}})
+        r, out = self.script('--program', 'both')
+        self.assertEqual((r.returncode, out), (1, None))
+        for program in release.PROGRAMS:
+            self.assertIn('does not say what is new in %s 0.0.2' % program, r.stderr)
+        for args in ((), ('--tag', 'jbm-v0.0.2', '--program', 'jbm'), ('--program', 'janus')):
+            self.assertEqual(self.script(*args)[0].returncode, 2)
 
 
 class Table(Quiet):
@@ -288,7 +471,10 @@ class Table(Quiet):
         self.t = release.table()
 
     def test_this_tree(self):
-        self.assertRegex(release.number(), r'^\d+\.\d+\.\d+$')
+        for program in release.PROGRAMS:
+            self.assertRegex(release.number(program), r'^\d+\.\d+\.\d+$')
+        self.assertLessEqual(release.order(release.needs_jbm(self.t)),
+                             release.order(release.number('jbm')))
         watches = Path(ROOT, 'tools/webota/src/watches.js').read_text()
         for m in self.t['models']:
             self.assertIn("key: '%s'" % m['name'], watches)
@@ -296,9 +482,12 @@ class Table(Quiet):
         # Not set yet, or an address
         self.assertRegex(self.t['page'], r'^(not set yet: .*|https://[^ /]+/[^ ]*)$')
         with open(Path(ROOT, release.CHANGES), encoding='utf-8') as c:
-            for number in json.load(c):
+            said = json.load(c)
+        self.assertEqual(list(said), list(release.PROGRAMS))
+        for program, numbers in said.items():
+            for number in numbers:
                 self.assertRegex(number, '^%s$' % release.NUMBER.pattern)
-                release.changes(number)
+                release.changes(program, number)
         for f in self.t['firmware']:
             text = ''.join(Path(ROOT, c).read_text() for c in f['conf'])
             option = 'JANUS_VARIANT' if f['app'] == 'main' else 'JBM_VARIANT'
@@ -310,14 +499,27 @@ class Table(Quiet):
                          ['janus-ram'])
 
     def test_names(self):
-        names = [k['file'] for k in release.packages(self.t, '0.0.1')]
-        self.assertEqual(sorted(names), [
-            'janus-hk10promaxplus-v0.0.1-ram.zip', 'janus-hk10promaxplus-v0.0.1-trace.zip',
-            'janus-hk10promaxplus-v0.0.1.zip',
-            'jbm-hk10promaxplus-v0.0.1-debug-install.zip',
-            'jbm-hk10promaxplus-v0.0.1-debug-update.zip',
-            'jbm-hk10promaxplus-v0.0.1-install.zip', 'jbm-hk10promaxplus-v0.0.1-ram.zip',
-            'jbm-hk10promaxplus-v0.0.1-update.zip'])
+        for program, names in (
+                ('janusos', ['janus-hk10promaxplus-v0.0.2-ram.zip',
+                             'janus-hk10promaxplus-v0.0.2-trace.zip',
+                             'janus-hk10promaxplus-v0.0.2.zip']),
+                ('jbm', ['jbm-hk10promaxplus-v0.0.2-debug-install.zip',
+                         'jbm-hk10promaxplus-v0.0.2-debug-update.zip',
+                         'jbm-hk10promaxplus-v0.0.2-install.zip',
+                         'jbm-hk10promaxplus-v0.0.2-ram.zip',
+                         'jbm-hk10promaxplus-v0.0.2-update.zip'])):
+            t = release.only(self.t, program)
+            self.assertEqual(sorted(k['file'] for k in release.packages(t, '0.0.2')), names)
+            self.assertEqual(release.symbols_name(program, '0.0.2'),
+                             'symbols-%s-v0.0.2.tar.xz' % program)
+            self.assertEqual({release.program_of(f) for f in t['firmware']}, {program})
+
+    def test_tags_that_start_the_workflow(self):
+        text = Path(ROOT, '.github', 'workflows', 'release.yml').read_text()
+        globs = re.findall(r"'([^']*)'", re.search(r'^    tags: \[(.*)\]$', text, re.M).group(1))
+        for tag, starts in (('jbm-v0.0.2', 1), ('janusos-v0.0.12', 1), ('v0.0.2', 0),
+                            ('janus-v0.0.2', 0), ('jbm-0.0.2', 0)):
+            self.assertEqual(sum(fnmatch.fnmatch(tag, g) for g in globs), starts, tag)
 
     def test_pick(self):
         self.stops('no model x: there are hk10promaxplus', release.pick, self.t['models'], ['x'],
@@ -388,7 +590,8 @@ class BuildCommit(Tree):
         head, seconds = build.commit(str(self.top))
         self.assertEqual(head, self.git('rev-parse', 'HEAD'))
         # The day in UTC, of the commit and not of its author
-        self.assertEqual(release.about('0.0.1', seconds, [])['date'], '2026-12-31')
+        about = release.about(release.table(), 'jbm', '0.0.1', seconds, [])
+        self.assertEqual(about['date'], '2026-12-31')
         shutil.rmtree(self.top / '.git')
         self.assertEqual(build.commit(str(self.top)), ('', 0))
 
@@ -433,9 +636,12 @@ class Packages(Quiet):
         super().setUp()
         self.t = release.table()
         self.t['models'].insert(0, ANOTHER)
-        for m in self.t['models']:
-            for f in self.t['firmware']:
-                self.firmware(m, f)
+        # What is new in one program is not what is new in the other
+        new = mock.patch.object(release, 'changes', lambda program, number: {
+            'en': ['%s %s' % (program, number), 'more'], 'zh': ['新的 ' + program, '更多']})
+        new.start()
+        self.addCleanup(new.stop)
+        self.all_firmware()
 
     def firmware(self, m, f, version='0.0.1', size=5000, more='', name=None, slot=None,
                  without=None, when=1798673400):
@@ -468,95 +674,159 @@ class Packages(Quiet):
         (d / 'build.json').write_text(json.dumps(b))
         return d
 
+    def all_firmware(self, **kw):
+        """Of both programs, as the continuous integration builds it."""
+        for m in self.t['models']:
+            for f in self.t['firmware']:
+                self.firmware(m, f, **kw)
+
     def row(self, firmware, model=0):
         return (self.t['models'][model],
                 next(f for f in self.t['firmware'] if f['name'] == firmware))
 
-    def make(self, version='0.0.1'):
-        return package.make(str(self.top), version, self.t, say=self.say)
+    def make(self, program='janusos', version='0.0.1'):
+        return package.make(str(self.top), program, version, self.t, say=self.say)
 
-    def verify(self):
-        return verify.verify(str(self.top), '0.0.1', self.t, say=self.say)
+    def verify(self, program='janusos', version='0.0.1'):
+        return verify.verify(str(self.top), program, version, self.t, say=self.say)
 
-    def sum_again(self):
-        package.write_sums(str(self.top / 'dist'))
+    def dist(self, program='janusos'):
+        return self.top / program / 'dist'
 
-    def test_as_it_is_to_be(self):
-        self.assertEqual(self.make(), '0.0.1')
-        dist = self.top / 'dist'
-        self.assertEqual(len(list(dist.iterdir())), 16 + 4)
-        installs = self.verify()
-        self.assertEqual([os.path.basename(p) for p, _ in installs],
+    def files(self, program):
+        return sorted(p.name for p in self.dist(program).iterdir())
+
+    def sum_again(self, program='janusos'):
+        package.write_sums(str(self.dist(program)))
+
+    def test_files_of_jbm(self):
+        self.assertEqual(self.make('jbm'), '0.0.1')
+        self.assertEqual(self.files('jbm'), sorted(
+            ['NOTICE', 'SHA256SUMS', 'about.json', 'symbols-jbm-v0.0.1.tar.xz'] +
+            ['jbm-%s-v0.0.1-%s.zip' % (m, end) for m in ('hk10promax', 'hk10promaxplus')
+             for end in ('install', 'update', 'ram', 'debug-install', 'debug-update')]))
+        # None of them is installed in QEMU: JBM puts itself in otherwise
+        self.assertEqual(self.verify('jbm'), [])
+        self.assertFalse((self.top / 'janusos').exists())
+
+    def test_files_of_janusos(self):
+        self.assertEqual(self.make('janusos'), '0.0.1')
+        self.assertEqual(self.files('janusos'), sorted(
+            ['NOTICE', 'SHA256SUMS', 'about.json', 'symbols-janusos-v0.0.1.tar.xz'] +
+            ['janus-%s-v0.0.1%s.zip' % (m, end) for m in ('hk10promax', 'hk10promaxplus')
+             for end in ('', '-trace', '-ram')]))
+        self.assertEqual([os.path.basename(p) for p, _ in self.verify('janusos')],
                          ['janus-hk10promax-v0.0.1.zip', 'janus-hk10promax-v0.0.1-trace.zip',
                           'janus-hk10promaxplus-v0.0.1.zip',
                           'janus-hk10promaxplus-v0.0.1-trace.zip'])
-        subprocess.run(['sha256sum', '--check', '--quiet', 'SHA256SUMS'], cwd=dist, check=True)
-        notes = (self.top / 'notes.md').read_text()
-        new = release.changes('0.0.1')
-        for n in ('jbm-hk10promaxplus-v0.0.1-install.zip', 'symbols-v0.0.1.tar.xz',
-                  self.t['page'], *new['en'], *new['zh'], 'they write nothing'):
-            self.assertIn(n, notes)
-        self.assertLess(notes.index(new['en'][-1]), notes.index(new['zh'][0]))
-        self.assertNotIn('tools/webota', notes)
-        first = (dist / 'SHA256SUMS').read_text()
-        self.make()
-        self.assertEqual((dist / 'SHA256SUMS').read_text(), first)
+        self.assertFalse((self.top / 'jbm').exists())
+
+    def test_same_again(self):
+        for program in release.PROGRAMS:
+            self.make(program)
+            dist = self.dist(program)
+            subprocess.run(['sha256sum', '--check', '--quiet', 'SHA256SUMS'], cwd=dist, check=True)
+            first = (dist / 'SHA256SUMS').read_text(), (dist.parent / 'notes.md').read_text()
+            self.all_firmware()
+            self.make(program)
+            self.assertEqual(((dist / 'SHA256SUMS').read_text(),
+                              (dist.parent / 'notes.md').read_text()), first)
+
+    def test_other_program_does_not_matter(self):
+        # Of another number, another commit's day, or not there at all
+        for program, other in (('jbm', 'main'), ('janusos', 'jbm')):
+            with self.subTest(program=program):
+                self.all_firmware()
+                self.make(program)
+                first = (self.dist(program) / 'SHA256SUMS').read_text()
+                for f in self.t['firmware']:
+                    if f['app'] == other:
+                        self.firmware(self.t['models'][0], f, version='7.8.9', when=1)
+                        shutil.rmtree(release.firmware_dir(str(self.top), self.t['models'][1], f))
+                self.make(program)
+                self.verify(program)
+                self.assertEqual((self.dist(program) / 'SHA256SUMS').read_text(), first)
+
+    def test_notes(self):
+        for program, has, has_not in (
+                ('jbm', ('jbm-hk10promaxplus-v0.0.1-install.zip',
+                         'jbm-hk10promaxplus-v0.0.1-update.zip', '### Who needs it', '`debug`'),
+                 ('janus-hk10', '`trace`', '### What it needs', '-debug-', '-ram.zip')),
+                ('janusos', ('janus-hk10promaxplus-v0.0.1.zip', '### What it needs',
+                             'Janus Boot Manager (JBM) 0.0.1 or a later one', '`trace`'),
+                 ('jbm-hk10', '`debug`', '### Who needs it', '-trace.zip', '-ram.zip'))):
+            with self.subTest(program=program):
+                self.make(program)
+                notes = (self.top / program / 'notes.md').read_text()
+                new = release.changes(program, '0.0.1')
+                for n in (*has, 'symbols-%s-v0.0.1.tar.xz' % program, self.t['page'], *new['en'],
+                          *new['zh'], 'writes nothing'):
+                    self.assertIn(n, notes)
+                for n in (*has_not, 'tools/webota', '%('):
+                    self.assertNotIn(n, notes)
+                self.assertLess(notes.index(new['en'][-1]), notes.index(new['zh'][0]))
 
     def test_about(self):
-        self.make()
-        path = self.top / 'dist' / release.ABOUT
-        self.assertEqual(json.loads(path.read_text()), {
-            'format': 1, 'version': '0.0.1', 'date': '2026-12-30',
-            'watches': ['hk10promax', 'hk10promaxplus'], 'changes': release.changes('0.0.1')})
-        self.assertIn('  release.json\n', (self.top / 'dist' / 'SHA256SUMS').read_text())
-        about = json.loads(path.read_text())
-        for key, value in (('version', '0.0.2'), ('date', '2026-12-31'), ('format', 2),
-                           ('watches', ['hk10promaxplus']), ('watches', None),
-                           ('changes', {'en': ['one'], 'zh': ['一']}), ('more', 1)):
-            with self.subTest(key=key, value=value):
-                path.write_text(json.dumps(dict(about, **{key: value})))
-                self.sum_again()
-                self.stops('release.json: its %s is ' % key, self.verify)
-        path.write_text('{')
-        self.sum_again()
-        self.stops('release.json does not read', self.verify)
-        path.unlink()
-        self.stops('release.json is missing', self.verify)
+        # As janus-webota's tools/release.mjs reads it, key by key
+        want = {'format': 2, 'version': '0.0.1', 'date': '2026-12-30',
+                'watches': ['hk10promax', 'hk10promaxplus']}
+        for program, more in (('jbm', {}), ('janusos', {'needs': {'jbm': '0.0.1'}})):
+            self.make(program)
+            path = self.dist(program) / 'about.json'
+            self.assertEqual(json.loads(path.read_text()), {
+                **want, 'program': program, 'changes': release.changes(program, '0.0.1'), **more})
+            self.assertIn('  about.json\n', (self.dist(program) / 'SHA256SUMS').read_text())
+            about = json.loads(path.read_text())
+            for key, value in (('version', '0.0.2'), ('date', '2026-12-31'), ('format', 1),
+                               ('program', 'janus'), ('needs', {'jbm': '0.0.0'}),
+                               ('watches', ['hk10promaxplus']), ('watches', None),
+                               ('changes', {'en': ['one'], 'zh': ['一']}), ('more', 1)):
+                with self.subTest(program=program, key=key, value=value):
+                    path.write_text(json.dumps(dict(about, **{key: value})))
+                    self.sum_again(program)
+                    self.stops('about.json: its %s is ' % key, self.verify, program)
+            path.write_text('{')
+            self.sum_again(program)
+            self.stops('about.json does not read', self.verify, program)
+            path.unlink()
+            self.stops('about.json is missing', self.verify, program)
 
     def test_about_a_rehearsal(self):
-        for m in self.t['models']:
-            for f in self.t['firmware']:
-                self.firmware(m, f, version='0.0.1-1a2b3c4')
-        self.make('0.0.1-1a2b3c4')
-        verify.verify(str(self.top), '0.0.1-1a2b3c4', self.t, say=self.say)
-        about = json.loads((self.top / 'dist' / release.ABOUT).read_text())
-        self.assertEqual((about['version'], about['changes']),
-                         ('0.0.1-1a2b3c4', release.changes('0.0.1')))
+        self.all_firmware(version='0.0.1-1a2b3c4')
+        for program in release.PROGRAMS:
+            self.make(program, '0.0.1-1a2b3c4')
+            self.verify(program, '0.0.1-1a2b3c4')
+            about = json.loads((self.dist(program) / release.ABOUT).read_text())
+            self.assertEqual((about['version'], about['changes']),
+                             ('0.0.1-1a2b3c4', release.changes(program, '0.0.1')))
 
     def test_watch_without_a_package_the_page_takes(self):
-        t = dict(self.t, firmware=[f for f in self.t['firmware'] if f['name'] != 'janus'])
-        self.assertEqual(package.watches(t), [])
-        self.assertEqual(package.watches(self.t), ['hk10promax', 'hk10promaxplus'])
+        for program, without in (('janusos', 'janus'), ('jbm', 'jbm')):
+            t = release.only(self.t, program)
+            self.assertEqual(package.watches(t, program), ['hk10promax', 'hk10promaxplus'])
+            t['firmware'] = [f for f in t['firmware'] if f['name'] != without]
+            self.assertEqual(package.watches(t, program), [])
 
     def test_no_commit_no_date(self):
-        for m in self.t['models']:
-            for f in self.t['firmware']:
-                self.firmware(m, f, when=0)
+        self.all_firmware(when=0)
         self.stops('does not know its commit', self.make)
 
     def test_symbols(self):
-        self.make()
-        with tarfile.open(self.top / 'dist/symbols-v0.0.1.tar.xz') as t:
-            self.assertEqual(len(t.getnames()), 10 * 4)
-            f = t.extractfile('symbols-v0.0.1/hk10promaxplus/jbm-debug/zephyr.elf')
-            self.assertEqual(f.read(), b'zephyr.elf of jbm-debug for hk10promaxplus')
+        for program, one, builds in (('jbm', 'jbm-debug', 4), ('janusos', 'janus-trace', 6)):
+            self.make(program)
+            top = 'symbols-%s-v0.0.1' % program
+            with tarfile.open(self.dist(program) / (top + '.tar.xz')) as t:
+                self.assertEqual(len(t.getnames()), builds * 4)
+                f = t.extractfile('%s/hk10promaxplus/%s/zephyr.elf' % (top, one))
+                self.assertEqual(f.read(), b'zephyr.elf of %s for hk10promaxplus' % one.encode())
 
     def test_versions_differ(self):
         self.firmware(*self.row('jbm', 1), version='0.0.1-1a2b3c4')
-        self.stops('more than one version', self.make)
+        self.stops('more than one version', self.make, 'jbm')
+        self.make('janusos')
 
     def test_not_the_version_asked_for(self):
-        self.stops('the firmware is 0.0.1, not 0.0.2', self.make, '0.0.2')
+        self.stops('the firmware is 0.0.1, not 0.0.2', self.make, 'jbm', '0.0.2')
 
     def test_firmware_changed_after_the_build(self):
         d = self.firmware(*self.row('janus'))
@@ -565,7 +835,7 @@ class Packages(Quiet):
 
     def test_package_changed_after_the_sums(self):
         self.make()
-        p = self.top / 'dist' / 'janus-hk10promax-v0.0.1.zip'
+        p = self.dist() / 'janus-hk10promax-v0.0.1.zip'
         data = bytearray(p.read_bytes())
         data[2000] ^= 1
         p.write_bytes(data)
@@ -575,15 +845,19 @@ class Packages(Quiet):
 
     def test_files(self):
         self.make()
-        (self.top / 'dist' / 'more.zip').write_text('x')
-        self.stops('more.zip is none of the release\'s files', self.verify)
-        (self.top / 'dist' / 'more.zip').unlink()
-        (self.top / 'dist' / 'NOTICE').unlink()
+        # One of the other program's too, and what the joint release had
+        for name in ('more.zip', 'jbm-hk10promax-v0.0.1-update.zip', 'release.json'):
+            (self.dist() / name).write_text('x')
+            self.stops('%s is none of the release\'s files' % name, self.verify)
+            (self.dist() / name).unlink()
+        (self.dist() / 'NOTICE').unlink()
         self.stops('NOTICE is missing', self.verify)
 
-    def swap(self, a, b):
-        shutil.copy(self.top / 'dist' / a, self.top / 'dist' / b)
-        self.sum_again()
+    def swap(self, a, b, of=None):
+        """b's place taken by a, both of one program, or a of the program of."""
+        program = 'jbm' if b.startswith('jbm') else 'janusos'
+        shutil.copy(self.dist(of or program) / a, self.dist(program) / b)
+        self.sum_again(program)
 
     def test_another_watch_s(self):
         self.make()
@@ -591,14 +865,14 @@ class Packages(Quiet):
         self.stops('its model reads as hk10promaxplus, not hk10promax', self.verify)
 
     def test_another_kind(self):
-        self.make()
+        self.make('jbm')
         self.swap('jbm-hk10promax-v0.0.1-install.zip', 'jbm-hk10promax-v0.0.1-update.zip')
-        self.stops('its kind reads as stock, not jbm', self.verify)
+        self.stops('its kind reads as stock, not jbm', self.verify, 'jbm')
 
     def test_another_variant(self):
-        self.make()
+        self.make('jbm')
         self.swap('jbm-hk10promax-v0.0.1-debug-update.zip', 'jbm-hk10promax-v0.0.1-update.zip')
-        self.stops('its version reads as 0.0.1.debug, not 0.0.1', self.verify)
+        self.stops('its version reads as 0.0.1.debug, not 0.0.1', self.verify, 'jbm')
 
     def test_what_is_for_ram(self):
         for had, name, why in (
@@ -613,16 +887,18 @@ class Packages(Quiet):
                 ('janus-hk10promax-v0.0.1-ram.zip', 'jbm-hk10promax-v0.0.1-ram.zip',
                  'its program reads as janus, not jbm')):
             with self.subTest(had=had, name=name):
-                self.make()
-                self.swap(had, name)
-                self.stops('%s: %s' % (re.escape(name), why), self.verify)
+                for program in release.PROGRAMS:
+                    self.make(program)
+                self.swap(had, name, 'jbm' if had.startswith('jbm') else 'janusos')
+                self.stops('%s: %s' % (re.escape(name), why), self.verify,
+                           'jbm' if name.startswith('jbm') else 'janusos')
 
     def test_installed_program_as_the_one_for_ram(self):
         # The right kind and model, of a program that may write the flash
         m, f = self.row('janus')
         d = Path(release.firmware_dir(str(self.top), m, f))
         self.make()
-        to = self.top / 'dist' / 'janus-hk10promax-v0.0.1-ram.zip'
+        to = self.dist() / 'janus-hk10promax-v0.0.1-ram.zip'
         subprocess.run(['node', package.MKPKG, '--ram', str(d / 'zephyr.bin'),
                         '--model', m['name'], '-o', str(to)], check=True, capture_output=True)
         self.sum_again()
@@ -631,8 +907,9 @@ class Packages(Quiet):
 
     def test_does_not_fit(self):
         self.firmware(*self.row('jbm'), size=9000, slot=8192)
-        self.make()
-        self.stops('its zephyr.bin of 9000 bytes does not fit its partition of 8192', self.verify)
+        self.make('jbm')
+        self.stops('its zephyr.bin of 9000 bytes does not fit its partition of 8192', self.verify,
+                   'jbm')
 
     def test_not_for_the_watch(self):
         for firmware in ('janus', 'janus-ram'):
@@ -676,8 +953,10 @@ class Packages(Quiet):
             with self.subTest(firmware=firmware, option=option):
                 m, f = self.row(firmware)
                 self.firmware(m, f, more='CONFIG_%s\n' % option)
-                self.make()
-                self.stops('%s for hk10promax: CONFIG_%s' % (firmware, option), self.verify)
+                program = release.program_of(f)
+                self.make(program)
+                self.stops('%s for hk10promax: CONFIG_%s' % (firmware, option), self.verify,
+                           program)
                 self.firmware(m, f)
 
     def test_every_jbm_loads_into_ram(self):
@@ -685,9 +964,9 @@ class Packages(Quiet):
             with self.subTest(firmware=firmware):
                 m, f = self.row(firmware)
                 self.firmware(m, f, without='JBM_RAM_LOAD')
-                self.make()
+                self.make('jbm')
                 self.stops('%s for hk10promax: CONFIG_JBM_RAM_LOAD is not set, not y' % firmware,
-                           self.verify)
+                           self.verify, 'jbm')
                 self.firmware(m, f)
 
     def test_not_made_for_ram(self):
@@ -710,6 +989,7 @@ class Packages(Quiet):
 # What publish.sh asks of gh, played on a directory: state is "true" for a draft, up/ its files
 GH = '''#!/usr/bin/env bash
 echo "$1 $2 $3" >> "$FAKE/log"
+echo "$*" >> "$FAKE/whole"
 case "$1 $2" in
 "release view")
 	[[ -e $FAKE/state ]] || exit 1
@@ -736,14 +1016,20 @@ class Publish(Quiet):
         super().setUp()
         dist = self.top / 'r' / 'dist'
         dist.mkdir(parents=True)
-        for n in ('NOTICE', 'janus-hk10promaxplus-v0.0.1.zip'):
-            (dist / n).write_text(n)
-        package.write_sums(str(dist))
+        self.files_of('janusos-v0.0.2')
         (self.top / 'r' / 'notes.md').write_text('Take the files of your watch.')
         self.fake = self.top / 'fake'
         self.fake.mkdir()
         (self.fake / 'gh').write_text(GH)
         (self.fake / 'gh').chmod(0o755)
+
+    def files_of(self, tag):
+        dist = self.top / 'r' / 'dist'
+        for p in dist.iterdir():
+            p.unlink()
+        for n in ('NOTICE', 'symbols-%s.tar.xz' % tag):
+            (dist / n).write_text(n)
+        package.write_sums(str(dist))
 
     def publish(self, *args):
         env = dict(os.environ, FAKE=str(self.fake),
@@ -759,44 +1045,69 @@ class Publish(Quiet):
         return (self.fake / 'state').read_text().strip()
 
     def test_list(self):
-        r = self.publish('--list', 'v0.0.1')
+        r = self.publish('--list', 'janusos-v0.0.2')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('would have 3 files', r.stdout)
-        self.assertIn('janus-hk10promaxplus-v0.0.1.zip', r.stdout)
+        self.assertIn('symbols-janusos-v0.0.2.tar.xz', r.stdout)
+        self.assertIn('"JanusOS 0.0.2"', r.stdout)
         self.assertEqual(self.calls(), [])
 
     def test_public_at_the_end(self):
-        r = self.publish('v0.0.1')
+        r = self.publish('janusos-v0.0.2')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.state(), 'false')
-        self.assertEqual(self.calls()[1], 'release create v0.0.1')
-        self.assertEqual(self.calls()[-2], 'release edit v0.0.1')
+        self.assertEqual(self.calls()[1], 'release create janusos-v0.0.2')
+        self.assertEqual(self.calls()[-2], 'release edit janusos-v0.0.2')
         self.assertEqual(len(list((self.fake / 'up').iterdir())), 3)
+        whole = (self.fake / 'whole').read_text()
+        self.assertIn(' --title JanusOS 0.0.2 ', whole)
+        self.assertIn('release edit janusos-v0.0.2 --draft=false --latest\n', whole)
+
+    def test_jbm_is_never_the_latest(self):
+        self.files_of('jbm-v0.0.2')
+        self.assertEqual(self.publish('jbm-v0.0.2').returncode, 0)
+        whole = (self.fake / 'whole').read_text()
+        self.assertIn(' --title Janus Boot Manager 0.0.2 ', whole)
+        self.assertIn('release edit jbm-v0.0.2 --draft=false --latest=false\n', whole)
+
+    def test_not_a_program_s_tag(self):
+        for tag in ('v0.0.2', 'janus-v0.0.2', 'jbm-0.0.2', 'jbm-v0.0.2-rc1'):
+            r = self.publish(tag)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn('is not of the form', r.stdout)
+        self.assertEqual(self.calls(), [])
+
+    def test_files_of_another_release(self):
+        for tag in ('jbm-v0.0.2', 'janusos-v0.0.3'):
+            r = self.publish(tag)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn('has not the files of ' + tag, r.stdout)
+        self.assertEqual(self.calls(), [])
 
     def test_draft_left_over(self):
         (self.fake / 'state').write_text('true')
         (self.fake / 'up').mkdir()
-        self.assertEqual(self.publish('v0.0.1').returncode, 0)
-        self.assertIn('release delete v0.0.1', self.calls())
+        self.assertEqual(self.publish('janusos-v0.0.2').returncode, 0)
+        self.assertIn('release delete janusos-v0.0.2', self.calls())
         self.assertEqual(self.state(), 'false')
 
     def test_public_already(self):
         (self.fake / 'state').write_text('false')
-        r = self.publish('v0.0.1')
+        r = self.publish('janusos-v0.0.2')
         self.assertEqual(r.returncode, 1)
         self.assertIn('is public already', r.stdout)
-        self.assertEqual(self.calls(), ['release view v0.0.1'])
+        self.assertEqual(self.calls(), ['release view janusos-v0.0.2'])
 
     def test_not_up_whole(self):
         (self.fake / 'spoil').write_text('')
-        r = self.publish('v0.0.1')
+        r = self.publish('janusos-v0.0.2')
         self.assertEqual(r.returncode, 1)
         self.assertIn('stays a draft', r.stdout)
         self.assertEqual(self.state(), 'true')
 
     def test_changed_since(self):
         (self.top / 'r' / 'dist' / 'NOTICE').write_text('another')
-        self.assertEqual(self.publish('v0.0.1').returncode, 1)
+        self.assertEqual(self.publish('janusos-v0.0.2').returncode, 1)
         self.assertEqual(self.calls(), [])
 
 
@@ -806,18 +1117,24 @@ class Notice(Quiet):
         self.notices = json.loads(Path(package.NOTICES).read_text())
 
     def test_each_part(self):
-        text = package.notice('0.0.1', 'abc', ['zephyr', 'modules/lib/gui/lvgl'], self.notices)
-        for n in self.notices:
-            self.assertIn(n['name'], text)
+        for program, title in (('jbm', 'Janus Boot Manager 0.0.1'), ('janusos', 'JanusOS 0.0.1')):
+            text = package.notice(program, '0.0.1', 'abc', ['zephyr', 'modules/lib/gui/lvgl'],
+                                  self.notices)
+            self.assertEqual(text.split('\n')[0], title)
+            # Of both, and it says so
+            self.assertIn('The list is of both', text)
+            for n in self.notices:
+                self.assertIn(n['name'], text)
         for words in ('GNU GENERAL PUBLIC LICENSE', 'SIL OPEN FONT LICENSE', 'Mozilla Public',
-                      'Apache License', 'UNICODE LICENSE', 'their repository at commit abc'):
+                      'Apache License', 'UNICODE LICENSE', 'its repository at commit abc'):
             self.assertIn(words, text)
         # Each text once
         self.assertEqual(text.count('SIL OPEN FONT LICENSE Version 1.1 - 26'), 2)
 
     def test_none_left_out(self):
         self.stops('says nothing of modules/lib/new',
-                   package.notice, '0.0.1', 'abc', ['zephyr', 'modules/lib/new'], self.notices)
+                   package.notice, 'jbm', '0.0.1', 'abc', ['zephyr', 'modules/lib/new'],
+                   self.notices)
         fonts = {str(p.parent.relative_to(ROOT)) for p in Path(ROOT, 'assets').rglob('*.ttf')}
         self.assertEqual(fonts, {n['assets'] for n in self.notices if 'assets' in n})
 

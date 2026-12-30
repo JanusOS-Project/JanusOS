@@ -115,7 +115,7 @@ explains the reason. Include a DCO sign-off with `git commit -s`. Cryptographic
 signing is separate and optional for development commits. See [CLA.md](CLA.md).
 
 The [workflows](.github/AGENTS.md) check each push to `main` and each pull request,
-and publish the firmware of a tag. Making that tag is the maintainer's
+and publish the program that a tag names. Making that tag is the maintainer's
 ([Releases](docs/development/release.md)). Never push one as part of a change.
 
 ## Documentation maintenance

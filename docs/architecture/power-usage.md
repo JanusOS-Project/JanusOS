@@ -17,7 +17,7 @@ watch did. It is made for these questions:
 
 It is a development tool. `CONFIG_JANUS_USAGE` builds it and is off by
 default. [`main/usage.conf`](../../main/usage.conf) turns it on for a watch
-build. A release has such a build beside the plain one, its
+build. A release of JanusOS has such a build beside the plain one, its
 [trace variant](../development/release.md#which-file-for-which-watch).
 
 The [power recorder](power-management.md#optional-measurements) looks at one

@@ -304,8 +304,8 @@ completes the cancellation. A retry can reuse the prepared slot.
 
 Every JBM takes a program from its menu into RAM and starts it there
 ([ram.h](../../jbm/jobs/include/jbm/jobs/ram.h)): a JanusOS made to run like that, another JBM, or the first
-program for a watch nobody knows yet. It is for developers, and a release has
-[two packages](../development/release.md#which-file-for-which-watch) for it. JBM writes nothing to the flash
+program for a watch nobody knows yet. It is for developers, and each release of either program has
+[a package](../development/release.md#which-file-for-which-watch) for it. JBM writes nothing to the flash
 for it and records nothing. So it asks for no charger, no battery and no model it knows, and it takes one with
 a flash that is only read, or does not read at all. JBM's count of starts is cleared as the program leaves. A
 restart ends the program, and the watch starts what its flash holds.
