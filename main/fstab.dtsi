@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * JanusOS's file systems, the same on every board: /user, which the storage thread mounts, and
+ * /sys, which Zephyr mounts read only as it starts, both on the NAND's partitions of the
+ * board's layout. On the watch JanusOS runs only once JBM has taken it over, which installs it
+ * no sooner: /user is over the original data of before, formatted at its first mount.
+ */
+
+/ {
+	fstab {
+		compatible = "zephyr,fstab";
+
+		user_fs: user {
+			compatible = "zephyr,fstab,littlefs";
+			mount-point = "/user";
+			partition = <&user_partition>;
+			read-size = <2048>;
+			prog-size = <2048>;
+			cache-size = <2048>;
+			lookahead-size = <32>;
+			block-cycles = <512>;
+		};
+
+		/*
+		 * Mounted by Zephyr as it starts, read only, and never formatted: one that cannot
+		 * be mounted stays unmounted. tools/mksys.py makes its image with these numbers.
+		 */
+		sys_fs: sys {
+			compatible = "zephyr,fstab,littlefs";
+			mount-point = "/sys";
+			partition = <&sys_partition>;
+			automount;
+			read-only;
+			no-format;
+			read-size = <2048>;
+			prog-size = <2048>;
+			cache-size = <2048>;
+			lookahead-size = <32>;
+			block-cycles = <512>;
+		};
+	};
+};

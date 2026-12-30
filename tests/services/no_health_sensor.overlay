@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A board without a heart rate sensor: the fake one is still there, but not as the alias the
+ * health service looks for.
+ */
+/ {
+	aliases {
+		/delete-property/ health-sensor0;
+	};
+};

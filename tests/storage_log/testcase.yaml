@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The logs' tests for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+  timeout: 300
+tests:
+  janus.storage_log: {}
+  # /user left alone until it is attached, as on a trial run of Janus
+  janus.storage_log.later:
+    extra_args: TEST_LOG=later
+  # The power cut in each write and erase of an append and of a change of files, the board
+  # starting over each time
+  janus.storage_log.cut:
+    extra_args: TEST_LOG=cut
+  # Pages and blocks an append costs, with the diary's sizes on a whole /user
+  janus.storage_log.cost:
+    extra_args: TEST_LOG=cost

@@ -1,0 +1,476 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The services' options: the system work queue they all run on, how long the boot waits for
+# what they load, and the storage subsystem under them.
+
+menu "services"
+
+config JANUS_SERVICES
+	bool "Background services"
+	select FLASH
+	select FLASH_MAP
+	select FLASH_PAGE_LAYOUT
+	select FILE_SYSTEM
+	select FILE_SYSTEM_LITTLEFS
+	select FILE_SYSTEM_MKFS
+	select SETTINGS
+	select RTC
+	select FUEL_GAUGE
+	select CHARGER
+	select SENSOR
+	help
+	  Build the background services and the storage subsystem they
+	  keep their values with. Storage keeps keys and values with
+	  Zephyr's settings subsystem, in a file of the littlefs mounted
+	  at /user: the devicetree's zephyr,fstab,littlefs node labelled
+	  user_fs, on the flash partition it names.
+
+if JANUS_SERVICES
+
+config JANUS_SVC_SYSTEM_PRIO
+	int "Priority of the system work queue"
+	range 1 15
+	default 10
+	help
+	  The osal priority of the thread every service runs on: their
+	  timers, samples and command handlers. At most 15, so that it
+	  always stays above the gui (16).
+
+config JANUS_SVC_SYSTEM_STACK_SIZE
+	int "Stack size of the system work queue"
+	range 2048 32768
+	default 6144
+	help
+	  The stack, in bytes, of the services' thread, the "system" work
+	  queue (services/core/start.c), which runs every service's
+	  timers, samples and command handlers. Bigger takes that much
+	  more RAM.
+
+config JANUS_SVC_BOOT_WAIT_MS
+	int "Longest wait at boot for the services to load, in ms"
+	range 0 30000
+	default 2000
+	help
+	  How long services_wait_ready() waits for the values the services
+	  load at boot, such as the settings, before the UI starts. Past
+	  it, they are published with their defaults, a line says so, and
+	  the real values follow once loaded. 0 does not wait.
+
+menu "storage"
+
+config JANUS_STORAGE_PRIO
+	int "Priority of the storage thread"
+	range 17 24
+	default 24
+	help
+	  The osal priority of the only thread that touches the flash.
+	  Below the gui (16), so that a write does not hold up a frame;
+	  above the reapers (25).
+
+config JANUS_STORAGE_STACK_SIZE
+	int "Stack size of the storage thread"
+	range 2048 32768
+	default 6144
+	help
+	  littlefs and the settings subsystem run on it.
+
+config JANUS_STORAGE_SAVE_DELAY_MS
+	int "Delay before a write, in ms"
+	range 0 60000
+	default 2000
+	help
+	  Values saved are written this long after the last save, all at
+	  once, so that a value saved many times in a row is written
+	  once. 0 writes at once.
+
+config JANUS_STORAGE_PENDING_MAX
+	int "Values waiting to be written"
+	range 4 256
+	default 32
+	help
+	  Saves of the same key take one entry, the last value; a save
+	  that finds every entry taken first has them all written.
+
+config JANUS_STORAGE_POST_MAX
+	int "Values posted and not taken in yet"
+	range 1 256
+	default 32 if JANUS_STORAGE_SETTINGS
+	default 16
+	help
+	  sto_kv_post(), which never waits, for the gui thread, keeps its
+	  values here until the storage thread moves them into the values
+	  waiting to be written. Posts of the same key take one entry, the
+	  last value. A value stays here while the values waiting are all
+	  taken and cannot be written; a post of another key that finds
+	  every entry here taken is refused at once (STO_EFULL).
+
+config JANUS_STORAGE_FULL_WAIT_MS
+	int "Longest wait for a free entry, in ms"
+	range 100 60000
+	default 5000
+	help
+	  How long a save that finds every entry taken waits for one to
+	  be written and freed. Past it, as when the flash keeps failing,
+	  the save returns an error and the value is not kept: a value is
+	  never dropped without the caller knowing.
+
+config JANUS_STORAGE_KEY_MAX
+	int "Longest key, in bytes"
+	range 16 58
+	default 48
+	help
+	  Without the terminating NUL. Keys are kept under "janus/" in
+	  Zephyr's settings, whose names are at most 64 bytes.
+
+config JANUS_STORAGE_VALUE_MAX
+	int "Longest value, in bytes"
+	range 8 256
+	default 64
+	help
+	  At most 256, the longest value Zephyr's settings keep.
+
+config JANUS_STORAGE_SETTINGS
+	bool "Write what Zephyr's subsystems save" if !BT_SETTINGS
+	depends on SETTINGS_FILE
+	default y if BT_SETTINGS
+	help
+	  What Zephyr's own subsystems save with the settings subsystem is
+	  posted and written by the storage thread like everything else,
+	  instead of by whatever thread they do it on. Bluetooth is the one
+	  that does, with its bonds, and needs it.
+
+config JANUS_STORAGE_LOG
+	bool "Logs"
+	select CRC
+	help
+	  Build sto_log_open(), a log of blocks in two files of bounded
+	  size on /user, for a service that keeps a history. Whatever
+	  needs it selects it.
+
+endmenu # storage
+
+config JANUS_USAGE_SAVE
+	bool "Keep the power diary across a restart"
+	depends on JANUS_USAGE
+	select JANUS_STORAGE_LOG
+	help
+	  Store the diary's finished hours and events in /user/usage/ once
+	  an hour and before a restart, and read them back at boot. It
+	  writes the flash while the watch is worn.
+
+config JANUS_USAGE_FILE_KB
+	int "Size of each of the diary's two files, in KB"
+	depends on JANUS_USAGE_SAVE
+	range 8 4096
+	default 256
+	help
+	  When one is full the other is emptied and used, so between one
+	  and two files of history are kept. A busy day takes about
+	  15 KB.
+
+rsource "time/Kconfig"
+rsource "settings/Kconfig"
+
+menu "power"
+
+config JANUS_POWER_POLL_S
+	int "Battery sample period, in seconds"
+	range 5 3600
+	default 60
+	help
+	  How often power reads the fuel gauge. Being plugged in,
+	  unplugged or full does not wait for it: the charger tells power
+	  at once, on boards that have one.
+
+config JANUS_POWER_DARK_POLL_S
+	int "Battery sample period in the dark, in seconds"
+	range JANUS_POWER_POLL_S 3600
+	default JANUS_POWER_POLL_S
+	help
+	  The period while the screen is off, the watch runs on its battery
+	  and the charge is above JANUS_POWER_LOW_PCT. Nobody sees the
+	  charge then, and it falls by much less than 1 % in some minutes.
+	  JANUS_POWER_POLL_S applies after a failed reading and while
+	  JANUS_POWER_SMOOTH still moves the charge towards the one read.
+	  Once the screen comes on, a reading older than
+	  JANUS_POWER_POLL_S is replaced within two seconds. Use a longer
+	  period only on a board whose charger tells power of the cable.
+
+config JANUS_POWER_MINUTE_POLL
+	bool "Share the clock service's minute wake"
+	depends on JANUS_POWER_POLL_S = 60
+	help
+	  Sample on the existing local minute publication, in the dark on
+	  the one JANUS_POWER_DARK_POLL_S allows. A separate
+	  deadline covers missing clock updates after two seconds of
+	  scheduling tolerance. Charger changes are always immediate.
+
+config JANUS_POWER_SAMPLES
+	int "Voltage readings a battery sample averages"
+	range 1 64
+	default 1
+	help
+	  How many times power reads the fuel gauge's voltage for one
+	  sample; from 3 on, the highest and the lowest are dropped and the
+	  rest averaged. A gauge that only measures the cell's voltage, as
+	  an ADC's, reads noisily: some 20 readings a sample keep the
+	  charge from moving by more than a step between two samples.
+
+config JANUS_POWER_SMOOTH
+	bool "The charge moves by 1 % a sample, one way at a time"
+	help
+	  The charge power publishes moves towards the one read by at most
+	  1 % a sample, only up on the charger and only down off it: a
+	  charge worked out from the voltage jumps as the load changes, and
+	  one that goes down while charging, or up while not, is the load
+	  and not the cell. The first sample is taken as it is read.
+
+config JANUS_POWER_SCREEN_ON_MA
+	int "The charger's current while the screen is on, in mA"
+	range 8 456
+	default 8
+	help
+	  Little while the screen is on, which warms the watch too.
+
+config JANUS_POWER_SCREEN_OFF_MA
+	int "The charger's current while the screen is off, in mA"
+	range 8 456
+	default 96
+	help
+	  The current the charger charges at while the screen is dark, in
+	  mA, 8 to 456: the ETA4662 takes it in steps of 8 mA
+	  (drivers/charger/charger_eta4662.c). More charges faster.
+
+config JANUS_POWER_LOW_PCT
+	int "Low battery level, in percent"
+	range 1 50
+	default 10
+	help
+	  power/alert says LOW when the charge falls below it.
+
+config JANUS_POWER_CRITICAL_PCT
+	int "Critical battery level, in percent"
+	range 0 20
+	default 3
+	help
+	  power/alert says CRITICAL when the charge falls below it; 0
+	  never does. Below JANUS_POWER_LOW_PCT, which the build checks.
+
+config JANUS_POWER_ALERT_HYST_PCT
+	int "Rise before a level is told again, in percent"
+	range 1 10
+	default 3
+	help
+	  After LOW or CRITICAL, the charge has to come back to the level
+	  and this much more before falling below it is told again, so
+	  that a charge wobbling around the level is told once.
+
+endmenu # power
+
+menu "haptics"
+
+config JANUS_HAPTICS_DETENT_MS
+	int "Detent pulse, in ms"
+	range 5 200
+	default 20
+	help
+	  How long haptics/play runs the motor for "detent", one selected
+	  step. At most JANUS_HAPTICS_INTERVAL_MS and below the motor
+	  driver's max-on-ms, which the build checks.
+
+config JANUS_HAPTICS_EDGE_MS
+	int "Edge pulse, in ms"
+	range 5 200
+	default 40
+	help
+	  How long haptics/play runs the motor for "edge", the end of a
+	  non-cyclic range. At most JANUS_HAPTICS_INTERVAL_MS and below the
+	  motor driver's max-on-ms, which the build checks.
+
+config JANUS_HAPTICS_ALERT_MS
+	int "Alert pulse, in ms"
+	range 50 1000
+	default 300
+	help
+	  How long haptics/play runs the motor for "alert", something the
+	  user has to notice without looking. It may be longer than
+	  JANUS_HAPTICS_INTERVAL_MS, as a request made while the motor runs
+	  is dropped anyway. Below the motor driver's max-on-ms, which the
+	  build checks.
+
+config JANUS_HAPTICS_INTERVAL_MS
+	int "Shortest interval between pulse starts, in ms"
+	range 20 1000
+	default 60
+	help
+	  Shared by all patterns. haptics/play drops a request made within
+	  this interval after a successful start, one this old or older
+	  when handled, and one while the motor runs.
+
+config JANUS_SVC_HAPTICS_LOG_LEVEL
+	int "svc_haptics: the vibration motor"
+	range 0 4
+	default 3
+	help
+	  The level the log module svc_haptics logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also each pulse started on a simulated
+	  motor (an emulated GPIO), 4 also what helps debug it; 3 by
+	  default. A motor on a real GPIO never logs its pulses.
+
+endmenu # haptics
+
+rsource "health/Kconfig"
+
+config JANUS_RESOURCE_EDITOR
+	bool "Development resource editor"
+	select CRC
+	depends on JANUS_GUI
+	help
+	  Allow an attached development client to list, read and replace
+	  UI resources on /user, which are then shown in place of those on
+	  /sys. A build without it leaves them there and does not read
+	  them. Only enable on a trusted bench. The BLE link does not
+	  authenticate the client. Never enable in releases.
+
+config JANUS_WEBLINK
+	bool "Answer the web page over Bluetooth"
+	depends on BT_PERIPHERAL && HWINFO
+	default y
+	select JANUS_LINK
+	select ENTROPY_GENERATOR
+	help
+	  Advertise as CONFIG_BT_DEVICE_NAME with JBM's service
+	  (link), and answer the web page (tools/webota): what the
+	  watch is, a restart, into JanusOS again or into JBM's
+	  menu; a package it refuses, JanusOS being installed and updated
+	  by JBM. The link takes the host's random numbers from
+	  the entropy driver and the watch's address from the chip's ID,
+	  as JBM's does.
+
+config JANUS_WEBLINK_IDLE_ADV
+	bool "Use slow connectable advertising while the screen is dark"
+	depends on JANUS_WEBLINK
+	help
+	  Switch between the Bluetooth GAP fast and slow intervals on screen
+	  transitions. A connection always takes precedence. The boot manager
+	  keeps its normal fast interval.
+
+config JANUS_WEBLINK_IDLE_CONN
+	bool "Reduce traffic on a quiet Bluetooth connection"
+	depends on JANUS_WEBLINK_IDLE_ADV && BT_PERIPHERAL && PM
+	select BT_USER_CONN_PARAM_REJECTED
+	help
+	  Request a longer interval for quiet dark links. Active traffic
+	  selects the fast interval. The peer may decline either request.
+	  Keep the connection sleep constraint unless a port explicitly
+	  enables retained connections and supplies HCI constraints.
+
+config JANUS_WEBLINK_RETAINED_CONN
+	bool "Permit retained idle for negotiated quiet BLE links"
+	depends on JANUS_WEBLINK_IDLE_CONN && PM_POLICY_DEVICE_CONSTRAINTS
+	help
+	  Enable only with a controller capable of waking the host from
+	  suspend-to-idle and a transport that guards pending operations.
+	  Require an actual interval of at least 60 ms. Transfers, log
+	  subscriptions and queued writes inhibit retention.
+
+config JANUS_SVC_LOG_LEVEL
+	int "svc: the services as they start"
+	range 0 4
+	default 3
+	help
+	  The level the log module svc logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JANUS_SVC_POWER_LOG_LEVEL
+	int "svc_power: the battery and the power"
+	range 0 4
+	default 3
+	help
+	  The level the log module svc_power logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.
+
+config JANUS_SVC_STORAGE_LOG_LEVEL
+	int "svc_storage: the storage of /user and /sys"
+	range 0 4
+	default 3
+	help
+	  The level the log module svc_storage logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.
+
+config JANUS_SVC_SETTINGS_LOG_LEVEL
+	int "svc_settings: the settings"
+	range 0 4
+	default 3
+	help
+	  The level the log module svc_settings logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.
+
+config JANUS_SVC_TIME_LOG_LEVEL
+	int "svc_time: the time"
+	range 0 4
+	default 3
+	help
+	  The level the log module svc_time logs up to: 0 nothing, 1 errors,
+	  2 warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JANUS_SVC_HEALTH_LOG_LEVEL
+	int "svc_health: the health sensors"
+	range 0 4
+	default 3
+	help
+	  The level the log module svc_health logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.
+
+config JANUS_WEBLINK_LOG_LEVEL
+	int "weblink: JanusOS's link to the web page"
+	range 0 4
+	default 3
+	help
+	  The level the log module weblink logs up to: 0 nothing, 1 errors,
+	  2 warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JANUS_REBOOT_LOG_LEVEL
+	int "reboot: JanusOS's restarts"
+	range 0 4
+	default 3
+	help
+	  The level the log module reboot logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endif # JANUS_SERVICES
+
+endmenu
+
+# Zephyr's own options, where storage needs other defaults; set before Zephyr's own (modules
+# come first), so they are only defaults: a board's configuration may change them
+
+if JANUS_SERVICES
+
+# The settings file, in the littlefs mounted at /user
+config SETTINGS_FILE_PATH
+	default "/user/settings/run"
+
+# A NAND page: littlefs' caches hold whole pages
+config FS_LITTLEFS_CACHE_SIZE
+	default 2048
+
+# Zephyr's haptics drivers, for the haptics service, where the devicetree has a motor switched
+# by a GPIO (gpio-erm, HAPTICS_GPIO_ERM)
+config HAPTICS
+	default y if DT_HAS_GPIO_ERM_ENABLED
+
+endif # JANUS_SERVICES

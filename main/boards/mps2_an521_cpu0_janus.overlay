@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * JanusOS on the simulator mps2/an521/cpu0/janus, QEMU's Cortex-M33: its file systems, and the
+ * crown's contacts one by one, as on the watch (hk10promax.overlay)
+ */
+
+#include "../fstab.dtsi"
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+&crown {
+	phase-axis = <INPUT_REL_DIAL>;
+};

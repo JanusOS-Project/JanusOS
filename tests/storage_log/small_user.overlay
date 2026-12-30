@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * /user of 24 blocks, for a test to fill, instead of all there is to the end of the chip
+ */
+&user_partition {
+	reg = <0x02ea0000 0x00300000>;
+	/delete-property/ janus,to-end;
+};

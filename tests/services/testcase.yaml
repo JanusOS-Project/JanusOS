@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The services' tests for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  # On mps2 the whole suite runs past twister's default 60 s
+  janus.services:
+    timeout: 300
+  # Power booting on the charger, with the saver kept on
+  janus.services.boot_charging:
+    extra_args: EXTRA_CFLAGS=-DTEST_BOOT_CHARGING
+    timeout: 300
+  # A board without the heart rate sensor
+  janus.services.no_health_sensor:
+    timeout: 300
+    extra_args: TEST_NO_HEALTH_SENSOR=1
+  # Storage left alone until attached, as on a trial run of Janus
+  janus.services.user_later:
+    extra_args: EXTRA_CFLAGS=-DTEST_USER_LATER
+  # As with Bluetooth's bonds: what Zephyr's own subsystems save goes through the storage thread
+  janus.services.zephyr_settings:
+    timeout: 300
+    extra_configs:
+      - CONFIG_JANUS_STORAGE_SETTINGS=y
+  janus.services.zephyr_settings_later:
+    extra_args: EXTRA_CFLAGS=-DTEST_USER_LATER
+    extra_configs:
+      - CONFIG_JANUS_STORAGE_SETTINGS=y
+  # The battery read as the watch's is: the charge from the voltage on two curves, averaged
+  # readings, and a charge that moves by 1 % a sample
+  janus.services.power_curve:
+    timeout: 300
+    extra_args: TEST_POWER_CURVE=1
+  janus.services.minute_power:
+    extra_configs:
+      - CONFIG_JANUS_POWER_MINUTE_POLL=y
+      - CONFIG_JANUS_POWER_STATS=y
+  janus.services.dark_power:
+    extra_configs:
+      - CONFIG_JANUS_POWER_MINUTE_POLL=y
+      - CONFIG_JANUS_POWER_DARK_POLL_S=180
+  janus.services.dark_smooth:
+    extra_configs:
+      - CONFIG_JANUS_POWER_MINUTE_POLL=y
+      - CONFIG_JANUS_POWER_DARK_POLL_S=180
+      - CONFIG_JANUS_POWER_SMOOTH=y
+  # The power diary's clock and storage, with a stand-in for the diary: over two restarts, on a
+  # /user left alone until it is attached, and without storing it. THREAD_RUNTIME_STATS because
+  # what JANUS_USAGE selects depends on it.
+  janus.services.usage:
+    timeout: 300
+    extra_configs:
+      - CONFIG_THREAD_RUNTIME_STATS=y
+      - CONFIG_JANUS_USAGE=y
+      - CONFIG_JANUS_USAGE_SAVE=y
+  janus.services.usage_later:
+    extra_args: EXTRA_CFLAGS=-DTEST_USER_LATER
+    extra_configs:
+      - CONFIG_THREAD_RUNTIME_STATS=y
+      - CONFIG_JANUS_USAGE=y
+      - CONFIG_JANUS_USAGE_SAVE=y
+  janus.services.usage_ram:
+    extra_configs:
+      - CONFIG_THREAD_RUNTIME_STATS=y
+      - CONFIG_JANUS_USAGE=y
+  # The history of steps across restarts, with a clock that goes on, loses its time or is set
+  # back meanwhile
+  janus.services.history:
+    timeout: 300
+    extra_configs:
+      - CONFIG_JANUS_HEALTH_HISTORY_SAVE=y

@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A battery read as the watch's is, for janus.services.power_curve: the charge from the
+ * voltage, on a curve of the gauge's off the charger and on another of its own on it. Straight
+ * lines, 100 mV for 10 %: 3.5 V to 4.5 V off the charger, 3.6 V to 4.6 V on it.
+ */
+&battery {
+	ocv-capacity-table-0 = <3500000 3600000 3700000 3800000 3900000 4000000
+				4100000 4200000 4300000 4400000 4500000>;
+	ocv-charging-capacity-table-0 = <3600000 3700000 3800000 3900000 4000000 4100000
+					 4200000 4300000 4400000 4500000 4600000>;
+};
