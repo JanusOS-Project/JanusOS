@@ -1,0 +1,19 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  wm tests: the home page of the application needapp, which needs a phone that rings:
+  the taps it has counted, and a page over it.
+-->
+<Page version="2" as="Stack" width="100%" height="100%" scrollable="false"
+    background="0x000000" backgroundOpacity="255" borderWidth="0" radius="0"
+    direction="column" cross="center">
+  <Label text="needapp"/>
+  <Label id="taps" text="{main.taps}"/>
+  <Button id="tap" onTap="tap">
+    <Label text="tap"/>
+  </Button>
+  <Button id="open" page="second">
+    <Label text="open"/>
+  </Button>
+</Page>

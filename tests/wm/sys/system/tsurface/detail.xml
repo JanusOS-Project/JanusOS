@@ -1,0 +1,26 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  wm tests: a page of tsurface opened over under. Each of its three kinds of control closes it,
+  done publishing done first; wait publishes wait, on which the test's controller closes it
+  with pm_back(); deeper opens a page over it.
+-->
+<Page version="2" as="Stack" width="100%" height="100%" scrollable="false"
+    background="0x000000" backgroundOpacity="255" borderWidth="0" radius="0"
+    direction="column" cross="center">
+  <Label text="detail"/>
+  <Button id="done" onTap="done" data="detail" close="true">
+    <Label text="done"/>
+  </Button>
+  <Row id="row" close="true">
+    <Label text="row"/>
+  </Row>
+  <NavigationRow id="nav" text="nav" close="true"/>
+  <Button id="wait" onTap="wait">
+    <Label text="wait"/>
+  </Button>
+  <Button id="deeper" page="deeper">
+    <Label text="more"/>
+  </Button>
+</Page>

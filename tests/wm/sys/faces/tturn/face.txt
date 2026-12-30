@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# wm tests: a face with the minute, the date, the second and the battery (test_launcher_turn.c)
+
+name = Turn
+order = 1
+
+[slot.0]
+default = battery
+
+[thing.battery]
+color = 0x30D158
+color.below.20 = 0xFFD60A

@@ -1,0 +1,34 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  hello3's home page: its name, the time and the battery, straight from the system; the app's
+  own count of taps on its button; and a button to its second page. Its root is a Scroll the
+  crown turns, laid out as any column: the content fits the screen, so a turn pulls it out and it
+  comes back. It is the sample app for the crown: its second page scrolls under it, and its pickers
+  page has two targets to choose between.
+-->
+<Page version="2" as="Scroll" width="100%" height="100%" background="0x000000" crown="true"
+    backgroundOpacity="255" borderWidth="0" radius="0" padding="0" gap="8" textColor="0xffffff"
+    direction="column" main="center" cross="center" trackAlign="center">
+  <Label text="hello3" textStyle="footnote"/>
+  <Stack width="content" height="content" backgroundOpacity="0" borderWidth="0" padding="0"
+      gap="2" textColor="0xffffff" direction="row">
+    <Label bind="time/clock.hour" format="%02d" textStyle="numeralMedium"/>
+    <Label text=":" textStyle="numeralMedium"/>
+    <Label bind="time/clock.minute" format="%02d" textStyle="numeralMedium"/>
+  </Stack>
+  <Label text="Hello World" textStyle="title"/>
+  <Label text="powered by Zephyr" textStyle="footnote"/>
+  <Label bind="power/battery.percent" format="battery %d%%" textStyle="footnote"/>
+  <Label bind="main.count" format="tapped %d" textStyle="footnote"/>
+  <Stack width="content" height="content" backgroundOpacity="0" borderWidth="0" padding="0"
+      gap="12" direction="row">
+    <Button id="tap" paddingX="24" paddingY="8" onTap="tap">
+      <Label text="tap" textStyle="button"/>
+    </Button>
+    <Button id="next" paddingX="24" paddingY="8" page="second">
+      <Label text="next" textStyle="button"/>
+    </Button>
+  </Stack>
+</Page>

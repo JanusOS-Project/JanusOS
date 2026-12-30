@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  wm tests: a page of tsurface opened over detail, which closes back to it.
+-->
+<Page version="2" as="Stack" width="100%" height="100%" scrollable="false"
+    background="0x000000" backgroundOpacity="255" borderWidth="0" radius="0"
+    direction="column" cross="center">
+  <Label text="deeper"/>
+  <Button id="close" close="true">
+    <Label text="back"/>
+  </Button>
+</Page>

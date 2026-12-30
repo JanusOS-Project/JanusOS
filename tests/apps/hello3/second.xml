@@ -1,0 +1,39 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  hello3's second page: the same count of taps as its home page, and a button back to it, over a
+  list of lines longer than the screen. The root is a Scroll the crown turns, from the top: a
+  turn moves it by a step, 56 px, and the lines past the screen come into view. A button to the
+  pickers page ends the list.
+-->
+<Page version="2" as="Scroll" width="100%" height="100%" background="0x000000" crown="true"
+    backgroundOpacity="255" borderWidth="0" radius="0" padding="0" paddingTop="24"
+    paddingBottom="24" gap="8" textColor="0xffffff" direction="column" main="start"
+    cross="center" trackAlign="center">
+  <Label text="hello3" textStyle="footnote"/>
+  <Label text="second page" textStyle="title"/>
+  <Label bind="main.count" format="tapped %d" textStyle="footnote"/>
+  <Button id="back" paddingX="24" paddingY="8" close="true">
+    <Label text="back" textStyle="button"/>
+  </Button>
+  <Label text="line 1" textStyle="footnote"/>
+  <Label text="line 2" textStyle="footnote"/>
+  <Label text="line 3" textStyle="footnote"/>
+  <Label text="line 4" textStyle="footnote"/>
+  <Label text="line 5" textStyle="footnote"/>
+  <Label text="line 6" textStyle="footnote"/>
+  <Label text="line 7" textStyle="footnote"/>
+  <Label text="line 8" textStyle="footnote"/>
+  <Label text="line 9" textStyle="footnote"/>
+  <Label text="line 10" textStyle="footnote"/>
+  <Label text="line 11" textStyle="footnote"/>
+  <Label text="line 12" textStyle="footnote"/>
+  <Label text="line 13" textStyle="footnote"/>
+  <Label text="line 14" textStyle="footnote"/>
+  <Label text="line 15" textStyle="footnote"/>
+  <Label text="line 16" textStyle="footnote"/>
+  <Button id="pickers" paddingX="24" paddingY="8" page="pickers">
+    <Label text="pickers" textStyle="button"/>
+  </Button>
+</Page>

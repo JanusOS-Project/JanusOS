@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The window management's test for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  # On mps2 the whole suite runs close to twister's default 60 s
+  janus.wm:
+    timeout: 300
+    extra_configs:
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      # As the firmware has it: the launcher keeps an image of every icon
+      - CONFIG_LV_MEM_SIZE=2097152
+      - CONFIG_LV_FONT_MONTSERRAT_16=y
+      - CONFIG_LV_FONT_MONTSERRAT_32=y
+      # As the firmware has them (main/prj.conf)
+      - CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
+      - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
+      - CONFIG_LV_CACHE_DEF_SIZE=409600
+  # The same, on a board without a touch panel: no pointer input device at all; and with less
+  # memory, for two images of the screen, one per page in a slide, and those of a few icons
+  janus.wm.no_touch:
+    extra_args: EXTRA_CFLAGS=-DTEST_NO_TOUCH
+    extra_configs:
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      - CONFIG_LV_MEM_SIZE=524288
+      - CONFIG_LV_FONT_MONTSERRAT_16=y
+      - CONFIG_LV_FONT_MONTSERRAT_32=y
+      - CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
+      - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
+      - CONFIG_LV_CACHE_DEF_SIZE=409600
+  # A turn of the crown in the launcher, on a display that takes as long as the watch's, with the
+  # firmware's refresh period, a watch face, and memory for pictures of a whole panel
+  janus.wm.turn:
+    timeout: 300
+    extra_args: TEST_TURN=1
+    extra_configs:
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      - CONFIG_JANUS_FACE_DEFAULT="tturn"
+      - CONFIG_HEAP_MEM_POOL_SIZE=4194304
+      - CONFIG_LV_DEF_REFR_PERIOD=16
+      - CONFIG_LV_MEM_SIZE=1048576
+      - CONFIG_LV_FONT_MONTSERRAT_16=y
+      - CONFIG_LV_FONT_MONTSERRAT_32=y
+      - CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
+      - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
+      - CONFIG_LV_CACHE_DEF_SIZE=409600

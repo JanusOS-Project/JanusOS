@@ -1,0 +1,13 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  wm tests: page p3 of the test app tpm, which opens p4.
+-->
+<Page version="2" as="Stack" width="100%" height="100%" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" radius="0" direction="column">
+  <Label text="p3"/>
+  <Button id="next" page="p4">
+    <Label text="next"/>
+  </Button>
+</Page>
