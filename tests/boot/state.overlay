@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The boot state's word as the watch has it, a retention area without a checksum in retained
+ * memory, here the simulator's: a file in the directory QEMU runs in.
+ */
+
+/ {
+	sim-retained {
+		compatible = "janus,sim-retained";
+		size = <8>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		boot_state: retention@4 {
+			compatible = "zephyr,retention";
+			reg = <0x4 0x4>;
+		};
+	};
+};

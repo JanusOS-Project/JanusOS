@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The boot record and the trial start, shared by JBM and JanusOS, and the SF32LB52's ftab.
+
+config JANUS_BOOT
+	bool "Boot record and trial start"
+	select FLASH
+	select FLASH_MAP
+	select CRC
+	select REBOOT
+	select RETENTION if $(dt_nodelabel_enabled,boot_state) || $(dt_nodelabel_enabled,boot_handoff)
+	help
+	  Build janus_boot: the boot record in boot_record_partition,
+	  through which JBM and JanusOS tell each other what
+	  is installed where and how far it got, the boot state, the
+	  choice of the JanusOS to start, and its start. Both programs
+	  turn it on.
+
+if JANUS_BOOT
+
+config JANUS_BOOT_FTAB
+	bool "SF32LB52 ftab"
+	default y if $(dt_nodelabel_enabled,ftab_partition)
+	help
+	  The SF32LB52's ftab, the boot ROM's partition table at the NAND's
+	  0x0, and its backup at 0x20000 (boot/ftab.h): the table of
+	  Janus the build makes from the devicetree, merged with the
+	  device's own and written. On with ftab_partition in the
+	  devicetree.
+
+config JANUS_BOOT_FAIL_LIMIT
+	int "Boots in a row a JanusOS slot may fail before it is given up"
+	range 1 10
+	default 3
+	help
+	  JBM counts every boot it starts JanusOS on, for the
+	  slot it starts, and JanusOS clears the count once it is up
+	  (boot/state.h). When the count is this high, JBM gives
+	  a slot on trial up and starts the other one, or shows its
+	  recovery menu if there is none, or the slot was confirmed
+	  (boot/select.h).
+
+config JANUS_BOOT_TRIAL_SETTLE_MS
+	int "How long a trial run stays up before it is confirmed, in ms"
+	range 0 600000
+	default 5000
+	help
+	  JanusOS started on trial by JBM confirms itself in the
+	  boot record, and formats /user the first time, once its UI has
+	  drawn the first frame and it has stayed up this much longer
+	  (services/include/services/confirm.h).
+
+config JANUS_BOOT_BLANK_IS_DEV
+	bool "An erased ftab is a development board's"
+	depends on BOARD_MPS2_AN521_CPU0_JANUS
+	help
+	  A flash whose ftab at 0x0 is erased, every byte 0xff, is taken
+	  for a development board nothing was installed on. JBM takes it
+	  for a known watch, so that JanusOS can be installed onto a
+	  simulator's new flash file; JanusOS runs as confirmed, mounts
+	  /user, and writes no table. QEMU sets it because the
+	  flash starts erased. On a watch the boot ROM has just booted from
+	  that table, so one that does not read is a fault: JBM knows no
+	  such watch and installs nothing, and JanusOS stays on trial: /user
+	  covers the original slots, JBM among them.
+
+config JANUS_BOOT_LOG_LEVEL
+	int "boot: the boot record and state, the ftab, the trial start and its confirmation"
+	range 0 4
+	default 3
+	help
+	  The level the log module boot logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endif # JANUS_BOOT

@@ -38,4 +38,10 @@ add_subdirectory(runtime)
 add_subdirectory(sdk)
 add_subdirectory(datacenter)
 add_subdirectory(drivers)
+# What JBM and JanusOS share: booting, SiFli's DFU protocol and the link to the web page it
+# runs over, the log RAM and the last crash kept across a reset, and a development build's
+# command line on that link
+if(CONFIG_JANUS_BOOT)
+    add_subdirectory(boot)
+endif()
 add_subdirectory(logram)

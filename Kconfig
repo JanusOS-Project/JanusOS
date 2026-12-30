@@ -41,6 +41,7 @@ rsource "datacenter/Kconfig"
 rsource "drivers/Kconfig"
 rsource "resources/Kconfig"
 rsource "runtime/Kconfig"
+rsource "boot/Kconfig"
 rsource "logram/Kconfig"
 rsource "tests/Kconfig"
 endif # JANUS
