@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The watch's log RAM (logram/logram.h) for mps2: the start of the machine's SSRAM2 and 3, which
+ * the board leaves alone and which QEMU keeps when the program restarts itself. As large as the
+ * watch's.
+ */
+
+log_ram: &ssram2_3 {
+	reg = <0x38000000 DT_SIZE_K(68)>;
+};

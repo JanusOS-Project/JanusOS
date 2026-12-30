@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The log RAM, shared by JBM and JanusOS.
+
+config JANUS_LOGRAM
+	bool "Log RAM: the log and the last crash, kept across a reset"
+	depends on LOG && $(dt_nodelabel_enabled,log_ram)
+	select CRC
+	select LOG_OUTPUT
+	help
+	  Every line logged also goes into the devicetree's log_ram, RAM
+	  a reset keeps, the sessions of JBM and of JanusOS one after
+	  the other, and a crash or a hang leaves its record in the
+	  RAM's slot (logram/include/logram/logram.h).
+
+if JANUS_LOGRAM
+
+config JANUS_LOGRAM_LINES_SAID
+	int "Lines said before a crash or hang, at the next start"
+	range 0 64
+	default 8
+	help
+	  How many of the lines logged just before a crash or a hang the
+	  next start logs again, after its record, from the log RAM: what
+	  the program was doing. 8 by default; 0 says only the record.
+
+config JANUS_LOGRAM_LOG_LEVEL
+	int "logram: the log RAM, and the crash or hang it kept"
+	range 0 4
+	default 3
+	help
+	  The level the log module logram logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endif # JANUS_LOGRAM
