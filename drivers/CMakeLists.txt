@@ -23,3 +23,8 @@ add_subdirectory(mspi)
 add_subdirectory(nand)
 add_subdirectory(retained_mem)
 
+if(CONFIG_BLIT_SF32LB_EPIC)
+    zephyr_library_named(janus_epic)
+    zephyr_library_include_directories(include)
+    zephyr_library_sources(graphics/epic.c graphics/transform.c)
+endif()

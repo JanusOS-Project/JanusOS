@@ -15,4 +15,12 @@ rsource "mspi/Kconfig"
 rsource "nand/Kconfig"
 rsource "retained_mem/Kconfig"
 
+config BLIT_SF32LB_EPIC
+	bool "SF32LB52x EPIC 2D engine"
+	depends on DT_HAS_SIFLI_SF32LB_EPIC_ENABLED && SOC_SERIES_SF32LB52X
+	depends on RESET && CLOCK_CONTROL && CACHE_MANAGEMENT && ARCH_HAS_IRQ_PENDING_OPS
+	help
+	  Register the composition engine as a Zephyr blit device. Its
+	  devicetree node supplies clocks, reset, register range and IRQ.
+
 endmenu
