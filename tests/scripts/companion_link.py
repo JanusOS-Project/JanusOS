@@ -1344,6 +1344,27 @@ async def whole(rig):
 
 
 @scenario
+async def whole_console(rig):
+    """What two threads of the watch say at once comes in whole lines."""
+    watch, topic, rounds = rig.watch, 'health/steps', 500
+    line = re.compile(rf'(\[\d+ ms\] )?{topic}:( \w+=\d+)+( \(dropped \d+\))?')
+    await watch.send(f'dc watch {topic}')
+    await watch.until(topic)
+    first = len(watch.lines)
+    # A thread below the gui's tells of each value, a moment after it is set: the gui thread is
+    # asked for it sooner and later, so that its answer comes at any place of the other's line
+    for n in range(rounds):
+        await watch.send(f'dc set {topic} steps={10000 + n}')
+        await asyncio.sleep(n % 40 / 10000)
+        await watch.send(f'dc get {topic}')
+        await watch.until(rf'(?<!\] ){topic}: steps=')
+    told = [text for text in watch.lines[first:] if topic in text or 'goal=' in text]
+    check('lines that are not whole', [text for text in told if not line.fullmatch(text)], [])
+    check('answers', sum(not text.startswith('[') for text in told), rounds)
+    check('lines of the other thread', any(text.startswith('[') for text in told), True)
+
+
+@scenario
 async def whole_automatic(rig):
     """Who sets the clock: the switch from both sides, over a restart, and without a phone."""
     watch, denied = rig.watch, phone.jcp.Status.DENIED

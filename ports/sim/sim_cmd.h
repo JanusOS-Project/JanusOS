@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <zephyr/kernel.h>
 
 /*
  * Run cmd with the rest of its line in args, if it is one of these:
@@ -141,16 +142,20 @@ int sim_cmd_logram(const char *args);
 
 /*
  * A command's own answer, for the script or the web page that sent it: printed as it is, with
- * no time, level or module, and not into the log; a line may take more than one call. With the
- * error's, an answer that the command was not right, on the standard error. The only prints of
- * the firmware's that are not log lines (tools/check_prints.py).
+ * no time, level or module, and not into the log. With the error's, an answer that the command
+ * was not right, on the standard error. The only prints of the firmware's that are not log lines
+ * (tools/check_prints.py). For threads only: what one call prints comes in one piece, with no
+ * other thread's in it. A line may take more than one call in the gui thread; what another
+ * thread says, below it, is one.
  */
 static inline __attribute__((format(printf, 1, 2))) void sim_echo(const char *fmt, ...)
 {
 	va_list ap;
 
 	va_start(ap, fmt);
+	k_sched_lock();
 	vprintf(fmt, ap);
+	k_sched_unlock();
 	va_end(ap);
 }
 
@@ -159,7 +164,9 @@ static inline __attribute__((format(printf, 1, 2))) void sim_echo_error(const ch
 	va_list ap;
 
 	va_start(ap, fmt);
+	k_sched_lock();
 	vfprintf(stderr, fmt, ap);
+	k_sched_unlock();
 	va_end(ap);
 }
 

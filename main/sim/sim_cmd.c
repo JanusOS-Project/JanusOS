@@ -720,13 +720,13 @@ static void on_watch(const struct dc_topic *t, const void *data, void *user)
 {
 	const struct watch *w = user;
 	uint32_t dropped = dc_sub_dropped(w->sub);
-	char text[256];
+	char text[256], lost[24] = "";
 
 	dc_format(t, data, text, sizeof(text));
-	sim_echo("[%u ms] %s: %s", (unsigned int)osal_time_ms(), t->name, text);
 	if (dropped)
-		sim_echo(" (dropped %u)", (unsigned int)dropped);
-	sim_echo("\n");
+		snprintf(lost, sizeof(lost), " (dropped %u)", (unsigned int)dropped);
+	/* In one call: the gui thread, above this one, may have an answer to print by now */
+	sim_echo("[%u ms] %s: %s%s\n", (unsigned int)osal_time_ms(), t->name, text, lost);
 }
 
 /* The watch on t; NULL finds a free slot */

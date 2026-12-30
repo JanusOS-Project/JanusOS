@@ -45,7 +45,7 @@ elseif(CONFIG_JANUS_COMPANION AND NOT CONFIG_JANUS_COMPANION_HOST)
 elseif(CONFIG_JANUS_COMPANION)
     # JanusOS as it is. The phone reads the messages with the schemas as protoc describes them, and
     # not with code made from them, which would have to fit that Python's version of protobuf
-    set(link_scenarios whole whole_automatic whole_language whole_features
+    set(link_scenarios whole whole_console whole_automatic whole_language whole_features
         whole_forget whole_update)
     set(proto_dir ${janus_root}/companion/proto)
     set(proto_desc ${CMAKE_BINARY_DIR}/companion.desc)
