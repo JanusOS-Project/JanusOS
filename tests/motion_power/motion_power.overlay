@@ -3,12 +3,16 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * Accelerometers behind a supply of their own each, named after what they do once it is on: the
- * test brings each up (zephyr,deferred-init).
+ * test brings each up (zephyr,deferred-init). The service has the one of accel0.
  */
 #include <zephyr/dt-bindings/gpio/gpio.h>
 #include <zephyr/dt-bindings/i2c/i2c.h>
 
 / {
+	aliases {
+		accel0 = &served;
+	};
+
 	supplies {
 		compatible = "zephyr,fake-regulator";
 
@@ -17,6 +21,7 @@
 		supply_late: late {};
 		supply_held: held {};
 		supply_dead: dead {};
+		supply_served: served {};
 	};
 
 	power_bus: i2c-power {
@@ -62,6 +67,14 @@
 			reg = <0x14>;
 			vin-supply = <&supply_dead>;
 			int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		served: accelerometer@19 {
+			compatible = "silan,sc7a20h";
+			reg = <0x19>;
+			vin-supply = <&supply_served>;
+			int-gpios = <&sim_gpio 5 GPIO_ACTIVE_LOW>;
 			zephyr,deferred-init;
 		};
 	};

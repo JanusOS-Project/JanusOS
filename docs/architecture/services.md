@@ -138,6 +138,17 @@ battery measurement cannot delay a FIFO read until the buffer overflows.
 A gap starts a fresh stream. Unavailable hardware leaves the rest of the
 service running. See [the FIFO contract](drivers.md#wrist-accelerometer).
 
+On the Max+ the [overlay](../../main/boards/hk10promax_sf32lb525uc6_plus.overlay)
+defers the sensor's driver, and the collector's thread brings it up. A bus
+that hangs keeps the CPU, so the thread does this at a priority below the GUI
+and the boot thread, and goes up to its own before the stream starts. A sensor
+that does not come up is tried again about 1, 5 and 30 s after the start. Then
+the collector logs `accelerometer unavailable` once and ends. Between the
+tries the supply is off and the thread sleeps without a power request, so they
+cost three short wakes. Steps, gestures and the wake pin begin with the first
+batch, whenever it comes. Until then `health/steps` is not published, and the
+[history](#activity-history) keeps what it has.
+
 With `CONFIG_JANUS_MOTION_IDLE`, four seconds of four-frame averages within
 40 mg per axis of a fixed pose parks the stream. The collector waits indefinitely on a
 motion interrupt. The first two seconds use four frames per interrupt for

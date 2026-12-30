@@ -365,6 +365,9 @@ has none. A chip that does not acknowledge costs some 11 ms. One that keeps the
 bus taken costs at most 190 ms: two waits, 60 ms for each read and 30 ms for
 each recovery, which are the bus driver's limits.
 The log tells `does not answer` from `answers with ID`, which is another chip.
+In JanusOS this is not on the way to the first picture, and is
+[tried again](services.md#motion-sampling). JBM has no use for the sensor. It
+starts the driver with the others, once, and pays this time before its menu.
 
 Zephyr owns the bus, pin control and GPIO interrupt. One
 consumer serializes configuration, fetch and channel reads. A 50 Hz request

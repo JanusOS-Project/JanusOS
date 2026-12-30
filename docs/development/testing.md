@@ -878,7 +878,8 @@ reset before the regular stack can be used. Capture the next boot log
 and reject the run if the session changed, even if counters are zero.
 
 `tests/motion_power/` starts the accelerometer's driver on chips that answer 0, 4 and 8 ms after
-their supply came on, or never, and on a bus that stays taken until it is recovered.
+their supply came on, or never, and on a bus that stays taken until it is recovered. Then it lets
+the health service bring up a chip that comes after 2 s and one that never does.
 
 The motion tests run with and without power history. With history enabled
 they check gesture timestamps across uptime wrap, an interrupted lower,

@@ -142,6 +142,17 @@ int k_thread_name_set(struct k_thread *t, const char *name)
 	return 0;
 }
 
+struct k_thread *k_current_get(void)
+{
+	return NULL;
+}
+
+void k_thread_priority_set(struct k_thread *t, int prio)
+{
+	(void)t;
+	(void)prio;
+}
+
 /* ---- the device, as drivers/sensor/accel_replay.c but for the time */
 
 const struct device replay_accel;
@@ -150,6 +161,12 @@ bool device_is_ready(const struct device *dev)
 {
 	(void)dev;
 	return true;
+}
+
+int device_init(const struct device *dev)
+{
+	(void)dev;
+	return -EALREADY;
 }
 
 int sensor_trigger_set(const struct device *dev, const struct sensor_trigger *trigger,

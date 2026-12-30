@@ -36,6 +36,10 @@ LOG_MODULE_REGISTER(motion);
 #define LONG_MS	   200U
 #define INITIAL_MS 2000U
 #define FOLLOW_MS  400U
+/* Above the service queue: drain a finite FIFO even during a synchronous service sample. */
+#define COLLECT_PRIO osal_zephyr_prio(CONFIG_JANUS_SVC_SYSTEM_PRIO - 1)
+/* Below the GUI, the storage and the boot thread, above the applications: see bring_up() */
+#define BRING_UP_PRIO osal_zephyr_prio(25)
 
 static const struct device *const accel = DEVICE_DT_GET(DT_ALIAS(accel0));
 static const struct sensor_trigger watermark = {
@@ -145,6 +149,46 @@ static int restart(void)
 	return rc ? rc : sensor_trigger_set(accel, &watermark, available);
 }
 
+static int start(void)
+{
+	int rc = sensor_trigger_set(accel, &watermark, available);
+
+	if (rc)
+		return rc;
+	rc = sensor_attr_set(accel, SENSOR_CHAN_ACCEL_XYZ, SENSOR_ATTR_SAMPLING_FREQUENCY, &rate);
+	if (rc)
+		sensor_trigger_set(accel, &watermark, NULL);
+	return rc;
+}
+
+/* Reach a sensor that was not there when the system started, or that the board leaves to us
+ * (zephyr,deferred-init). A bus that hangs keeps the CPU for as long, up to 190 ms at each try, so
+ * the tries are made below the GUI. Between them the driver has the supply off and nothing keeps
+ * the watch awake. */
+static bool bring_up(void)
+{
+	/* The tries after the first are about 1, 5 and 30 s after the start */
+	static const uint8_t pauses_s[] = { 1, 4, 25 };
+
+	for (unsigned i = 0;; i++) {
+		int rc;
+
+		k_thread_priority_set(k_current_get(), BRING_UP_PRIO);
+		rc = device_init(accel);
+		if (!rc || rc == -EALREADY) {
+			k_thread_priority_set(k_current_get(), COLLECT_PRIO);
+			rc = start();
+			if (!rc)
+				return true;
+		}
+		if (i == ARRAY_SIZE(pauses_s)) {
+			LOG_WRN("accelerometer unavailable (%d)", rc);
+			return false;
+		}
+		k_sleep(K_SECONDS(pauses_s[i]));
+	}
+}
+
 static void collect(void *a, void *b, void *c)
 {
 	struct motion_sample samples[BATCH];
@@ -169,6 +213,8 @@ static void collect(void *a, void *b, void *c)
 	ARG_UNUSED(a);
 	ARG_UNUSED(b);
 	ARG_UNUSED(c);
+	if (!device_is_ready(accel) && !bring_up())
+		return;
 	for (;;) {
 		bool timeout, following;
 		unsigned desired;
@@ -285,22 +331,14 @@ static void collect(void *a, void *b, void *c)
 
 int motion_hw_start(motion_sink_t sink)
 {
-	int rc;
+	/* The collector brings up a sensor that is not there yet */
+	int rc = device_is_ready(accel) ? start() : 0;
 
-	if (!device_is_ready(accel))
-		return -ENODEV;
-	rc = sensor_trigger_set(accel, &watermark, available);
 	if (rc)
 		return rc;
-	rc = sensor_attr_set(accel, SENSOR_CHAN_ACCEL_XYZ, SENSOR_ATTR_SAMPLING_FREQUENCY, &rate);
-	if (rc) {
-		sensor_trigger_set(accel, &watermark, NULL);
-		return rc;
-	}
 	consume = sink;
-	/* Drain a finite FIFO even during a synchronous service sample. */
 	k_thread_create(&worker, stack, K_THREAD_STACK_SIZEOF(stack), collect, NULL, NULL, NULL,
-			osal_zephyr_prio(CONFIG_JANUS_SVC_SYSTEM_PRIO - 1), 0, K_NO_WAIT);
+			COLLECT_PRIO, 0, K_NO_WAIT);
 	k_thread_name_set(&worker, "motion");
 	return 0;
 }

@@ -46,8 +46,8 @@ flowchart LR
 
 Zephyr's sensor emulation (`emul_sensor`) sets one channel value at a time and
 has no FIFO, trigger or clock. A device of the same API is what lets the
-collector stay as it is. The real sensor's driver is still built and probes its
-chip, but nobody starts its stream.
+collector stay as it is. The real sensor's driver is still built, but nobody
+brings its chip up.
 
 ### Time
 
