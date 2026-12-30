@@ -52,6 +52,8 @@ if(CONFIG_JANUS_LINK)
 endif()
 add_subdirectory(logram)
 add_subdirectory(shell)
+# The sessions with a phone, on the link's endpoints
+add_subdirectory(companion)
 # The screen and the touch panel, under LVGL
 if(CONFIG_JANUS_SCREEN)
     add_subdirectory(screen)

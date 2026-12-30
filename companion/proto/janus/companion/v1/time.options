@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the watch's code keeps of time.proto: the "at most" of each text.
+
+* package:"jcp" long_names:false
+
+jcp.SetTimeRequest.zone max_length:31
+jcp.Time.zone max_length:31

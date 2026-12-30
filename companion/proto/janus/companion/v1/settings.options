@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the watch's code keeps of settings.proto: the "at most" of each text and list.
+
+* package:"jcp" long_names:false
+
+jcp.LocaleSettings.language max_length:7
+jcp.DeviceSettings.name max_length:31
+jcp.Language.code max_length:7
+jcp.Language.name max_length:31
+jcp.GetSettingsResponse.languages max_count:16

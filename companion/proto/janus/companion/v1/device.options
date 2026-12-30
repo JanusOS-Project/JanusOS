@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the watch's code keeps of device.proto: the "at most" of each text.
+
+* package:"jcp" long_names:false
+
+jcp.DeviceInfo.model max_length:31
+jcp.DeviceInfo.firmware max_length:31
+jcp.DeviceInfo.serial max_length:23
+jcp.DeviceInfo.name max_length:31

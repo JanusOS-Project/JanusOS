@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the watch's code keeps of media.proto: the "at most" of each text. A piece of a cover goes to
+# its place as it is decoded and is never kept as a whole message.
+
+* package:"jcp" long_names:false
+
+jcp.MediaState.title max_length:95
+jcp.MediaState.artist max_length:63
+jcp.MediaState.player max_length:31
+jcp.MediaState.line max_length:127

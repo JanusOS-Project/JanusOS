@@ -1,0 +1,451 @@
+{
+ "features": [
+  {
+   "name": "ring",
+   "service": 5,
+   "version": 1,
+   "features": 0
+  }
+ ],
+ "hellos": [
+  {
+   "name": "the released app 0.0.1",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205302e302e312a0408051001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "0.0.1"
+    },
+    "services": [
+     {
+      "id": 5,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "a phone that lists nothing",
+   "features": [],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e30",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    }
+   }
+  },
+  {
+   "name": "an app of a high version that lists nothing",
+   "features": [],
+   "hex": "0000000001000100080110091a0708802010201804221b08011208506978656c2031301a054a616e7573220639392e302e30",
+   "payload": {
+    "major": 1,
+    "minor": 9,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "99.0.0"
+    }
+   }
+  },
+  {
+   "name": "an app of a low version that lists the service",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205302e302e302a0408051001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "0.0.0"
+    },
+    "services": [
+     {
+      "id": 5,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "a service without a version",
+   "features": [],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a020805",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 5
+     }
+    ]
+   }
+  },
+  {
+   "name": "a later version of a service, with bits of its own",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a0a0805100718ffffffff0f",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 5,
+      "version": 7,
+      "features": 4294967295
+     }
+    ]
+   }
+  },
+  {
+   "name": "a service twice, first without a version",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a0208052a0408051001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 5
+     },
+     {
+      "id": 5,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "a service twice, then without a version",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a04080510012a020805",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 5,
+      "version": 1
+     },
+     {
+      "id": 5
+     }
+    ]
+   }
+  },
+  {
+   "name": "a service at the end of a full list",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a060880e00110012a060881e00110012a060882e00110012a060883e00110012a060884e00110012a060885e00110012a060886e00110012a060887e00110012a060888e00110012a060889e00110012a06088ae00110012a06088be00110012a06088ce00110012a06088de00110012a06088ee00110012a0408051001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 28672,
+      "version": 1
+     },
+     {
+      "id": 28673,
+      "version": 1
+     },
+     {
+      "id": 28674,
+      "version": 1
+     },
+     {
+      "id": 28675,
+      "version": 1
+     },
+     {
+      "id": 28676,
+      "version": 1
+     },
+     {
+      "id": 28677,
+      "version": 1
+     },
+     {
+      "id": 28678,
+      "version": 1
+     },
+     {
+      "id": 28679,
+      "version": 1
+     },
+     {
+      "id": 28680,
+      "version": 1
+     },
+     {
+      "id": 28681,
+      "version": 1
+     },
+     {
+      "id": 28682,
+      "version": 1
+     },
+     {
+      "id": 28683,
+      "version": 1
+     },
+     {
+      "id": 28684,
+      "version": 1
+     },
+     {
+      "id": 28685,
+      "version": 1
+     },
+     {
+      "id": 28686,
+      "version": 1
+     },
+     {
+      "id": 5,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "only services that the watch does not know",
+   "features": [],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a060881e00110012a0808ffff0110031801",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 28673,
+      "version": 1
+     },
+     {
+      "id": 32767,
+      "version": 3,
+      "features": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "a number that ends like a service's",
+   "features": [],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a06088580041001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 65541,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "a version that ends in zeros",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a06080510808004",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 5,
+      "version": 65536
+     }
+    ]
+   }
+  },
+  {
+   "name": "a computer that lists the service",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a0708802010201804221408031209576f726b62656e63681a0574657374732a0408051001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_DESKTOP",
+     "name": "Workbench",
+     "app": "tests"
+    },
+    "services": [
+     {
+      "id": 5,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "a computer that lists nothing",
+   "features": [],
+   "hex": "000000000100010008011a0708802010201804221408031209576f726b62656e63681a057465737473",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_DESKTOP",
+     "name": "Workbench",
+     "app": "tests"
+    }
+   }
+  },
+  {
+   "name": "a phone that says nothing of itself",
+   "features": [
+    "ring"
+   ],
+   "hex": "000000000100010008011a07088020101018042a0408051001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 16,
+     "max_requests": 4
+    },
+    "services": [
+     {
+      "id": 5,
+      "version": 1
+     }
+    ]
+   }
+  }
+ ]
+}

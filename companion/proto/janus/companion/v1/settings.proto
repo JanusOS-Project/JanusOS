@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+//
+// Service settings (0x0004): a tree of optional values. Absent in Set: unchanged. Absent
+// in an answer or an event: this watch does not have it.
+syntax = "proto3";
+
+package janus.companion.v1;
+
+message DisplaySettings {
+  reserved 3;
+  reserved "always_on";
+  // 1 to 100.
+  optional uint32 brightness = 1;
+  optional bool raise_to_wake = 2;
+  // Until the screen turns off. 0 for the watch's own choice.
+  optional uint32 timeout_s = 4;
+}
+
+message LocaleSettings {
+  // A language of GetSettingsResponse.languages, such as "zh". At most 7.
+  optional string language = 1;
+  optional bool hour12 = 2;
+  // The watch's language is the phone's. False: the user has chosen it.
+  optional bool automatic = 3;
+}
+
+message DeviceSettings {
+  // Not empty, no control characters. At most 31.
+  optional string name = 1;
+}
+
+message GoalSettings {
+  // Steps a day, 100 to 100000.
+  optional uint32 steps = 1;
+}
+
+message TimeSettings {
+  // The phone sets the watch's clock and zone. False: the user of the watch does.
+  optional bool automatic = 1;
+}
+
+message QuietSettings {
+  // Do Not Disturb by itself every day, from one moment until the other.
+  optional bool automatic = 1;
+  // Local minutes of the day, 0 to 1439, and not the same. The end may be on the next day.
+  optional uint32 from_min = 2;
+  optional uint32 to_min = 3;
+}
+
+message HapticsSettings {
+  // The watch vibrates.
+  optional bool on = 1;
+}
+
+message SitSettings {
+  // The watch reminds its user to get up.
+  optional bool on = 1;
+  // After so many minutes without a walk, 15 to 240.
+  optional uint32 interval_min = 2;
+  // As in QuietSettings: the part of the day in which it does.
+  optional uint32 from_min = 3;
+  optional uint32 to_min = 4;
+}
+
+message Settings {
+  DisplaySettings display = 1;
+  LocaleSettings locale = 2;
+  DeviceSettings device = 3;
+  GoalSettings goals = 4;
+  TimeSettings time = 5;
+  QuietSettings quiet = 6;
+  HapticsSettings haptics = 7;
+  SitSettings sit = 8;
+}
+
+message Language {
+  // At most 7.
+  string code = 1;
+  // In the language itself. At most 31.
+  string name = 2;
+}
+
+message GetSettingsResponse {
+  Settings settings = 1;
+  // Those installed. At most 16.
+  repeated Language languages = 2;
+}

@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+//
+// Service update (0x0021): the serial service, which writes firmware, for an app of a paired phone.
+syntax = "proto3";
+
+package janus.companion.v1;
+
+message BeginUpdateResponse {
+  // K of docs/architecture/link-session.md, a secret between this app and the watch. 32 bytes.
+  bytes key = 1;
+  // Where the boot manager answers: a static random address, in the order it is written in.
+  // 6 bytes, or none if the watch does not know.
+  bytes boot_address = 2;
+  // How long the key is good without a connection that uses it.
+  uint32 valid_s = 3;
+}

@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The companion layer's options: the host of the sessions with a phone, and the protocols it speaks.
+# Whether a phone can reach the watch at all is the link's option, JANUS_COMPANION (link/Kconfig).
+
+menu "companion"
+
+config JANUS_COMPANION_HOST
+	bool "Sessions with a phone's companion"
+	default y if JANUS_COMPANION
+	depends on JANUS
+	help
+	  Build companion/: the thread that all of the companion runs on, the
+	  sessions of each protocol, and the features, what a phone may ask
+	  the watch for. It takes packets from any endpoint
+	  (link/endpoint.h). Alone it is for tests, which bring their own.
+
+if JANUS_COMPANION_HOST
+
+config JANUS_COMPANION_LOG_LEVEL
+	int "companion: sessions with a phone"
+	range 0 4
+	default 3
+	help
+	  The level the log module companion logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.
+
+config JANUS_COMPANION_PRIO
+	int "Priority of the companion's thread"
+	range 17 24
+	default 18
+	help
+	  The osal priority of the only thread that runs protocols and
+	  features and that sends. Below the GUI (16), as nothing a phone
+	  asks for may cost a frame.
+
+config JANUS_COMPANION_STACK_SIZE
+	int "Stack size of the companion's thread"
+	range 3072 32768
+	default 5120
+	help
+	  In bytes. Payloads are decoded and encoded on it, the longest
+	  about 800 bytes in C, and the endpoint's sending runs on it.
+
+config JANUS_COMPANION_PACKET_MAX
+	int "Longest packet, in bytes"
+	range 20 512
+	default 244
+	help
+	  The longest one taken from an endpoint and given to it. At least
+	  the longest that the transport can receive: on Bluetooth that is
+	  the ATT MTU less 3. The host's queue has room for a window of
+	  packets this long.
+
+config JANUS_COMPANION_PROTOCOL_JANUS
+	bool "Janus Companion Protocol"
+	default y
+	select NANOPB
+	select NANOPB_BUFFER_ONLY
+	select NANOPB_NO_ERRMSG
+	select NANOPB_VALIDATE_UTF8
+	help
+	  Our own protocol, docs/architecture/companion-protocol.md, whose
+	  messages are nanopb's.
+
+if JANUS_COMPANION_PROTOCOL_JANUS
+
+config JANUS_COMPANION_WINDOW
+	int "Packets a phone may send ahead"
+	range 4 32
+	default 8
+	help
+	  The window announced in Hello. The host's queue has room for
+	  all of them.
+
+config JANUS_COMPANION_MESSAGE_MAX
+	int "Longest message, in bytes"
+	range 1024 16384
+	default 2048
+	help
+	  Announced in Hello, header included. There is one buffer this long
+	  for each of the two channels of messages to the watch, and one for
+	  long answers to the phone, all made once at the start.
+
+config JANUS_COMPANION_REQUESTS_MAX
+	int "Requests that may wait for their answer"
+	range 1 16
+	default 4
+	help
+	  Announced in Hello. A phone that sends more gets BUSY for them.
+
+config JANUS_COMPANION_EVENT_MIN_MS
+	int "Shortest time between two events, in ms"
+	range 0 60000
+	default 1000
+	help
+	  What a phone gets that asks for less: an event of one kind wakes
+	  both radios at most this often.
+
+endif # JANUS_COMPANION_PROTOCOL_JANUS
+
+endif # JANUS_COMPANION_HOST
+
+config JANUS_COMPANION_SERVICE
+	bool
+	default y if JANUS_COMPANION && JANUS_COMPANION_PROTOCOL_JANUS
+	help
+	  Start the companion with the services, on the link's endpoint. Off
+	  in a build whose link has another owner, as a test of the link
+	  alone, which turns JANUS_COMPANION_HOST off.
+
+endmenu # companion

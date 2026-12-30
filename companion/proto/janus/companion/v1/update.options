@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the watch's code keeps of update.proto: the longest of each field of bytes.
+
+* package:"jcp" long_names:false
+
+jcp.BeginUpdateResponse.key max_size:32
+jcp.BeginUpdateResponse.boot_address max_size:6

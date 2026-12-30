@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the watch's code keeps of core.proto: the "at most" of each text and list.
+
+* package:"jcp" long_names:false
+
+jcp.PhoneInfo.name max_length:31
+jcp.PhoneInfo.app max_length:23
+jcp.PhoneInfo.app_version max_length:23
+jcp.HelloRequest.services max_count:16
+jcp.HelloResponse.services max_count:16
+jcp.SubscribeRequest.subscriptions max_count:16
+jcp.SubscribeResponse.subscriptions max_count:16
+jcp.Ping.data max_size:64
+jcp.ErrorDetail.message max_length:63
