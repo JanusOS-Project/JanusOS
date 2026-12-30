@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A program for RAM on whatever watch the flash is of, off the charger with the battery empty, and
+# with starts of JBM counted that did not come up.
+
+x screen
+until 30000 screen: menu
+x battery 3
+x from0 2
+x send_janus ram
+until 30000 jbm_ram: starting the program from RAM
+wait 30000

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The menu left alone: the screen goes dark, the web page still sees the menu, and what it asks
+# for, an install, lights the screen again.
+
+x screen
+until 30000 screen: menu
+until 60000 the screen off
+x screen
+until 3000 screen: menu
+x remote_answer install
+until 3000 the screen on
+x echo bridge done
+until 3000 bridge done

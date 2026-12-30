@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The crown and the side key by the lines of the simulator's page, "c" and "k", which move the
+# emulated board's pins (ports/mps2/keys.c). The menu left alone goes dark; the side key, the crown
+# pressed, the crown turned and both keys at once each light it again, and answer nothing on it.
+
+x screen
+until 30000 screen: menu
+until 60000 the screen off
+x echo keys 1 side
+until 3000 keys 1 side
+k side down
+k side up
+until 3000 the screen on
+wait 500
+shot keys_side.png
+until 60000 the screen off
+wait 300
+shot keys_dark.png
+x echo keys 2 crown
+until 3000 keys 2 crown
+k crown down
+k crown up
+until 3000 the screen on
+until 60000 the screen off
+x echo keys 3 turn
+until 3000 keys 3 turn
+c 1
+until 3000 the screen on
+until 60000 the screen off
+x echo keys 4 both
+until 3000 keys 4 both
+k crown down
+k side down
+until 3000 the screen on
+wait 300
+k side up
+k crown up
+wait 300
+x screen
+until 3000 screen: menu
+x echo bridge done
+until 3000 bridge done

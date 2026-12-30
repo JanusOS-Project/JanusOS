@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The restore, confirmed, and another client let in before the watch restarts for it.
+
+x screen
+until 30000 screen: menu
+x remote_answer restore_item
+wait 500
+x screen
+until 3000 screen: restore_ask
+x remote_answer restore
+until 3000 restarting for the way back
+x client ask 482913
+until 1000 vibrating
+wait 400
+p 298 251
+wait 60
+r
+until 1000 the client is allowed
+until 10000 the watch restarts
+wait 300

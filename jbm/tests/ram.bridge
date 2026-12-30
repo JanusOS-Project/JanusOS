@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Send a RAM package from the menu without preparing an install slot, off the charger.
+
+x screen
+until 30000 screen: menu
+x battery 3
+x link_info
+until 3000 link_info: version
+x send_janus good
+until 10000 the package is refused
+x send_janus ram
+until 30000 jbm_ram: starting the program from RAM
+wait 30000

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Wait for a completed boot and report the model's menu.
+
+x screen
+until 30000 screen: menu
+x echo bridge done
+until 3000 bridge done

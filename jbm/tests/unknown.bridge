@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A model without a recognizable vendor image cannot install a package.
+
+x screen
+until 30000 screen: menu
+x send_janus good
+until 10000 the package is refused
+x screen
+until 10000 screen: menu
+x echo bridge done
+until 3000 bridge done

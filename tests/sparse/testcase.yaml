@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The test of /sys in pages for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.sparse:
+    extra_configs:
+      - CONFIG_CRC=y

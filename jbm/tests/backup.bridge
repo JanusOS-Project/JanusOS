@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# jbm_q_backup, on a new flash file, as jbm_backup: the backup the web page asks for from the
+# menu; its link drops and the backup ends, back at the menu with why; asked again, it runs to
+# its end from page 0, and back at the menu the web page installs JanusOS
+
+x screen
+until 30000 screen: menu
+x remote_answer backup
+until 30000 jbm: backup offered
+x backup_pull drop 20000
+until 60000 jbm: backup failed
+x screen
+until 30000 screen: menu
+x remote_answer backup
+until 30000 jbm: backup offered
+x backup_pull
+until 60000 jbm: backup done
+x remote_answer install
+until 60000 jbm: preparing
+x echo bridge done
+until 30000 bridge done

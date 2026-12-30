@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A client let in by the keys, for a watch whose touch does not work: the crown and the lower key
+# held together for a second. Its question lights a dark screen. One key alone, and both for less,
+# twice within the second, are no answer; nor are both when they were held before it was asked and
+# have not been let go since, as a hand has them that wants the menu. The motor says that it was
+# taken, and what was shown is back.
+
+x screen
+until 30000 screen: menu
+until 60000 the screen off
+x echo keys 1 dark
+until 3000 keys 1 dark
+x client ask 482913
+until 3000 vibrating
+until 3000 the screen on
+k crown down
+k crown up
+wait 200
+k side down
+wait 1300
+k side up
+wait 200
+x screen
+until 3000 screen: client_ask 0% 482913
+
+x echo keys 2 short
+until 3000 keys 2 short
+k crown down
+k side down
+wait 700
+k side up
+wait 100
+k side down
+wait 700
+k crown up
+k side up
+wait 600
+x screen
+until 3000 screen: client_ask 0% 482913
+
+x echo keys 3 long
+until 3000 keys 3 long
+k crown down
+k side down
+until 3000 the client is allowed
+until 3000 vibrating
+k side up
+k crown up
+wait 200
+x screen
+until 3000 screen: menu
+
+x echo keys 4 held before
+until 3000 keys 4 held before
+k crown down
+k side down
+wait 300
+x client ask 4829
+until 3000 vibrating
+wait 1500
+x screen
+until 3000 screen: client_ask 0% 004829
+k side up
+wait 200
+k side down
+wait 1500
+x screen
+until 3000 screen: client_ask 0% 004829
+k side up
+k crown up
+wait 200
+k side down
+k crown down
+until 3000 the client is allowed
+k side up
+k crown up
+wait 1500
+x screen
+until 3000 screen: menu
+x echo bridge done
+until 3000 bridge done

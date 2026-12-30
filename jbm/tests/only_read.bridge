@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A flash that is only read, as the watch's menu and the web page see it: what the menu says, and
+# whether it takes the restore, which its question shows: from the watch's button, whose place has
+# none where it is not offered, then from the web page. Nothing is confirmed.
+
+x screen
+until 30000 screen: menu
+x remote_view
+until 3000 why '
+p 205 250
+wait 100
+r
+wait 500
+x echo touched
+x screen
+until 3000 screen:
+x remote_answer cancel
+wait 500
+x remote_answer restore_item
+until 3000 answer 128:
+wait 500
+x echo asked
+x screen
+until 3000 screen:
+x echo bridge done
+until 3000 bridge done

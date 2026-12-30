@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Drop the link before the first packet and check the recovery menu.
+
+x screen
+until 30000 screen: menu
+x remote_answer install
+until 30000 jbm: waiting for JanusOS
+x link_down
+until 30000 jbm: menu published
+x screen
+until 10000 screen: menu
+x echo bridge done
+until 3000 bridge done

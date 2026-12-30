@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Janus Boot Manager, the program that replaces the watch's own firmware with JanusOS
+
+menu "Janus Boot Manager"
+
+config JBM_VERSION
+	string "Version JBM shows and prints"
+	default "0.0.1"
+	help
+	  Major, minor and patch only. A build of the release's own commit
+	  says just this; any other adds the commit the tree is at, and
+	  "-dirty" if it has changes, as JBM shows it:
+	  0.0.1-1a2b3c4 (cmake/janus_version.cmake). Equal to
+	  CONFIG_JANUS_VERSION. Changed here only, after a release
+	  (docs/development/release.md), never on a build's command line.
+
+config JBM_VARIANT
+	string "What sets this build apart, at the end of the version"
+	default ""
+	help
+	  A word in small letters, which the version ends in after a "+":
+	  0.0.1+debug. Empty, the default, for the plain JBM. Set by the
+	  fragment that makes the variant, as jbm/debug.conf. A JBM goes
+	  back only to one of another version than its own
+	  (jbm/start/early_back.c), which this makes of two variants.
+
+config JBM_START_LIMIT
+	int "Starts of JBM that did not come up, before what ran before is back"
+	range 1 6
+	default 3
+	help
+	  A JBM that resets this many times in a row before the user has let
+	  the web page in goes back at its next start, before anything else,
+	  the NAND read and written raw: on a watch not yet taken over to
+	  the watch's own firmware, on one taken over to JBM's other slot
+	  if it holds another JBM (jbm/start/fallback.h). The restore asked
+	  for on a flash that is only read takes this way too. So does a JBM
+	  that waits without an end (JBM_PAGE_WAIT_S): its starts count too.
+
+config JBM_START_COUNT_INIT_PRIORITY
+	int "When in PRE_KERNEL_1 a start of JBM is counted"
+	default 11
+	help
+	  After the retained memory the boot state is in
+	  (RETAINED_MEM_SF32LB_RTC_BACKUP_INIT_PRIORITY, on mps2
+	  RETAINED_MEM_SIM_INIT_PRIORITY), before the regulators and the
+	  clocks, whose start may hang (jbm/start/fallback.h).
+
+config JBM_ALONE_RESTART_S
+	int "How long a JBM with no Bluetooth waits to restart, in s"
+	range 10 3600
+	default 60
+	help
+	  With no Bluetooth, nothing can be asked of JBM: that start counts
+	  as one that failed, and the watch is restarted after this long,
+	  for the next start to be counted, and the watch's own firmware
+	  back after JBM_START_LIMIT of them (jbm/start/fallback.h). A
+	  start with no web page by JBM_PAGE_WAIT_S does not wait this
+	  long: it counts as one that failed and is restarted at once.
+
+	  Seconds, 10 to 3600; a minute by default.
+
+	  Longer keeps a watch whose Bluetooth did not start longer before
+	  restarting it; shorter restarts it sooner.
+
+config JBM_BT_START_MS
+	int "How long Bluetooth may take to start, in ms"
+	range 3000 60000
+	default 15000
+	help
+	  The LCPU's start and the RF's calibration take a second or so
+	  on the watch. A start that has not ended by then hangs: the
+	  watchdog resets the watch, and the start counts as one that
+	  failed (jbm/start/fallback.h).
+
+config JBM_PAGE_WAIT_S
+	int "How long the web page has to be let into JBM after it starts, in s"
+	range 10 3600
+	default 600
+	help
+	  The web page is the only way to ask JBM anything, so a start
+	  waits this long for it to connect and for the user to allow it,
+	  unless JanusOS has handed it over: one with no page by then is
+	  one that failed, the watch restarted at once, and the watch's
+	  own firmware back after JBM_START_LIMIT of them
+	  (jbm/start/fallback.h). The screen answering is no sign of a
+	  screen showing, so it does not stand in for the page. A page that
+	  is let in clears the count for that start, and its leaving later
+	  changes nothing. One that only connects does not: anybody can.
+	  A question that is open when the time is over is let end first.
+
+	  On a watch JBM installs nothing on, once a client was allowed
+	  there, a start waits without an end, until the battery is flat.
+
+	  Seconds, 10 to 3600. The default, ten minutes, leaves the hand
+	  that turned the watch on the time to open the page on the phone
+	  and press Connect.
+
+	  Longer keeps a JBM no one reaches, its screen showing or not, on
+	  the watch longer before restarting it; shorter brings the watch's
+	  own firmware back sooner.
+
+config JBM_SCREEN_REST_S
+	int "How long JBM's screen shows the same before it goes dark, in s"
+	range 0 3600
+	default 30
+	help
+	  The panel is an OLED, which wears where it shows the same for long,
+	  and JBM waits for the web page, or in its menu, for as long as nobody
+	  comes. After this long with nothing new to show and nobody at the
+	  watch, the screen goes dark; a press, a turn of the crown, a touch or
+	  something new to show lights it (jbm/front/rest.h). The web page sees
+	  JBM's screen all the while. The screens that say not to turn the watch
+	  off stay lit, and a client's question.
+
+	  Seconds, 0 to 3600; 0 never goes dark.
+
+config JBM_BATTERY_MIN
+	int "Battery charge to install at, in percent"
+	range 0 100
+	default 50
+	help
+	  An install, an update, JBM's own update, a backup or a restore begins
+	  only on the charger with the battery at this, else the menu says why: a watch that
+	  runs out of power while the flash's table is rewritten cannot start again without
+	  being opened. Once begun, it goes on to its end, the charger unplugged or not.
+
+config JBM_VIBRATE_MS
+	int "How long the motor runs, in ms"
+	range 0 1000
+	default 80
+	help
+	  Once as the
+	  watch is turned on, by the power coming on, the crown held or the
+	  charger plugged in; not as it restarts, nor after the watchdog's
+	  reset (jbm/start/power.c). And once as a client asks to use the
+	  watch, and as the two keys let it in (jbm/start/keys.h). 0 for never.
+
+config JBM_TEST_NO_POWER_OFF
+	bool "Restart wherever the watch would power off"
+	help
+	  For tests on a watch with no one by it to turn it on again: wherever JBM
+	  powers the watch off, as asked, it restarts it instead, and says so.
+	  Never in a release. Turned on by the development watch's conf
+	  (jbm/boards/hk10promax-dev.conf): on a bench supply the charger's
+	  interrupt, which wakes the watch from power-off, floats and would
+	  turn it on again at once.
+
+config JBM_RAM_LOAD
+	bool "Load a program into RAM from the web page"
+	default y
+	help
+	  JBM takes a package of one program, DFU_IMG_RAM, from a client
+	  that the watch's user has allowed, while its menu is up, into its
+	  RAM, and starts it where it is linked to run, JanusOS at the top
+	  of the PSRAM or a program linked at its bottom over JBM
+	  (jbm/jobs/ram.h). For developers, on any watch, one JBM installs
+	  nothing on too: JBM writes nothing to the flash for it, records
+	  and counts nothing, and a restart ends the program. Every JBM
+	  given out has it (docs/architecture/boot-manager.md, "A program in
+	  RAM"). The watchdog runs on: the program started must feed it, as
+	  JanusOS does once its main() starts the watchdog again. Off, such
+	  a package is refused, and a simulator has a code slot's size more
+	  of RAM left.
+
+config JBM_TEST_STALL
+	bool "Hang before coming up, for a test of the way back"
+	help
+	  JBM hangs where it would come up, its link started and
+	  its menu not yet, every start, as a build that never comes up does,
+	  till the watchdog resets the watch: for the test on a watch of the
+	  way back to the watch's own firmware after so many such starts
+	  (jbm/start/fallback.h). The way back itself, which comes before,
+	  runs as ever: a hang by time, as CONFIG_JANUS_TEST_FAULT_MS's, would
+	  stop it too. Never in a build given out.
+
+config JBM_TEST_EARLY_FAULT
+	bool "Crash as soon as the start is counted, for a test of the way back"
+	help
+	  JBM takes a fatal fault right after it has counted its start, with
+	  no regulator, clock or other driver up yet, as a build whose first
+	  driver crashes does. The fault resets the watch at once
+	  (CONFIG_RESET_ON_FATAL_ERROR), or the watchdog does if that hangs.
+	  The start past JBM_START_LIMIT goes back to what ran before, and if
+	  it cannot, JBM comes up in that start as ever. Never in a build
+	  given out.
+
+config JBM_TEST_EARLY_SPIN
+	bool "Hang as soon as the start is counted, for a test of the way back"
+	depends on !JBM_TEST_EARLY_FAULT
+	help
+	  As JBM_TEST_EARLY_FAULT, but JBM spins there with interrupts locked,
+	  as a build whose first driver waits for ever does. Only the watchdog
+	  ends that, which runs since before the count
+	  (CONFIG_WDT_SF32LB_START_AT_BOOT). Never in a build given out.
+
+config JBM_TEST_NO_TAKEOVER
+	bool "Never take the watch over"
+	depends on BOARD_MPS2_AN521_CPU0_JANUS
+	help
+	  Leave the original tables in place for QEMU installation tests.
+
+config JBM_TEST_WHOLE
+	bool "The simulator's JBM is whole in its slot"
+	depends on BOARD_MPS2_AN521_CPU0_JANUS
+	help
+	  For tests whose flash file has, in the slot JBM runs from, the
+	  very program that QEMU runs (tests/e2e/): the takeover copies all
+	  of it, and JBM knows its slot by comparing its own bytes, as on
+	  the watch. Off, a simulator's JBM takes a page of a made up one
+	  for itself, and its slot from the host (jbm/guard/own.h).
+
+config JBM_STACK_SIZE
+	int "Stack of JBM's thread"
+	default 4096
+	help
+	  The stack, in bytes, of each of JBM's two threads, made in
+	  jbm/start/start.c: "jbm", which runs the menu's session, and
+	  "restore", which a restore runs on. Bigger takes that much more
+	  RAM for each.
+
+rsource "Kconfig.log"
+
+endmenu
+
+source "Kconfig.zephyr"

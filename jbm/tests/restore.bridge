@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Cancel the first request and confirm the second one.
+
+x screen
+until 30000 screen: menu
+x remote_answer restore_item
+wait 500
+x screen
+until 3000 screen: restore_ask
+x remote_answer cancel
+wait 500
+x screen
+until 3000 screen: menu
+x remote_answer restore_item
+wait 500
+x screen
+until 3000 screen: restore_ask
+x remote_answer restore
+until 10000 the watch restarts
+wait 300

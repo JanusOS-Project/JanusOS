@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# jbm_q_full, on a new flash file: the install the web
+# page asks for from the menu, JanusOS sent, read back and started to try it
+
+x screen
+until 30000 screen: menu
+x remote_answer install
+until 30000 jbm: waiting for JanusOS
+x send_janus good
+until 60000 boot: trial janus
+# QEMU exits with 77 for the boot chain, which ends the wait
+wait 30000

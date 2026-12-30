@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The watch powered off from the menu.
+
+x screen
+until 30000 screen: menu
+x remote_answer shut_down
+until 10000 board: power off
+wait 3000

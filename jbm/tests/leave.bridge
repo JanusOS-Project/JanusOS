@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The user goes, and so does the web page: the watch restarted from the page, and no client
+# allowed from then on (the board's RAM kept, --ram).
+
+x screen
+until 30000 screen: menu
+x client new
+until 3000 nobody has allowed
+x remote_answer reboot
+until 10000 the watch restarts
+wait 300

@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * JBM on the HK10 Pro Max, both variants: the board as it is (boards/hk/hk10promax/), but for
+ * the parts it brings up itself.
+ */
+
+/*
+ * Parts on chips and pins another watch may have otherwise, brought up once the start is counted
+ * (jbm/start/power.c's parts_start()), not before main(): on a watch JBM does not know, one that
+ * hangs as it starts then resets the watch, a start that failed (jbm/start/fallback.h)
+ */
+&charger {
+	zephyr,deferred-init;
+};
+
+&battery {
+	zephyr,deferred-init;
+};
+
+&vibrator {
+	zephyr,deferred-init;
+};
+
+&touch {
+	zephyr,deferred-init;
+};
+
+&buttons {
+	polling-mode;
+};

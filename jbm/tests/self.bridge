@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The web page sends JBM's own update from the menu, and JBM starts it on trial.
+
+x screen
+until 30000 screen: menu
+x send_janus jbm
+until 60000 boot: trial jbm
+# QEMU exits with 78 for the boot chain, which ends the wait
+wait 30000

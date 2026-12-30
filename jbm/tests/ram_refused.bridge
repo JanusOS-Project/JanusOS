@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A build without CONFIG_JBM_RAM_LOAD refuses a RAM package, and stays in its menu.
+
+x screen
+until 30000 screen: menu
+x link_info
+until 3000 link_info: version
+x send_janus ram
+until 10000 not in this build, refused
+wait 500
+x screen
+until 3000 screen: menu
+x echo bridge done
+until 3000 bridge done

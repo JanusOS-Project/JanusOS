@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The levels of JBM's modules, whose sources the test builds
+
+rsource "../../jbm/Kconfig.log"
+
+source "Kconfig.zephyr"

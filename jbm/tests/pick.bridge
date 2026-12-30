@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Reject the wrong model and accept a new transfer for the correct watch.
+
+x screen
+until 30000 screen: menu
+x remote_answer install
+until 30000 jbm: waiting for JanusOS
+x send_janus pick-promaxplus-refused
+until 10000 not hk10promax: refused
+x screen
+until 10000 screen: waiting
+x send_janus pick-promax-good
+until 60000 boot: trial janus
+wait 30000

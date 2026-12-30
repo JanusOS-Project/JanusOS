@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The watch restarted from the menu, the web page there again after.
+
+x screen
+until 30000 screen: menu
+x remote_answer reboot
+until 10000 the watch restarts
+wait 3000

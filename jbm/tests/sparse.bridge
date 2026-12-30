@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Install the recorded sparse package and wait for the trial handoff.
+
+x screen
+until 30000 screen: menu
+x remote_answer install
+until 30000 jbm: waiting for JanusOS
+x send_janus sys-sparse
+until 60000 boot: trial janus
+# QEMU exits with 77 for the boot chain, which ends the wait
+wait 30000

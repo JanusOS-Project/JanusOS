@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# jbm_q_tried, on jbm_q_full's flash, as jbm_tried: JanusOS is there and checks out, so it
+# is started again without a word. mps2 has no boot state (boot/state.h): try 1 again.
+
+until 30000 boot: trial janus
+# QEMU exits with 77 for the boot chain, which ends the wait
+wait 30000

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The menu's install, whose takeover fails as the backup table is written: an error, and no wait for
+# JanusOS.
+
+x screen
+until 30000 screen: menu
+x remote_answer install
+until 60000 jbm: stopped, Taking the watch over failed (-5)
+x screen
+until 3000 screen: error

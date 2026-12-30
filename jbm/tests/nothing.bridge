@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A watch JBM installs nothing on, whatever the page asks for: JanusOS from the menu, a package of
+# it, one of JBM. The menu says why.
+
+x screen
+until 30000 screen: menu
+x remote_view
+until 3000 why '
+x remote_answer install
+wait 1000
+x screen
+until 3000 screen: menu
+x send_janus good
+until 10000 the package is refused
+x screen
+until 10000 screen: menu
+x send_janus jbm
+until 10000 link: sent jbm
+wait 500
+x screen
+until 10000 screen: menu
+x echo bridge done
+until 3000 bridge done

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A watch JBM stays on, and nobody comes to: it waits for more than three times
+# CONFIG_JBM_PAGE_WAIT_S, 10 s here, and goes on. Then it hangs, until the watchdog resets the watch.
+# The script starts with the first screen still, past the line that says that it waits.
+
+wait 35000
+x screen
+until 3000 screen: checking
+x stall
+until 30000 has not checked in
+wait 60000

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The restore confirmed, and the backup table not going in: an error, and JBM waits.
+
+x screen
+until 30000 screen: menu
+x remote_answer restore_item
+wait 500
+x screen
+until 3000 screen: restore_ask
+x remote_answer restore
+until 10000 restoring failed (-5)
+wait 500
+x screen
+until 3000 screen: restore_failed

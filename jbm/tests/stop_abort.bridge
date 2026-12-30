@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Aborting an installation returns to the menu. Retry the same slot.
+
+x screen
+until 30000 screen: menu
+x remote_answer install
+until 30000 jbm: waiting for JanusOS
+x send_janus stop-abort
+until 10000 jbm: menu published
+x screen
+until 10000 screen: menu
+x remote_answer install
+until 30000 jbm: waiting for JanusOS
+x send_janus good
+until 60000 boot: trial janus
+wait 30000

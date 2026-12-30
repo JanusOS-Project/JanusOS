@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The log made to reach past the watch's own firmware, which ends at 0x2c0000, where the first of
+ * the slots starts, so that the end of what JBM must refuse to write is inside one region: no
+ * partition of the real table is. It goes over that slot's first block, which the test uses for
+ * nothing else: the slots are of the sizes boot/layout.c has them of.
+ */
+&log_partition {
+	reg = <0x00140000 0x001a0000>;
+};

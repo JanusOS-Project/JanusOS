@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The menu's install up to its wait for JanusOS: its first step takes the watch over.
+
+x screen
+until 30000 screen: menu
+x remote_answer install
+until 60000 jbm: waiting for JanusOS
+x screen
+until 3000 screen: waiting

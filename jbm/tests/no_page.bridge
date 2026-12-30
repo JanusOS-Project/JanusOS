@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A start with a client that nobody has allowed (leave.bridge): JBM waits for the web page as long as
+# it does, 20 s here, then the start counts as one that failed.
+
+until 30000 waiting for the web page
+until 40000 this start counts as one that failed, restarting
+until 3000 the watch restarts
+wait 300

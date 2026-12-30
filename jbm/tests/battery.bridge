@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Gate installation on supply and charge, then finish after unplugging.
+
+x screen
+until 30000 screen: menu
+x battery 80
+wait 500
+x remote_answer install
+until 10000 battery 80%, off the charger: refused
+x battery 40 charging
+wait 2500
+x remote_answer install
+until 10000 battery 40%, on the charger: refused
+x battery 60 charging
+wait 2500
+x remote_answer install
+until 30000 jbm: waiting for JanusOS
+x send_janus good unplug
+until 60000 boot: trial janus
+wait 30000

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The same after a whole backup, for which the charger is there.
+
+x screen
+until 30000 screen: menu
+x battery 80 charging
+wait 2500
+x remote_answer backup
+until 30000 jbm: backup offered
+x backup_pull
+until 90000 jbm: backup done
+x screen
+until 30000 screen: menu
+x battery 3
+x from0 2
+x send_janus ram
+until 30000 jbm_ram: starting the program from RAM
+wait 30000

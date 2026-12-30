@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A takeover that was cut: the next start goes on with it by itself, up to its wait for JanusOS.
+
+x screen
+until 30000 screen: waiting

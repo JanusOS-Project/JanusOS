@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Whether a client may use the watch, on JBM's screen. A client that only connects does not count: JBM
+# goes on waiting for the web page. The question shows its number over that, and goes back to it when
+# the user refuses, when nobody answers and when the client goes away. The web page has no answer to
+# it, on whatever screen it says that it gives one. JBM waits 20 s for a page here, then starts over:
+# not while the question is open, but at once when that ends in no. Allowed by a tap, the client is the
+# one JBM has waited for. The shots are to be looked at.
+
+# JBM starts again with a client that nobody has allowed
+x screen
+until 30000 screen: menu
+x client new
+until 3000 nobody has allowed
+x remote_answer reboot
+until 30000 jbm: waiting for the web page
+
+x echo ask 1 refused
+until 3000 ask 1 refused
+x client ask 482913
+until 3000 vibrating
+wait 400
+x screen
+until 3000 screen: client_ask 0% 482913
+shot client_ask.png
+x remote_answer allow
+until 3000 answer 15
+x remote_answer allow 25
+until 3000 answer 15
+x remote_answer allow 0
+until 3000 answer 15
+x remote_answer refuse 25
+until 3000 answer 16
+x screen
+until 3000 screen: client_ask 0% 482913
+p 112 251
+wait 60
+r
+until 3000 the client is not allowed
+wait 300
+x screen
+until 3000 screen: checking
+shot client_refused.png
+
+x echo ask 2 gone
+until 3000 ask 2 gone
+x client ask 77
+until 3000 vibrating
+wait 400
+x screen
+until 3000 screen: client_ask 0% 000077
+x client gone
+until 3000 the client is not allowed
+wait 100
+x screen
+until 3000 screen: checking
+
+x echo ask 3 not answered
+until 3000 ask 3 not answered
+x client ask 4829
+until 3000 vibrating
+wait 11000
+shot client_ask_keys.png
+wait 10000
+x screen
+until 3000 screen: client_ask 0% 004829
+shot client_ask_few.png
+until 10000 the client is not allowed
+until 3000 no web page in 20 s
+until 30000 jbm: waiting for the web page
+
+x echo ask 4 allowed
+until 3000 ask 4 allowed
+x client ask 482913
+until 3000 vibrating
+wait 400
+p 298 251
+wait 60
+r
+until 3000 the client is allowed
+until 5000 jbm: menu published
+wait 300
+x screen
+until 3000 screen: menu
+shot client_allowed.png
+x echo bridge done
+until 3000 bridge done

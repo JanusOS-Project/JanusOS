@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Between the start's files: the boot's decision (start.c), bringing the screen and the link up
+ * (wake.c) and leaving JBM (launch.c).
+ */
+#ifndef JBM_START_INTERNAL_H
+#define JBM_START_INTERNAL_H
+
+#include "jbm/session/session.h"
+
+#include "boot/record.h"
+
+#include <stdint.h>
+
+/*
+ * Bring up the screen and Bluetooth, which the silent start never does: the model told, to the
+ * web page too. The screen may not come up, and JBM goes on without it, as without the battery's
+ * charge or the charger.
+ *
+ * @param menu True where the menu, or an error screen, follows at once: JBM is then up only once
+ *             the web page is let in, as wake_page() has it. False where something is done
+ *             first, the page finding the watch meanwhile, and wake_page() is called after it; and
+ *             on a trial start that goes on to JanusOS, which clears the count itself (launch.c):
+ *             nothing is waited for on a start no one is there for.
+ *
+ * On a watch JBM does not know, which may be backed up but is written nothing, returns why it
+ * does not know it; else NULL.
+ */
+const char *wake(bool menu);
+
+/*
+ * JBM is up only once the web page is connected and the user has let it in, now or before the
+ * restart that led here (link_client_trusted()), and only then, the count of starts cleared
+ * (fallback.h): wait up to CONFIG_JBM_PAGE_WAIT_S from wake(), counted from the power coming on,
+ * then clear it. No page by then, and the start counts as one that failed, the watch restarted
+ * at once; no Bluetooth, and the same, restarted after CONFIG_JBM_ALONE_RESTART_S. On a watch JBM
+ * installs nothing on, where a client was let in before, there is no end to the wait.
+ */
+void wake_page(void);
+
+/*
+ * Start a slot's JanusOS, its program code, counted in the boot state as one more start of that
+ * slot that JanusOS has not yet come up from, the count of another slot dropped, JBM's own count
+ * cleared: does not come back but on a failure. Without a boot state, as on mps2, nothing counts
+ * and every start is the first.
+ */
+int start_janus(uint8_t slot, const struct boot_rec_image *code);
+
+/*
+ * In PRE_KERNEL_1, the start counted past CONFIG_JBM_START_LIMIT: back to what ran before, the
+ * NAND raw, and the watch restarted. Returns only if it cannot, nothing written: the error, and
+ * why in *why, for the caller to say once the log is up (fallback.h)
+ */
+int early_back(const char **why);
+
+/* Act on how the session ended: restart, power off or start what it says */
+_Noreturn void launch(struct session_result r);
+
+#endif /* JBM_START_INTERNAL_H */

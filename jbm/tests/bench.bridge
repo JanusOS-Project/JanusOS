@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A bench supply permits installation only after the battery clears the threshold.
+
+x screen
+until 30000 screen: menu
+x battery 30
+wait 500
+x remote_answer install
+until 10000 refused, needs the charger
+x battery 80
+wait 2500
+x remote_answer install
+until 10000 jbm: waiting for JanusOS
+x send_janus good
+until 60000 boot: trial janus
+wait 30000

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# JBM waits for the web page, and the script ends: a watch reset meanwhile.
+
+wait 1500
+x screen
+until 3000 screen: checking

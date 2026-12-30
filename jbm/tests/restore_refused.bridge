@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The restore, confirmed and refused: nothing is changed, and the screen says why.
+
+x screen
+until 30000 screen: menu
+x remote_answer restore_item
+wait 500
+x screen
+until 3000 screen: restore_ask
+x remote_answer restore
+wait 1000
+x screen
+until 3000 screen: restore_refused
+x remote_view
+until 3000 why '
+x echo bridge done
+until 3000 bridge done

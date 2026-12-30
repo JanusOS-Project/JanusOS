@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * What of the watch outlives a reset, for JBM on mps2 run start after start
+ * (jbm/tests/boot_chain.py), given with mps2_chain.conf as EXTRA_DTC_OVERLAY_FILE: the boot state,
+ * the watch's RTC backup register (boot/state.h), and the handoff, the last two words of the
+ * SRAM its trampoline runs in (boot/trial.c). Both are in the host's file, which the test reads
+ * and writes between two starts, the handoff in the trampoline's place. And where in the flash the
+ * program started came from, which on the watch its own bytes tell (jbm/guard/own.h).
+ */
+
+/ {
+	sim_retained: sim-retained {
+		compatible = "janus,sim-retained";
+		size = <16>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		boot_state: retention@0 {
+			compatible = "zephyr,retention";
+			reg = <0x0 0x4>;
+		};
+
+		boot_handoff: retention@4 {
+			compatible = "zephyr,retention";
+			reg = <0x4 0x8>;
+		};
+
+		own_from: retention@c {
+			compatible = "zephyr,retention";
+			reg = <0xc 0x4>;
+		};
+	};
+};

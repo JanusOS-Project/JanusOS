@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The level each of JBM's modules logs at (jbm/Kconfig), also for the tests that build its
+# sources (tests/jbm/Kconfig).
+
+config JBM_LOG_LEVEL
+	int "jbm: JBM: its menu, installs, backups and the ftab"
+	range 0 4
+	default 3
+	help
+	  The level the log module jbm logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JBM_RAM_LOG_LEVEL
+	int "jbm_ram: JBM's load of a program into RAM"
+	range 0 4
+	default 3
+	help
+	  The level the log module jbm_ram logs up to: 0 nothing, 1 errors,
+	  2 warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JBM_RESTORE_LOG_LEVEL
+	int "jbm_restore: JBM's restore of the watch's own firmware"
+	range 0 4
+	default 3
+	help
+	  The level the log module jbm_restore logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.
+
+config JBM_SELF_LOG_LEVEL
+	int "jbm_self: JBM's update of itself"
+	range 0 4
+	default 3
+	help
+	  The level the log module jbm_self logs up to: 0 nothing, 1 errors,
+	  2 warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+config JBM_TAKEOVER_LOG_LEVEL
+	int "jbm_takeover: JBM's takeover of the watch"
+	range 0 4
+	default 3
+	help
+	  The level the log module jbm_takeover logs up to: 0 nothing, 1
+	  errors, 2 warnings too, 3 also what goes on, 4 also what helps
+	  debug it; 3 by default. Lines above it are not built into the
+	  program.

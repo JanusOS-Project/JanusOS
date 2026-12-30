@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# JBM's tests on mps2/an521/cpu0/janus, in QEMU, added to the build's ctest.
+
+# ---- Tests: ctest --test-dir <build directory> ----
+set(jbm_scripts ${CMAKE_CURRENT_LIST_DIR})
+set(jbm_flashes "")
+foreach(t full sparse backup bench ram ram_refused unknown plus pick battery stop_abort wait_gone menu_shot rest keys client client_keys page)
+    set(${t}_flash ${CMAKE_BINARY_DIR}/jbm_q_${t}.bin)
+    list(APPEND jbm_flashes ${${t}_flash})
+endforeach()
+add_test(NAME jbm_q_flash_files_new COMMAND ${CMAKE_COMMAND} -E rm -f ${jbm_flashes})
+set_tests_properties(jbm_q_flash_files_new PROPERTIES FIXTURES_SETUP jbm_q_flash_files)
+
+set(jbm_fail "unknown command|refused to change|jbm: stopped|cannot|did not come|ZEPHYR FATAL ERROR")
+
+function(jbm_q_test name script flash pass)
+    cmake_parse_arguments(ARG "" "AFTER;SETUP;FAIL" "" ${ARGN})
+    add_test(NAME ${name}
+             COMMAND ${bridge} --no-sys --script ${jbm_scripts}/${script} --flash ${flash} ${fw})
+    set(fail "${jbm_fail}")
+    if(ARG_FAIL)
+        set(fail "${fail}|${ARG_FAIL}")
+    endif()
+    set_tests_properties(${name} PROPERTIES
+        TIMEOUT 120
+        FIXTURES_REQUIRED "jbm_q_flash_files;${ARG_AFTER}"
+        PASS_REGULAR_EXPRESSION "${pass}"
+        FAIL_REGULAR_EXPRESSION "${fail}")
+    if(ARG_SETUP)
+        set_tests_properties(${name} PROPERTIES FIXTURES_SETUP ${ARG_SETUP})
+    endif()
+endfunction()
+
+jbm_q_test(jbm_q_full full.bridge ${full_flash}
+    "jbm: record: A empty, B empty, 0 fails of none\n.*jbm: answered 7\n.*jbm: preparing, slot A\n.*jbm: receiving image 0, 5000 bytes, into code-a\n.*jbm: JanusOS is in, slot A, 5000 bytes and /sys 3000 bytes\n.*boot: trial janus A\n.*bridge: QEMU exited, status 77"
+    SETUP jbm_q_full)
+jbm_q_test(jbm_q_tried tried.bridge ${full_flash}
+    "jbm: record: A verified, B empty, 0 fails of none\n.*jbm: checking JanusOS A again\n[^\n]*jbm: silent, starting JanusOS\n[^\n]*jbm: starting JanusOS A, try 1 of 3\n[^\n]*boot: trial janus A\n.*bridge: QEMU exited, status 77"
+    AFTER jbm_q_full FAIL "jbm: display on")
+jbm_q_test(jbm_q_backup backup.bridge ${backup_flash}
+    "link: dropped at page 20000\n.*jbm: the link is lost: the backup ends at [0-9]+ pages\n[^\n]*jbm: backup failed \\(-104\\)\n.*screen: menu .*link: backup from page 0 of 65536\n.*jbm: backup done\n.*jbm: preparing, slot A\n.*bridge done"
+    FAIL "bridge: QEMU exited")
+
+add_test(NAME jbm_q_menu_shot
+         COMMAND ${bridge} --no-sys --shot ${CMAKE_BINARY_DIR}/jbm_menu.png
+                 --flash ${menu_shot_flash} ${fw})
+set_tests_properties(jbm_q_menu_shot PROPERTIES
+    TIMEOUT 60
+    FIXTURES_REQUIRED jbm_q_flash_files
+    PASS_REGULAR_EXPRESSION "menu published.*shot: [^\n]*, [1-9][0-9]+ lit pixels"
+    FAIL_REGULAR_EXPRESSION "${jbm_fail}|shot: no frame|bridge: QEMU exited")
+
+# An update of the watch's own firmware puts JBM into its slot JBM does not run from, which
+# is 0x389000 bytes on the Pro Max, the smaller of the two: the Cortex-M build is to fit it
+set(jbm_slot 0x389000)
+add_test(NAME jbm_q_fits
+         COMMAND ${CMAKE_COMMAND} -DFILE=${CMAKE_BINARY_DIR}/zephyr/zephyr.bin -DMAX=${jbm_slot}
+                 -P ${CMAKE_CURRENT_LIST_DIR}/fits.cmake)
+set_tests_properties(jbm_q_fits PROPERTIES PASS_REGULAR_EXPRESSION "fits: [0-9]+ of [0-9]+ bytes")
+
+if(CONFIG_JANUS_BENCH_SUPPLY)
+    jbm_q_test(jbm_q_bench bench.bridge ${bench_flash}
+        "built for a bench supply.*battery 30%, on the charger: refused, needs the charger and 50%.*JanusOS is in, slot A.*bridge: QEMU exited, status 77")
+else()
+    jbm_q_test(jbm_q_battery battery.bridge ${battery_flash}
+        "battery 80%, off the charger: refused.*battery 40%, on the charger: refused.*preparing, slot A.*the charger unplugged.*JanusOS is in, slot A.*bridge: QEMU exited, status 77"
+        FAIL "preparing.*preparing|receiving JanusOS failed")
+endif()
+jbm_q_test(jbm_q_stop_abort stop_abort.bridge ${stop_abort_flash}
+    "sending stop-abort.*stopping the package.*receiver released.*menu published.*screen: menu.*going on with slot A.*JanusOS is in, slot A.*bridge: QEMU exited, status 77"
+    FAIL "nothing more came in|did not all come in|receiving JanusOS failed")
+jbm_q_test(jbm_q_wait_gone wait_gone.bridge ${wait_gone_flash}
+    "waiting for JanusOS.*receiver released.*the web page went before JanusOS came.*menu published.*screen: menu.*bridge done"
+    FAIL "bridge: QEMU exited")
+
+jbm_q_test(jbm_q_rest rest.bridge ${rest_flash}
+    "screen: menu.*the screen off.*screen: menu.*jbm: answered 7.*the screen on.*bridge done"
+    FAIL "bridge: QEMU exited")
+
+jbm_q_test(jbm_q_keys keys.bridge ${keys_flash}
+    "keys 1 side\n.*the screen on\n.*shot: keys_side.png, [1-9][0-9]+ lit pixels\n.*the screen off\n.*shot: keys_dark.png, 0 lit pixels\n.*keys 2 crown\n.*the screen on\n.*the screen off\n.*keys 3 turn\n.*the screen on\n.*the screen off\n.*keys 4 both\n.*crown pressed\n.*down key pressed\n.*the screen on\n.*down key released\n.*crown released\n.*screen: menu.*bridge done"
+    FAIL "unknown (key|line)|jbm: answered|bridge: QEMU exited")
+
+# A client is let in by the user alone: not for being connected, not by its own answer, and by both
+# keys only when they are held for a second, from after the question on
+jbm_q_test(jbm_q_client client.bridge ${client_flash}
+    "nobody has allowed.*waiting for the web page.*ask 1 refused\n.*vibrating.*client_ask 0% 482913\n.*answer 15: 2\n.*answer 15: 2\n.*answer 15: 2\n.*answer 16: 2\n.*client_ask 0% 482913\n.*the client is not allowed\n.*screen: checking.*ask 2 gone\n.*client_ask 0% 000077\n.*the client is not allowed\n.*screen: checking.*ask 3 not answered\n.*client_ask 0% 004829\n.*the client is not allowed\n.*no web page in 20 s.*ask 4 allowed\n.*the client is allowed\n.*menu published.*screen: menu.*bridge done"
+    FAIL "waiting for the web page.*menu published.*ask 4 allowed|no web page in.*client_ask 0% 004829|the client is allowed.*ask 4 allowed|answer 1[56]: 0")
+jbm_q_test(jbm_q_client_keys client_keys.bridge ${client_keys_flash}
+    "keys 1 dark\n.*vibrating.*the screen on.*client_ask 0% 482913\n.*keys 2 short\n.*client_ask 0% 482913\n.*keys 3 long\n.*allowed on the watch\n[^\n]*vibrating[^\n]*\n[^\n]*the client is allowed\n.*screen: menu.*keys 4 held before\n.*client_ask 0% 004829\n.*client_ask 0% 004829\n.*the client is allowed\n.*screen: menu.*bridge done"
+    FAIL "bridge: QEMU exited|the client is allowed.*keys 3 long|held before\n.*the client is allowed.*client_ask")
+
+# Every control the simulator's page has for JBM, used as a hand uses it (tests/scripts/sim_page.mjs);
+# before its version 22, Node.js has to be told to have a WebSocket
+add_test(NAME jbm_q_sim_page
+         COMMAND node --experimental-websocket ${janus_root}/tests/scripts/sim_page.mjs
+                 jbm ${bridge} ${page_flash} ${fw} --no-sys)
+set_tests_properties(jbm_q_sim_page PROPERTIES
+    TIMEOUT 120
+    FIXTURES_REQUIRED jbm_q_flash_files
+    PASS_REGULAR_EXPRESSION "sim_page: ok, [1-9][0-9]* controls of jbm")
+
+# Initialize the emulated NAND through JBM before seeding the vendor tables.
+# Check both copies after the transfer, even when it ends in a RAM handoff.
+dt_prop(flash_block PATH ${flash_node} PROPERTY erase-block-size)
+function(jbm_model_test name model offset script pass)
+    set(flash ${${name}_flash})
+    set(test jbm_q_${name})
+    set(table ${CMAKE_BINARY_DIR}/ftab_vendor_${model})
+    set(args ${CMAKE_COMMAND} -DPYTHON=${PYTHON_EXECUTABLE}
+        -DSIMNAND=${janus_root}/tools/simnand.py -DFLASH=${flash}
+        -DMAIN=${table}.bin -DBACKUP=${table}_backup.bin -DBLOCK=${flash_block})
+    set(helper ${jbm_scripts}/vendor_ftab.cmake)
+    jbm_q_test(${test}_init menu.bridge ${flash} "screen: menu.*bridge done"
+               SETUP ${test}_init)
+    if(offset)
+        set(image ${CMAKE_BINARY_DIR}/vendor_${model}.bin)
+        add_test(NAME ${test}_image COMMAND ${PYTHON_EXECUTABLE} -I
+                 ${jbm_scripts}/vendor_image.py ${model} ${image})
+        set_tests_properties(${test}_image PROPERTIES FIXTURES_SETUP ${test}_init)
+        list(APPEND args -DIMAGE=${image} -DIMAGE_AT=${offset})
+    endif()
+    add_test(NAME ${test}_put COMMAND ${args} -DMODE=put -P ${helper})
+    set_tests_properties(${test}_put PROPERTIES FIXTURES_REQUIRED ${test}_init
+                         FIXTURES_SETUP ${test}_put)
+    jbm_q_test(${test} ${script} ${flash} "${pass}" AFTER ${test}_put SETUP ${test} ${ARGN})
+    add_test(NAME ${test}_kept COMMAND ${args} -DMODE=check -P ${helper})
+    set_tests_properties(${test}_kept PROPERTIES FIXTURES_REQUIRED ${test})
+endfunction()
+
+jbm_model_test(unknown unknown 0 unknown.bridge
+    "model unknown.*nothing is installed.*the package is refused.*screen: menu.*bridge done"
+    FAIL "preparing|receiving image|boot: trial")
+jbm_model_test(plus promaxplus 0x680000 menu.bridge
+    "model HK10 Pro Max[+].*id 6529, firmware 3[.]02, from slot B.*screen: menu.*bridge done")
+jbm_model_test(pick promax 0x660000 pick.bridge
+    "model HK10 Pro Max:.*not hk10promax: refused.*screen: waiting.*sending pick-promax-good.*JanusOS is in, slot A.*bridge: QEMU exited, status 77")
+# A program into RAM on a watch JBM installs nothing on, off the charger with the battery empty; the
+# web page is told that JBM takes one (DEVICE_INFO, bit 0 of its flags). In a build without it, refused
+if(CONFIG_JBM_RAM_LOAD)
+    jbm_model_test(ram unknown 0 ram.bridge
+        "link_info: [^\n]*flags 0x[0-9a-f]*[13579bdf]\n.*the package is refused.*receiving a program, [0-9]+ bytes, into RAM.*a program is in RAM.*starting the program from RAM.*bridge: QEMU exited, status 77"
+        FAIL "preparing, slot|receiving image")
+else()
+    jbm_model_test(ram_refused unknown 0 ram_refused.bridge
+        "link_info: [^\n]*flags 0x[0-9a-f]*[02468ace]\n.*a program to load into RAM: not in this build, refused.*screen: menu.*bridge done"
+        FAIL "receiving a program|boot: trial|bridge: QEMU exited")
+endif()
+
+# The backup table initially selects JBM. Cancel once, then restore and
+# inspect the persisted boot selection in the simulated NAND file.
+function(jbm_restore_test model slot vendor)
+    set(name jbm_q_restore_${model}_${slot})
+    set(flash ${CMAKE_BINARY_DIR}/${name}.bin)
+    set(table ${CMAKE_BINARY_DIR}/ftab_vendor_${model})
+    set(watch ${PYTHON_EXECUTABLE} -I ${jbm_scripts}/vendor_watch.py)
+    set(nand ${janus_root}/tools/simnand.py ${flash} ${table}.bin)
+    add_test(NAME ${name}_new COMMAND ${CMAKE_COMMAND} -E rm -f ${flash})
+    set_tests_properties(${name}_new PROPERTIES FIXTURES_SETUP ${name}_new)
+    jbm_q_test(${name}_init menu.bridge ${flash} "screen: menu.*bridge done"
+               AFTER ${name}_new SETUP ${name}_init)
+    add_test(NAME ${name}_put COMMAND ${watch} put ${nand} ${table}_backup.bin
+             --jbm ${slot} --model ${model} --other good)
+    set_tests_properties(${name}_put PROPERTIES FIXTURES_REQUIRED ${name}_init
+                         FIXTURES_SETUP ${name}_put)
+    jbm_q_test(${name} restore.bridge ${flash}
+        "screen: restore_ask.*screen: menu.*screen: restore_ask.*the backup table runs slot ${slot}.*done, slot ${vendor} runs.*the watch restarts"
+        AFTER ${name}_put SETUP ${name}
+        FAIL "jbm_restore: refused|boot: trial|bridge: QEMU exited")
+    add_test(NAME ${name}_boots COMMAND ${watch} boots ${nand})
+    set_tests_properties(${name}_boots PROPERTIES FIXTURES_REQUIRED ${name}
+        PASS_REGULAR_EXPRESSION "boots: vendor [(]slot ${vendor}[)], by the backup table")
+endfunction()
+
+foreach(model promax promaxplus)
+    jbm_restore_test(${model} A B)
+    jbm_restore_test(${model} B A)
+endforeach()
+
+# Replay the browser's sparse /sys package. Check the entire partition
+# against the recording, including the pages that must stay erased.
+dt_nodelabel(sys_node NODELABEL sys_partition)
+dt_reg_addr(sys_off PATH ${sys_node})
+dt_reg_size(sys_size PATH ${sys_node})
+math(EXPR sys_size "${sys_size}")
+jbm_q_test(jbm_q_sparse sparse.bridge ${sparse_flash}
+    "/sys is ${sys_size} bytes.*pages of it sent.*JanusOS is in, slot A.*bridge: QEMU exited, status 77"
+    SETUP jbm_q_sparse)
+add_test(NAME jbm_q_sparse_pages COMMAND ${PYTHON_EXECUTABLE} -I
+         ${janus_root}/tests/scripts/sys_sparse.py check --simnand ${janus_root}/tools/simnand.py
+         --flash ${sparse_flash} --offset ${sys_off} --size ${sys_size}
+         --form ${janus_root}/tests/dfu/rec/sys.form)
+set_tests_properties(jbm_q_sparse_pages PROPERTIES FIXTURES_REQUIRED jbm_q_sparse)
