@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The receiving end of SiFli's DFU protocol (dfu/dfu.h).
+
+config JANUS_DFU
+	bool "SiFli's DFU protocol"
+	select PSA_CRYPTO
+	select PSA_WANT_ALG_SHA_256
+	select PSA_WANT_KEY_TYPE_AES
+	select PSA_WANT_ALG_ECB_NO_PADDING
+	select PSA_WANT_KEY_TYPE_RSA_PUBLIC_KEY
+	select PSA_WANT_ALG_RSA_PKCS1V15_SIGN
+	select PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_IMPORT
+	select PSA_WANT_KEY_TYPE_ECC_PUBLIC_KEY
+	select PSA_WANT_ECC_SECP_R1_256
+	select PSA_WANT_ALG_ECDH
+	select PSA_WANT_KEY_TYPE_HMAC
+	select PSA_WANT_ALG_HMAC
+	select PSA_WANT_KEY_TYPE_DERIVE
+	select PSA_WANT_ALG_HKDF
+	select PSA_WANT_ALG_GCM
+	select MBEDTLS_PSA_P256M_DRIVER_ENABLED
+	help
+	  Build janus_dfu: the receiving end of SiFli's DFU protocol, which
+	  the phone's web page speaks, its link and its sink the program's
+	  own. A package is opened and checked through PSA Crypto
+	  (Zephyr's TF-PSA-Crypto): SHA-256, AES-256 and RSA-2048
+	  signatures over SHA-256. So is a client let in and each of its
+	  messages encrypted (dfu/session.h): P-256, for which there is a
+	  small and fast driver, HMAC, HKDF and AES-256-GCM.
+
+if JANUS_DFU
+
+config JANUS_LINK_TEST_KEY
+	string "TEST ONLY: a session key that is always good"
+	help
+	  64 hexadecimal digits: a client that has this key comes back with
+	  it at any time, as with one that the watch's user has allowed, and
+	  nobody is asked. For scripts that nobody watches. Everything else
+	  is the same, encryption included. Empty: there is none. Give a
+	  watch one of its own, in a file outside the repository: whoever
+	  knows the key can write that watch's firmware. A release refuses
+	  the option for the word TEST in its name.
+
+endif # JANUS_DFU

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The DFU receiver's test for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+    # On the watch through tools/ramboot/watch_tests.py, which loads it from RAM
+    - hk10promax/sf32lb525uc6
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+  extra_configs:
+    - CONFIG_JANUS_DFU=y
+    # The RSA arithmetic keeps a few 256-byte numbers on the stack
+    - CONFIG_MAIN_STACK_SIZE=8192
+    # How much of the link's stack the session uses
+    - CONFIG_INIT_STACKS=y
+    - CONFIG_THREAD_STACK_INFO=y
+tests:
+  # The link's sessions: elliptic curves in software, close to twister's default 60 s
+  janus.dfu:
+    timeout: 300
+  # The same with a key that is always good, for scripts that nobody watches
+  janus.dfu.test_key:
+    timeout: 300
+    extra_configs:
+      - CONFIG_JANUS_LINK_TEST_KEY="a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
