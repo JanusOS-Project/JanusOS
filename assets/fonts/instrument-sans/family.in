@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Instrument Sans (OFL), the system's Latin text family. The build makes family.txt of it with
+# tools/gen_font_family.py, weights and code points read from the files; export.md says where the
+# files come from.
+
+family = Instrument Sans
+file.0 = InstrumentSans-w400.ttf
+file.1 = InstrumentSans-w550.ttf
+file.2 = InstrumentSans-w600.ttf
+# The digits of these two are tabular, for numbers that must not shift as they change
+file.3 = InstrumentSans-w400-tnum.ttf
+file.3.tnum = true
+file.4 = InstrumentSans-w600-tnum.ttf
+file.4.tnum = true

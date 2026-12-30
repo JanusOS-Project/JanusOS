@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a component with a crown target in it, which a Use of it must refuse (test_crown.c).
+-->
+<Page version="2">
+  <Scroll id="list" crown="true" width="100%" height="100%">
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+  </Scroll>
+</Page>

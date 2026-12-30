@@ -1,0 +1,18 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 whose Fonts go by the names of text styles. A Font and a text
+  style named title are two lists, and a name answers with a list of its own kind only: the
+  heading takes the style title, and font="body" the Font. A Font named body does not make the
+  page name the style, so the root, which names neither a text style nor a font, still takes
+  the default style body.
+-->
+<Page version="2">
+  <Resources>
+    <Font id="title" family="instrument-sans" weight="400" size="20"/>
+    <Font id="body" textStyle="caption"/>
+  </Resources>
+  <Label id="heading" textStyle="title" text="Title"/>
+  <Label id="byfont" font="body" text="By font"/>
+</Page>

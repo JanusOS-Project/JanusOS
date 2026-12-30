@@ -1,0 +1,3 @@
+# fields: code name
+en	English
+zh	中文

@@ -1,0 +1,37 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 under a type scale of /user that gives body a line height and
+  a letter spacing, title a line height below its view's and a letter spacing, and caption no
+  spacing at all. Text under a text style takes the style's spacing and nothing else: neither
+  spacing of the container above reaches it, even when the style sets none. An explicit
+  letterSpacing or lineSpacing on an element or Style wins over its text style's, whatever the
+  order of the attributes, and a Style with a text style gives it through style=.
+-->
+<Page version="2">
+  <Resources>
+    <Style id="styled" textStyle="title"/>
+    <Style id="wide" textStyle="title" letterSpacing="4"/>
+    <Style id="wide_before" letterSpacing="4" textStyle="title"/>
+    <Style id="tall_after" textStyle="title" lineSpacing="8"/>
+    <Style id="tall_before" lineSpacing="8" textStyle="title"/>
+    <Style id="caption_style" textStyle="caption"/>
+  </Resources>
+  <Label id="plain" text="Plain"/>
+  <Container id="roomy" letterSpacing="3" lineSpacing="7">
+    <Label id="lines" textStyle="body" lineSpacing="6" text="Two&#10;lines"/>
+    <Label id="after" textStyle="title" letterSpacing="5" text="After"/>
+    <Label id="before" letterSpacing="5" textStyle="title" text="Before"/>
+    <Label id="line_after" textStyle="title" lineSpacing="9" text="Line after"/>
+    <Label id="line_before" lineSpacing="9" textStyle="title" text="Line before"/>
+    <Label id="styled" textStyle="title" text="Styled"/>
+    <Label id="via" style="styled" text="Via"/>
+    <Label id="wide" style="wide" text="Wide"/>
+    <Label id="wide_before" style="wide_before" text="Wide before"/>
+    <Label id="tall_after" style="tall_after" text="Tall after"/>
+    <Label id="tall_before" style="tall_before" text="Tall before"/>
+    <Label id="caption" textStyle="caption" text="Caption"/>
+    <Label id="caption_via" style="caption_style" text="Caption via"/>
+  </Container>
+</Page>

@@ -1,0 +1,16 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 with a Font that is good and a Font that is a family of /user
+  whose file is no TrueType font: the worker stages both, the GUI makes the good Font's list
+  and fails the page at the bad one's face.
+-->
+<Page version="2">
+  <Resources>
+    <Font id="good" family="instrument-sans" weight="400" size="24"/>
+    <Font id="bad" family="broken" size="24"/>
+  </Resources>
+  <Label font="good" text="Good"/>
+  <Label font="bad" text="Bad"/>
+</Page>

@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 whose root names a text style and nothing names body: the page
+  resolves that one list and takes no default.
+-->
+<Page version="2" textStyle="title">
+  <Label id="plain" text="Plain"/>
+</Page>

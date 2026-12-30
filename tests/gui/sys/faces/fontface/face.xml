@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a face's page of version 2, taking its Latin family from the face's own directory.
+-->
+<Page version="2" textStyle="caption">
+  <Label id="time" text="12:34"/>
+</Page>

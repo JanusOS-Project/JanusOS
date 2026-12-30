@@ -1,0 +1,29 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+-->
+<Page version="2" as="Stack" width="100%" height="100%" clickable="true" scrollable="false"
+    background="0x000000" backgroundOpacity="255" borderWidth="0" padding="0" paddingBottom="14"
+    radius="0"
+    textColor="0xffffff" direction="column" main="center" cross="center" trackAlign="center"
+    gap="14">
+  <Resources>
+    <Style id="pill" backgroundOpacity="255" borderWidth="0" padding="0" radius="40"
+        textColor="0xffffff"/>
+  </Resources>
+  <Label id="level" text="{power/battery.percent}%" textStyle="numeralLarge" textColor="0xffd60a"
+      checkedTextColor="0xff453a" disabledTextColor="0x32d74b"/>
+  <Label id="title" text="" textStyle="title"/>
+  <Label id="note" text="" width="352" textStyle="footnote" textColor="0xaaaaaf" textAlign="center"
+      lineSpacing="2"/>
+  <Container id="apply" width="342" height="72" scrollable="false" clickable="true"
+      background="0xffd60a" pressedBackground="0xcfab00" style="pill">
+    <Label id="action" text="" align="center" textStyle="button" textColor="0x121212"
+        clickable="false"/>
+  </Container>
+  <Container id="cancel" width="250" height="66" scrollable="false" clickable="true"
+      backgroundOpacity="0" borderWidth="0" padding="0">
+    <Label text="@battery.cancel" align="center" textStyle="button" textColor="0xd1d1d6"
+        clickable="false"/>
+  </Container>
+</Page>

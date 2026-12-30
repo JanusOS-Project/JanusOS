@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The text styles, the system's type scale (docs/architecture/text-fonts.md): for each style its
+# weight (100 to 900) and size in pixels, and where it has them a minimum line height
+# (lineHeight), letter spacing (letterSpacing) and tabular figures (tnum = true). A setting may be
+# given for one language only, <lang>.<style>.<setting>. The type scale is tuned here and nowhere
+# else; tools/check/ reports a lineHeight below what the style's fonts need. A
+# /user/fonts/styles.txt replaces this file as a whole.
+
+# Screen and dialog titles
+title.weight = 600
+title.size = 30
+# Settings list rows, prominent labels
+headline.weight = 500
+headline.size = 28
+# Body text, About value rows
+body.weight = 400
+body.size = 24
+# Buttons
+button.weight = 600
+button.size = 25
+# Secondary notes
+footnote.weight = 400
+footnote.size = 19
+# Hints, compact labels
+caption.weight = 400
+caption.size = 16
+# Status clock, inline numbers
+numeral.weight = 600
+numeral.size = 26
+numeral.tnum = true
+# Values beside the one in an editable field
+numeralSmall.weight = 400
+numeralSmall.size = 18
+numeralSmall.tnum = true
+# Editable fields, readouts
+numeralMedium.weight = 600
+numeralMedium.size = 36
+numeralMedium.tnum = true
+# Large readouts
+numeralLarge.weight = 600
+numeralLarge.size = 52
+numeralLarge.tnum = true

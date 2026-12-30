@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# face tests: another face, to switch to, listed after the default one. Its battery has bands
+# but no colour for charging.
+
+name = Other
+name.zh = 另一个
+order = 2
+
+[slot.0]
+default = battery
+
+[thing.battery]
+color = 0x30D158
+color.below.20 = 0xFFD60A

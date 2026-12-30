@@ -1,0 +1,17 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 using its Fonts by font="...": one by a text style with a size
+  of its own, one by a family with a weight. font= sets the font alone: it leaves the spacing
+  of the element as it is.
+-->
+<Page version="2" textStyle="body">
+  <Resources>
+    <Font id="hero" textStyle="numeralLarge" size="84"/>
+    <Font id="brand" family="instrument-sans" weight="600" size="30"/>
+  </Resources>
+  <Label id="big" font="hero" text="84"/>
+  <Label id="spaced" font="brand" letterSpacing="3" text="Spaced"/>
+  <Label id="title" textStyle="title" text="Title"/>
+</Page>

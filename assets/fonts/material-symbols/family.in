@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Material Symbols Rounded (Apache-2.0), cut down to the icons the system draws: an icon family,
+# never part of a list of text fonts. tools/gen_icon_font.py makes the font and icons.txt; the
+# build makes family.txt with tools/gen_font_family.py.
+
+family = Material Symbols Rounded
+scripts = Zsym
+file.0 = MaterialSymbolsRounded-janus.ttf

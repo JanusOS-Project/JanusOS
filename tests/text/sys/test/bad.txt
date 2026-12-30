@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A language pack with a broken line between two good ones: the good ones still count.
+
+bad.before = before
+this line has no equals sign
+bad.after = after

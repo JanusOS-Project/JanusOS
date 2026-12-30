@@ -1,0 +1,25 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: four crown targets that are Pickers (test_crown.c): a wrapping one of sixty, the
+  default, whose change reaches the action crown_change; one of five that does not wrap, its
+  other options in a style and a color of their own; a wrapping one of thirty-one whose upper
+  limit is the subject edit.max and whose value is edit.day, which the test registers, with a
+  caption, and each text in its own style and color; and one of three options, as wide as they
+  are, with a caption in the Picker's own.
+-->
+<Page version="2" width="100%" height="100%" padding="0" gap="0" direction="column">
+  <Picker id="minutes" crown="true" crownDefault="true" min="0" max="59" wrap="true" width="200"
+      height="40" onChange="crown_change"/>
+  <Picker id="plain" crown="true" min="0" max="4" width="200" height="80" onChange="crown_change"
+      background="0x000000" textColor="0xffffff" textStyle="numeralMedium"
+      optionTextStyle="footnote" optionTextColor="0x0000ff"/>
+  <Picker id="days" crown="true" min="1" max="31" wrap="true" maxBind="edit.max" bind="edit.day"
+      width="200" height="80" onChange="crown_change" background="0x000000"
+      textColor="0xffffff" textStyle="numeralMedium" caption="@slot.date"
+      captionTextStyle="caption" captionTextColor="0x00ff00" optionTextStyle="footnote"
+      optionTextColor="0x0000ff"/>
+  <Picker id="names" crown="true" options="One&#10;Two&#10;Three" selected="1" height="40"
+      caption="Name"/>
+</Page>

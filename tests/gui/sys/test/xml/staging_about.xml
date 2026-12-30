@@ -1,0 +1,26 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Staging measurement fixture: Settings About page shape with Noto Sans SC
+  at sizes 34, 18 and 21 and 12 mixed Chinese and Latin labels.
+-->
+<Page version="2" font="montserrat_16" as="Stack" width="100%" height="100%" direction="column" gap="8">
+  <Resources>
+    <Font id="title" family="noto-sans-sc" weight="500" size="34"/>
+    <Font id="body" family="noto-sans-sc" weight="500" size="21"/>
+    <Font id="note" family="noto-sans-sc" weight="500" size="18"/>
+  </Resources>
+  <Label id="l01" text="关于本机 About" font="title"/>
+  <Label id="l02" text="设备型号 Janus Watch HK10" font="body"/>
+  <Label id="l03" text="系统版本 JanusOS 0.1.0" font="body"/>
+  <Label id="l04" text="序列号 SN-0123-4567" font="body"/>
+  <Label id="l05" text="蓝牙地址 01:23:45:67:89:AB" font="body"/>
+  <Label id="l06" text="存储空间 128 MB Flash" font="body"/>
+  <Label id="l07" text="电池状态 正常 Normal" font="body"/>
+  <Label id="l08" text="系统语言 简体中文 English" font="body"/>
+  <Label id="l09" text="处理器 Cortex-M33 Dual" font="note"/>
+  <Label id="l10" text="内核版本 Zephyr RTOS" font="note"/>
+  <Label id="l11" text="合规认证 CE FCC SRRC" font="note"/>
+  <Label id="l12" text="版权声明 JanusOS Project" font="note"/>
+</Page>

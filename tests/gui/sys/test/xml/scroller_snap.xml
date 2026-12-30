@@ -1,0 +1,17 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a Scroll that the crown moves by children, of heights of their own (test_scroller.c).
+-->
+<Page version="2" width="100%" height="100%">
+  <Scroll id="list" crown="true" crownSnap="item" direction="column" gap="0" padding="0" borderWidth="0"
+      width="100%" height="200">
+    <Spacer height="60"/>
+    <Spacer height="100"/>
+    <Spacer height="80"/>
+    <Spacer height="120"/>
+    <Spacer height="90"/>
+    <Spacer height="70"/>
+  </Scroll>
+</Page>

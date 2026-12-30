@@ -1,0 +1,22 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: the Scroll of crown_scroll.xml with a detent pulse every three moving detents,
+  crownHapticEvery="3" (test_crown.c).
+-->
+<Page version="2" width="100%" height="100%">
+  <Scroll id="list" crown="true" crownHapticEvery="3" direction="column" scrollbar="off"
+      width="100%" height="100%">
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+  </Scroll>
+</Page>

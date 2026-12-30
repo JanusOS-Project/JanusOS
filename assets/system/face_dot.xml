@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  A dot for each face in the picker; the one showing is checked.
+-->
+<Page version="2" width="#d" height="#d" scrollable="false" clickable="false" radius="#d"
+    background="#dim" backgroundOpacity="255" borderWidth="0" padding="0" checkedBackground="#on">
+  <Resources>
+    <Number id="d" value="8"/>
+    <Color id="dim" value="0x484848"/>
+    <Color id="on" value="0xFFFFFF"/>
+  </Resources>
+</Page>

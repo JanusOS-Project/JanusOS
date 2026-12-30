@@ -1,0 +1,32 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: crown targets for the feedback of their turns (test_crown.c): a long Scroll and a
+  Picker of five options that pulse every four moving detents, the Picker the default; a
+  Picker of two options that does not wrap, where a detent and an end are one turn apart; and
+  a wrapping Picker of one option, which has no ends to reach.
+-->
+<Page version="2" width="100%" height="100%" direction="column">
+  <Scroll id="list" crown="true" crownHapticEvery="4" direction="column" scrollbar="off" width="100%"
+      height="60">
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+  </Scroll>
+  <Picker id="many" crown="true" crownDefault="true" crownHapticEvery="4" width="200" height="50"
+      options="a&#10;b&#10;c&#10;d&#10;e"/>
+  <Picker id="pair" crown="true" width="200" height="50" options="a&#10;b"/>
+  <Picker id="one" crown="true" wrap="true" width="200" height="50" options="a"/>
+</Page>

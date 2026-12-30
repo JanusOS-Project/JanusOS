@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a Repeat, on line 8, over a source of 65 items, one more than a source may have.
+-->
+<Page version="2" as="List" font="montserrat_16">
+  <Repeat source="S:apps/tapp/repeat/many.txt">
+    <Label text="{item.v}"/>
+  </Repeat>
+</Page>

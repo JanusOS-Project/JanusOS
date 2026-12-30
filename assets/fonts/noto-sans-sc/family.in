@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Noto Sans SC (OFL), cut down to GB 2312, CJK punctuation, kana and full width forms: the
+# system's simplified Chinese family. The build makes family.txt of it with
+# tools/gen_font_family.py; export.md says where the files come from.
+
+family = Noto Sans SC
+file.0 = NotoSansSC-w400-gb2312.ttf
+file.1 = NotoSansSC-w500-gb2312.ttf
+file.2 = NotoSansSC-w600-gb2312.ttf

@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: not an app's page, bound to a short name, which only an app's page has.
+-->
+<Page version="2">
+  <Label bind="main.count"/>
+</Page>

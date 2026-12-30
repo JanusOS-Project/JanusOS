@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Minimal watch face: the time and the date, nothing else. It has no options and no slots.
+
+name = Minimal
+name.zh = 极简
+author = JanusOS
+order = 2

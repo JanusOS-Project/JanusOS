@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# System language pack: Chinese, simplified. The words templates and their filters use, and
+# those every watch face shares, the names and values of what slots show; a face's own words
+# are in its lang/. A value may be a template, see gui/include/gui/text.h.
+
+lang.name = 简体中文
+# The scripts of the language, in the order its fonts are tried (fonts/stack.txt). A watch
+# face's pack takes the system pack's scripts for its language and names none itself
+lang.scripts = Hans Latn
+
+# Dates and times
+weekday.0 = 周日
+weekday.1 = 周一
+weekday.2 = 周二
+weekday.3 = 周三
+weekday.4 = 周四
+weekday.5 = 周五
+weekday.6 = 周六
+month.1 = 1月
+month.2 = 2月
+month.3 = 3月
+month.4 = 4月
+month.5 = 5月
+month.6 = 6月
+month.7 = 7月
+month.8 = 8月
+month.9 = 9月
+month.10 = 10月
+month.11 = 11月
+month.12 = 12月
+time.am = 上午
+time.pm = 下午
+time.hm = {time/clock.hour|hour}:{time/clock.minute:02}
+time.date = {time/clock.month}月{time/clock.day}日
+time.weekday_date = {time/clock.weekday|weekday} {time/clock.month}月{time/clock.day}日
+ago.now = 刚刚
+ago.minutes.other = {n} 分钟前
+ago.hours.other = {n} 小时前
+ago.days.other = {n} 天前
+
+# What the watch face engine's slots show, for every face: a thing's name, its value, the note of
+# one that has more to say than its name, and that note once its amount is full. Without data the
+# value is slot.nodata and the note the name
+slot.nodata = —
+slot.none = 无
+slot.date = 日期
+slot.date.value = {time/clock.day}
+slot.hr = 心率
+slot.hr.value = {health/hr.bpm}
+slot.steps = 步数
+slot.steps.value = {health/steps.steps|group}
+slot.steps.note = 目标 {health/steps.goal|group}
+slot.steps.full = 目标达成
+slot.battery = 电量
+slot.battery.value = {power/battery.percent}
+
+# Battery controls and alerts
+battery.title = 低电量模式
+battery.low = 电量不足
+battery.critical = 请尽快充电
+battery.plug = 已连接外部电源
+battery.enable = 开启低电量模式
+battery.disable = 关闭低电量模式
+battery.ok = 知道了
+battery.cancel = 取消
+battery.saving = 降低屏幕亮度，缩短亮屏时间，\n暂停抬腕唤醒。
+battery.restore = 恢复你之前设置的屏幕亮度、\n亮屏时间和抬腕唤醒偏好。
+battery.charge = 电量即将耗尽，请连接充电器\n以继续使用手表。
+battery.connected = 连接外部电源时，\n低电量模式会自动关闭。
+battery.error = 无法保存设置，请重试。
+
+# Power menu
+power.slide = 滑动关机
+power.cancel = 取消
+
+# Sizes and numbers: the units of the bytes filter, and what separates the decimals and, for the
+# group filter, the thousands
+unit.kb = KB
+unit.mb = MB
+unit.gb = GB
+num.decimal = .
+num.group = ,
+
+# Settings
+settings.title = 设置
+settings.about = 关于
+settings.datetime = 日期与时间
+settings.automatic = 自动对时
+settings.automatic_note = 日期与时间由手机设定。
+settings.automatic_failed = 无法更改设置
+settings.date_value = {time/clock.year}年{time/clock.month}月{time/clock.day}日
+settings.time_value = {time/clock.hour|ampm}{time/clock.hour|hour}:{time/clock.minute:02}
+settings.hint = 点选一格，转动表冠
+settings.date = 日期
+settings.year = 年
+settings.month = 月
+settings.day = 日
+settings.time = 时间
+settings.hour = 时
+settings.minute = 分
+settings.set = 设定
+settings.time_set = 已设定日期与时间
+settings.time_failed = 无法设定时间
+settings.phone = 手机
+settings.language = 语言
+settings.language_phone = 跟随手机
+settings.language_failed = 无法更改语言
+settings.name = 名称
+settings.version = JanusOS 版本
+settings.model = 型号
+settings.serial = 序列号
+settings.storage = 存储空间
+
+# The phone: the panels it brings up, and its page in Settings
+phone.ask = 允许连接？
+phone.compare = 数字和对方屏幕上一样才点允许
+phone.allow = 允许
+phone.refuse = 拒绝
+phone.connecting = 正在连接…
+phone.connected = 已连接
+phone.pair_failed = 配对未成功
+phone.cancel = 取消
+phone.locate = 手机正在找这块手表
+phone.found = 找到了
+phone.none = 没有手机
+phone.state.0 = 这块手表还不能连接手机。
+phone.state.1 = 在手机上打开 Janus 来配对
+phone.state.2 = 手机不在附近
+phone.state.3 = 已连接
+phone.update = 请更新手机上的 Janus
+phone.ring = 让手机响铃
+phone.ringing = 手机正在响铃
+phone.ring_failed = 联系不上手机
+phone.forget = 解除配对
+phone.forget_note = 这部手机将不能再访问手表。以后可以重新配对。
+phone.forget_do = 解除
+phone.forgotten = 已解除配对
+phone.forget_failed = 无法解除配对
+
+# In place of an app that has to wait for the phone, on the lines they are to have
+needs.unpaired = 在手机上打开 Janus\n来配对
+needs.away = 手机不在附近
+needs.missing = 请更新手机上的 Janus
+needs.never = 这部手机不支持

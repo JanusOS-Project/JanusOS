@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Modular, the default watch face: the date, the time, and along the bottom two data slots, a
+# wide card and a ring. The colours of the things a slot can show are this face's own.
+
+name = Modular
+name.zh = 模块化
+author = JanusOS
+order = 1
+
+[option.0]
+name = @face.opt.color
+values = @color.orange, @color.red, @color.yellow, @color.cyan, @color.purple, @color.white
+colors = 0xFF9F0A, 0xFF375F, 0xFFD60A, 0x64D2FF, 0xBF5AF2, 0xFFFFFF
+
+# Wide: whatever has a number and something to say about it. Never empty, as the card stays
+[slot.0]
+name = @face.slot.left
+default = steps
+things = steps, battery, date
+
+# Round: a value of three digits at most
+[slot.1]
+name = @face.slot.right
+default = battery
+things = battery, date, none
+
+[thing.battery]
+color = 0x30D158
+# Low: yellow below 20%, red below 10%; charging changes nothing
+color.below.20 = 0xFFD60A
+color.below.10 = 0xFF453A
+
+[thing.steps]
+color = 0xFFD60A
+
+[thing.date]
+color = 0xFF453A

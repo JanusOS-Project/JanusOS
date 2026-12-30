@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  face tests: another face, to switch to, with the second, for the picker's test.
+-->
+<Page version="2" width="100%" height="100%">
+  <Complication id="other0" slot="0" show="icon" color="thing"/>
+  <Label id="sec" text="{face/clock.second:02}" y="200"/>
+</Page>

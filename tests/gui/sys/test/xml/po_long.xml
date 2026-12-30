@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page name of CONFIG_JANUS_APP_EVENT_NAME_MAX (24) characters fails the page.
+-->
+<Page version="2">
+  <Button page="abcdefghijklmnopqrstuvwx"/>
+</Page>

@@ -1,0 +1,32 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The phone looks for this watch (docs/architecture/system-surfaces.md, "Phone panels").
+  wm/overlay/phone.c lets the wave grow out of the symbol and fade, again and again, and closes the
+  panel on a tap of found. Black all around: a lit panel lasts a minute at most, and moves.
+-->
+<Page version="2" width="100%" height="100%" clickable="true" scrollable="false"
+    background="0x000000" backgroundOpacity="255" borderWidth="0" padding="0" radius="0"
+    textColor="0xffffff">
+  <Resources>
+    <Font id="symbol" family="material-symbols" size="64"/>
+    <Style id="round" backgroundOpacity="255" borderWidth="0" padding="0" radius="200"
+        textColor="0xffffff"/>
+  </Resources>
+  <Container align="top" y="22" width="250" height="250" scrollable="false" backgroundOpacity="0"
+      borderWidth="0" padding="0" clickable="false">
+    <Container id="wave" align="center" width="126" height="126" scrollable="false" opacity="0"
+        clickable="false" background="0x30d158" style="round"/>
+    <Container align="center" width="126" height="126" scrollable="false" clickable="false"
+        background="0x1f8a3b" style="round">
+      <Label text="&#xE7F7;" align="center" font="symbol" clickable="false"/>
+    </Container>
+  </Container>
+  <Label text="@phone.locate" align="top" y="280" width="340" textStyle="headline"
+      textAlign="center"/>
+  <Container id="found" align="bottom" y="-40" width="300" height="72" scrollable="false"
+      clickable="true" background="0x242426" pressedBackground="0x3a3a3c" style="round">
+    <Label text="@phone.found" align="center" textStyle="button" clickable="false"/>
+  </Container>
+</Page>

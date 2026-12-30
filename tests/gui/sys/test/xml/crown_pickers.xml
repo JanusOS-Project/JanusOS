@@ -1,0 +1,22 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of four crown targets, a Scroll and three Pickers of five options each; the
+  second Picker is the default, and its change of value reaches the action crown_change
+  (test_crown.c).
+-->
+<Page version="2" width="100%" height="100%" direction="column">
+  <Scroll id="list" crown="true" direction="column" scrollbar="off" width="100%" height="60">
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+  </Scroll>
+  <Picker id="p1" crown="true" width="200" height="50" options="a&#10;b&#10;c&#10;d&#10;e"/>
+  <Picker id="p2" crown="true" crownDefault="true" width="200" height="50"
+      options="a&#10;b&#10;c&#10;d&#10;e" onChange="crown_change"/>
+  <Picker id="p3" crown="true" width="200" height="50" options="a&#10;b&#10;c&#10;d&#10;e"/>
+</Page>

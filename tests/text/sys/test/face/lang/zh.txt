@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A watch face's Chinese words, for the lookup order; its own unit and separators, for
+# the bytes filter.
+
+face.title = 测试表盘
+weekday.2 = 星期二
+unit.kb = 千
+num.decimal = ,
+num.group = .

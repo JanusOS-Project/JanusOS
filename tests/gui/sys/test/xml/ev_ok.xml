@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: an app's page whose buttons name callbacks of the app's own.
+-->
+<Page version="2">
+  <Button id="tap" onTap="tap" data="x"/>
+  <Button id="hold" onHold="hold"/>
+  <Button id="both" onPress="down" onRelease="up"/>
+</Page>

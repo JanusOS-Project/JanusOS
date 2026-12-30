@@ -1,0 +1,46 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  What is in the box of a destination while it waits for the connected phone
+  (docs/architecture/phone-features.md): the title bar as the destination's own page has it, and
+  one line. wm/need/need.c fills in the title and shows one of the parts, by phone/features; all
+  of them are here, so that no text has to be waited for when the phone comes or goes.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="symbol" family="material-symbols" size="84"/>
+    <Style id="part" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="0xffffff"/>
+    <Style id="picture" font="symbol" textColor="0x8e8e93"/>
+    <Style id="line" textStyle="headline" textAlign="center"/>
+  </Resources>
+  <Label id="title" text="" x="54" y="30" textStyle="title"/>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <Stack id="unknown" y="84" width="100%" height="370" scrollable="false" style="part" direction="column"
+      main="center" cross="center" trackAlign="center" gap="22">
+    <Label text="&#xE16F;" style="picture"/>
+    <Label text="@phone.state.0" width="362" style="line"/>
+  </Stack>
+  <Stack id="unpaired" y="84" width="100%" height="370" scrollable="false" style="part" direction="column"
+      main="center" cross="center" trackAlign="center" gap="22">
+    <Label text="&#xE32C;" style="picture"/>
+    <Label text="@needs.unpaired" width="362" style="line"/>
+  </Stack>
+  <Stack id="away" y="84" width="100%" height="370" scrollable="false" style="part" direction="column"
+      main="center" cross="center" trackAlign="center" gap="22">
+    <Label text="&#xE16F;" style="picture"/>
+    <Label text="@needs.away" width="362" style="line"/>
+  </Stack>
+  <Stack id="missing" y="84" width="100%" height="370" scrollable="false" style="part" direction="column"
+      main="center" cross="center" trackAlign="center" gap="22">
+    <Label text="&#xE8D7;" style="picture"/>
+    <Label text="@needs.missing" width="362" style="line"/>
+  </Stack>
+  <Stack id="never" y="84" width="100%" height="370" scrollable="false" style="part" direction="column"
+      main="center" cross="center" trackAlign="center" gap="22">
+    <Label text="&#xE033;" style="picture"/>
+    <Label text="@needs.never" width="362" style="line"/>
+  </Stack>
+</Page>

@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: two buttons that ask for pages by name.
+-->
+<Page version="2">
+  <Button id="next" page="second"/>
+  <Button id="far" page="third"/>
+</Page>

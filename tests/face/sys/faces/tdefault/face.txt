@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# face tests: the default face. Slot 0 may show three things, slot 1 any, slot 2 the date; the battery changes colour below 20 and 10, and while it charges.
+
+name = Test
+order = 1
+
+[option.0]
+name = @face.opt.color
+values = a, b, c
+colors = 0xFF0000, 0x00FF00, 0x0000FF
+
+[slot.0]
+default = hr
+things = steps, battery, hr, none
+
+[slot.1]
+default = battery
+
+[slot.2]
+default = date
+things = date
+
+[thing.hr]
+color = 0xFF375F
+
+[thing.steps]
+color = 0xFFD60A
+
+# Out of order: the bands are sorted
+[thing.battery]
+color = 0x30D158
+color.below.10 = 0xFF453A
+color.below.20 = 0xFFD60A
+color.charging = 0x0A84FF

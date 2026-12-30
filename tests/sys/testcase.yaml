@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The /sys tests for twister: as built, and with /sys all 0xff.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.sys: {}
+  # The flash's /sys all 0xff: not mounted, and left as it is
+  janus.sys.broken:
+    extra_args: JANUS_SYS_BROKEN=y

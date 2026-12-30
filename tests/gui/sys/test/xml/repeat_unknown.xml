@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a Repeat whose child names a field its source does not have, on line 11.
+-->
+<Page version="2" as="List" font="montserrat_16">
+  <Repeat source="S:apps/tapp/repeat/languages.txt">
+    <Row data="{item.code}" onTap="language">
+      <Label text="{item.name}"/>
+      <Label text="{item.native}"/>
+    </Row>
+  </Repeat>
+</Page>

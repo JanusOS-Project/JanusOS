@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page under a resource root that only the /user error check stages
+  (test_source.c): a directory at its path on /user fails the request, and once that is gone
+  the request reads this file. Its root names one of the built-in fonts, so it resolves no
+  font list.
+-->
+<Page version="2" font="montserrat_16">
+  <Label id="msg" text="from sys"/>
+</Page>

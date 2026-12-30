@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Two Pickers for test_wheel.c: sixty numbers that go round, the default, and five that do not.
+-->
+<Page version="2" width="100%" height="100%" padding="0" gap="0" direction="column">
+  <Picker id="minutes" crown="true" crownDefault="true" min="0" max="59" wrap="true" width="200"
+      height="80"/>
+  <Picker id="five" crown="true" min="0" max="4" width="200" height="80"/>
+</Page>

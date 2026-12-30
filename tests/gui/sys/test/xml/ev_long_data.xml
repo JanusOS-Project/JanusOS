@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: an app's callback with user data of 24 characters, one too many.
+-->
+<Page version="2">
+  <Button onTap="tap" data="abcdefghijklmnopqrstuvwx"/>
+</Page>

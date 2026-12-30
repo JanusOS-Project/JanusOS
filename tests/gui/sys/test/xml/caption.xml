@@ -1,0 +1,7 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  A named component whose registration can end before its consumer.
+-->
+<Page version="2" as="Label" text="Reusable"/>

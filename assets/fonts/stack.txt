@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The script stack (docs/architecture/text-fonts.md): the family of each ISO 15924 script, and the
+# order of the scripts a language does not name itself. The fonts of a language are the families
+# of its pack's lang.scripts, then those of the remaining default scripts; a script without a
+# family here is skipped. A /user/fonts/stack.txt replaces this file as a whole.
+
+default = Latn Hans Hant Jpan Kore Grek Cyrl
+script.Latn = instrument-sans
+script.Hans = noto-sans-sc
+# Icons: a family="material-symbols" font is this family alone, never text
+script.Zsym = material-symbols

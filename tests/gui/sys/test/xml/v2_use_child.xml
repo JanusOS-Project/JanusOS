@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: the component of the Use in v2_use_parent.xml: a root that names neither a text
+  style nor a font.
+-->
+<Page version="2">
+  <Label id="leaf" text="Leaf"/>
+</Page>

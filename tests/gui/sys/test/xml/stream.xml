@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+-->
+<Page version="2" font="montserrat_16">
+  <Resources>
+    <Font id="live" family="noto-sans-sc" weight="500" size="24"/>
+  </Resources>
+  <Label id="first" text="1" font="live"/>
+  <Label id="second" text="2" font="live"/>
+  <Label id="seed" text="汉&#x5B57;" font="live"/>
+</Page>

@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (c) 2026 Troy Mitchell <me@troy-y.org> -->
+<Page version="2" id="sample" width="100%" font="montserrat_16">
+  <Resources>
+    <Number id="gap" value="12"/>
+    <Color id="ink" value="0xffbb44"/>
+    <Style id="body" textColor="#ink" font="montserrat_16"/>
+  </Resources>
+  <Stack direction="column" gap="#gap" style="body">
+    <Label id="clock" bind="time/clock.hour" format="%02d"/>
+    <Button page="second"><Label text="Open"/></Button>
+  </Stack>
+</Page>

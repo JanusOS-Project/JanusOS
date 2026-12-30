@@ -1,0 +1,28 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: what has an indicator, each element with content past it: a List and a Scroll, any
+  element that says it scrolls, none that LVGL alone lets scroll, and none with scrollbar="off"
+  (test_indicator.c).
+-->
+<Page version="2" width="100%" height="100%" direction="column">
+  <List id="list" height="40">
+    <Spacer height="200"/>
+  </List>
+  <Scroll id="scroll" width="100%" height="40">
+    <Spacer height="200"/>
+  </Scroll>
+  <Container id="says" scrollable="true" width="100%" height="40">
+    <Spacer height="200"/>
+  </Container>
+  <Container id="overflows" width="100%" height="40">
+    <Spacer height="200"/>
+  </Container>
+  <Scroll id="off" scrollbar="off" width="100%" height="40">
+    <Spacer height="200"/>
+  </Scroll>
+  <Scroll id="still" scrollable="false" width="100%" height="40">
+    <Spacer height="200"/>
+  </Scroll>
+</Page>

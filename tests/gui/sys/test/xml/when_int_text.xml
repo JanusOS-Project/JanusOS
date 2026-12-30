@@ -1,0 +1,15 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a When, on line 13, comparing the app's integer count with text: the reader keeps
+  it, the GUI cannot bind it.
+-->
+<Page version="2" font="montserrat_16">
+  <Resources>
+    <Style id="lit" textColor="0x66dd00"/>
+  </Resources>
+  <Label id="count" text="n">
+    <When bind="main.count" equals="on" style="lit"/>
+  </Label>
+</Page>

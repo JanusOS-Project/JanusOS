@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: the controls that close their page, a Button and a Row with an action of the app's
+  and a NavigationRow without one, and controls that do not, close="false" and none.
+-->
+<Page version="2">
+  <Button id="button" onTap="done" data="b" close="true"/>
+  <Row id="row" onTap="row" close="true"/>
+  <NavigationRow id="nav" text="Back" close="true"/>
+  <Button id="stay" onTap="stay" close="false"/>
+  <Row id="plain"/>
+</Page>

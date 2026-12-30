@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a value t_widget does not take: the page does not load.
+-->
+<Page version="2">
+  <t_widget id="w" t_value="bad"/>
+</Page>

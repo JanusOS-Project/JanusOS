@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: an element of the test's own, t_widget, its attribute and one of Container's.
+-->
+<Page version="2">
+  <t_widget id="w" t_value="7" width="40"/>
+  <Use component="t_ext" id="ext"/>
+</Page>

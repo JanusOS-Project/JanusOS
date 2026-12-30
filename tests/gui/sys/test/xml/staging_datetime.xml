@@ -1,0 +1,25 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Staging measurement fixture: Settings Date and Time page shape with Noto
+  Sans SC at sizes 28, 17, 22 and 34 and 10 mixed Chinese and Latin labels.
+-->
+<Page version="2" font="montserrat_16" as="Stack" width="100%" height="100%" direction="column" gap="8">
+  <Resources>
+    <Font id="clock" family="noto-sans-sc" weight="500" size="34"/>
+    <Font id="title" family="noto-sans-sc" weight="500" size="28"/>
+    <Font id="row" family="noto-sans-sc" weight="500" size="22"/>
+    <Font id="hint" family="noto-sans-sc" weight="500" size="17"/>
+  </Resources>
+  <Label id="d01" text="日期与时间 Date &amp; Time" font="title"/>
+  <Label id="d02" text="当前时间 10:09" font="clock"/>
+  <Label id="d03" text="当前日期 2026-04-18 星期六" font="row"/>
+  <Label id="d04" text="24小时制 24-Hour Time" font="row"/>
+  <Label id="d05" text="自动同步 Auto Sync" font="row"/>
+  <Label id="d06" text="时区 Asia/Shanghai UTC+8" font="row"/>
+  <Label id="d07" text="日期格式 YYYY-MM-DD" font="row"/>
+  <Label id="d08" text="时间来源 Bluetooth BLE" font="hint"/>
+  <Label id="d09" text="上次同步 刚刚 Just now" font="hint"/>
+  <Label id="d10" text="连接手机后自动校准时钟" font="hint"/>
+</Page>

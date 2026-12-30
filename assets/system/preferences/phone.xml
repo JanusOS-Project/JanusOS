@@ -1,0 +1,65 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Settings' Phone page (docs/architecture/system-surfaces.md): whether there is a phone and what can
+  be done with it, by phone/link's state: 0 no link, 1 no phone known, 2 known and away,
+  3 connected. What the phone can do is phone/features': a feature is there while it is 4, and
+  update is 1 while the phone's app lacks one. A phone's name is a value of the topic, never part
+  of a template.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Font id="more" family="material-symbols" size="42"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"/>
+    <Style id="entry" background="0x181818" backgroundOpacity="255" radius="22" paddingX="24"
+        paddingY="16"/>
+    <Style id="row" background="0x181818" pressedBackground="0x282828" backgroundOpacity="255"
+        radius="22" paddingX="24"/>
+    <Style id="value" textStyle="body" textColor="0x8e8e93"/>
+    <Style id="connected" textColor="0x30d158"/>
+    <Style id="old" textStyle="body" textColor="0xff9f0a"/>
+  </Resources>
+  <Row id="back" close="true" x="22" y="23" width="content" height="56" main="start" gap="10"
+      textColor="0x30d158">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="@settings.phone" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <!-- The room at the end keeps the last row clear of the panel's rounded corners -->
+  <Scroll id="list" y="84" width="100%" height="410" crown="true" direction="column" gap="10"
+      style="bare" paddingX="22" paddingBottom="40" textColor="0xffffff">
+    <Section style="entry">
+      <Label id="none" text="@phone.none" textStyle="headline">
+        <When bind="phone/link.state" equals="2" hidden="true"/>
+        <When bind="phone/link.state" equals="3" hidden="true"/>
+      </Label>
+      <Label id="name" text="{phone/link.name}" width="100%" textStyle="headline">
+        <When bind="phone/link.state" equals="0" hidden="true"/>
+        <When bind="phone/link.state" equals="1" hidden="true"/>
+      </Label>
+      <Label id="state" text="{phone/link.state|enum:phone.state}" width="100%" style="value">
+        <When bind="phone/link.state" equals="3" style="connected"/>
+      </Label>
+      <Label id="update" text="@phone.update" width="100%" style="old">
+        <When bind="phone/features.update" equals="0" hidden="true"/>
+      </Label>
+    </Section>
+    <Row id="ring" height="84" style="row" onTap="ringPhone">
+      <When bind="phone/features.ring" equals="0" hidden="true"/>
+      <When bind="phone/features.ring" equals="1" hidden="true"/>
+      <When bind="phone/features.ring" equals="2" hidden="true"/>
+      <When bind="phone/features.ring" equals="3" hidden="true"/>
+      <When bind="phone/features.ring" equals="5" hidden="true"/>
+      <Label text="@phone.ring" textStyle="headline"/>
+    </Row>
+    <Row id="forget" page="forget" height="84" style="row">
+      <When bind="phone/link.state" equals="0" hidden="true"/>
+      <When bind="phone/link.state" equals="1" hidden="true"/>
+      <Label text="@phone.forget" textStyle="headline" textColor="0xff453a"/>
+      <Label text="&#xE5CC;" width="16" font="more" textColor="0x8e8e93" textAlign="center"/>
+    </Row>
+  </Scroll>
+</Page>

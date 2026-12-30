@@ -1,0 +1,15 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 with a CJK literal, an ASCII Latin literal and an accented
+  Latin literal covered only by Instrument Sans, and a Picker with a CJK caption, for the
+  outlines its list's fonts must hold at READY. The root names neither a text style nor a font:
+  its text takes body.
+-->
+<Page version="2">
+  <Label id="rate" text="心率"/>
+  <Label id="unit" text="BPM"/>
+  <Label id="accent" text="ő"/>
+  <Picker crown="true" options="1&#10;2" caption="龙"/>
+</Page>

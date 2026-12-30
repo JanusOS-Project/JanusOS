@@ -1,0 +1,23 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: the focused state, through a Style and as an element's own properties
+  (test_paint.c).
+-->
+<Page version="2" font="montserrat_16">
+  <Resources>
+    <Color id="ink" value="0xffffff"/>
+    <Style id="field" background="0x1c1c1e" borderColor="0x2c2c2e" borderWidth="2"
+        focusedBackground="0x10281a" focusedBorderColor="0x30d158" focusedTextColor="#ink"
+        checkedBackground="0x0a84ff"/>
+  </Resources>
+  <Scroll width="100%" height="100%">
+    <Label id="styled" text="Styled" style="field" textColor="0xaaaaaa"/>
+    <Label id="local" text="Local" background="0x2c2c2e" borderColor="0x3a3a3c" borderWidth="2"
+        textColor="0xbbbbbb" focusedBackground="0x10281a" focusedBorderColor="0x30d158"
+        focusedTextColor="0xffffff"/>
+    <Label id="pressed" text="Pressed" style="field" pressedBackground="0xff3b30"/>
+    <Label id="checked" text="Checked" style="field"/>
+  </Scroll>
+</Page>

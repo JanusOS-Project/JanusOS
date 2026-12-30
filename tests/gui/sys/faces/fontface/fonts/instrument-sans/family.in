@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+# The gui tests' own family of a face, in the face's directory: the same id as a family of the
+# system image, which it replaces whole for the face's page, with one file of another weight.
+
+family = Instrument Sans
+file.0 = InstrumentSans-w550.ttf

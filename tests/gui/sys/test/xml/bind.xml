@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page bound to the system's data, an integer and a string field.
+-->
+<Page version="2">
+  <Label id="pct" bind="power/battery.percent" format="battery %d%%"/>
+  <Label id="title" bind="phone/music.title"/>
+</Page>

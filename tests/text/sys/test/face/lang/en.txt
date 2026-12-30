@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A watch face's English words, for the lookup order: one of the system's overridden, one of
+# its own that the Chinese pack lacks.
+
+face.title = Test face
+weekday.2 = Tuesday
+face.only_en = only in English

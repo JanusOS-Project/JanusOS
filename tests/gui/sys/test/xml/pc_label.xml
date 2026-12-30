@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: close on an element that is no Button, Row or NavigationRow, which the reader
+  rejects at its line, 10.
+-->
+<Page version="2">
+  <Row id="fine" close="true"/>
+  <Label id="label" text="x" close="true"/>
+</Page>

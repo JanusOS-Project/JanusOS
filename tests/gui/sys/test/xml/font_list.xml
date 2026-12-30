@@ -1,0 +1,15 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a family of text, whose list in English is Instrument Sans, then Noto Sans SC, which
+  draws what Instrument Sans lacks: here Han; and an icon family, whose list is its one file.
+-->
+<Page version="2">
+  <Resources>
+    <Font id="t_text" family="instrument-sans" weight="400" size="24"/>
+    <Font id="t_alone" family="material-symbols" size="24"/>
+  </Resources>
+  <Label id="text" text="A中" font="t_text"/>
+  <Label id="alone" text="&#xE87D;" font="t_alone"/>
+</Page>

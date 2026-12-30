@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# gui tests: a watch face's entry naming one topic in English and another in Chinese, so that
+# a language change changes what a label is bound to. And a Chinese paragraph, which
+# test_wrap.c breaks into lines as it does the same page literal and bound value.
+
+t.topic = title {phone/music.title}
+t.wrap = 今天的天气非常好。我们去公园散步吧！

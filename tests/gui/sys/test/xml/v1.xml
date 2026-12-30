@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of the old version 1, which named its font files. It is no longer read.
+-->
+<Page version="1">
+  <Resources>
+    <Font id="t_text" src="fonts/test/Montserrat-Medium.ttf" size="24"/>
+  </Resources>
+  <Label text="A" font="t_text"/>
+</Page>

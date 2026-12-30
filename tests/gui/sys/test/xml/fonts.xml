@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a label in a font built into LVGL, which the tests turn on.
+-->
+<Page version="2" font="montserrat_16">
+  <Label id="text" text="sixteen" font="montserrat_16"/>
+</Page>

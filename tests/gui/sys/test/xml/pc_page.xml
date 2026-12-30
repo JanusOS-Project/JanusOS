@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a control that would both open a page and close its own, which the reader rejects
+  at its line, 10.
+-->
+<Page version="2">
+  <Button id="fine" close="true"/>
+  <Button id="both" page="second" close="true"/>
+</Page>

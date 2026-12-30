@@ -1,0 +1,13 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 whose root names a Style with a text style, and no text style
+  of its own: the Style's wins over the root's default, body.
+-->
+<Page version="2" style="titled">
+  <Resources>
+    <Style id="titled" textStyle="title"/>
+  </Resources>
+  <Label id="plain" text="Plain"/>
+</Page>

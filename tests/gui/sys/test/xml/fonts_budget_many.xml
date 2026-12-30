@@ -1,0 +1,20 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page with 200 Chinese characters, every sixteenth of GB 2312's first level: of
+  their outlines each request brings a copy of its own.
+-->
+<Page version="2">
+  <Resources>
+    <Font id="t_many" family="noto-sans-sc" weight="500" size="22"/>
+  </Resources>
+  <Label id="l0" text="啊氨傲把搬榜保背泵庇便斌播驳才舱插蝉厂撤城匙崇橱穿" font="t_many"/>
+  <Label id="l1" text="垂瓷促撮殆但祷邓帝惦蝶董督锻遁俄洱矾房废愤凤浮副噶" font="t_many"/>
+  <Label id="l2" text="秆羔格梗钩姑褂广贵亥旱号赫哄乎户环磺蛔荤击缉脊忌假" font="t_many"/>
+  <Label id="l3" text="奸践将交剿桔诫禁经窘就据卷君刊靠肯窟匡馈辣懒姥泪礼" font="t_many"/>
+  <Label id="l4" text="粒脸撩劣零馏楼碌屡抡洛迈莽梅们米苗明末墓纳馁拈涅奴" font="t_many"/>
+  <Label id="l5" text="呕潘袍烹披骗平仆戚祈讫钳强窍沁秋取缺攘妊柔锐桑沙擅" font="t_many"/>
+  <Label id="l6" text="捎摄审圣实逝收叔术帅朔饲俗绥索泰坦躺藤涕贴瞳突退哇" font="t_many"/>
+  <Label id="l7" text="碗望苇谓瓮屋雾锡席峡舷线巷小斜辛醒嗅旭眩殉衙延雁洋" font="t_many"/>
+</Page>

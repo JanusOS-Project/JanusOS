@@ -1,0 +1,120 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Modular watch face: the date, the time, and along the bottom slot 0, a wide card (the steps),
+  and slot 1, a ring (the battery). It brings its own fonts and colours; the icon, amount and
+  reached goal of a slot take the colour face.txt gives the thing it shows. Option 0 is the
+  accent, the weekday's colour. The element spot<i> is where slot i is.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" clickable="false" textColor="#ink"
+    style="bare">
+  <Resources>
+    <Color id="ink" value="0xFFFFFF"/>
+    <!-- #2C2C2E of the design, as RGB565 shows it without a tint -->
+    <Color id="face_track" value="0x282828"/>
+    <!-- The card, its bar's track and its note: #1C1C1E, #3A3A3C and #A1A1A8 in the same way -->
+    <Color id="card_ground" value="0x181818"/>
+    <Color id="card_track" value="0x383838"/>
+    <Color id="note" value="0xA4A4A4"/>
+    <Color id="acc0" value="0xFF9F0A"/>
+    <Color id="acc1" value="0xFF375F"/>
+    <Color id="acc2" value="0xFFD60A"/>
+    <Color id="acc3" value="0x64D2FF"/>
+    <Color id="acc4" value="0xBF5AF2"/>
+    <Color id="acc5" value="0xFFFFFF"/>
+    <Number id="margin" value="34"/>
+    <Number id="date_y" value="30"/>
+    <Number id="date_gap" value="5"/>
+    <Number id="time_x" value="30"/>
+    <Number id="time_y" value="49"/>
+    <!-- -0.035em of 136 -->
+    <Number id="time_space" value="-5"/>
+    <!--
+      The seconds under the time, their right edge on the time's: the time leaves no room
+      beside it. In the secondary grey, #8E8E93 of the design as RGB565 shows it
+    -->
+    <Color id="sec" value="0x888888"/>
+    <Number id="sec_x" value="-40"/>
+    <Number id="sec_y" value="204"/>
+    <Number id="comps_y" value="316"/>
+    <Number id="comps_x" value="24"/>
+    <Number id="comp_d" value="112"/>
+    <!-- Slot 0: the icon beside the value, the note and the bar under them -->
+    <Number id="card_w" value="236"/>
+    <Number id="card_r" value="34"/>
+    <Number id="card_icon_x" value="17"/>
+    <Number id="card_icon_y" value="17"/>
+    <Number id="card_num_x" value="50"/>
+    <Number id="card_num_y" value="1"/>
+    <Number id="card_x" value="22"/>
+    <Number id="card_note_y" value="50"/>
+    <Number id="card_bar_y" value="84"/>
+    <Number id="card_bar_w" value="192"/>
+    <Number id="card_bar_h" value="9"/>
+    <!-- Slot 1. The ring 1 inside the slot, on a solid track -->
+    <Number id="ring_d" value="110"/>
+    <Number id="ring_w" value="8"/>
+    <Number id="track_opa" value="255"/>
+    <Number id="comp_icon_y" value="17"/>
+    <Number id="comp_num_y" value="37"/>
+    <Number id="num_space" value="-1"/>
+    <Font id="f_time" family="instrument-sans" weight="600" tnum="true" size="136"/>
+    <Font id="f_date" family="instrument-sans" weight="550" size="26"/>
+    <Font id="f_num" family="instrument-sans" weight="600" tnum="true" size="30"/>
+    <Font id="f_icon" family="material-symbols" size="22"/>
+    <Font id="f_card_icon" family="material-symbols" size="28"/>
+    <Font id="f_card_num" family="instrument-sans" weight="600" tnum="true" size="38"/>
+    <Font id="f_note" family="instrument-sans" weight="550" size="19"/>
+    <Font id="f_sec" family="instrument-sans" weight="600" tnum="true" size="44"/>
+    <!-- Reset the text color inherited by nested controls. -->
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="#ink"/>
+    <Style id="card" background="#card_ground" backgroundOpacity="255" radius="#card_r"/>
+    <Style id="accent" textColor="#acc0"/>
+    <Style id="accent_1" textColor="#acc1"/>
+    <Style id="accent_2" textColor="#acc2"/>
+    <Style id="accent_3" textColor="#acc3"/>
+    <Style id="accent_4" textColor="#acc4"/>
+    <Style id="accent_5" textColor="#acc5"/>
+  </Resources>
+  <Stack x="#margin" y="#date_y" width="content" height="content" direction="row"
+      scrollable="false" clickable="false" gap="#date_gap" style="bare">
+    <Label id="weekday" text="{time/clock.weekday|weekday}" font="f_date" style="accent">
+      <When bind="face.opt0" equals="1" style="accent_1"/>
+      <When bind="face.opt0" equals="2" style="accent_2"/>
+      <When bind="face.opt0" equals="3" style="accent_3"/>
+      <When bind="face.opt0" equals="4" style="accent_4"/>
+      <When bind="face.opt0" equals="5" style="accent_5"/>
+    </Label>
+    <Label id="date" text="@time.date" font="f_date"/>
+  </Stack>
+  <Label id="time" text="@time.hm" x="#time_x" y="#time_y" font="f_time"
+      letterSpacing="#time_space"/>
+  <Label id="sec" text="{face/clock.second:02}" align="topRight" x="#sec_x" y="#sec_y"
+      font="f_sec" textColor="#sec" letterSpacing="#num_space"/>
+  <Stack width="100%" height="#comp_d" y="#comps_y" direction="row" scrollable="false"
+      clickable="false" paddingLeft="#comps_x" paddingRight="#comps_x" main="spaceBetween"
+      style="bare">
+    <Container id="spot0" width="#card_w" height="#comp_d" scrollable="false" clickable="false"
+        style="bare card">
+      <Complication id="icon0" slot="0" show="icon" color="thing" x="#card_icon_x"
+          y="#card_icon_y" font="f_card_icon"/>
+      <Complication id="slot0" slot="0" x="#card_num_x" y="#card_num_y" font="f_card_num"
+          letterSpacing="#num_space"/>
+      <Complication id="note0" slot="0" show="note" color="#note" fullColor="thing"
+          x="#card_x" y="#card_note_y" font="f_note"/>
+      <Bar id="bar0" slot="0" x="#card_x" y="#card_bar_y" width="#card_bar_w"
+          height="#card_bar_h" track="#card_track" trackOpacity="#track_opa"/>
+    </Container>
+    <Container id="spot1" width="#comp_d" height="#comp_d" scrollable="false" clickable="false"
+        style="bare">
+      <Ring id="ring1" slot="1" width="#ring_d" height="#ring_d" align="center"
+          ringWidth="#ring_w" track="#face_track" trackOpacity="#track_opa"/>
+      <Complication id="icon1" slot="1" show="icon" color="thing" align="top" y="#comp_icon_y"
+          font="f_icon"/>
+      <Complication id="slot1" slot="1" align="top" y="#comp_num_y" font="f_num"
+          letterSpacing="#num_space"/>
+    </Container>
+  </Stack>
+</Page>

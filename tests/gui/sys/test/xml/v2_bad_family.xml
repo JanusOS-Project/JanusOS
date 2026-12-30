@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 naming a font family no source has.
+-->
+<Page version="2" textStyle="body">
+  <Resources>
+    <Font id="brand" family="nofont" size="30"/>
+  </Resources>
+  <Label id="title" font="brand" text="Title"/>
+</Page>

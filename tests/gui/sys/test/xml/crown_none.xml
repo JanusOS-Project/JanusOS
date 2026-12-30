@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page without a crown target (test_crown.c).
+-->
+<Page version="2">
+  <Label id="plain" text="None"/>
+</Page>

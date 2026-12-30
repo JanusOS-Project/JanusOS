@@ -1,0 +1,1 @@
+JanusOS /sys test: a small text file, inlined in its directory by littlefs.

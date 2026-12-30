@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page with a font no idle face holds, staged into a full budget.
+-->
+<Page version="2">
+  <Resources>
+    <Font id="t_page" family="instrument-sans" weight="400" size="22"/>
+  </Resources>
+  <Label id="text" text="Budget" font="t_page"/>
+</Page>

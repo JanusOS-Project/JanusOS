@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: <page_open> without a page fails the page.
+-->
+<Page version="2">
+  <Button page=""/>
+</Page>

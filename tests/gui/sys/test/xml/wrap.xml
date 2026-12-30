@@ -1,0 +1,18 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: one Chinese paragraph as a page literal, a translation, a bound value and a
+  template, each a wrapping label; test_wrap.c sets their width.
+-->
+<Page version="2">
+  <Resources>
+    <Font id="t_cjk" family="noto-sans-sc" weight="500" size="24"/>
+  </Resources>
+  <Stack direction="column">
+    <Label id="literal" text="今天的天气非常好。我们去公园散步吧！" font="t_cjk"/>
+    <Label id="translated" text="@t.wrap" font="t_cjk"/>
+    <Label id="bound" bind="t.wrap_value" font="t_cjk"/>
+    <Label id="template" text="{t.wrap_value}" font="t_cjk"/>
+  </Stack>
+</Page>

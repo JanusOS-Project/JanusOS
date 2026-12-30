@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 using a component whose root names nothing: the component's
+  text inherits the text style of the page's root, and takes no default of its own.
+-->
+<Page version="2" textStyle="title">
+  <Label id="own" text="Own"/>
+  <Use component="t_v2_use_child" id="part"/>
+</Page>

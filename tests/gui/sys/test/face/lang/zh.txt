@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# gui tests: the same entry in Chinese, naming another topic.
+
+t.topic = pct {power/battery.percent}

@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The gui's test for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.gui:
+    timeout: 300
+    extra_configs:
+      # Its files on /user stand in for those on /sys, as with the resource editor
+      - CONFIG_JANUS_TEST_OVERRIDES=y
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      - CONFIG_JANUS_GUI_PROFILE=y
+      # DejaVu Sans (~740 KiB, staged whole: its table order cannot stream) fits this budget once
+      # and not twice (test_xml.c)
+      - CONFIG_JANUS_PRELOAD_KB=1024
+      - CONFIG_JANUS_SCREEN=y
+      # Two images of the screen, one per page in a slide, and two more that test_transition.c
+      # compares them with, between the blocks that the groups before it leave
+      - CONFIG_LV_MEM_SIZE=589824
+      - CONFIG_LV_FONT_MONTSERRAT_16=y
+      # As the firmware has them (main/prj.conf)
+      - CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
+      - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
+      - CONFIG_LV_CACHE_DEF_SIZE=409600
+  janus.gui.staging:
+    extra_configs:
+      - CONFIG_JANUS_TEST_OVERRIDES=y
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      - CONFIG_JANUS_GUI_PROFILE=y
+      - CONFIG_JANUS_PRELOAD_KB=640
+      - CONFIG_JANUS_PRELOAD_LEDGER=y
+      - CONFIG_JANUS_SCREEN=y
+      - CONFIG_LV_MEM_SIZE=524288
+      - CONFIG_LV_FONT_MONTSERRAT_16=y
+      - CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
+      - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
+      - CONFIG_LV_CACHE_DEF_SIZE=409600
+  # A build that passes over what is on /user, as a release: that alone (test_sys_only.c)
+  janus.gui.sys_only:
+    extra_configs:
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      - CONFIG_JANUS_GUI_PROFILE=y
+      - CONFIG_JANUS_SCREEN=y
+      - CONFIG_LV_MEM_SIZE=524288
+      - CONFIG_LV_FONT_MONTSERRAT_16=y
+      - CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
+      - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
+      - CONFIG_LV_CACHE_DEF_SIZE=409600

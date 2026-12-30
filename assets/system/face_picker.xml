@@ -1,0 +1,33 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Changing the watch face: the name of the face in the middle, a picture of each face side by
+  side (the one in use live), swiped through sideways, and a dot for each. The picker fills in
+  the name, the faces and the dots. Black and opaque: it covers the root strip.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="#bg"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="#ink">
+  <Resources>
+    <Color id="bg" value="0x000000"/>
+    <Color id="ink" value="0xFFFFFF"/>
+    <Number id="title_y" value="14"/>
+    <!-- The cards' frames, 4 px above their pictures, which the design has at 54 -->
+    <Number id="strip_y" value="50"/>
+    <Number id="strip_h" value="334"/>
+    <!-- (410 - 278) / 2: the card in the middle is centred, its picture 70 px in -->
+    <Number id="side" value="66"/>
+    <!-- 30 px between the pictures, less the two frames -->
+    <Number id="gap" value="22"/>
+    <Number id="dots_y" value="398"/>
+    <Number id="dot_gap" value="8"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="#ink"/>
+  </Resources>
+  <Label id="title" text="" width="100%" y="#title_y" textAlign="center" textStyle="title"/>
+  <Scroll id="faces" width="100%" height="#strip_h" y="#strip_y" direction="row" snapX="center"
+      onePage="true" scrollbar="off" elastic="false" paddingLeft="#side" paddingRight="#side"
+      gap="#gap" style="bare"/>
+  <Stack id="dots" width="100%" height="content" y="#dots_y" direction="row" scrollable="false"
+      clickable="false" gap="#dot_gap" main="center" style="bare"/>
+</Page>

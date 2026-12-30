@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: <page_open> has no attribute but page.
+-->
+<Page version="2">
+  <Button page="second" animation="fade"/>
+</Page>

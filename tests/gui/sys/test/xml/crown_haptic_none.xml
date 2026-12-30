@@ -1,0 +1,22 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: the Scroll of crown_scroll.xml with its haptic feedback off, crownHaptic="none"
+  (test_crown.c): a turn of it, moving or turned into an end, reaches no haptics service.
+-->
+<Page version="2" width="100%" height="100%">
+  <Scroll id="list" crown="true" crownHaptic="none" direction="column" scrollbar="off" width="100%"
+      height="100%">
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Button id="open" width="120" height="40"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+    <Spacer height="50"/>
+  </Scroll>
+</Page>

@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a second page of the same app, bound to the same short names.
+-->
+<Page version="2" font="montserrat_16">
+  <Label id="count" bind="main.count" format="tapped %d"/>
+  <Label id="label" bind="main.label"/>
+  <Label id="pct" bind="power/battery.percent" format="battery %d%%"/>
+</Page>

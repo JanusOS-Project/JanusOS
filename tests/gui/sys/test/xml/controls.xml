@@ -1,0 +1,29 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Exercise the same staged controls before and after cancellation.
+-->
+<Page version="2" as="List" width="100%" height="100%" font="montserrat_16">
+  <Resources>
+    <Style id="base" textColor="0xfedcba" padding="4" checkedTextColor="0x88ddff"/>
+    <Style id="lit" textColor="0x66dd00"/>
+  </Resources>
+  <Section>
+    <Header text="Controls"/>
+    <NavigationRow id="go" text="Open" page="other"/>
+    <ValueRow id="count" text="Count" bind="main.count" format="%02d"/>
+    <Row>
+      <Label id="prompt" text="Enabled" style="base">
+        <When style="lit" bind="main.count" equals="23"/>
+      </Label>
+      <Switch id="switch" onChange="mode"/>
+    </Row>
+    <Picker id="pick" options="A&#10;B&#10;C" selected="1" onChange="choose"/>
+    <Use component="caption" id="reused"/>
+    <Spacer height="8"/>
+    <Scroll width="100%" height="40">
+      <Button id="button" data="item" onTap="tap"><Label text="Done"/></Button>
+    </Scroll>
+  </Section>
+</Page>

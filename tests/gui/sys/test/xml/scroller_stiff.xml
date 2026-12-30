@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a Scroll that does not give at its ends, the crown's target (test_scroller.c).
+-->
+<Page version="2" width="100%" height="100%">
+  <Scroll id="list" crown="true" elastic="false" direction="column" width="100%" height="200">
+    <Spacer height="100"/>
+    <Spacer height="100"/>
+    <Spacer height="100"/>
+    <Spacer height="100"/>
+  </Scroll>
+</Page>

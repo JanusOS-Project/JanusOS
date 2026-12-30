@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 whose root names one of its Fonts while a Label names the
+  default style: the root takes its Font, and not the default.
+-->
+<Page version="2" font="big">
+  <Resources>
+    <Font id="big" family="instrument-sans" weight="600" size="30"/>
+  </Resources>
+  <Label id="plain" text="Plain"/>
+  <Label id="body" textStyle="body" text="Body"/>
+</Page>

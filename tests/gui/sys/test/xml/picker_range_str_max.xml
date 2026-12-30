@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a range Picker whose maxBind names a subject that is not an int: the page does
+  not build (test_picker.c).
+-->
+<Page version="2">
+  <Picker id="day" min="1" max="31" maxBind="main.label" width="200" height="32"/>
+</Page>

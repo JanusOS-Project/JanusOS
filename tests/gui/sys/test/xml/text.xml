@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: labels bound to templates: the system's data, a language pack entry, the time.
+-->
+<Page version="2" font="montserrat_16">
+  <Label id="n" text="n={power/battery.percent}"/>
+  <Label id="day" text="@weekday.2"/>
+  <Label id="hm" text="@time.hm"/>
+  <Label id="topic" text="@t.topic"/>
+</Page>

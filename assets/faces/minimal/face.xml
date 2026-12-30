@@ -1,0 +1,28 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Minimal watch face: a large thin time, the date under it.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" clickable="false"
+    backgroundOpacity="0" borderWidth="0" padding="0" textColor="#ink">
+  <Resources>
+    <Color id="ink" value="0xFFFFFF"/>
+    <Color id="date" value="0x64D2FF"/>
+    <Number id="time_y" value="-41"/>
+    <Number id="date_y" value="77"/>
+    <Number id="time_space" value="-4"/>
+    <!-- The seconds under the date, in the secondary grey (#8E8E93 of the design in RGB565) -->
+    <Color id="sec" value="0x888888"/>
+    <Number id="sec_y" value="126"/>
+    <Font id="f_time" family="instrument-sans" weight="400" tnum="true" size="150"/>
+    <Font id="f_date" family="instrument-sans" weight="400" size="30"/>
+    <Font id="f_sec" family="instrument-sans" weight="400" tnum="true" size="40"/>
+  </Resources>
+  <Label id="time" text="@time.hm" align="center" y="#time_y" font="f_time"
+      letterSpacing="#time_space"/>
+  <Label id="date" text="@time.weekday_date" align="center" y="#date_y" font="f_date"
+      textColor="#date"/>
+  <Label id="sec" text="{face/clock.second:02}" align="center" y="#sec_y" font="f_sec"
+      textColor="#sec"/>
+</Page>

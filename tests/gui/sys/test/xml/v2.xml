@@ -1,0 +1,13 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: the smallest page of version 2: a root with the default text style, a Font by a
+  style at another size, and a label by a style.
+-->
+<Page version="2" textStyle="body">
+  <Resources>
+    <Font id="hero" textStyle="numeralLarge" size="84"/>
+  </Resources>
+  <Label id="clock" textStyle="numeral" text="12:34"/>
+</Page>

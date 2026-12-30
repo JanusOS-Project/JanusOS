@@ -1,0 +1,17 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  face tests: the default face. Slot 0 has a ring, an icon and a value in the thing's colour; slot 1 a ring and an icon in a fixed colour; slot 2 an icon of the date, which the face gives no colour; and the second, for the picker's test.
+-->
+<Page version="2" width="100%" height="100%">
+  <Ring id="ring0" slot="0" width="100" height="100" ringWidth="8"/>
+  <Complication id="icon0" slot="0" show="icon" color="thing"/>
+  <Complication id="value0" slot="0" color="thing"/>
+  <Ring id="ring1" slot="1" width="100" height="100" color="0xFFFFFF"/>
+  <Complication id="icon1" slot="1" show="icon" color="0xFFFFFF"/>
+  <Complication id="own1" slot="1" textColor="0x123456"/>
+  <Complication id="icon2" slot="2" show="icon" color="thing"/>
+  <Complication id="hr" thing="hr" show="icon" color="thing"/>
+  <Label id="sec" text="{face/clock.second:02}" y="200"/>
+</Page>

@@ -1,0 +1,20 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of range and wrapping Pickers (test_picker.c), an app's page of "tapp".
+  The year Picker is the crown's target and its change reaches the action year on tapp/ui; the
+  day Picker's upper limit is edit.max_day and its value edit.day, fields of tapp/edit.
+-->
+<Page version="2" width="100%" height="100%" direction="column">
+  <Picker id="year" min="2000" max="2099" selected="2026" crown="true" width="200" height="32"
+      onChange="year"/>
+  <Picker id="bound" min="2000" max="2099" bind="main.count" width="200" height="32"/>
+  <Picker id="month" min="1" max="12" format="%02d" width="200" height="32"/>
+  <Picker id="minute" min="0" max="59" wrap="true" width="200" height="32" onChange="minute"/>
+  <Picker id="negative" min="-9999" max="-9872" selected="-9998" width="200" height="32"
+      onChange="negative"/>
+  <Picker id="opt" options="a&#10;b&#10;c" selected="1" width="200" height="32" onChange="opt"/>
+  <Picker id="day" min="1" max="31" maxBind="edit.max_day" bind="edit.day" format="%02d"
+      width="200" height="32" onChange="day"/>
+</Page>

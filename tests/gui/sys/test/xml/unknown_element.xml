@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: lv_gauge is no widget.
+-->
+<Page version="2">
+  <Label text="before"/>
+  <UnregisteredGauge/>
+</Page>

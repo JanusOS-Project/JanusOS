@@ -1,0 +1,14 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a TrueType font and an image from /sys, as pages have them.
+-->
+<Page version="2" font="montserrat_16">
+  <Resources>
+    <Font id="t_ttf" family="instrument-sans" weight="400" size="40"/>
+    <ImageSource id="t_star" src="images/test/img_star.bin"/>
+  </Resources>
+  <Label id="text" text="Ag" font="t_ttf"/>
+  <Image id="star" src="t_star"/>
+</Page>

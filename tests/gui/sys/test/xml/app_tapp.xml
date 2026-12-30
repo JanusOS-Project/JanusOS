@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: an app's page, bound to the app's topic by its short name, and to the system's.
+-->
+<Page version="2" font="montserrat_16">
+  <Label id="count" bind="main.count" format="tapped %d"/>
+  <Label id="label" bind="main.label"/>
+  <Label id="pct" bind="power/battery.percent" format="battery %d%%"/>
+</Page>

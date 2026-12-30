@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: an app's page whose label names the app's own data by its short name.
+-->
+<Page version="2">
+  <Label id="count" text="count {main.count:02}"/>
+</Page>

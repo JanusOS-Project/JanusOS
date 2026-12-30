@@ -1,0 +1,13 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The system notice (docs/architecture/system-surfaces.md): one line of text on a pill near the
+  bottom of the screen. wm/overlay/notice.c binds the text, keeps it to one line and makes
+  nothing here take a press.
+-->
+<Page version="2" id="notice" width="content" height="content" align="bottom" y="-36"
+    clickable="false" scrollable="false" background="0x2c2c2e" backgroundOpacity="255"
+    borderWidth="0" radius="100" paddingX="24" paddingY="10">
+  <Label id="text" text="" textStyle="body" textColor="0xffffff"/>
+</Page>

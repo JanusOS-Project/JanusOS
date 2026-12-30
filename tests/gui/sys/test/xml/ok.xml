@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page that builds: a label, and a button with a callback registered from C.
+-->
+<Page version="2" width="100%" height="100%" font="montserrat_16">
+  <Label id="title" text="Hello" align="top"/>
+  <Button id="press" align="center" onTap="pressed_cb" data="data">
+    <Label text="press"/>
+  </Button>
+</Page>

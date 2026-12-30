@@ -1,0 +1,25 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 naming a font every way the grammar has: by text style with and
+  without a size, by family with a weight (a Number reference), with tabular figures, and an icon
+  family; a style repeated on two elements; an element left to the root's text style; and a
+  Picker naming one for its caption and, for its options, one an element before it names.
+-->
+<Page version="2" textStyle="body">
+  <Resources>
+    <Font id="hero" textStyle="numeralLarge" size="84"/>
+    <Font id="clock" textStyle="numeral"/>
+    <Number id="w" value="600"/>
+    <Font id="brand" family="instrument-sans" weight="#w" size="136"/>
+    <Font id="tabular" family="instrument-sans" weight="400" tnum="true" size="30"/>
+    <Font id="icon" family="material-symbols" size="40"/>
+  </Resources>
+  <Label id="title" textStyle="title" text="Title"/>
+  <Label id="em" textStyle="headline" text="Headline"/>
+  <Label id="again" textStyle="title" text="Again"/>
+  <Label id="plain" text="Plain"/>
+  <Picker crown="true" options="a&#10;b" caption="c" captionTextStyle="footnote"
+      optionTextStyle="headline"/>
+</Page>

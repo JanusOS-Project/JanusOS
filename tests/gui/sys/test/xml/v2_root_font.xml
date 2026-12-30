@@ -1,0 +1,10 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 whose root names one of the built-in fonts and no text style:
+  it resolves no font list at all, and takes no default.
+-->
+<Page version="2" font="montserrat_16">
+  <Label id="plain" text="Plain"/>
+</Page>

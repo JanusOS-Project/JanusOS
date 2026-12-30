@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: one page of two that use the same font file at the same size.
+-->
+<Page version="2" font="montserrat_16">
+  <Resources>
+    <Font id="t_noto" family="noto-sans-sc" weight="500" size="21"/>
+  </Resources>
+  <Label id="text" text="&#x8BBE;&#x7F6E; A" font="t_noto"/>
+</Page>

@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: base /sys page used to verify /user override priority via gui_page_create().
+-->
+<Page version="2">
+  <Label id="msg" text="from sys"/>
+</Page>

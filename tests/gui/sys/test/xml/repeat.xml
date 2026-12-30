@@ -1,0 +1,46 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a row for each language of apps/tapp/repeat/languages.txt, its name lit while the app's
+  label names its code (a string When); a label lit by the text 42, and one by the count 23 (an
+  integer When); and two labels in one place, the first shown at the count 23 and the second at
+  any other; and a list whose first entry is gone at the counts 1 and 2 and while the label is away.
+-->
+<Page version="2" as="List" width="100%" height="100%" font="montserrat_16">
+  <Resources>
+    <Style id="base" textColor="0xfedcba"/>
+    <Style id="lit" textColor="0x66dd00"/>
+    <Style id="hidden" opacity="0"/>
+    <Style id="shown" opacity="255"/>
+  </Resources>
+  <Repeat source="S:apps/tapp/repeat/languages.txt">
+    <Row id="row_{item.code}" onTap="language" data="{item.code}">
+      <Label id="name_{item.code}" text="{item.name}" style="base">
+        <When bind="main.label" equals="{item.code}" style="lit"/>
+      </Label>
+    </Row>
+  </Repeat>
+  <Label id="digits" text="42" style="base">
+    <When bind="main.label" equals="42" style="lit"/>
+  </Label>
+  <Label id="count" text="n" style="base">
+    <When bind="main.count" equals="23" style="lit"/>
+  </Label>
+  <Container id="turns" height="40">
+    <Label id="at_23" text="at 23" style="hidden">
+      <When bind="main.count" equals="23" style="shown"/>
+    </Label>
+    <Label id="other" text="other" style="shown">
+      <When bind="main.count" equals="23" style="hidden"/>
+    </Label>
+  </Container>
+  <List id="rows" width="200" height="200" gap="0" padding="0">
+    <Container id="goes" width="100%" height="40">
+      <When bind="main.count" equals="1" hidden="true"/>
+      <When bind="main.label" equals="away" hidden="true"/>
+      <When bind="main.count" equals="2" hidden="true"/>
+    </Container>
+    <Container id="stays" width="100%" height="40"/>
+  </List>
+</Page>

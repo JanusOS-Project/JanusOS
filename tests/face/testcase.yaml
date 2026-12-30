@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The watch face engine's tests for twister: the engine, and what it stores.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.face:
+    extra_configs:
+      # Its files on /user stand in for those on /sys, as with the resource editor
+      - CONFIG_JANUS_TEST_OVERRIDES=y
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      - CONFIG_LV_MEM_SIZE=524288
+      # The test's own default face, in sys/faces/
+      - CONFIG_JANUS_FACE_DEFAULT="tdefault"
+  # With the services: the storage turns the engine's values down, then takes them
+  janus.face.stored:
+    extra_args: TEST_FACE_STORED=1
+    extra_configs:
+      - CONFIG_JANUS_TEST_OVERRIDES=y
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      - CONFIG_LV_MEM_SIZE=524288
+      - CONFIG_JANUS_FACE_DEFAULT="tdefault"

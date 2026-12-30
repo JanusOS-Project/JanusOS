@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# System language pack: English, also the fallback for keys another language lacks. The
+# words templates and their filters use, and those every watch face shares, the names and
+# values of what slots show; a face's own words are in its lang/. A value may be a template,
+# see gui/include/gui/text.h.
+
+lang.name = English
+# The scripts of the language, in the order its fonts are tried (fonts/stack.txt). A watch
+# face's pack takes the system pack's scripts for its language and names none itself
+lang.scripts = Latn
+
+# Dates and times
+weekday.0 = Sun
+weekday.1 = Mon
+weekday.2 = Tue
+weekday.3 = Wed
+weekday.4 = Thu
+weekday.5 = Fri
+weekday.6 = Sat
+month.1 = Jan
+month.2 = Feb
+month.3 = Mar
+month.4 = Apr
+month.5 = May
+month.6 = Jun
+month.7 = Jul
+month.8 = Aug
+month.9 = Sep
+month.10 = Oct
+month.11 = Nov
+month.12 = Dec
+time.am = AM
+time.pm = PM
+time.hm = {time/clock.hour|hour}:{time/clock.minute:02}
+time.date = {time/clock.month|month} {time/clock.day}
+time.weekday_date = {time/clock.weekday|weekday} {time/clock.month|month} {time/clock.day}
+ago.now = now
+ago.minutes.one = 1 minute ago
+ago.minutes.other = {n} minutes ago
+ago.hours.one = 1 hour ago
+ago.hours.other = {n} hours ago
+ago.days.one = yesterday
+ago.days.other = {n} days ago
+
+# What the watch face engine's slots show, for every face: a thing's name, its value, the note of
+# one that has more to say than its name, and that note once its amount is full. Without data the
+# value is slot.nodata and the note the name
+slot.nodata = —
+slot.none = None
+slot.date = Date
+slot.date.value = {time/clock.day}
+slot.hr = Heart Rate
+slot.hr.value = {health/hr.bpm}
+slot.steps = Steps
+slot.steps.value = {health/steps.steps|group}
+slot.steps.note = Goal {health/steps.goal|group}
+slot.steps.full = Goal reached
+slot.battery = Battery
+slot.battery.value = {power/battery.percent}
+
+# Battery controls and alerts
+battery.title = Low Power Mode
+battery.low = Low Battery
+battery.critical = Charge Soon
+battery.plug = External Power
+battery.enable = Turn On
+battery.disable = Turn Off
+battery.ok = OK
+battery.cancel = Cancel
+battery.saving = Dims the screen and\nturns off wrist wake.
+battery.restore = Restores your display and\nwrist wake settings.
+battery.charge = Connect the charger to keep\nusing your watch.
+battery.connected = Low Power Mode is off while\nexternal power is connected.
+battery.error = Couldn't save changes. Try again.
+
+# Power menu
+power.slide = slide to power off
+power.cancel = Cancel
+
+# Sizes and numbers: the units of the bytes filter, and what separates the decimals and, for the
+# group filter, the thousands
+unit.kb = KB
+unit.mb = MB
+unit.gb = GB
+num.decimal = .
+num.group = ,
+
+# Settings
+settings.title = Settings
+settings.about = About
+settings.datetime = Date & Time
+settings.automatic = Set Automatically
+settings.automatic_note = Your phone sets the date and time.
+settings.automatic_failed = Couldn't change setting
+settings.date_value = {time/clock.month|month} {time/clock.day}, {time/clock.year}
+settings.time_value = {time/clock.hour|hour}:{time/clock.minute:02} {time/clock.hour|ampm}
+settings.hint = Tap a field, turn the crown
+settings.date = Date
+settings.year = Year
+settings.month = Month
+settings.day = Day
+settings.time = Time
+settings.hour = Hour
+settings.minute = Min
+settings.set = Set
+settings.time_set = Date & time set
+settings.time_failed = Couldn't set the time
+settings.phone = Phone
+settings.language = Language
+settings.language_phone = Same as Phone
+settings.language_failed = Couldn't change language
+settings.name = Name
+settings.version = JanusOS Version
+settings.model = Model
+settings.serial = Serial Number
+settings.storage = Storage
+
+# The phone: the panels it brings up, and its page in Settings
+phone.ask = Allow this connection?
+phone.compare = Allow only if the other screen\nshows the same number
+phone.allow = Allow
+phone.refuse = Don't allow
+phone.connecting = Connecting…
+phone.connected = Connected
+phone.pair_failed = Couldn't pair
+phone.cancel = Cancel
+phone.locate = Your phone is looking for this watch
+phone.found = Found It
+phone.none = No Phone
+phone.state.0 = This watch can't connect to a phone yet.
+phone.state.1 = Open Janus on your phone to pair
+phone.state.2 = Your phone is not nearby
+phone.state.3 = Connected
+phone.update = Update Janus on your phone
+phone.ring = Ring Phone
+phone.ringing = Your phone is ringing
+phone.ring_failed = Couldn't reach your phone
+phone.forget = Unpair Phone
+phone.forget_note = This phone will lose access to the watch. You can pair it again later.
+phone.forget_do = Unpair
+phone.forgotten = Phone unpaired
+phone.forget_failed = Couldn't unpair the phone
+
+# In place of an app that has to wait for the phone, on the lines they are to have
+needs.unpaired = Open Janus on\nyour phone to pair
+needs.away = Your phone is not nearby
+needs.missing = Update Janus\non your phone
+needs.never = Not available\nwith this phone

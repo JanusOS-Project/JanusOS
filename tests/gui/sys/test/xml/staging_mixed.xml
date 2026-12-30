@@ -1,0 +1,17 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Staging measurement fixture: mixed-font page using Noto Sans SC and
+  Instrument Sans w400 to observe the per-file staging split.
+-->
+<Page version="2" as="Stack" width="100%" height="100%" direction="column" gap="8">
+  <Resources>
+    <Font id="latin" family="instrument-sans" weight="400" size="24"/>
+    <Font id="cjk" family="noto-sans-sc" weight="500" size="24"/>
+  </Resources>
+  <Label id="m01" text="Display &amp; Brightness" font="latin"/>
+  <Label id="m02" text="显示与亮度设置" font="cjk"/>
+  <Label id="m03" text="Auto Brightness 80%" font="latin"/>
+  <Label id="m04" text="息屏时间 15秒" font="cjk"/>
+</Page>

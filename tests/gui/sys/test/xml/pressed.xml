@@ -1,0 +1,34 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: elements that take taps, which look pressed under a finger by default, those that
+  name a look or have the theme's, and those that show none; and what of a page is a target
+  (test_paint.c).
+-->
+<Page version="2" width="100%" height="100%" clickable="true" font="montserrat_16"
+    background="0x000000">
+  <Resources>
+    <Style id="named" pressedBackground="0x282828"/>
+    <Style id="other" pressedBackground="0x484848"/>
+  </Resources>
+  <Container id="ground" width="100%" height="100%" clickable="true"/>
+  <Row id="bare" close="true" y="0" height="30"><Label id="text" text="Back"/></Row>
+  <Container id="box" clickable="true" y="30" width="100" height="30" padding="0">
+    <Container id="held" width="20" height="20"/>
+    <Scroll id="moves" x="30" width="20" height="20"/>
+  </Container>
+  <NavigationRow id="nav" text="Next" page="next" y="60" height="30"/>
+  <Switch id="switch" y="90" width="60" height="30"/>
+  <Switch id="painted" x="100" y="90" width="60" height="30" background="0x101010"
+      checkedBackground="0x0a84ff"/>
+  <Container id="own" clickable="true" y="120" width="100" height="20"
+      pressedBackground="0x303030"/>
+  <Container id="styled" clickable="true" y="140" width="100" height="20" style="named"/>
+  <Container id="when" clickable="true" x="120" y="140" width="100" height="20">
+    <When bind="time/clock.hour" equals="1" style="other"/>
+  </Container>
+  <Button id="button" y="160" width="100" height="20"/>
+  <Row id="plain" y="180" height="20"/>
+  <Picker id="picker" y="200" width="60" height="40" options="a&#10;b"/>
+</Page>

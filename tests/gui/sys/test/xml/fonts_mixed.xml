@@ -1,0 +1,13 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a Latin font with a Han fallback, as the faces' dates have them.
+-->
+<Page version="2">
+  <Resources>
+    <Font id="t_mixed" family="instrument-sans" weight="400" size="24"/>
+  </Resources>
+  <Label id="mixed" text="Settings &#x8BBE;&#x7F6E; 2026" font="t_mixed"/>
+  <Label id="han" text="&#x8BBE;&#x7F6E;" font="t_mixed"/>
+</Page>

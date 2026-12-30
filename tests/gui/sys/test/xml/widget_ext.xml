@@ -1,0 +1,7 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a component that is a Label, as a theme's would be.
+-->
+<Page version="2" as="Label" text="@weekday.2"/>

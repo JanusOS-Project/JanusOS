@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a label in a font built into LVGL, which the tests leave off.
+-->
+<Page version="2">
+  <Label text="thirty-two" font="montserrat_32"/>
+</Page>

@@ -1,0 +1,16 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a Scroll whose content is a hundred times as long as it is: its thumb would be less
+  than a px long (test_indicator.c).
+-->
+<Page version="2" width="100%" height="100%" padding="0" borderWidth="0">
+  <Scroll id="long" direction="column" width="100%" height="200">
+    <Spacer height="4000"/>
+    <Spacer height="4000"/>
+    <Spacer height="4000"/>
+    <Spacer height="4000"/>
+    <Spacer height="4000"/>
+  </Scroll>
+</Page>

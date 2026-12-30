@@ -1,0 +1,9 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of version 2 naming a text style the system's styles.txt does not define.
+-->
+<Page version="2" textStyle="body">
+  <Label id="title" textStyle="noface" text="Title"/>
+</Page>

@@ -1,0 +1,15 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page whose faces, left idle, hold two distinct weights of Noto Sans SC
+  (and their paired Instrument Sans weights), all disjoint from fonts_budget_page's w400.
+-->
+<Page version="2" font="montserrat_16">
+  <Resources>
+    <Font id="t_a" family="noto-sans-sc" weight="500" size="20"/>
+    <Font id="t_b" family="noto-sans-sc" weight="600" size="20"/>
+  </Resources>
+  <Label id="a" text="&#x8BBE;&#x7F6E;" font="t_a"/>
+  <Label id="b" text="&#x8BBE;&#x7F6E;" font="t_b"/>
+</Page>

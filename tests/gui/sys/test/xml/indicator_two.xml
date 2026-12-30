@@ -1,0 +1,15 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: two elements that scroll, a row in a column, of which one shows its indicator at a
+  time (test_indicator.c).
+-->
+<Page version="2" as="Scroll" id="column" width="100%" height="100%" padding="0" gap="0"
+    direction="column">
+  <Scroll id="row" direction="row" width="100%" height="80">
+    <Spacer width="300" height="40"/>
+    <Spacer width="300" height="40"/>
+  </Scroll>
+  <Spacer height="600"/>
+</Page>
