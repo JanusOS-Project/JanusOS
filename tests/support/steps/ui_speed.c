@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The watch test of the user interface's speed, docs/architecture/performance.md, for the
+ * development RAM image of the HK10 Pro Max+ only (-DJANUS_TEST_RAM_STEPS=ui_speed, with
+ * CONFIG_JANUS_GUI_PROFILE and the tests' applications, whose launcher has a grid to drag), as
+ * steps of the watch step runner (watch_steps.h): the launcher's grid dragged as the reference,
+ * then Settings, the one destination with pages to open, lists to drag and pages to close. A page
+ * opened for the first time since the boot has 200 ms from the finger's lift to its first motion
+ * and 100 ms every time after; a list keeps up with the launcher. One step closes a page and taps
+ * the next row while the first still slides away.
+ */
+#include "../watch_steps.h"
+
+#include "lvgl.h"
+#include "osal/osal.h"
+
+#include <zephyr/sys/util.h>
+
+#ifndef CONFIG_JANUS_TEST_APPS
+#error "This watch test goes to the tests' applications: add -DCONFIG_JANUS_TEST_APPS=y"
+#endif
+
+/* The budgets, in ms */
+#define FIRST 200
+#define AGAIN 100
+/* The window of the launcher's grid dragged */
+#define REFERENCE 2
+
+/* The middle of Settings' cell, where a finger taps it */
+static bool settings_cell(int *x, int *y)
+{
+	return ws_launcher_icon(WS_SETTINGS, x, y);
+}
+
+/* Where a finger taps to close a page and to open the one of the next row, as noted while each
+ * was at rest */
+static struct {
+	int x, y;
+} s_back, s_row;
+
+static bool note(const char *id, int *x, int *y)
+{
+	lv_obj_t *obj = lv_obj_find_by_name(lv_screen_active(), id);
+	lv_area_t a;
+
+	if (!obj || !lv_obj_is_visible(obj)) {
+		return false;
+	}
+	lv_obj_get_coords(obj, &a);
+	*x = (a.x1 + a.x2) / 2;
+	*y = (a.y1 + a.y2) / 2;
+	return true;
+}
+
+static bool row_noted(char *text, size_t size)
+{
+	ARG_UNUSED(text);
+	ARG_UNUSED(size);
+	return note("datetime", &s_row.x, &s_row.y);
+}
+
+static bool back_noted(char *text, size_t size)
+{
+	ARG_UNUSED(text);
+	ARG_UNUSED(size);
+	return note("back", &s_back.x, &s_back.y);
+}
+
+/* The chevron tapped, and 100 ms after it, while the page slides away, the row under it: each
+ * contact 60 ms. The touches go as they are due, one a turn of the gui thread */
+static int back_and_on(void)
+{
+	static const uint16_t at[] = { 0, 60, 160, 220 };
+	static uint32_t began;
+	static unsigned sent;
+	int rc;
+
+	if (!sent) {
+		began = osal_time_ms();
+	}
+	if (osal_time_ms() - began < at[sent]) {
+		return 1;
+	}
+	rc = sent < 2 ? ws_touch(s_back.x, s_back.y, sent == 0) :
+			ws_touch(s_row.x, s_row.y, sent == 2);
+	sent++;
+	if (!rc && sent < ARRAY_SIZE(at)) {
+		return 1;
+	}
+	sent = 0;
+	return rc;
+}
+
+/* Settings' root in front */
+#define ROOT(what_, within_, check_)                                                   \
+	.what = (what_), .event = WS_TAP, .layer = "launched", .front = "preferences", \
+	.label = "title", .text = "Settings", .respond_ms = (within_), .check = (check_)
+
+/* A page of Settings in front, its target_ the crown's */
+#define PAGE(what_, event_, title_, target_)                                                    \
+	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 1, \
+	.target = (target_), .any_value = true, .label = "title", .text = (title_)
+
+#define OPEN(what_, id_, title_, target_, within_, check_)                            \
+	{ PAGE(what_, WS_TAP, title_, target_), .id = (id_), .respond_ms = (within_), \
+	  .check = (check_) }
+#define BACK(what_, check_) { ROOT(what_, AGAIN, check_), .id = "back" }
+
+/* The list of the page in front dragged */
+#define DRAG(what_, event_, title_) { PAGE(what_, event_, title_, "list"), .pace_as = REFERENCE }
+
+/* A press of the crown that leaves the launcher or the face on top, no destination in front */
+#define PRESS(what_, taker_, layer_, within_) \
+	{ .what = (what_),                    \
+	  .event = WS_PRESS,                  \
+	  .taker = (taker_),                  \
+	  .layer = (layer_),                  \
+	  .front = ws_none,                   \
+	  .respond_ms = (within_) }
+
+/* The launcher's grid dragged */
+#define GRID(what_, event_) \
+	{ .what = (what_), .event = (event_), .layer = "launcher", .front = ws_none }
+
+static const struct ws_step s_steps[] = {
+	PRESS("1 face crown press", "root", "launcher", FIRST),
+	GRID("2 drag the grid up", WS_DRAG_UP),
+	GRID("3 drag the grid down", WS_DRAG_DOWN),
+	{ ROOT("4 tap settings", FIRST, row_noted), .at = settings_cell },
+	OPEN("5 tap about", "about", "About", "list", FIRST, back_noted),
+	DRAG("6 drag about up", WS_DRAG_UP, "About"),
+	DRAG("7 drag about down", WS_DRAG_DOWN, "About"),
+	BACK("8 tap back", NULL),
+	OPEN("9 tap date", "datetime", "Date & Time", "list", FIRST, NULL),
+	BACK("10 tap back", NULL),
+	OPEN("11 tap language", "language", "Language", "list", FIRST, NULL),
+	BACK("12 tap back", NULL),
+	/* Everything has been open once */
+	OPEN("13 tap about", "about", "About", "list", AGAIN, NULL),
+	{ PAGE("14 back and date", WS_ACTION, "Date & Time", "list"), .action = back_and_on,
+	  .respond_ms = AGAIN },
+	BACK("15 tap back", NULL),
+	OPEN("16 tap language", "language", "Language", "list", AGAIN, NULL),
+	BACK("17 tap back", NULL),
+	OPEN("18 tap date", "datetime", "Date & Time", "list", AGAIN, NULL),
+	BACK("19 tap back", NULL),
+	PRESS("20 settings press", "launched", "launcher", AGAIN),
+	{ ROOT("21 tap settings", AGAIN, NULL), .at = settings_cell },
+	PRESS("22 settings press", "launched", "launcher", AGAIN),
+	/* The first press slides the grid back to the face's cell, the second opens the face */
+	PRESS("23 launcher press", "launcher", "launcher", 0),
+	PRESS("24 launcher press", "launcher", "root", AGAIN),
+};
+
+const struct ws_test ws_table = {
+	.name = "ui speed test",
+	.steps = s_steps,
+	.nsteps = ARRAY_SIZE(s_steps),
+};

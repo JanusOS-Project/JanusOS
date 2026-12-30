@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The RAM image's file systems (-DJANUS_RAM_IMAGE=ON): a volatile /user of 1 MiB, the whole
+ * simulated flash, and a real flash of which no block can be changed. The partitions stay what the
+ * board's layout says, there to be read if they hold anything of JanusOS's. An overlay of the
+ * command line comes after this one: a recorder's opens the blocks that are its own
+ * (record.overlay).
+ */
+
+/ {
+	user_ram_flash: user-ram-flash {
+		compatible = "zephyr,sim-flash";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		erase-value = <0xff>;
+
+		flash@0 {
+			compatible = "soc-nv-flash";
+			#address-cells = <1>;
+			#size-cells = <1>;
+			reg = <0x0 0x100000>;
+			ranges = <0x0 0x0 0x100000>;
+			erase-block-size = <4096>;
+			write-block-size = <4>;
+
+			partitions {
+				ranges;
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				user_ram: partition@0 {
+					compatible = "zephyr,mapped-partition";
+					label = "user-ram";
+					reg = <0x0 0x100000>;
+				};
+			};
+		};
+	};
+};
+
+&user_fs {
+	partition = <&user_ram>;
+	read-size = <16>;
+	prog-size = <16>;
+	cache-size = <256>;
+	lookahead-size = <8>;
+};
+
+/* From the first block to the last, whatever chip it is */
+&nand {
+	protected-blocks = <0 0>;
+};

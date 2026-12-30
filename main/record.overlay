@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * With record.conf and CONFIG_JANUS_RECORD_DAY: no block of the flash can be changed but the
+ * recorder's window, 90 blocks in the middle of /user (CONFIG_JANUS_RECORD_BLOCK and _BLOCKS).
+ */
+
+&nand {
+	protected-blocks = <0 704>, <794 0>;
+};

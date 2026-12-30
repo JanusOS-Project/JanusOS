@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The power diary's tests: with rings a test fills soon, with those of a watch, and with the
+# program's hooks around the CPU's real waits.
+
+common:
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.usage.small:
+    platform_allow:
+      - mps2/an521/cpu0/janus
+      - qemu_cortex_m3
+    integration_platforms:
+      - mps2/an521/cpu0/janus
+      - qemu_cortex_m3
+    extra_configs:
+      - CONFIG_JANUS_USAGE_HOURS=6
+      - CONFIG_JANUS_USAGE_ROWS=32
+      - CONFIG_JANUS_USAGE_EVENTS=32
+      - CONFIG_JANUS_USAGE_NAMES=12
+  janus.usage.watch:
+    platform_allow:
+      - mps2/an521/cpu0/janus
+    integration_platforms:
+      - mps2/an521/cpu0/janus
+  janus.usage.idle:
+    platform_allow:
+      - mps2/an521/cpu0/janus
+    integration_platforms:
+      - mps2/an521/cpu0/janus
+    extra_configs:
+      - CONFIG_CPU_LOAD=y
+      - CONFIG_CPU_LOAD_BACKEND_IDLE_HOOK=y

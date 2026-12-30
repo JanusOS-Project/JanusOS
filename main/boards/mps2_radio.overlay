@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A Bluetooth controller for JanusOS on mps2, given with mps2_radio.conf as
+ * EXTRA_DTC_OVERLAY_FILE: HCI in H4 packets on UART2, the third serial line, which the screen
+ * bridge joins to a socket of the host (--hci, ports/mps2/bridge/bridge.c). QEMU's UART takes one
+ * byte at a time and holds the socket back until the driver has read it, so nothing is lost
+ * without the lines for flow control, which it does not have.
+ */
+
+/ {
+	chosen {
+		zephyr,bt-hci = &bt_hci;
+	};
+};
+
+&uart2 {
+	status = "okay";
+
+	bt_hci: bluetooth {
+		compatible = "zephyr,bt-hci-uart";
+		status = "okay";
+	};
+};

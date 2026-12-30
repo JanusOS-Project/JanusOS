@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A window over the first blocks of the user partition, which its file system always uses.
+ */
+&nand {
+	protected-blocks = <0 373>, <381 0>;
+};

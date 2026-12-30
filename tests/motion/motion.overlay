@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A matching sensor and a different revision on the simulator bus.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	aliases {
+		accel0 = &test_accel;
+	};
+};
+
+&sim_i2c {
+	test_accel: accelerometer@19 {
+		compatible = "silan,sc7a20h";
+		reg = <0x19>;
+		int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+	};
+
+	bad_accel: accelerometer@18 {
+		compatible = "silan,sc7a20h";
+		reg = <0x18>;
+		int-gpios = <&sim_gpio 5 GPIO_ACTIVE_LOW>;
+		zephyr,deferred-init;
+	};
+};

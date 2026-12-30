@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Accelerometer API and FIFO behavior.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+  # Some 40 s on a machine with nothing else to do
+  timeout: 300
+tests:
+  janus.motion: {}
+  janus.motion.high:
+    extra_configs:
+      - CONFIG_JANUS_SVC_SYSTEM_PRIO=1
+  janus.motion.low:
+    extra_configs:
+      - CONFIG_JANUS_SVC_SYSTEM_PRIO=15
+  janus.motion.trace:
+    extra_configs:
+      - CONFIG_JANUS_POWER_TRACE=y
+      - CONFIG_JANUS_POWER_EVENT_COUNT=32
+      - CONFIG_JANUS_POWER_SAMPLE_COUNT=4

@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The recorder's builds (main/record.conf), and chips it must leave alone.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+  timeout: 300
+tests:
+  janus.motion_record:
+    extra_configs:
+      - CONFIG_JANUS_RECORD_DAY=y
+  # The power cut in each write and erase, the board starting over each time
+  janus.motion_record.cut:
+    extra_args: TEST_CUT=1
+    extra_configs:
+      - CONFIG_JANUS_RECORD_DAY=y
+  janus.motion_record.check:
+    extra_args: TEST_OVERLAY=../../main/record_check.overlay
+  janus.motion_record.trial:
+    extra_args: TEST_OVERLAY=../../main/record_trial.overlay
+    extra_configs:
+      - CONFIG_JANUS_RECORD_TRIAL=y
+  janus.motion_record.large:
+    extra_args:
+      - TEST_OVERLAY=large.overlay
+      - TEST_REFUSED=RECORD_CHIP
+    extra_configs:
+      - CONFIG_JANUS_RECORD_DAY=y
+  janus.motion_record.swapped:
+    extra_args:
+      - TEST_OVERLAY=swapped.overlay
+      - TEST_REFUSED=RECORD_TABLE
+    extra_configs:
+      - CONFIG_JANUS_RECORD_DAY=y
+  janus.motion_record.used:
+    extra_args:
+      - TEST_OVERLAY=used.overlay
+      - TEST_REFUSED=RECORD_USED
+    extra_configs:
+      - CONFIG_JANUS_RECORD_DAY=y
+      - CONFIG_JANUS_RECORD_BLOCK=373
+      - CONFIG_JANUS_RECORD_BLOCKS=8

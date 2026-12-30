@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A chip with a block bad from the factory, which the bad block layer has swapped for a spare one:
+ * it does so at the start here, so its spare blocks are open.
+ */
+
+/* The build makes a flash file with a table of its own: the firmware makes its chip and table */
+/delete-node/ &sys_fs;
+
+&nand {
+	factory-bad-blocks = <910>;
+	protected-blocks = <0 704>, <794 198>;
+};

@@ -1,0 +1,213 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * JanusOS on the HK10 Pro Max, both variants: its file systems
+ */
+
+#include "../fstab.dtsi"
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/* The SF32LB GPIO controller cannot disconnect inputs during the
+ * initial runtime PM suspend. These keys share no display rails. */
+&buttons {
+	zephyr,suspend-action = "none";
+};
+
+/* Only the polled JanusOS console is output-only. */
+&usart1 {
+	pinctrl-1 = <&usart1_sleep>;
+	pinctrl-names = "default", "sleep";
+	zephyr,pm-device-runtime-auto;
+};
+
+&pinctrl {
+	usart1_sleep: usart1_sleep {
+		group1 {
+			pinmux = <PA18_ANALOG>, <PA19_ANALOG>;
+		};
+	};
+
+	crown_default: crown_default {
+		group1 {
+			pinmux = <PA32_GPIO>, <PA33_GPIO>;
+			input-enable;
+			bias-pull-up;
+		};
+	};
+
+	crown_sleep: crown_sleep {
+		group1 {
+			pinmux = <PA32_ANALOG>, <PA33_ANALOG>;
+		};
+	};
+};
+
+&crown {
+	pinctrl-0 = <&crown_default>;
+	pinctrl-1 = <&crown_sleep>;
+	pinctrl-names = "default", "sleep";
+	phase-axis = <INPUT_REL_DIAL>;
+};
+
+/* The FT3168 already sends X before Y. */
+/* PA30 powers the touch controller even with the AMOLED held in reset.
+ * Both panel variants and touch must use the same reference count. */
+/ {
+	zephyr,user {
+		screen-inputs = <&crown &touch>;
+	};
+
+	aliases {
+		cpu-active = &run_fast;
+		cpu-idle = &run_slow;
+	};
+
+	performance-states {
+		run_fast: performance-0 {
+			compatible = "zephyr,generic-pstate";
+			load-threshold = <100>;
+			pstate-id = <0>;
+		};
+
+		run_medium: performance-1 {
+			compatible = "zephyr,generic-pstate";
+			load-threshold = <60>;
+			pstate-id = <1>;
+		};
+
+		run_slow: performance-2 {
+			compatible = "zephyr,generic-pstate";
+			load-threshold = <20>;
+			pstate-id = <2>;
+		};
+
+		run_minimum: performance-3 {
+			compatible = "zephyr,generic-pstate";
+			load-threshold = <0>;
+			pstate-id = <3>;
+		};
+	};
+
+	panel_io: panel-io {
+		compatible = "regulator-fixed";
+		regulator-name = "panel-io";
+		enable-gpios = <&gpioa_00_31 30 GPIO_ACTIVE_HIGH>;
+		startup-delay-us = <10000>;
+	};
+};
+
+&ili8688f {
+	supply-gpios = <&gpioa_00_31 1 GPIO_ACTIVE_HIGH>;
+	iovcc-supply = <&panel_io>;
+};
+
+&ft2308 {
+	supply-gpios = <&gpioa_00_31 1 GPIO_ACTIVE_HIGH>;
+	iovcc-supply = <&panel_io>;
+};
+
+&touch {
+	zephyr,pm-device-runtime-auto;
+	vin-supply = <&panel_io>;
+	compatible = "focaltech,ft3168";
+	/delete-property/ swapped-x-y;
+};
+
+&epic {
+	status = "okay";
+	zephyr,pm-device-runtime-auto;
+};
+
+/* Private EPIC staging tile in HCPU SRAM, outside both boot stages. */
+/ {
+	chosen {
+		janus,blitter = &epic;
+		janus,blit-scratch = &epic_scratch;
+	};
+
+	epic_scratch: memory@20010000 {
+		compatible = "zephyr,memory-region";
+		zephyr,memory-region = "EPIC_SCRATCH";
+		reg = <0x20010000 0x10000>;
+	};
+};
+
+/* The always-on companion used while SysTick is stopped. */
+&lptim1 {
+	status = "okay";
+};
+
+&cpu0 {
+	cpu-power-states = <&timer_idle &retained_idle>;
+};
+
+/ {
+	chosen {
+		sifli,pm-sram = &pm_sram;
+	};
+
+	/* The loader runs at 0x20020000 after a warm reset. Keep the
+	 * optional stage note past both its image and the 68 KiB log.
+	 */
+	pm_sram: memory@20061000 {
+		compatible = "zephyr,memory-region";
+		zephyr,memory-region = "PM_SRAM";
+		zephyr,memory-region-flags = "rwx";
+		reg = <0x20061000 0x4000>;
+	};
+
+	power-states {
+		retained_idle: retained-idle {
+			compatible = "zephyr,power-state";
+			power-state-name = "suspend-to-idle";
+			min-residency-us = <30000>;
+			exit-latency-us = <12000>;
+			zephyr,pm-device-disabled;
+		};
+		timer_idle: timer-idle {
+			compatible = "zephyr,power-state";
+			power-state-name = "runtime-idle";
+			min-residency-us = <8000>;
+			exit-latency-us = <1000>;
+			zephyr,pm-device-disabled;
+		};
+	};
+};
+
+/* Preserve clocks and IRQ delivery until any active transaction completes. */
+&i2c1 {
+	zephyr,pm-device-runtime-auto;
+	pinctrl-1 = <&i2c1_sleep>;
+	pinctrl-names = "default", "sleep";
+	zephyr,disabling-power-states = <&retained_idle>, <&timer_idle>;
+};
+
+&i2c2 {
+	zephyr,disabling-power-states = <&retained_idle>, <&timer_idle>;
+};
+
+&i2c3 {
+	zephyr,disabling-power-states = <&retained_idle>, <&timer_idle>;
+};
+
+&battery {
+	zephyr,pm-device-runtime-auto;
+};
+
+&vbat {
+	zephyr,pm-device-runtime-auto;
+};
+
+&gpadc {
+	zephyr,pm-device-runtime-auto;
+	zephyr,disabling-power-states = <&retained_idle>, <&timer_idle>;
+};
+
+&mailbox {
+	zephyr,disabling-power-states = <&retained_idle>;
+};
+
+&nand_flash {
+	zephyr,disabling-power-states = <&retained_idle>, <&timer_idle>;
+};

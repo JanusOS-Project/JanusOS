@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The device that replays recorded movement as the accelerometer the health service reads, on
+ * any board, given with replay.conf. A real one stays as the board describes it, and unread.
+ */
+
+/ {
+	aliases {
+		accel0 = &accel_replay;
+	};
+
+	accel_replay: accel-replay {
+		compatible = "janus,accel-replay";
+	};
+};

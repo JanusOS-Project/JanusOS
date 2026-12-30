@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A chip of 2 Gbit, whose blocks 704 to 793 are not where the watch's are.
+ */
+
+/* The build makes a flash file with the /sys image for the usual chip: the fake NAND makes its own */
+/delete-node/ &sys_fs;
+
+&nand {
+	block-count = <2048>;
+	protected-blocks = <0 704>, <794 0>;
+};

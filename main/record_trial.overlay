@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * With record.conf and CONFIG_JANUS_RECORD_TRIAL: no block of the flash can be changed but the
+ * first of the recorder's window (CONFIG_JANUS_RECORD_BLOCK).
+ */
+
+&nand {
+	protected-blocks = <0 704>, <705 0>;
+};

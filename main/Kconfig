@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The firmware's own options, besides the JanusOS module's (../Kconfig).
+
+menu "JanusOS firmware"
+
+config JANUS_VERSION
+	string "Version JanusOS shows and prints"
+	default "0.0.1"
+	help
+	  Major, minor and patch only. A build of the release's own commit
+	  says just this; any other adds the commit the tree is at, and
+	  "-dirty" if it has changes, as JanusOS tells the web page and
+	  JBM: 0.0.1-1a2b3c4 (cmake/janus_version.cmake). Equal to
+	  CONFIG_JBM_VERSION. Changed here only, after a release
+	  (docs/development/release.md), never on a build's command line.
+
+config JANUS_VARIANT
+	string "What sets this build apart, at the end of the version"
+	default "ram" if JANUS_RAM_IMAGE
+	default ""
+	help
+	  A word in small letters, which the version ends in after a "+":
+	  0.0.1+trace. Empty, the default, for the plain firmware. Set by
+	  the fragment that makes the variant, as main/usage.conf, so that
+	  the watch, the web page and the phone tell it from the plain one.
+	  A RAM image says "ram", and "ramtrace" with main/usage.conf, which
+	  sets "trace" here (main/CMakeLists.txt).
+
+config JANUS_MODEL
+	string "Model JanusOS tells the web page it runs on"
+	default "hk10promaxplus" if BOARD_HK10PROMAX_SF32LB525UC6_PLUS
+	default BOARD
+	help
+	  As tools/webota/src/watches.js names the models: a board's
+	  variant may be another model, as hk10promax's plus is the Pro
+	  Max+.
+
+config JANUS_MAIN_LOG_LEVEL
+	int "main: JanusOS's start"
+	range 0 4
+	default 3
+	help
+	  The level the log module main logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endmenu
+
+source "Kconfig.zephyr"
+
+config JANUS_TIMER_IDLE
+	bool
+	default y if BOARD_HK10PROMAX && PM && PM_POLICY_CUSTOM && JANUS_SCREEN_IDLE_MS > 0
+	help
+	  Coordinate the display idle interval with the board's low-power
+	  timer and wake pins. Other ports can keep their normal PM policy.
+
+config JANUS_CONTROLLER_SLEEP
+	bool "Supply the controller RC wake advance when absent"
+	depends on JANUS_TIMER_IDLE && BT_SF32LB && BOARD_HK10PROMAX
+	help
+	  Supply a 4500 us wake advance at the legacy revision 3 controller
+	  boot boundary. Requires a valid shared RAM table and the RC clock.
+	  Leave conflicting settings, flash and other revisions alone.
+
+config JANUS_CONTROLLER_EXTENDED
+	bool "Allow extended controller sleep when absent"
+	depends on JANUS_CONTROLLER_SLEEP
+	help
+	  Append the extended sleep tag to the same validated controller RAM
+	  table. Advertising and connection deadlines still take precedence.
+
+config JANUS_STANDBY_AUDIT
+	bool "Record board power transitions on the first sleep cycle"
+	depends on JANUS_TIMER_IDLE && JANUS_POWER_STATS && SF32LB52X_DEEP_SLEEP
+	help
+	  Sample rail, pad and clock state at existing transitions only.
+	  Intended for hardware bring-up and standby diagnosis.
+
+config JANUS_IDLE_POLICY
+	bool "Adapt the dark-screen residency threshold"
+	depends on JANUS_TIMER_IDLE && SF32LB52X_DEEP_SLEEP && JANUS_SCREEN_POWER_DOWN
+	help
+	  Estimate handoff overhead, back off after short returns and
+	  learn recurring wake intervals. Use predictions for state
+	  selection only, leaving Zephyr's real deadlines unchanged.
+
+config JANUS_IDLE_COST_RATIO
+	int "Minimum sleep time in multiples of transition cost"
+	depends on JANUS_IDLE_POLICY
+	range 2 100
+	default 16
+	help
+	  Reserve this many times the smoothed suspend and resume time.
+	  The devicetree minimum remains a lower bound.
+
+config JANUS_POWER_IDLE_HOOKS
+	bool
+	default y if JANUS_POWER_STATS && CPU_CORTEX_M && !TRACING
+	select SYS_IDLE_HOOKS
+	help
+	  Measure time in the Cortex-M idle path. Forward both events to
+	  the Zephyr idle-hook CPU load backend when it is also enabled.
+	  A system tracer keeps ownership of its own callbacks.
