@@ -877,6 +877,9 @@ after the memory driver returns. A failed image comparison requests
 reset before the regular stack can be used. Capture the next boot log
 and reject the run if the session changed, even if counters are zero.
 
+`tests/motion_power/` starts the accelerometer's driver on chips that answer 0, 4 and 8 ms after
+their supply came on, or never, and on a bus that stays taken until it is recovered.
+
 The motion tests run with and without power history. With history enabled
 they check gesture timestamps across uptime wrap, an interrupted lower,
 a stale FIFO pulse and an autonomous restart without a display wake.

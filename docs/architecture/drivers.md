@@ -343,7 +343,30 @@ on I2C2. Its bus needs LDO3 even when both panel supply switches are
 off. The sensor takes its own regulator reference before probing and
 releases it on probe failure. The panel can release its reference without
 disabling motion detection. The sensor driver checks both identity registers before accessing
-configuration. Zephyr owns the bus, pin control and GPIO interrupt. One
+configuration.
+
+A power-off switches LDO3 off, so after it the chip starts together with the
+driver. Two things then stand before the first read:
+
+- The chip needs time. The driver waits 5 ms after `regulator_enable()`. The
+  data sheet gives no time. 5 ms is what Zephyr gives the LIS2DH, whose
+  registers this chip has, and [some eight times what a board
+  needed](../hardware/hk10promax.md#the-accelerometer-after-a-power-off). It
+  is a constant of the driver because `regulator_enable()` does not wait out a
+  `startup-delay-us`.
+- The bus has to be freed. Its lines are low while LDO3 is off. The controller
+  takes that for a bus in use and goes on so when the lines are up. Waiting
+  does not help: every transfer fails until `i2c_recover_bus()`, which the
+  driver calls after the wait. It takes 0.1 ms.
+
+A first read that still ends in `-EIO`, `-EBUSY` or `-ETIMEDOUT` gets one more
+recovery, another 5 ms and one more read. A warning says so: an ordinary start
+has none. A chip that does not acknowledge costs some 11 ms. One that keeps the
+bus taken costs at most 190 ms: two waits, 60 ms for each read and 30 ms for
+each recovery, which are the bus driver's limits.
+The log tells `does not answer` from `answers with ID`, which is another chip.
+
+Zephyr owns the bus, pin control and GPIO interrupt. One
 consumer serializes configuration, fetch and channel reads. A 50 Hz request
 starts the ±4 g stream and a zero rate stops it. The driver reads short FIFO
 bursts and exposes the oldest remaining XYZ frame per fetch in SI units.

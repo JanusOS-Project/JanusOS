@@ -39,6 +39,10 @@ partition. Inspect the effective partition layout in each build.
   `CONFIG_CHARGER_ETA4662_AS_FOUND`: its driver writes nothing until JBM
   asks for the setup, on a watch it
   [knows](../architecture/boot-manager.md#the-charger-of-a-watch-jbm-does-not-know).
+- The SC7A20H accelerometer of the Plus is alone on I2C2, address `0x19`. LDO3
+  supplies it and the panel. Without LDO3 both lines of the bus are low, and
+  the bus has to be [recovered](#the-accelerometer-after-a-power-off) before
+  the first transfer.
 - The voltage divider feeds an independent ADC gauge. A voltage reading
   alone cannot establish whether an external supply is present or the
   battery is charging. Check both input and charge status in register
@@ -46,6 +50,26 @@ partition. Inspect the effective partition layout in each build.
   how the software interprets the supply.
 - MPI provides the external memory interfaces. Keep execution memory and
   NAND geometry separate when diagnosing a boot issue.
+
+## The accelerometer after a power-off
+
+A power-off switches LDO3 off. Measured on a Max+ board, with LDO3 off for
+200 ms and on again, 50 rounds. I2C2 was started while its lines were low, as
+after a power-off:
+
+| After the supply | Result |
+| --- | --- |
+| The pins moved by hand | The ID comes after 586 to 589 µs |
+| A read by I2C2 at once | 50 of 50 fail, `-EIO` after 31 ms |
+| Then a recovery, 5 ms and a second read | 50 of 50 answer. The recovery takes 107 µs |
+| The first read by I2C2 after 5 ms | 50 of 50 fail, `-EIO` |
+
+The chip is ready long before the 5 ms are over. What fails is the
+controller. It takes lines that are low for a bus in use and goes on so when
+they are up: the status `0x00000800` in the bus driver's log is `I2C_SR_EBB`,
+the external bus busy. Any device whose supply is switched off with its bus
+needs the same: the supply, its time, `i2c_recover_bus()`, then the first
+transfer. The [driver](../architecture/drivers.md#wrist-accelerometer) does so.
 
 Review [SoC integration](sf32lb52x.md), [storage](../architecture/storage.md)
 and the [porting guide](../guides/porting-a-board.md) before adding a variant.
