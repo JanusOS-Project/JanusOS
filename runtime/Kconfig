@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The runtime's options, and what it needs of Zephyr to run apps.
+
+menu "runtime"
+
+config JANUS_RUNTIME
+	bool "runtime"
+	depends on JANUS_OSAL
+	select DYNAMIC_OBJECTS if USERSPACE
+	select EXTRA_EXCEPTION_INFO if USERSPACE && ARCH_HAS_EXTRA_EXCEPTION_INFO
+	select INIT_STACKS
+	select TIMESLICING
+	select TIMESLICE_PER_THREAD
+	help
+	  The runtime that runs apps, and what it needs of Zephyr. With
+	  USERSPACE, its app threads get their stacks at run time, which
+	  makes them dynamic kernel objects, and its fault handler reports
+	  the address a faulting thread touched. Stacks are filled when
+	  made, so that the runtime can tell how much of them was used.
+	  Apps take turns on a time slice of their own; every other thread
+	  keeps Zephyr's, TIMESLICE_SIZE ms.
+
+# The ABI's, which runtime/abi/ is built with for whoever includes it, the gui among them
+config JANUS_APP_EVENT_NAME_MAX
+	int "Longest callback name in an app's event"
+	range 8 64
+	default 24
+	help
+	  Bytes of the callback name in struct rtm_event, the event an app
+	  gets, its terminating NUL included. Part of the ABI: apps built
+	  for one value do not run on a kernel built for another.
+
+config JANUS_APP_EVENT_DATA_MAX
+	int "Longest user data in an app's event"
+	range 0 64
+	default 24
+	help
+	  Bytes of the user data in struct rtm_event, its terminating NUL
+	  included; 0 for none. Part of the ABI: apps built for one value
+	  do not run on a kernel built for another.
+
+if JANUS_RUNTIME
+
+config JANUS_APP_PRIO
+	int "Priority of apps"
+	range 26 31
+	default 31
+	help
+	  The osal priority every app thread runs at, the same for all apps;
+	  an app cannot choose its own. Only 26 to 31: osal's and the
+	  runtime's reapers run at 25, always above apps, so that an app
+	  that never blocks cannot starve them.
+
+config JANUS_APP_STACK_SIZE
+	int "Stack size of apps"
+	default 4096
+	help
+	  Bytes of stack every app thread gets, the same for all apps. It
+	  only holds the app's own code: its system calls run on a separate
+	  stack, PRIVILEGED_STACK_SIZE bytes.
+
+config JANUS_APP_STACKS_HEAP
+	int "Kernel heap for apps' stacks, with user mode"
+	depends on USERSPACE
+	range 16384 4194304
+	default 131072
+	help
+	  Bytes of Zephyr's own heap, k_malloc()'s, the app threads' stacks
+	  and their kernel objects come from with USERSPACE, as stacks a
+	  thread in user mode may have are made only there: some 5 KB an
+	  app of JANUS_APP_STACK_SIZE 4096, its system calls' stack with
+	  it. Zephyr's heap is then this, if HEAP_MEM_POOL_SIZE is smaller.
+	  Without USERSPACE apps' stacks are from osal's heap, as other
+	  threads' are.
+
+config HEAP_MEM_POOL_ADD_SIZE_JANUS_APPS
+	int
+	default JANUS_APP_STACKS_HEAP if USERSPACE
+	default 0
+	help
+	  What the apps add to Zephyr's heap, which Zephyr sizes as the
+	  sum of every HEAP_MEM_POOL_ADD_SIZE_* option: their stacks'
+	  JANUS_APP_STACKS_HEAP with USERSPACE, nothing without it. Not
+	  set by hand.
+
+config JANUS_APP_TIMESLICE_MS
+	int "Time slice of apps, in ms"
+	range 1 1000
+	default 3
+	help
+	  How long an app runs without blocking before the next ready app
+	  gets its turn: apps all share one priority, and may run in the
+	  background. Each app thread gets it as its own slice. Every other
+	  thread, the services', takes turns with the threads of its own
+	  priority on Zephyr's slice, TIMESLICE_SIZE (20 ms by default).
+
+config JANUS_APP_TOPIC_NAME_MAX
+	int "Longest short name of an app's topic"
+	range 8 64
+	default 24
+	help
+	  Bytes of the name an app gives its own topics in its system calls,
+	  the part after "<app>/", its terminating NUL included. An app
+	  cannot have a topic with a longer one.
+
+config JANUS_APP_PUBLISH_MAX
+	int "Largest value an app publishes"
+	range 16 4096
+	default 256
+	help
+	  Bytes of the largest value an app may publish at once: the kernel
+	  keeps a buffer this large for each app, to copy the value into
+	  before it publishes it. An app cannot have a topic with a larger
+	  one.
+
+config JANUS_APP_EVENT_QUEUE_LEN
+	int "Events an app can hold"
+	range 1 256
+	default 16
+	help
+	  How many events an app's event topic queues for it, and its
+	  inbox in the kernel holds, before the oldest is dropped.
+
+config JANUS_APP_LOG_LEVEL
+	int "app: the apps' own messages, each with the app's name"
+	range 0 4
+	default 3
+	help
+	  The level the log module app logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endif # JANUS_RUNTIME
+
+endmenu

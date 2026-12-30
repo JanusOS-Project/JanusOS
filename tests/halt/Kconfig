@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The halt test's own option, which picks its case.
+
+config JANUS_TEST_HALT_IN_KERNEL
+	bool "The app thread faults in kernel mode"
+	help
+	  Off, the app thread faults in user mode, which ends only it.
+	  On, it faults in kernel mode, in the test's own system call,
+	  which stops the system.
+
+source "Kconfig.zephyr"

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The runtime's test for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+    # On the watch through tools/ramboot/watch_tests.py, which loads it from RAM
+    - hk10promax/sf32lb525uc6
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  # The fault test makes an app thread fault on purpose, and Zephyr reports every fault
+  ignore_faults: true
+  # Not the default 31, so that a runtime ignoring the setting shows
+  extra_configs:
+    - CONFIG_JANUS_APP_PRIO=26
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.runtime: {}

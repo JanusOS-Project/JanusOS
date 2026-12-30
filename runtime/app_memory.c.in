@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Made from runtime/app_memory.c.in by janus_app_memory() for the application: the memory
+ * partition of each app, with all the variables of its code (runtime/CMakeLists.txt).
+ */
+#include "runtime/app.h"
+#include "runtime/isolation/domain.h"
+
+#include <zephyr/app_memory/app_memdomain.h>
+
+#include <string.h>
+
+#ifdef CONFIG_USERSPACE
+@APP_MEMORY_DEFINES@
+static const struct {
+	const char *app;
+	struct k_mem_partition *part;
+} s_memory[] = {
+@APP_MEMORY_TABLE@	{ NULL, NULL },
+};
+#endif
+
+bool rtm_app_memory(const char *app, struct rtm_block *b)
+{
+#ifdef CONFIG_USERSPACE
+	for (size_t i = 0; s_memory[i].app != NULL; i++) {
+		/* An app whose code has no variables has an empty partition */
+		if (strcmp(s_memory[i].app, app) == 0 && s_memory[i].part->size > 0) {
+			b->start = (void *)s_memory[i].part->start;
+			b->size = s_memory[i].part->size;
+			b->flags = RTM_MEM_WRITE;
+			return true;
+		}
+	}
+#else
+	(void)app;
+	(void)b;
+#endif
+	return false;
+}
