@@ -75,6 +75,7 @@ class Service(enum.IntEnum):
 Feature = collections.namedtuple('Feature', 'name service version features')
 FEATURES = (
     Feature('ring', Service.PHONE, 1, 0),
+    Feature('media', Service.MEDIA, 1, 0),
 )
 
 

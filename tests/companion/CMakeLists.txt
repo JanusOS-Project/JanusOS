@@ -26,6 +26,7 @@ target_sources(app PRIVATE
     test_features.c
     test_phone_features.c
     test_events.c
+    test_media.c
     lines.c
     test_lines.c
     test_hostile.c

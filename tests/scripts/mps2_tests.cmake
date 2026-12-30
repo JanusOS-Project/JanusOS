@@ -29,8 +29,8 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         nand_cut watchdog power_menu battery smoke charge_screen bad_face
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
-        phone_panels alerts control_center control_motion night targets sim_keys sim_page steps
-        breathe breathe_among)
+        phone_panels phone_music alerts control_center control_motion night targets sim_keys
+        sim_page steps breathe breathe_among)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -346,6 +346,15 @@ set_tests_properties(qemu_phone_panels PROPERTIES
     PASS_REGULAR_EXPRESSION "${check_phone}"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|unavailable|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
+# The player of the pretended phone, which comes and goes with that (docs/architecture/now-playing.md)
+add_test(NAME qemu_phone_music
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/phone_music.bridge
+                 --flash ${phone_music_flash} ${fw})
+set_tests_properties(qemu_phone_music PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 60 PASS_REGULAR_EXPRESSION "music done"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|did not come|<err>|bridge: QEMU exited|ZEPHYR FATAL ERROR")
 
 # Alerts over the watch face: one closed by the crown, one by its button and one by the side key, one
 # with the light, and two in turn around a phone's question

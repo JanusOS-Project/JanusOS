@@ -97,6 +97,7 @@ void test_features_table(void)
 		fields += dc_phone_features.fields[i].type == DC_U8;
 	CHECK_EQ(fields, COMPANION_FEATURES);
 	CHECK(dc_field_find(&dc_phone_features, "ring") == field_of(COMPANION_FEATURE_RING));
+	CHECK(dc_field_find(&dc_phone_features, "media") == field_of(COMPANION_FEATURE_MEDIA));
 }
 
 /* ---------------------------------------------------------------- Hello */
@@ -129,9 +130,12 @@ void test_features_vectors(void)
 		say(v);
 		now = features_now();
 		for (int f = 0; f < COMPANION_FEATURES; f++) {
-			uint8_t want = v->features & 1u << f		   ? DC_FEATURE_READY :
-				       v->platform == jcp_PLATFORM_DESKTOP ? DC_FEATURE_NEVER :
-									     DC_FEATURE_MISSING;
+			/* What a computer cannot have is a ringer */
+			bool never = f == COMPANION_FEATURE_RING &&
+				     v->platform == jcp_PLATFORM_DESKTOP;
+			uint8_t want = v->features & 1u << f ? DC_FEATURE_READY :
+				       never		     ? DC_FEATURE_NEVER :
+							       DC_FEATURE_MISSING;
 
 			CHECK_EQ(((const uint8_t *)&now)[field_of(f)->offset], want);
 			missing |= want == DC_FEATURE_MISSING;
@@ -153,6 +157,14 @@ static void check_ring(uint8_t ring, uint8_t update)
 	CHECK_EQ(now.update, update);
 }
 
+static void check_media(uint8_t media, uint8_t update)
+{
+	struct dc_phone_features now = features_now();
+
+	CHECK_EQ(now.media, media);
+	CHECK_EQ(now.update, update);
+}
+
 void test_features_states(void)
 {
 	jcp_HelloRequest request;
@@ -160,18 +172,23 @@ void test_features_states(void)
 
 	link_set_known(false);
 	check_ring(DC_FEATURE_UNPAIRED, 0);
+	check_media(DC_FEATURE_UNPAIRED, 0);
 	link_set_known(true);
 	check_ring(DC_FEATURE_AWAY, 0);
+	check_media(DC_FEATURE_AWAY, 0);
 	/* Connected is not enough: the phone has said nothing yet */
 	phone.platform = jcp_PLATFORM_ANDROID;
+	phone.has_media = true;
 	request = phone_hello_request();
 	phone_connect();
 	osal_sleep_ms(20);
 	check_ring(DC_FEATURE_AWAY, 0);
 	CHECK_EQ(phone_say_hello(&request, &response), OK);
 	check_ring(DC_FEATURE_READY, 0);
+	check_media(DC_FEATURE_READY, 0);
 	phone_leave();
 	check_ring(DC_FEATURE_AWAY, 0);
+	check_media(DC_FEATURE_AWAY, 0);
 
 	/* A newer app may have it, also on a platform nothing is known of */
 	phone.can_ring = false;
@@ -191,6 +208,12 @@ void test_features_states(void)
 	phone.can_ring = true;
 	phone_hello();
 	check_ring(DC_FEATURE_READY, 0);
+	phone_leave();
+	/* It may have music, so an app for it may too. One missing is enough for the update */
+	phone.has_media = false;
+	phone_hello();
+	check_ring(DC_FEATURE_READY, 1);
+	check_media(DC_FEATURE_MISSING, 1);
 
 	/* The watch forgets it while it is there */
 	link_set_known(false);
@@ -206,13 +229,16 @@ void test_features_sessions(void)
 	CHECK(link_put(&link_lines, "steps\n", 6));
 	osal_sleep_ms(20);
 	check_ring(DC_FEATURE_NEVER, 0);
+	check_media(DC_FEATURE_NEVER, 0);
 	phone.can_ring = false;
 	phone.platform = jcp_PLATFORM_ANDROID;
 	phone_hello();
 	check_ring(DC_FEATURE_MISSING, 1);
+	check_media(DC_FEATURE_MISSING, 1);
 	phone_leave();
 	check_ring(DC_FEATURE_NEVER, 0);
 	phone.can_ring = true;
+	phone.has_media = true;
 	phone_hello();
 	check_ring(DC_FEATURE_READY, 0);
 	link_drop(&link_lines);
@@ -236,11 +262,29 @@ static void on_answer(const struct companion_answer *answer, void *user)
 /* On the companion's thread, as a feature asks */
 static void ask_work(void *arg)
 {
-	const struct companion_request request = { .ask = *(const enum companion_ask *)arg,
-						   .ring = { .seconds = 7 } };
+	static uint8_t piece[16];
+	struct companion_request request = { .ask = *(const enum companion_ask *)arg };
 	size_t count;
 	struct companion_session *s = host_sessions(&count);
 
+	switch (request.ask) {
+	case COMPANION_RING:
+		request.ring.seconds = 7;
+		break;
+	case COMPANION_MEDIA:
+		request.media.action = COMPANION_MEDIA_NEXT;
+		break;
+	case COMPANION_FOLLOW:
+		request.follow.on = true;
+		break;
+	case COMPANION_COVER:
+		request.cover.cover = 1;
+		request.cover.into = piece;
+		request.cover.size = sizeof(piece);
+		break;
+	case COMPANION_ASKS:
+		break;
+	}
 	s_asked = host_ask(&s[0], &request, on_answer, &s_asked);
 }
 
@@ -271,8 +315,9 @@ void test_features_gate(void)
 		CHECK_EQ(ask(what), -ENOTCONN);
 		phone_leave();
 
-		/* Not a word to a phone that does not list it, and no answer either */
-		phone.can_ring = false;
+		/* Not a word to a phone that lists only the others, and no answer either */
+		phone.can_ring = host_feature(what) != COMPANION_FEATURE_RING;
+		phone.has_media = host_feature(what) != COMPANION_FEATURE_MEDIA;
 		phone_hello();
 		CHECK_EQ(ask(what), -ENOTSUP);
 		CHECK(phone_request(200) == NULL);
@@ -280,7 +325,8 @@ void test_features_gate(void)
 		CHECK_EQ(s_answers, 0);
 
 		/* One answer, with the session's end if the phone gives none */
-		phone.can_ring = true;
+		phone.can_ring = !phone.can_ring;
+		phone.has_media = !phone.has_media;
 		phone_hello();
 		CHECK_EQ(ask(what), 0);
 		m = phone_request(200);

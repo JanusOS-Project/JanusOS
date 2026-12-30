@@ -339,11 +339,16 @@ def computer():
 
 # A phone's Hello, and the features that a watch has of this phone then
 RING = {'id': 5, 'version': 1}
+MEDIA = {'id': 0x11, 'version': 1}
 HELLOS = [
-    # Byte for byte, but for the phone's name
+    # Byte for byte, but for the phone's name; the one after it too
     ('the released app 0.0.1',
      hello([RING], phone={'platform': 'PLATFORM_ANDROID', 'name': 'Pixel 10', 'app': 'Janus',
                           'app_version': '0.0.1'}), ['ring']),
+    ('the released app 0.0.2',
+     hello([RING, MEDIA], phone={'platform': 'PLATFORM_ANDROID', 'name': 'Pixel 10',
+                                 'app': 'Janus', 'app_version': '0.0.2'}), ['ring', 'media']),
+    ('an app that serves nothing but media', hello([MEDIA]), ['media']),
     ('a phone that lists nothing', hello([]), []),
     ('an app of a high version that lists nothing',
      hello([], minor=9, phone={'platform': 'PLATFORM_ANDROID', 'name': 'Pixel 10', 'app': 'Janus',

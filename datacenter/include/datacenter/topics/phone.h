@@ -96,6 +96,8 @@ struct dc_phone_link {
 struct dc_phone_features {
 	/** Ring, for "phone/find". */
 	uint8_t ring;
+	/** Tell what it plays and be asked for it, for "phone/music" and its commands. */
+	uint8_t media;
 	/** 1 while a feature is #DC_FEATURE_MISSING: a newer app may do more for the watch. */
 	uint8_t update;
 };
@@ -235,7 +237,8 @@ extern const struct dc_topic dc_phone_locate_stop;
 extern const struct dc_topic dc_phone_find;
 /**
  * Command "phone/music_ctl": have the phone do something with what plays. Arguments: struct
- * dc_phone_music_ctl; no result. #DC_OK once the phone has done it, "phone/music" follows.
+ * dc_phone_music_ctl; no result. #DC_OK once the phone has done it, "phone/music" follows. A volume
+ * may be passed over for a later one: it gets #DC_OK as well, as soon as the later one comes.
  * #DC_EINVAL for an unknown action or a volume above 100, #DC_ENODATA without a phone that can,
  * #DC_EBUSY if too much waits or the phone refuses, #DC_ETIMEOUT without an answer.
  */

@@ -5,6 +5,12 @@
    "service": 5,
    "version": 1,
    "features": 0
+  },
+  {
+   "name": "media",
+   "service": 17,
+   "version": 1,
+   "features": 0
   }
  ],
  "hellos": [
@@ -30,6 +36,65 @@
     "services": [
      {
       "id": 5,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "the released app 0.0.2",
+   "features": [
+    "ring",
+    "media"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205302e302e322a04080510012a0408111001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "0.0.2"
+    },
+    "services": [
+     {
+      "id": 5,
+      "version": 1
+     },
+     {
+      "id": 17,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "an app that serves nothing but media",
+   "features": [
+    "media"
+   ],
+   "hex": "000000000100010008011a0708802010201804221a08011208506978656c2031301a054a616e75732205312e302e302a0408111001",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 4096,
+     "window": 32,
+     "max_requests": 4
+    },
+    "phone": {
+     "platform": "PLATFORM_ANDROID",
+     "name": "Pixel 10",
+     "app": "Janus",
+     "app_version": "1.0.0"
+    },
+    "services": [
+     {
+      "id": 17,
       "version": 1
      }
     ]

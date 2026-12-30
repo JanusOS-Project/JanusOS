@@ -107,8 +107,8 @@ target_sources(app PRIVATE ${janus_root}/ports/port_default.c)
 # The simulator's parts that are JanusOS's alone: the port's calls, the fake services and the
 # debug commands (ports/sim/sim_cmd.h)
 if(janus_port STREQUAL "mps2")
-    target_sources(app PRIVATE sim/${janus_port}.c sim/fake_data.c sim/sim_cmd.c sim/clock.c
-                   sim/page.c)
+    target_sources(app PRIVATE sim/${janus_port}.c sim/fake_data.c sim/fake_cover.c sim/sim_cmd.c
+                   sim/clock.c sim/page.c)
     if(CONFIG_JANUS_RESOURCE_EDITOR)
         target_sources(app PRIVATE ${janus_root}/tests/support/resource_check.c)
     endif()

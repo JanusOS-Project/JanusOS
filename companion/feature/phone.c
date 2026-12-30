@@ -36,6 +36,7 @@ static const struct {
 	/* A computer has no ringer */
 	[COMPANION_FEATURE_RING] = { offsetof(struct dc_phone_features, ring),
 				     1U << COMPANION_PLATFORM_DESKTOP },
+	[COMPANION_FEATURE_MEDIA] = { offsetof(struct dc_phone_features, media), 0 },
 };
 _Static_assert(DC_ARRAY_SIZE(s_features) == COMPANION_FEATURES, "each feature has its field");
 

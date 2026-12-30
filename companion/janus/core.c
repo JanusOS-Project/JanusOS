@@ -27,6 +27,7 @@ static const jcp_ServiceInfo s_services[] = {
 	{ .id = JCP_TIME, .version = 1 },
 	{ .id = JCP_ACTIVITY, .version = 1 },
 	{ .id = JCP_SETTINGS, .version = 1 },
+	{ .id = JCP_MEDIA, .version = 1 },
 	{ .id = JCP_UPDATE, .version = 1 },
 };
 
@@ -36,6 +37,7 @@ static const jcp_ServiceInfo s_services[] = {
  */
 const struct jcp_need jcp_needs[] = {
 	[COMPANION_FEATURE_RING] = { JCP_PHONE, 1, 0 },
+	[COMPANION_FEATURE_MEDIA] = { JCP_MEDIA, 1, 0 },
 };
 _Static_assert(sizeof(jcp_needs) / sizeof(jcp_needs[0]) == COMPANION_FEATURES,
 	       "each feature has its service");

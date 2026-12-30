@@ -656,6 +656,7 @@ bits. An entry whose version is 0 has none.
 | Feature | Service | Version | Feature bits | The watch then |
 | --- | --- | --- | --- | --- |
 | `ring` | [`phone`](#phone-0x0005) | 1 | None | Offers to have the phone ring |
+| `media` | [`media`](#media-0x0011) | 1 | None | Can control what the phone plays, and ask for its cover |
 
 The table decides, and neither the versions of app and firmware nor the minor version of
 the protocol do. A watch that misses a feature tells its user that a newer app may have

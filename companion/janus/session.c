@@ -41,13 +41,16 @@ LOG_MODULE_DECLARE(companion, CONFIG_JANUS_COMPANION_LOG_LEVEL);
 #define WAKE_MAX (24u * 3600 * 1000)
 
 static const struct jcp_method *const s_services[] = {
-	jcp_core_methods,     jcp_device_methods,   jcp_time_methods,
-	jcp_activity_methods, jcp_settings_methods, jcp_update_methods,
+	jcp_core_methods,     jcp_device_methods, jcp_time_methods,   jcp_activity_methods,
+	jcp_settings_methods, jcp_media_methods,  jcp_update_methods,
 };
 
 /* By enum companion_ask */
 static const struct jcp_question *const s_questions[] = {
 	[COMPANION_RING] = &jcp_ring,
+	[COMPANION_MEDIA] = &jcp_media_command,
+	[COMPANION_FOLLOW] = &jcp_media_follow,
+	[COMPANION_COVER] = &jcp_media_cover,
 };
 _Static_assert(sizeof(s_questions) / sizeof(s_questions[0]) == COMPANION_ASKS,
 	       "each question has its method");
@@ -204,34 +207,40 @@ static uint16_t new_id(struct jcp_session *s)
 	return s->last_id;
 }
 
-/* The oldest request of the watch's own, unless as many wait with the phone as it lets */
-static bool send_ask(struct jcp_session *s)
+/*
+ * The oldest request of a channel. The phone lets max_requests wait: of the last of them one that
+ * waits for a lower channel is the first to have it, so that a cover never holds up a user
+ */
+static bool send_ask(struct jcp_session *s, unsigned int channel)
 {
 	struct header h = { .kind = REQUEST };
 	struct jcp_ask *next = NULL;
 	const struct jcp_question *q;
-	unsigned int waiting = 0;
+	unsigned int taken = 0;
 	pb_ostream_t out;
 
 	for (size_t i = 0; i < COMPANION_REQUESTS_MAX; i++) {
 		struct jcp_ask *a = &s->asks[i];
 
-		waiting += a->state == JCP_ASK_SENT;
-		if (a->state == JCP_ASK_WAITING &&
+		if (a->state == JCP_ASK_FREE)
+			continue;
+		q = s_questions[a->request.ask];
+		taken += a->state == JCP_ASK_SENT || q->channel < channel;
+		if (a->state == JCP_ASK_WAITING && q->channel == channel &&
 		    (next == NULL || (int32_t)(a->token - next->token) < 0))
 			next = a;
 	}
-	if (next == NULL || waiting >= s->max_requests)
+	if (next == NULL || taken >= s->max_requests)
 		return false;
 	q = s_questions[next->request.ask];
-	out = payload_of(s, 0);
+	out = payload_of(s, channel);
 	(void)q->give(&next->request, &out);
 	next->id = new_id(s);
 	next->state = JCP_ASK_SENT;
 	h.service = q->service;
 	h.method = q->method;
 	h.id = next->id;
-	send_message(s, 0, &h, out.bytes_written);
+	send_message(s, channel, &h, out.bytes_written);
 	return true;
 }
 
@@ -279,10 +288,11 @@ static bool send_event(struct jcp_session *s)
 /* Give each channel that has nothing to send its next message */
 static void fill(struct jcp_session *s)
 {
-	if (jcp_is_free(&s->packets, 1) && !send_refusal(s, 1))
-		(void)send_answer(s, 1);
+	if (jcp_is_free(&s->packets, 1) && !send_refusal(s, 1) && !send_answer(s, 1) &&
+	    s->state == JCP_OPEN)
+		(void)send_ask(s, 1);
 	if (jcp_is_free(&s->packets, 0) && !send_refusal(s, 0) && !send_answer(s, 0) &&
-	    s->state == JCP_OPEN && !send_ask(s))
+	    s->state == JCP_OPEN && !send_ask(s, 0))
 		(void)send_event(s);
 }
 
@@ -491,19 +501,21 @@ void jcp_answer(struct jcp_session *s, enum jcp_service service, uint16_t method
 }
 
 /* An answer of the phone. One that nobody waits for, or no longer, is let go */
-static void on_response(struct jcp_session *s, const struct header *h)
+static void on_response(struct jcp_session *s, const struct header *h, pb_istream_t *in)
 {
-	const struct companion_answer a = { .rc = h->status == JCP_OK ? 0 : -EACCES };
-
 	for (size_t i = 0; i < COMPANION_REQUESTS_MAX; i++) {
 		struct jcp_ask *ask = &s->asks[i];
+		struct companion_answer a = { .rc = h->status == JCP_OK ? 0 : -EACCES };
 		const struct jcp_question *q;
 
 		if (ask->state != JCP_ASK_SENT || ask->id != h->id)
 			continue;
 		q = s_questions[ask->request.ask];
-		if (q->service == h->service && q->method == h->method)
-			answered(s, ask, &a);
+		if (q->service != h->service || q->method != h->method)
+			return;
+		if (a.rc == 0 && q->take != NULL && !q->take(&ask->request, in, &a))
+			a.rc = -EBADMSG;
+		answered(s, ask, &a);
 		return;
 	}
 }
@@ -527,7 +539,7 @@ static void on_message(struct jcp_session *s, const struct jcp_in *message)
 	if (h.kind == REQUEST)
 		on_request(s, message->channel, &h, &in);
 	else if (h.kind == RESPONSE)
-		on_response(s, &h);
+		on_response(s, &h, &in);
 	/* No service has an event for the watch, and another kind is a later version's */
 }
 

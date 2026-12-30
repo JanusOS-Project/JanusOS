@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the pretended phone plays (main/sim/fake_data.c), by its topics alone, as no page shows it:
+# the line and the cover only while somebody looks, another track with another cover, a volume that
+# is none, and all of it gone with the phone and with an app that has no music.
+
+wait 3000
+x dc watch phone/music
+until 3000 phone/music: state=3 playing=1
+x dc watch phone/cover
+until 3000 phone/cover: id=0 size=0
+
+x echo somebody looks
+x dc call phone/music_follow on=1
+until 3000 line=And the tide
+until 3000 phone/cover: id=1 size=
+x dc call phone/music_ctl action=2
+until 3000 phone/cover: id=2 size=
+until 3000 phone/music_ctl: status=0
+x dc call phone/music_ctl action=4 value=101
+until 3000 phone/music_ctl: status=-1
+x dc call phone/music_ctl action=4 value=30
+until 3000 volume=30
+until 3000 phone/music_ctl: status=0
+
+x echo an app without music
+x phone old
+until 3000 phone/music: state=0 playing=0
+until 3000 phone/cover: id=0 size=0
+x dc call phone/music_ctl action=0
+until 3000 phone/music_ctl: status=-2
+x phone ok
+until 3000 phone/music: state=3 playing=1
+until 3000 phone/cover: id=1 size=
+
+x echo no phone
+x phone none
+until 3000 phone/music: state=0 playing=0
+until 3000 phone/cover: id=0 size=0
+x echo music done
+until 3000 music done

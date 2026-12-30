@@ -62,6 +62,7 @@ void test_lines_start(void)
 void test_lines(void)
 {
 	struct dc_power_battery b;
+	struct dc_phone_music music;
 	char want[32];
 
 	link_open(&link_lines, 64);
@@ -96,9 +97,26 @@ void test_lines(void)
 	osal_sleep_ms(3000);
 	CHECK_STR(hear(0), "");
 
+	/* What it plays, though nobody can ask it for the next track */
+	tell("play A tune\n");
+	CHECK_STR(hear(100), "ok\n");
+	CHECK_EQ(dc_read(&dc_phone_music, &music, sizeof(music)), DC_OK);
+	CHECK_EQ(music.state, DC_MUSIC_TRACK);
+	CHECK_STR(music.title, "A tune");
+	CHECK_EQ(music.can_next, 0);
+
 	/* Our own beside it: neither is in the other's way. One that can ring is found */
+	phone.has_media = true;
 	phone_hello();
 	CHECK_EQ(ring_now(), DC_FEATURE_READY);
+	/* The first one with a track has the page */
+	{
+		const jcp_MediaState nothing = { .status = jcp_MEDIA_STATUS_NOTHING };
+
+		CHECK_EQ(phone_call(0x11, 1, jcp_MediaState_fields, &nothing, NULL, NULL), 4);
+		CHECK_EQ(dc_read(&dc_phone_music, &music, sizeof(music)), DC_OK);
+		CHECK_EQ(music.state, DC_MUSIC_TRACK);
+	}
 	{
 		const struct dc_phone_find find = { .seconds = 1 };
 		const struct phone_message *m;
@@ -121,6 +139,8 @@ void test_lines(void)
 	CHECK(link_wait_end(&link_lines, 100));
 	osal_sleep_ms(10);
 	CHECK_EQ(link_now().state, DC_PHONE_AWAY);
+	CHECK_EQ(dc_read(&dc_phone_music, &music, sizeof(music)), DC_OK);
+	CHECK_EQ(music.state, DC_MUSIC_NO_PHONE);
 
 	/* Both are told that the watch goes */
 	link_open(&link_lines, 64);

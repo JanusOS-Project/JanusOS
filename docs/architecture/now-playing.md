@@ -42,11 +42,36 @@ shows it counts on from there while it is seen.
 then does the phone send lines and volume, and only then does the watch fetch a cover. Otherwise a
 track every few minutes is all the radio has to do.
 
-A session that ends takes the track along: `DC_MUSIC_NO_PHONE`.
+A session that ends takes the track along: `DC_MUSIC_NO_PHONE`. It takes the cover too, as its
+number says something to that phone only.
+
+What the feature makes of a phone that does something else than expected:
+
+| The phone | The watch |
+| --- | --- |
+| Tells what it plays and does not offer `media` | Shows it. `can_next`, `can_prev` and `can_volume` are 0, and a command gets `DC_ENODATA` |
+| Is the second one connected | Its music is refused as busy. What plays belongs to one session until that ends |
+| Sends a line though nobody looks | Leaves it out. The line goes away when somebody stops looking: nobody would say when it is over |
+| Is slower than the crown | One volume is with it at a time, and the last one of those that come meanwhile follows. The ones between are answered with `DC_OK` and never sent |
+| Refuses to be followed | Is not asked again before somebody has looked away |
 
 ## The cover
 
 A cover comes as a baseline JPEG of at most 200×200 pixels and 32 KB, in pieces of less than
 2 KB on the slower channel, so that a press on "next" passes it. A cover that is no longer the
-current one is dropped in the middle. The bytes come from outside, and the watch has checked no
-more of them than how many there are.
+current one is dropped in the middle. One that is still current when somebody looks away goes on
+from there when somebody looks again. A cover that went wrong, with a size that changes, a piece
+with nothing in it or none at all, is not asked for again until the phone names another or somebody
+looks anew.
+
+The watch has room for two, `DC_COVER_MAX` each: the one that `phone/cover_read` reads, and the one
+that comes, which takes its place once it is whole. The bytes come from outside, and the watch has
+checked no more of them than how many there are.
+
+## Verification
+
+The feature is tested with [a phone in memory](../development/testing.md#phone-companion): every state,
+texts at and over their limits, commands and their answers, a cover in pieces, one replaced in the
+middle, one that is too large, broken or never comes, hours in which nobody looks, and a session
+that ends at each point. [`qemu_link_whole_music`](../../tests/scripts/companion_link.py) has a phone
+play to JanusOS over Bluetooth.

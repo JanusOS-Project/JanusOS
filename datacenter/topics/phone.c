@@ -16,6 +16,7 @@ static const struct dc_field link_fields[] = {
 
 static const struct dc_field features_fields[] = {
 	DC_FIELD(struct dc_phone_features, ring, DC_U8),
+	DC_FIELD(struct dc_phone_features, media, DC_U8),
 	DC_FIELD(struct dc_phone_features, update, DC_BOOL),
 };
 

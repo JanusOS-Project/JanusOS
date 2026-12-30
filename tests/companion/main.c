@@ -119,6 +119,17 @@ static void runner(void *arg)
 	run("features: vectors", test_features_vectors);
 	run("features: states", test_features_states);
 	run("features: gate", test_features_gate);
+	run("media: state", test_media_state);
+	run("media: command", test_media_command);
+	run("media: volume", test_media_volume);
+	run("media: follow", test_media_follow);
+	run("media: cover", test_media_cover);
+	run("media: bad cover", test_media_cover_bad);
+	run("media: a user passes a cover", test_media_passes);
+	run("media: ends", test_media_ends);
+	run("media: nobody looks", test_media_unseen);
+	run("media: too long", test_media_too_long);
+	run("media: answers for nobody", test_media_answers);
 	run("forget", test_forget);
 	run("update", test_update);
 	run("events: asked", test_events_asked);
@@ -133,6 +144,7 @@ static void runner(void *arg)
 	run("features: sessions", test_features_sessions);
 	run("hostile: bytes", test_hostile_bytes);
 	run("hostile: messages", test_hostile_messages);
+	run("hostile: answers", test_hostile_answers);
 	run("hostile: bits", test_hostile_bits);
 	run("hostile: silent", test_hostile_silent);
 	run("hostile: stuck", test_hostile_stuck);
@@ -157,7 +169,7 @@ static int erase_user(void)
 int main(void)
 {
 	struct dc_phone_link link = { .state = 77 };
-	struct dc_phone_features features = { .ring = 77, .update = 77 };
+	struct dc_phone_features features = { .ring = 77, .media = 77, .update = 77 };
 	osal_workq_t caller;
 
 	osal_kernel_init();
@@ -176,6 +188,7 @@ int main(void)
 	CHECK_EQ(link.state, DC_PHONE_UNAVAILABLE);
 	CHECK_EQ(dc_read(&dc_phone_features, &features, sizeof(features)), DC_OK);
 	CHECK_EQ(features.ring, DC_FEATURE_UNKNOWN);
+	CHECK_EQ(features.media, DC_FEATURE_UNKNOWN);
 	CHECK_EQ(features.update, 0);
 	link_janus.start_rc = 0;
 	if (services_start(false) != 0 ||

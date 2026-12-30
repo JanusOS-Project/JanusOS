@@ -15,4 +15,4 @@ static enum jcp_status give_ring(const struct companion_request *r, pb_ostream_t
 	return jcp_encode(out, jcp_RingRequest_fields, &request);
 }
 
-const struct jcp_question jcp_ring = { JCP_PHONE, 1, give_ring };
+const struct jcp_question jcp_ring = { JCP_PHONE, 1, 0, give_ring, NULL };
