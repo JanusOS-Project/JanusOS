@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The outside repositories JanusOS builds with, each pinned to a version. The west workspace is
+# this repository itself, and west puts them all under third_party/ (not tracked by git).
+# tools/setup.sh sets it up; after a change here, run west update.
+
+manifest:
+  version: "1.2"
+
+  self:
+    path: manifest
+
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.5.0
+      path: zephyr
+      # Zephyr and its modules all go under third_party/, the modules at the versions
+      # Zephyr v4.5.0 lists for them
+      import:
+        path-prefix: third_party
+        name-allowlist:
+          - cmsis
+          - cmsis_6
+          - hal_sifli
+          - littlefs
+          - lvgl
+          # PSA Crypto, which JBM's DFU receiver checks packages with (dfu/crypto.c)
+          - mbedtls
+          - tf-psa-crypto
+          # The companion link's messages (companion/janus/)
+          - nanopb
+          - picolibc
+
+    # Only the C step counter is linked. Keep the other firmware and the
+    # JavaScript interpreter outside the Zephyr module search path.
+    - name: espruino
+      url: https://github.com/espruino/Espruino
+      revision: f73b627d72b73c007e69f356fe2dac1defd354ba
+      path: third_party/espruino
+      clone-depth: 1
+      groups: [built-by-janus]
+
+    # Expat handles UTF-8 and XML syntax. Janus owns the page grammar.
+    - name: libexpat
+      url: https://github.com/libexpat/libexpat
+      revision: bbdb35e85b68284cb20ad8876c56e9b80175babb
+      path: third_party/libexpat
+      clone-depth: 1
+      groups: [built-by-janus]
+
+  group-filter: [-built-by-janus]
