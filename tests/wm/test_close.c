@@ -497,11 +497,14 @@ static void given_up(void)
 	gone(__LINE__);
 
 	/* The page is ready and cannot slide in */
+	test_log_watch("cannot open page detail: no slide to bring it in");
 	s_no_slide = true;
 	tap("under", "open");
 	for (int i = 0; i < 100 && pm_open_pending(); i++)
 		run_for(5);
 	s_no_slide = false;
+	CHECK_EQ(test_log_hits, 1);
+	test_log_watch(NULL);
 	gone(__LINE__);
 
 	/* Closed as it slides in, by its own control and pm_back(), which leave it alone, and by a

@@ -37,7 +37,7 @@ with `x clock step`, see [Testing](testing.md).
 
 | Symptom | Evidence |
 | --- | --- |
-| Page missing | Catalog entry, packaged path, override revision, loader error |
+| Page missing | The log's `cannot open page` with its reason, catalog entry, packaged path, override revision, loader error |
 | Input accepted twice | Physical event, phase count, wake consumption and active layer |
 | Slow first open | Staging, glyph reads, page construction, capture and draw timing |
 | Stale rectangle | Invalidation, clip, buffer ownership and display completion |

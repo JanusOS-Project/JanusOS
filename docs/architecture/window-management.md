@@ -128,6 +128,13 @@ back. No one is told, since for the rest of the system it was never opened. A pa
 that cannot be prepared on the press is asked for again by the click, which also
 reports the failure.
 
+A page that was asked for and cannot be opened is logged as an error, once for each
+time it is asked for: `pm: <app>: cannot open page <page>: <reason>`. The reason is the
+loader's own, such as "staging budget exceeded", or for instance that no staging slot
+was free. A page of the launcher's or the root's that is built in steps is logged the
+same way. If something else has come in front of the page it was to go over, that is no
+failure and is logged as information.
+
 Once the page is in place, the page manager asks for the stills of the page and of the one
 under it, so that the way back is ready before a finger asks for it.
 

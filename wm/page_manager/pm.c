@@ -56,6 +56,8 @@ struct pm_page {
 	const struct layer *origin;
 	/* A close="true" on it while it was above no page has been logged */
 	bool close_noted;
+	/* That it does not open has been logged */
+	bool told;
 };
 
 /*
@@ -79,6 +81,8 @@ static struct pm_page *entering;
  */
 static struct pm_page *s_push;
 static lv_obj_t *s_finger;
+/* Why the last page that could not be had could not, for cannot_open() */
+static const char *s_why;
 /* How many of the stills its slide starts with are done with: the page's, and that of the one
  * under it (gui/still.h). They are drawn a band at a time, a fifth of the panel, some 4 ms on the
  * watch */
@@ -109,6 +113,32 @@ static bool app_input(const struct layer *layer, const struct wm_input *ev)
 static const struct layer s_app_layer = {
 	.name = "app", .rules = s_app_rules, .nrules = 1, .input = app_input
 };
+
+static void cannot_open(const struct apps_desc *app, const char *name)
+{
+	LOG_ERR("pm: %s: cannot open page %s: %s", app != NULL ? app->name : "no app",
+		name != NULL ? name : "without a name", s_why);
+}
+
+/*
+ * A page asked for does not come, for the reason in s_why. Once per page, however often its owner
+ * goes on to look; one that is only prepared for a finger goes without a word, as the click asks
+ * for it again.
+ */
+static void tell_failed(struct pm_page *p)
+{
+	if (p->told || (p == s_push && s_finger != NULL))
+		return;
+	p->told = true;
+	cannot_open(p->app, p->name);
+}
+
+/* One that could come, but by now it would cover something else than the page that asked for it */
+static void tell_overtaken(const struct pm_page *p)
+{
+	LOG_INF("pm: %s: page %s does not open, the page under it is not in front any more",
+		p->app->name, p->name);
+}
 
 /* The page obj is in, or NULL if it is in none of the pages built */
 static struct pm_page *page_of(lv_obj_t *obj)
@@ -160,6 +190,12 @@ static void pushed(void *user, bool completed)
 		return;
 	}
 	if (layer_top() != p->origin || (!s_depth && layer_push(&s_app_layer))) {
+		if (layer_top() != p->origin) {
+			tell_overtaken(p);
+		} else {
+			s_why = "no room for its layer";
+			tell_failed(p);
+		}
 		pm_page_show(p->below);
 		drop_opened(p);
 		return;
@@ -180,6 +216,8 @@ static void slide_in(struct pm_page *p)
 			gesture_finish_on_press(run);
 		else {
 			entering = NULL;
+			s_why = "no slide to bring it in";
+			tell_failed(p);
 			drop_opened(p);
 		}
 	}
@@ -227,6 +265,18 @@ static bool on_trial(const struct pm_page *p)
 	return tr_for(p->host) && gesture_down() && !gesture_moved();
 }
 
+static void advance_push(void *unused);
+
+/* The next step of the page to open, in a turn of its own */
+static void schedule_push(void)
+{
+	if (gui_schedule(advance_push, &s_push, true)) {
+		s_why = "no memory";
+		tell_failed(s_push);
+		abort_push();
+	}
+}
+
 /*
  * One step of the page to open: its files, its objects, a band of the stills of the page and of
  * the one under it, and the slide once it is asked for. While the pictures of a slide before still
@@ -241,6 +291,8 @@ static void advance_push(void *unused)
 	(void)unused;
 	if (layer_top() != p->origin || !(can_cover(p->below) || on_trial(p->below)) ||
 	    (s_finger && !lv_obj_has_state(s_finger, LV_STATE_PRESSED))) {
+		if (!s_finger)
+			tell_overtaken(p);
 		abort_push();
 		return;
 	}
@@ -262,25 +314,27 @@ static void advance_push(void *unused)
 		slide_in(p);
 		return;
 	}
-	if (gui_schedule(advance_push, &s_push, true))
-		abort_push();
+	schedule_push();
 }
 
-/* Have the app's page of that name built to go over the page obj is in, for a finger on obj or,
- * with NULL, because it is asked for; false if it cannot be */
-static bool begin_push(struct pm_page *from, const char *name, lv_obj_t *finger)
-{
-	struct pm_page *p = pm_page_request(from->app, name);
+static struct pm_page *request(const struct apps_desc *app, const char *page, const char *instead);
 
-	if (!p)
-		return false;
+/* Have the app's page of that name built to go over the page obj is in, for a finger on obj or,
+ * with NULL, because it is asked for */
+static void begin_push(struct pm_page *from, const char *name, lv_obj_t *finger)
+{
+	struct pm_page *p = request(from->app, name, NULL);
+
+	if (!p) {
+		if (!finger)
+			cannot_open(from->app, name);
+		return;
+	}
 	p->below = from;
 	p->origin = layer_top();
 	s_push = p;
 	s_finger = finger;
-	if (gui_schedule(advance_push, &s_push, true))
-		abort_push();
-	return true;
+	schedule_push();
 }
 
 /* A finger is on a widget with a page: the page is prepared until the finger lets go, with a
@@ -299,7 +353,7 @@ static void press_page(lv_obj_t *obj, const char *name)
 	from = page_of(obj);
 	if (!layer_modal() && !s_push && from && from->app && can_cover(from) &&
 	    s_depth < CONFIG_JANUS_PM_DEPTH)
-		(void)begin_push(from, name, obj);
+		begin_push(from, name, obj);
 }
 
 /* A page's <page_open>: the app's page of that name slides in over it */
@@ -314,8 +368,7 @@ static void open_page(lv_obj_t *obj, const char *name)
 		/* As far as the finger's page has got by now, it is the one */
 		if (s_finger == obj && s_push->below == from && !strcmp(s_push->name, name)) {
 			s_finger = NULL;
-			if (gui_schedule(advance_push, &s_push, true))
-				abort_push();
+			schedule_push();
 			return;
 		}
 		abort_push();
@@ -324,8 +377,7 @@ static void open_page(lv_obj_t *obj, const char *name)
 		LOG_INF("pm: %s: %d pages open already", from->app->name, CONFIG_JANUS_PM_DEPTH);
 		return;
 	}
-	if (!begin_push(from, name, NULL))
-		LOG_ERR("pm: %s: cannot open page %s", from->app->name, name);
+	begin_push(from, name, NULL);
 }
 
 /* The end of going back: the top page is gone if it slid all the way out */
@@ -514,19 +566,22 @@ static bool fill(struct content *c, const struct apps_desc *app, const char *pag
 	return true;
 }
 
-/* A page without a box as yet, on no list */
+/* A page without a box as yet, on no list; NULL, and s_why, if it cannot be */
 static struct pm_page *new_page(const struct apps_desc *app, const char *page, const char *instead)
 {
 	struct pm_page *p;
 
+	s_why = "no stage";
 	if (s_stage == NULL)
 		return NULL;
+	s_why = "no memory";
 	p = osal_malloc(sizeof(*p));
 	if (p == NULL)
 		return NULL;
 	*p = (struct pm_page){ .app = app };
 	p->shown = &p->slots[0];
 	if (!fill(p->shown, app, page, instead)) {
+		s_why = "no such page";
 		osal_free(p);
 		return NULL;
 	}
@@ -534,30 +589,47 @@ static struct pm_page *new_page(const struct apps_desc *app, const char *page, c
 	return p;
 }
 
-/* Have its files read: false if they cannot be */
+/* Have its files read: as gui_preload(), and s_why if they cannot be */
+static int read_files(struct content *c)
+{
+	int rc = gui_preload(c, c->gp.path);
+
+	if (rc == GUI_LOAD_FAILED) {
+		/* Without a slot there is no request, and none that failed */
+		s_why = gui_preload_error(c, NULL);
+		if (s_why == NULL)
+			s_why = "no free staging slot";
+	}
+	return rc;
+}
+
+/* The first step of building it: false if it cannot be */
 static bool begin(struct content *c)
 {
 	c->building = true;
 	c->revision = resource_revision();
-	return gui_preload(c, c->gp.path) != GUI_LOAD_FAILED;
+	return read_files(c) != GUI_LOAD_FAILED;
 }
 
-/* The next step of building it, in a box of its own on the bench: 1 once it is complete */
+/* The next one, in a box of its own on the bench: 1 once it is complete; s_why goes with -1 */
 static int advance(struct content *c, lv_obj_t **host)
 {
 	int rc;
 
+	s_why = "the resources have changed meanwhile";
 	if (c->revision != resource_revision())
 		return -1;
 	if (!*host) {
-		rc = gui_preload(c, c->gp.path);
+		rc = read_files(c);
 		if (rc != GUI_READY)
 			return rc;
+		s_why = "no memory";
 		*host = box(s_bench);
 		if (!*host)
 			return -1;
 	}
 	if (!c->obj) {
+		s_why = "it does not build";
 		rc = gui_page_step(*host, &c->gp, &c->obj);
 		return rc < 0 ? -1 : 0;
 	}
@@ -574,7 +646,8 @@ static void empty(struct content *c)
 	*c = (struct content){ 0 };
 }
 
-struct pm_page *pm_held_request(const struct apps_desc *app, const char *page, const char *instead)
+/* pm_held_request(), and whoever calls logs that there is none */
+static struct pm_page *request(const struct apps_desc *app, const char *page, const char *instead)
 {
 	struct pm_page *p = new_page(app, page, instead);
 
@@ -586,6 +659,15 @@ struct pm_page *pm_held_request(const struct apps_desc *app, const char *page, c
 		pm_page_drop(p);
 		return NULL;
 	}
+	return p;
+}
+
+struct pm_page *pm_held_request(const struct apps_desc *app, const char *page, const char *instead)
+{
+	struct pm_page *p = request(app, page, instead);
+
+	if (!p)
+		cannot_open(app, page);
 	return p;
 }
 
@@ -601,11 +683,16 @@ int pm_page_continue(struct pm_page *p)
 	if (!p || !p->shown->building)
 		return -1;
 	rc = advance(p->shown, &p->host);
+	if (rc < 0)
+		tell_failed(p);
 	if (rc != 1)
 		return rc;
 	lv_obj_set_parent(p->host, s_stage);
-	if (lv_obj_get_parent(p->host) != s_stage)
+	if (lv_obj_get_parent(p->host) != s_stage) {
+		s_why = "no memory";
+		tell_failed(p);
 		return -1;
+	}
 	gui_layout(p->host);
 	p->shown->building = false;
 	return 1;
