@@ -14,14 +14,18 @@ janus_add_layer(drivers SRC_DIRS include)
 # __subsystem declarations and gives each a linker section.
 zephyr_syscall_include_directories(include)
 
+add_subdirectory(bluetooth)
+add_subdirectory(charger)
 add_subdirectory(display)
 add_subdirectory(flash)
+add_subdirectory(haptics)
 add_subdirectory(hwinfo)
 add_subdirectory(input)
 add_subdirectory(memc)
 add_subdirectory(mspi)
 add_subdirectory(nand)
 add_subdirectory(retained_mem)
+add_subdirectory(sensor)
 
 if(CONFIG_BLIT_SF32LB_EPIC)
     zephyr_library_named(janus_epic)

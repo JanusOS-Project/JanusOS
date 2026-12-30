@@ -6,14 +6,18 @@
 
 menu "Drivers"
 
+rsource "bluetooth/Kconfig"
+rsource "charger/Kconfig"
 rsource "display/Kconfig"
 rsource "flash/Kconfig"
+rsource "haptics/Kconfig"
 rsource "hwinfo/Kconfig"
 rsource "input/Kconfig"
 rsource "memc/Kconfig"
 rsource "mspi/Kconfig"
 rsource "nand/Kconfig"
 rsource "retained_mem/Kconfig"
+rsource "sensor/Kconfig"
 
 config BLIT_SF32LB_EPIC
 	bool "SF32LB52x EPIC 2D engine"

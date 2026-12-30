@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * On the watch: its own charger off, so that the test, its setup variant too, changes nothing
+ * of the real chip
+ */
+&charger {
+	status = "disabled";
+};

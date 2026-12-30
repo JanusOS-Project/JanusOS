@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Accelerometers supported by the sensor subsystem.
+
+config SENSOR_SC7A20H
+	bool "Silan SC7A20H accelerometer"
+	depends on SENSOR && DT_HAS_SILAN_SC7A20H_ENABLED
+	default y
+	select I2C
+	select GPIO
+	help
+	  Verify the SC7A20H on I2C and expose its FIFO via the sensor API.
+	  Sampling starts when a consumer selects a frequency of 50 Hz.
+
+config SENSOR_ACCEL_REPLAY
+	bool "Accelerometer that replays recorded movement"
+	depends on SENSOR && DT_HAS_JANUS_ACCEL_REPLAY_ENABLED
+	default y
+	select CRC
+	help
+	  For test images: a sensor device whose samples are a recording
+	  loaded into RAM, in place of the accelerometer
+	  (docs/architecture/motion-recording.md).
+
+if SENSOR_ACCEL_REPLAY
+
+config SENSOR_ACCEL_REPLAY_SAMPLES
+	int "Samples a recording holds at most"
+	range 1000 1000000
+	default 60000
+	help
+	  At 50 Hz the default is 20 minutes. Each takes 6 bytes of RAM.
+
+config SENSOR_ACCEL_REPLAY_SPANS
+	int "Stretches without a gap a recording has at most"
+	range 1 65536
+	default 1024
+	help
+	  Each time the watch parked, its recording has a gap. Each
+	  stretch takes 8 bytes of RAM.
+
+endif # SENSOR_ACCEL_REPLAY

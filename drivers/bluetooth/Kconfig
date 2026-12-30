@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Bluetooth controllers: QEMU's, a program of the host.
+
+config BLUETOOTH_SIM_HCI
+	bool "The simulator's Bluetooth controller, in files of the host"
+	default y
+	depends on DT_HAS_JANUS_SIM_HCI_ENABLED
+	depends on BT && SEMIHOST
+	help
+	  HCI to a program of the host through two files of its own
+	  (janus,sim-hci) by semihosting, on mps2: for tests that send a
+	  watch whole programs, which QEMU's UART (BT_H4), a byte at a
+	  time, takes far longer for than a radio does.
+
+if BLUETOOTH_SIM_HCI
+
+module = BLUETOOTH_SIM_HCI
+module-str = sim_hci
+source "subsys/logging/Kconfig.template.log_config"
+
+config BLUETOOTH_SIM_HCI_ACL_PER_MS
+	int "Data packets taken from the controller in a millisecond"
+	range 1 64
+	default 2
+	help
+	  How fast the radio is, by the board's clock: of the data packets
+	  that wait, at most so many are given to the host each
+	  millisecond, so that the threads which take their contents have
+	  the time between two that they have on a watch. A connection on
+	  the 2M PHY brings about 0.7 packets of 244 bytes.
+
+endif

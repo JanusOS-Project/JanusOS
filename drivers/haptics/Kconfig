@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Vibration motors.
+
+config HAPTICS_GPIO_ERM
+	bool "Vibration motor switched by a GPIO"
+	default y
+	depends on DT_HAS_GPIO_ERM_ENABLED && HAPTICS
+	select GPIO
+	help
+	  A vibration motor run while a GPIO is high (gpio-erm), as
+	  the HK10's on PA20, behind Zephyr's haptics interface: started
+	  and stopped, stopped by itself after the devicetree's max-on-ms.

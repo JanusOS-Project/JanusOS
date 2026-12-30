@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * ETA4662s on an emulated I2C bus (drivers/charger/emul_eta4662.c): the charger at the HK10's
+ * 0x07, its nINT on an emulated GPIO; at 0x08 a chip whose part code is not the ETA4662's, and at
+ * 0x09 one with an input there from the start and no nINT, both made so by the test before it
+ * brings them up. At 0x0a a charger stays unreachable throughout the probe.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+
+/ {
+	test_gpio: gpio@9100 {
+		compatible = "zephyr,gpio-emul";
+		reg = <0x9100 4>;
+		rising-edge;
+		falling-edge;
+		high-level;
+		low-level;
+		gpio-controller;
+		#gpio-cells = <2>;
+		status = "okay";
+	};
+
+	test_i2c: i2c@9000 {
+		compatible = "zephyr,i2c-emul-controller";
+		reg = <0x9000 4>;
+		clock-frequency = <I2C_BITRATE_STANDARD>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		test_charger: charger@7 {
+			compatible = "eta,eta4662";
+			reg = <0x07>;
+			int-gpios = <&test_gpio 3 GPIO_ACTIVE_LOW>;
+		};
+
+		other: charger@8 {
+			compatible = "eta,eta4662";
+			reg = <0x08>;
+			zephyr,deferred-init;
+		};
+
+		silent: charger@a {
+			compatible = "eta,eta4662";
+			reg = <0x0a>;
+			zephyr,deferred-init;
+		};
+
+		plugged: charger@9 {
+			compatible = "eta,eta4662";
+			reg = <0x09>;
+			zephyr,deferred-init;
+		};
+	};
+};

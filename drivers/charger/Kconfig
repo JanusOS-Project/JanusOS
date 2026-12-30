@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Charger chips.
+
+config CHARGER_ETA4662
+	bool "ETA4662 charger on the HK10"
+	default y
+	depends on DT_HAS_ETA_ETA4662_ENABLED && CHARGER
+	select I2C
+	help
+	  The HK10's charger (eta,eta4662), behind Zephyr's charger
+	  interface: input, charge state, faults, charging on and off.
+	  Its registers and status are logged at boot.
+
+if CHARGER_ETA4662
+
+config CHARGER_ETA4662_SETUP
+	bool "Set the charger's limits at boot"
+	help
+	  Write these at boot: input limit 500 mA and DPM 4.68 V, system
+	  4.5 V, battery regulation 4.35 V, discharge limit 3.2 A, battery
+	  undervoltage 3.03 V, termination 11 mA, the I2C watchdog off, the
+	  NTC off (the board has none), and charging at 8 mA when a good
+	  input is there. Off by default: an image with it once stopped on
+	  the watch powered from a USB serial adapter's 5 V, before the I2C
+	  driver's errors were fixed.
+
+config CHARGER_ETA4662_DEBOUNCE_MS
+	int "How long nINT is to be quiet before the state is read, in ms"
+	range 10 1000
+	default 150
+	help
+	  A plug bounces: the charger's interrupt falls a few times as the input comes and
+	  goes.
+
+config CHARGER_ETA4662_INIT_PRIORITY
+	int "ETA4662 init priority"
+	default 60
+	help
+	  After the I2C controller's, and before the screen draws its
+	  supplies (CONFIG_DISPLAY_INIT_PRIORITY).
+
+config EMUL_ETA4662
+	bool "Emulated ETA4662"
+	default y
+	depends on EMUL && I2C_EMUL
+	help
+	  The chip on Zephyr's emulated I2C bus, for the QEMU board
+	  and the driver's tests: its registers as the HK10's answers
+	  them, and its input and charge changed from code
+	  (janus/drivers/emul_eta4662.h), nINT pulsed on an emulated GPIO.
+
+module = CHARGER_ETA4662
+module-str = ETA4662 charger
+source "subsys/logging/Kconfig.template.log_config"
+
+endif
