@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Makes this repository a Zephyr module, so any Zephyr application can build the layers.
+
+name: janus
+build:
+  cmake: .
+  kconfig: Kconfig
+  settings:
+    # The devicetree bindings of our own, in dts/bindings/
+    dts_root: .
+    # The boards of our own, in boards/<vendor>/<board>/
+    board_root: .

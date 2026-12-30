@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Zephyr module build. A Zephyr application turns on CONFIG_JANUS and links the layers it
+# needs, e.g. target_link_libraries(app PRIVATE janus_datacenter).
+
+if(NOT CONFIG_JANUS)
+    return()
+endif()
+
+include(cmake/janus_layer.cmake)
+include(cmake/janus_sys.cmake)
+include(cmake/janus_ftab.cmake)
+if(CONFIG_JANUS_GUI)
+    include(cmake/expat.cmake)
+endif()
+if(CONFIG_LVGL)
+    include(cmake/renderer.cmake)
+endif()
+
+# Every line the firmware prints is a log line: a build fails on a print that is not
+# (tools/check_prints.py)
+add_custom_target(janus_check_prints ALL
+    COMMAND ${PYTHON_EXECUTABLE} -I ${CMAKE_CURRENT_LIST_DIR}/tools/check_prints.py
+            ${CMAKE_CURRENT_LIST_DIR}
+    COMMENT "Checking that the firmware prints log lines only"
+    VERBATIM)
+
+# ---- Layers, bottom up ----

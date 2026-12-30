@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The JanusOS module's options: one menu per subsystem, each in its own directory.
+
+menuconfig JANUS
+	bool "JanusOS"
+	help
+	  Build the JanusOS layers. Each subsystem has a menu of its own
+	  below, and turns on what it needs of Zephyr itself.
+
+if JANUS
+
+config JANUS_BENCH_SUPPLY
+	bool "The battery's pads on a bench supply: counts as on the charger"
+	help
+	  For a development watch whose battery is out and its pads fed by
+	  a bench supply, with nothing at the charger's input: the
+	  JBM and JanusOS take it as on the charger wherever it is
+	  needed (JBM's install, update, self-update, backup and
+	  restore), the battery's level still checked. Each says so as it
+	  starts. Never in a release: on a battery it would write
+	  off the charger.
+
+config JANUS_RAM_IMAGE
+	bool "JanusOS to load into RAM, which never writes the flash"
+	depends on !FLASH_NAND_BBM_MAKE_TABLE
+	select JANUS_LINK_NEW_ADDRESS if JANUS_LINK && BT
+	help
+	  For a JanusOS that JBM starts from RAM, on a watch whose flash is
+	  not to change, whatever is in it: another JanusOS, the watch's own
+	  firmware or nothing (docs/development/ram-image.md). It confirms no
+	  slot and clears no count of failed starts, comes up without /sys,
+	  and is at a Bluetooth address of its own at every start. Set by
+	  main/ram_image.conf, with -DJANUS_RAM_IMAGE=ON, which also puts
+	  /user in RAM and protects every block of the flash; not by itself.
+
+endif # JANUS
+
+# Zephyr's own options, where JanusOS needs other defaults; set before Zephyr's own (modules
+# come first), so they are only defaults
+
+if JANUS
+
+# A file system the devicetree has Zephyr mount as it starts, as /sys, is mounted on the main
+# thread's stack: littlefs needs more of it than Zephyr's default 1 KB; so does a line logged,
+# formatted on the stack of the thread that logs it (LOG_MODE_IMMEDIATE, below)
+config MAIN_STACK_SIZE
+	default 4096 if FS_LITTLEFS_FSTAB_AUTOMOUNT
+	default 2048 if LOG_MODE_IMMEDIATE
+
+# The same for the work items that log
+config SYSTEM_WORKQUEUE_STACK_SIZE
+	default 2048 if LOG_MODE_IMMEDIATE
+
+# Every program logs as Linux does: through Zephyr's logging, a line at a time as it is logged,
+# so the lines come in the order the code ran in, among the commands' own output; each with the
+# seconds since the start, its level and its module, no colours; printk() among them; and each
+# module's level changed while it runs. Each module of ours has its level in its layer's menu,
+# JANUS_<module>_LOG_LEVEL: 0 none, 1 errors, 2 and warnings, 3 and what goes on (the default),
+# 4 and what helps debug it. Messages above it are not built in; below it, a module's level can
+# be lowered while the program runs (LOG_RUNTIME_FILTERING). Code that sees Zephyr logs through
+# <zephyr/logging/log.h>, the layers above osal through "osal/log.h", both into Zephyr's logging.
+config LOG
+	default y
+
+choice LOG_MODE
+	default LOG_MODE_IMMEDIATE
+endchoice
+
+choice LOG_BACKEND_FORMAT_TIMESTAMP_MODE
+	default LOG_OUTPUT_FORMAT_LINUX_TIMESTAMP
+endchoice
+
+config LOG_BACKEND_SHOW_COLOR
+	default n
+
+config LOG_PRINTK
+	default y
+
+config LOG_RUNTIME_FILTERING
+	default y
+
+# Zephyr's file system calls log every call that fails as an error, a file that is not there as
+# well, which the services and the watch face look for; what fails that matters, our code logs
+choice FS_LOG_LEVEL_CHOICE
+	default FS_LOG_LEVEL_OFF
+endchoice
+
+# The power diary counts the threads' cycles by the DWT's counter, which the watch's Cortex-M33
+# has but its SoC's port does not say: the kernel's own counter there is the SysTick, which is
+# scaled anew whenever the clock's rate changes
+config CPU_CORTEX_M_HAS_DWT
+	default y if SOC_SERIES_SF32LB52X && JANUS_USAGE
+
+endif # JANUS
