@@ -1,0 +1,338 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Graphical services use Zephyr's managed LVGL module.
+menu "GUI"
+
+config JANUS_GUI
+	bool "gui"
+	depends on LVGL && JANUS_OSAL
+	select LV_USE_SWITCH
+	select LV_USE_EXT_DATA
+	select LV_USE_ROLLER
+	select LV_USE_OBSERVER
+	select LV_USE_OBJ_NAME
+	select LV_USE_LOG
+	select LV_USE_SNAPSHOT
+	select LV_USE_TINY_TTF
+	select LV_TINY_TTF_FILE_SUPPORT
+	select LV_FONT_MONTSERRAT_16
+	select LV_FONT_MONTSERRAT_24
+	select FILE_SYSTEM
+	help
+	  Janus XML pages are validated by the resource worker. The GUI
+	  creates native objects, binds data through subjects and uses
+	  widget names to resolve declared controls
+	  (LV_USE_OBJ_NAME), the loader counts LVGL's warnings to tell a
+	  page that does not build (LV_USE_LOG), and transitions move
+	  images of the pages (LV_USE_SNAPSHOT). Pages load TrueType
+	  fonts from /sys, read from the file as glyphs are drawn
+	  (LV_USE_TINY_TTF, LV_TINY_TTF_FILE_SUPPORT), through drive S:
+	  on Zephyr's file system (FILE_SYSTEM). LVGL's decoder of its
+	  own binary images is always built in. The recovery screen,
+	  shown without /sys, is written in LVGL's Montserrat built into
+	  the firmware (LV_FONT_MONTSERRAT_16, LV_FONT_MONTSERRAT_24).
+
+if JANUS_GUI
+
+config JANUS_PRELOAD_KB
+	int "Budget for active and predicted resource data (KiB)"
+	range 640 2048
+	default 1024
+	help
+	  Covers XML, language packs, images and font data staged from S:.
+	  Large fonts retain the directory and requested outlines only.
+	  Size it for the font files of every text weight the live pages use
+	  at the same time, in the widest language: a CJK weight costs about
+	  92 KiB of index plus the outlines of its language packs' text, on
+	  top of the pages' documents, packs and images.
+
+config JANUS_STAGE_FONT_KB
+	int "Largest TrueType file staged whole (KiB)"
+	range 1 JANUS_PRELOAD_KB
+	default 384
+	help
+	  A larger font file is staged as its index, the tables before
+	  glyf, and its outlines are read as text needs them, provided
+	  head, loca, cmap, hmtx, hhea and maxp all precede glyf; a smaller
+	  one, or one whose tables follow its outlines, is staged whole.
+	  It is at most JANUS_PRELOAD_KB: a file staged whole must fit the
+	  staging budget, and staging fails one that does not.
+	  tools/gen_font_family.py rejects a file over the default that
+	  cannot be streamed. A RAM image lowers it so that
+	  its cut-down Chinese family is staged the way the whole family
+	  is (main/ram_image.conf).
+
+config JANUS_PRELOAD_LEDGER
+	bool "Track per-request and per-file staging bytes"
+	default n
+	help
+	  Diagnostic only. Attribute every byte reserved by the preload
+	  staging pool to its request slot, file and category so tests and
+	  simulator commands can inspect per-request and per-file usage.
+
+config JANUS_COMPOSITOR_KB
+	int "Maximum payload of retained transition surfaces (KiB)"
+	range 64 4096
+	default 1200
+	help
+	  Limit the combined byte payload of retained transition surfaces.
+	  The compositor falls back when the next surface cannot fit. The
+	  default holds three pages of 410 by 494 px in RGB565, as many as
+	  are in sight when one swipe follows another.
+	  The picture of a list that scrolls takes its room from here, too,
+	  while no slide needs it, and so do the pictures of pages at rest
+	  that are kept for the next slide, while nothing else does.
+
+config JANUS_GUI_PROFILE
+	bool "Collect UI timing and memory samples"
+	default y if JANUS_RESOURCE_EDITOR || LV_USE_PERF_MONITOR
+	help
+	  Record bounded timing samples for diagnostics. Collection does not log
+	  or allocate memory in a frame. Disable to remove the sample buffers.
+
+config JANUS_TR_SLIDE_MS
+	int "Time of a slide, in ms"
+	range 50 2000
+	default 250
+	help
+	  How long a page takes to slide in when it slides by itself, as
+	  when a page opens another. One a finger let go of slides the
+	  rest of the way in as much of this as is left of the way.
+
+config JANUS_TR_FADE_MS
+	int "Time of a fade, in ms"
+	range 50 2000
+	default 250
+	help
+	  How long the image of the page that goes takes to fade out over
+	  the page that comes, as when the watch face changes.
+
+config JANUS_FONT_CACHE_PAGES
+	int "Shared 2 KiB font pages (0 disables the cache)"
+	range 0 64
+	default 4
+	help
+	  All open TrueType fonts share this limit. Pages are allocated on
+	  demand from the LVGL pool and released with the final reader.
+
+config JANUS_FONT_FACE_CACHE_KB
+	int "Glyph cache budget of one font face (KiB)"
+	range 4 1024
+	default 96
+	help
+	  A face, one TrueType file at one size shared by every page,
+	  caches up to this many bytes of glyph bitmaps, counted as
+	  size * size bytes a glyph. The entry count is clamped to between
+	  16 and LV_TINY_TTF_CACHE_GLYPH_CNT, so a large clock face keeps
+	  its digits and small text keeps a paragraph.
+
+config JANUS_FONT_IDLE_FACES
+	int "Unused font faces kept for reuse"
+	range 0 32
+	default 16
+	help
+	  A face no page uses keeps its glyph caches and its staged file
+	  so the next page with the same font starts warm. Beyond this
+	  many, the one unused longest is destroyed. The default is more
+	  than the pages of Settings have besides those the face and the
+	  launcher use, and takes some 50 KB of LVGL's memory. Faces of an older
+	  resource revision are destroyed as soon as they are unused.
+
+config JANUS_ZOOM_BUFFER_KB
+	int "Limit the optional RGB565 zoom buffer in KiB (0 for unlimited)"
+	range 0 4096
+	default 0
+	help
+	  Use LVGL stretching for larger images to avoid retaining a second
+	  screen-sized buffer. Smaller zooms keep the averaging filter.
+
+config JANUS_TR_ZOOM_MS
+	int "Time of a zoom, in ms"
+	range 50 2000
+	default 250
+	help
+	  How long an image of a page takes to go from one rectangle to
+	  another, as when the watch face shrinks into the face picker's
+	  card, or the chosen face grows out of it.
+
+config JANUS_GESTURE_HOLD_MS
+	int "How long a finger is held still before it is a hold, in ms"
+	range 200 2000
+	default 600
+	help
+	  A press that has not moved JANUS_GESTURE_SLOP_PX for this long
+	  is a hold, which the layer on top may take, as the watch face's
+	  to change it; one it does not take stays LVGL's.
+
+config JANUS_GESTURE_REST_MS
+	int "How long a finger that lies still is in use, in ms"
+	range 1000 60000
+	default 3000
+	help
+	  A contact that has not moved the drag distance for this long does
+	  not keep the screen lit any more, until it moves again: it may be
+	  a hand or a cheek that lies on the glass. Its press goes on.
+
+config JANUS_GESTURE_SLOP_PX
+	int "How far a finger moves before it drags, in px"
+	range 2 50
+	default 10
+	help
+	  A press that moves less than this before it lets go is a tap,
+	  left to LVGL. One that moves farther is a drag, for the receiver
+	  or for a list that scrolls; it may still tap
+	  (JANUS_GESTURE_TAP_PX).
+
+config JANUS_GESTURE_TAP_PX
+	int "How far a finger moves and still taps, in px"
+	range JANUS_GESTURE_SLOP_PX 80
+	default 18
+	help
+	  A fingertip rolls by up to 1.5 mm as it presses and lifts, which
+	  is 18 px of a panel with 12 to the mm. A press that never went
+	  farther taps what it went down on, if it let go within
+	  JANUS_GESTURE_HOLD_MS or had not begun to drag: what followed
+	  it goes back. A flick is longer by its speed
+	  (JANUS_GESTURE_FLICK_PX_S).
+
+config JANUS_TARGET_REACH_PX
+	int "How far beside a target a finger still gets it, in px"
+	range 0 80
+	default 24
+	help
+	  A press on nothing that takes one goes to the nearest target
+	  this near, straight across and straight down (gui/target.h). It
+	  is 2 mm of a panel with 12 px to the mm. 0 leaves each press
+	  where it is.
+
+config JANUS_GESTURE_FOLLOW_PX
+	int "How far a finger moves before a page follows it, in px"
+	range 1 50
+	default 3
+	help
+	  A finger that has moved this far along one axis moves the page
+	  that a drag that way would. It still taps if it lets go before
+	  JANUS_GESTURE_SLOP_PX, and the page springs back. No less than
+	  that and there is no trial: the page follows from there on.
+
+config JANUS_GUI_TICK_LEAD_MS
+	int "How long before the picture passes a mark its pulse is asked for, in ms"
+	range 0 60
+	default 15
+	help
+	  A vibration motor takes time to be felt: the option of a wheel
+	  and its pulse are to come together. Judge it on the watch.
+
+config JANUS_GUI_TICK_GAP_MS
+	int "The least time from one pulse to the next, in ms"
+	range 20 1000
+	default 65
+	help
+	  Of marks that pass faster every second, third or later one is
+	  felt. More than JANUS_HAPTICS_INTERVAL_MS, below which the
+	  haptics service drops a pulse itself, and unevenly.
+
+config JANUS_GUI_WHEEL_PHASES
+	int "Contacts of the crown for the next option of a Picker, turned slowly"
+	range 1 32
+	default 6
+	help
+	  Four are a detent of the crown. Turned faster it takes fewer.
+	  Judge it on the watch.
+
+config JANUS_GUI_WHEEL_FINGER_PX
+	int "Px a finger moves for the next option of a Picker"
+	range 8 200
+	default 44
+	help
+	  Where the rows are higher the options go with the finger. Judge
+	  it on the watch.
+
+config JANUS_GESTURE_EDGE_PX
+	int "How close to an edge a drag starts from it, in px"
+	range 8 100
+	default 28
+	help
+	  A drag that starts within this many pixels of the edge it moves
+	  away from is a drag from that edge (gui/gesture.h's
+	  gesture_edge); one that starts further in is from no edge.
+	  Wider makes more drags count as from an edge.
+
+config JANUS_GESTURE_EDGE_WAIT_MS
+	int "How long a press at an edge waits for what it becomes, in ms"
+	range 0 200
+	default 60
+	help
+	  A press where a drag from that edge would be taken reaches the
+	  widget under it after this time at the latest, unless it has
+	  become a drag before. A tap reaches it as it lets go.
+
+config JANUS_GESTURE_FLICK_PX_S
+	int "How fast a flick is, in px/s"
+	range 100 5000
+	default 500
+	help
+	  A drag let go of at least this fast goes all the way, however
+	  short it was, and one going back as fast goes back, however
+	  far it was. It has to have gone so fast on average over its
+	  last 100 ms, so that the few px a resting finger moves by as
+	  it leaves the glass are no flick.
+
+config JANUS_GESTURE_COMMIT_PCT
+	int "How far a drag goes to go all the way, in % of the screen"
+	range 10 90
+	default 33
+	help
+	  A drag let go of any shorter, and slower than a flick, goes
+	  back.
+
+config JANUS_GESTURE_LOG
+	bool "Print each drag and what became of it"
+	help
+	  A line as a drag starts: from where, which way, from which
+	  edge, and who takes it for what, or that nobody does (the
+	  receiver given to gesture_init() prints it); and one as a drag
+	  that was taken is let go: whether it goes all the way or back.
+	  The QEMU board settings (main/boards/) turn
+	  it on.
+
+config JANUS_FACE_LOAD_WAIT_MS
+	int "Boot timeout for watch face settings, in ms"
+	range 0 5000
+	default 1000
+	help
+	  Before starting the GUI, the boot thread reads the face
+	  in use and the faces' options and
+	  slots from the storage subsystem, and waits for them this long
+	  at most. The storage is up by then, and a few small keys take
+	  milliseconds: what is later than this, as from a broken flash,
+	  is not used, and the default face is, at its defaults.
+
+config JANUS_FACE_DEFAULT
+	string "Default watch face"
+	default "modular"
+	help
+	  The package in /sys/faces/ of the watch face used while no
+	  other was put on, or when the one put on does not load.
+	  Without it there is no watch face.
+
+config JANUS_GUI_LOG_LEVEL
+	int "gui: the gui: pages, XML, gestures and the watch face"
+	range 0 4
+	default 3
+	help
+	  The level the log module gui logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+# A TrueType font loaded as a file keeps it open while the font is registered: a watch face
+# has half a dozen, and the face picker has up to four faces registered at once, the face in use
+# and the three cards it shows live; littlefs' 4 files open at once, which Zephyr shares out, run
+# out. Each costs a cache of CONFIG_FS_LITTLEFS_CACHE_SIZE, outside LVGL's memory.
+config FS_LITTLEFS_NUM_FILES
+	default 32
+
+endif # JANUS_GUI
+
+endmenu
