@@ -95,12 +95,13 @@ def third_party(commands):
     return sorted(out)
 
 
-def run(args, log, cwd=release.ROOT):
+def run(args, log, cwd=release.ROOT, env=None):
     """args with its output to log, a file, added to; the exit status."""
     with open(log, 'a', encoding='utf-8') as f:
         f.write('$ %s\n' % ' '.join(args))
         f.flush()
-        return subprocess.run(args, stdout=f, stderr=subprocess.STDOUT, cwd=cwd).returncode
+        return subprocess.run(args, stdout=f, stderr=subprocess.STDOUT, cwd=cwd,
+                              env=env).returncode
 
 
 def tail(log, n=40):

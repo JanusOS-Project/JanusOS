@@ -212,8 +212,8 @@ docker pull ghcr.io/catthehacker/ubuntu:act-24.04
 ```
 
 act takes the tree as it is, uncommitted changes too, without what `.gitignore`
-names. The release of a tag needs a clone with the tag in it, and its rehearsal none
-([Make a release](release.md#make-a-release)). The first run fetches the
+names. A release needs a clone with the tags of the last releases, and with its own
+unless it is a rehearsal ([Make a release](release.md#make-a-release)). The first run fetches the
 toolchain and the dependencies and compiles QEMU. `build/act` keeps them for the
 next one, some 2 GB. Remove it to start over. With 4 processors a job, a whole run
 of `ci` took 50 minutes here one matrix after the other.

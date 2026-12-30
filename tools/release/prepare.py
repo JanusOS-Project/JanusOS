@@ -23,9 +23,12 @@
 # commit that is not on REF, for a release to be rehearsed on a branch, an address that is not set
 # yet, and a JanusOS that needs the JBM of this very tree, not released yet, are only said.
 #
+# It then names what verify.py is to try the release with, for partner.py to build: the programs
+# that watches have (partners()).
+#
 # --github FILE adds to FILE, a workflow's $GITHUB_OUTPUT, for the jobs after it: release, true or
-# false, and releases, a list in JSON with program and version, the version of what will be built
-# without a variant, of each.
+# false; releases, a list in JSON with program, version, the version of what will be built without a
+# variant, and partners of each; and partners, a list of all of those.
 
 import argparse
 import json
@@ -128,6 +131,28 @@ def prepare(root, program, tag=None, ref='origin/main', say=print):
     return version
 
 
+def partners(root, program, tag=None):
+    """The releases that one of program is tried with in QEMU, as partner.py names them. For
+    JanusOS, the last JBM and the oldest it may go through. For JBM, the last JanusOS, and the last
+    JBM before it, which installed that one."""
+    jbm = {n: t for n, t in released(root, 'jbm').items() if t != tag}
+    if program == 'janusos':
+        least = release.needs_jbm(release.table(root))
+        # A JBM below that, before the one needed is released, is none to go through
+        wanted = [('jbm', jbm, n) for n in (last(jbm), least)
+                  if n in jbm and release.order(n) >= release.order(least)]
+    else:
+        # Not one of this very commit, whose tag may have come with this one's: it is not on any
+        # watch yet, and the two programs of one commit are tried in any case
+        here = must(root, 'tag', '--points-at', 'HEAD').split('\n')
+        janusos = {n: t for n, t in released(root, 'janusos').items() if t not in here}
+        if not jbm or not janusos:
+            raise Stop('there is no release to try %s with: no tag %s is here'
+                       % (program, release.JOINT))
+        wanted = [('janusos', janusos, last(janusos)), ('jbm', jbm, last(jbm))]
+    return list(dict.fromkeys('%s@%s' % (p, tags[n]) for p, tags, n in wanted))
+
+
 def programs(tag, program):
     """The programs to look at: the tag's, or the one named, or both."""
     if tag is not None:
@@ -148,15 +173,21 @@ def main():
     done, wrong = [], []
     for program in programs(a.tag, a.program):
         try:
-            done.append({'program': program,
-                         'version': prepare(release.ROOT, program, a.tag, a.main)})
+            version = prepare(release.ROOT, program, a.tag, a.main)
+            names = partners(release.ROOT, program, a.tag)
+            print('%s is to be tried with %s' % (program, ' '.join(names) or 'nothing released'))
+            done.append({'program': program, 'version': version, 'partners': ' '.join(names)})
         except Stop as e:
             wrong.append(str(e))
     if wrong:
         raise Stop('\n'.join(wrong))
+    every = sorted({n for d in done for n in d['partners'].split()})
+    if not every:
+        raise Stop('JanusOS needs the JBM of this tree, which is not released: rehearse both')
     if a.github:
         with open(a.github, 'a', encoding='utf-8') as f:
-            f.write('release=%s\nreleases=%s\n' % ('true' if a.tag else 'false', json.dumps(done)))
+            f.write('release=%s\nreleases=%s\npartners=%s\n' % (
+                'true' if a.tag else 'false', json.dumps(done), json.dumps(every)))
 
 
 if __name__ == '__main__':

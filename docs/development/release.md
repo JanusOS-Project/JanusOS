@@ -252,8 +252,9 @@ puts it right.
 | --- | --- | --- |
 | Prepare | Finds the program from the tag, and stops before anything is built if it cannot be a release | [prepare.py](../../tools/release/prepare.py) |
 | CI | All of `ci.yml`. It builds the watches' firmware with [build.py](../../tools/release/build.py), and that very firmware goes out | [ci.sh](../../.github/ci.sh) |
+| Released | Beside the CI, builds for QEMU the [released programs](#with-what-watches-have) that the new one is tried with | [partner.py](../../tools/release/partner.py) |
 | Package | Signs the program's packages, collects its symbols and the licenses, writes `about.json`, the sums and the release's text | [package.py](../../tools/release/package.py) |
-| Verify | Reads all of it back and installs it in QEMU | [verify.py](../../tools/release/verify.py), [install.py](../../tools/release/install.py) |
+| Verify | Reads all of it back and installs it in QEMU, also with the released programs | [verify.py](../../tools/release/verify.py), [install.py](../../tools/release/install.py) |
 | Draft | Only for a tag that was pushed: draft, upload, comparison. It publishes nothing | [publish.sh](../../tools/release/publish.sh) |
 
 The scripts run on any machine with the [activated workspace](getting-started.md):
@@ -264,14 +265,17 @@ python3 -I tools/release/keys.py "$SIFLI02_KEYS"
 python3 -I tools/release/prepare.py --program jbm
 python3 -I tools/release/build.py --ctest
 python3 -I tools/release/package.py --program jbm
-python3 -I tools/release/verify.py --program jbm --jbm build/jbm-qemu --janus build/qemu
+python3 -I tools/release/partner.py janusos@v0.0.1 jbm@v0.0.1
+python3 -I tools/release/verify.py --program jbm --jbm build/jbm-qemu --janus build/qemu \
+    janusos@v0.0.1 jbm@v0.0.1
 ```
 
-and the same with `janusos`. The last line takes the two QEMU builds of
-[Getting started](getting-started.md). `build.py` leaves the firmware of both
-programs in `out/release/firmware/`, and each release goes to a directory of its
-own, `out/release/jbm/` or `out/release/janusos/`. The same firmware gives the same
-packages and archive again, byte for byte.
+and the same with `janusos`. `prepare.py` says which released programs the last two
+take. `verify.py` also takes the two QEMU builds of
+[Getting started](getting-started.md); without them it only reads the files back.
+`build.py` leaves the firmware of both programs in `out/release/firmware/`, and each
+release goes to a directory of its own, `out/release/jbm/` or `out/release/janusos/`.
+The same firmware gives the same packages and archive again, byte for byte.
 
 ## What the verification shows
 
@@ -301,7 +305,9 @@ This shows that JBM accepts the package that goes out and that its bytes arrive
 in the right place. It does not show that the program runs: it is linked for
 the watch, and QEMU has no such machine. To cover the other half, a package made
 in the same way of the JanusOS built for QEMU is installed through JBM and
-started from the flash JBM wrote, until it draws the watch face.
+started from the flash JBM wrote. It is on trial, as JBM's record says, confirms
+itself there and formats `/user`. JBM then has to start it again, and it runs until
+it draws the watch face.
 
 Four things are left for a watch: the program itself with its drivers, the
 watch's own firmware taking `-install.zip`, a JBM on a watch updating itself
@@ -309,6 +315,38 @@ from `-update.zip`, and one loading a `-ram.zip`. The packages of the last three
 are read back but neither installed nor loaded. JBM's own update and loading a
 program into RAM are tested with JBM's QEMU builds by the
 [boot chain](testing.md#jbms-boot-chain).
+
+### With what watches have
+
+The CI builds both programs of one commit. A watch has the other program from another
+release. So a release is tried with released programs too:
+
+| Release of | Is tried with | How |
+| --- | --- | --- |
+| JanusOS | The last released JBM, and the one `needs.jbm` names if that is another | Each package of the release is installed by that JBM. So is a package of this commit's JanusOS for QEMU, which confirms itself, and that JBM starts it again |
+| JBM | The last released JanusOS | The new JBM installs it, it confirms itself, and the new JBM starts it again |
+| JBM | The same JanusOS, installed by the last released JBM | It confirms itself. The new JBM then takes the place of the old one on the same flash and has to start it again |
+
+`prepare.py` finds them by their tags and calls them `jbm@v0.0.1` or
+`janusos@janusos-v0.0.2`. A tag counts as soon as it is there, so delete that of a
+release that will not come out. The packages on GitHub are linked for the watch, so
+`partner.py` checks out the tree of the tag and builds the program for QEMU. The
+tree uses this workspace's `third_party/` if it pins the same sources. If not, its own
+`tools/setup.sh` fetches them, which takes longer. The compiler and QEMU are always
+those of the new release. An old JBM installs by the script of its own tree,
+because its console commands may differ.
+
+It adds little to a run. With 4 processors a build takes two or three minutes, and
+it goes on beside the CI, which takes far longer. Verify takes about half a minute
+more for each of them.
+
+The two programs of one commit are tried together in any case. Where both are
+released from it, that JanusOS does not count as the last released one for JBM:
+no watch has it yet.
+
+What stays open is JBM updating itself from the released one. These builds take no
+update of JBM, so the new one is put in the old one's place. A watch that skips
+releases is not covered either, apart from the JBM of `needs.jbm`.
 
 ## When it stops
 
@@ -335,7 +373,13 @@ that did not go to its end.
 | `not to be given out: ... CONFIG_...` | An option crept into a variant. Find the file that sets it |
 | `about.json: its ... is ..., not ...` | The packages and what the release says of itself are not of one release. Run the workflow again |
 | `is not the file SHA256SUMS has the sum of`, `not the file that was built` | A file changed after it was made. Run the workflow again and do not publish by hand |
-| `JBM did not install ...` | The artifact `failed-verify-<program>` has JBM's log |
+| `JBM did not install ...` | The artifact `failed-verify-<program>` has JBM's log, in a directory named after what it was tried with |
+| `JanusOS does not come up on what JBM installed`, `JBM does not start the JanusOS that is there`, below the name of a released program | The new program and the one watches have do not work together. If JanusOS needs a newer JBM, release that and raise [`needs.jbm`](#which-jbm-janusos-needs). Otherwise it is a fault |
+| `a release of jbm is to be tried with a released janusos` | On your own machine: give `verify.py` the names that `prepare.py` says |
+| `there is no ... to try it with` | Run `partner.py` with that name first |
+| `there is no release to try jbm with` | The clone has no tags: `git fetch --tags` |
+| `there is no workspace here` | `partner.py` needs the [workspace](getting-started.md) of the tree it is in |
+| `jbm@v0.0.1 does not build for QEMU`, `the workspace of v0.0.1 is not to be had` | The old tree does not build with today's tools, or a source it pins is gone. The log is in the artifact `failed-partner-<name>` |
 | `has not the files of ...` | The directory is of another release |
 | `what is on GitHub is not what was verified` | Run the job Draft again. It deletes the draft and starts over, and what you changed in the draft's text is lost |
 | `whether there is a release ... is not known` | GitHub did not answer. Run the job again |

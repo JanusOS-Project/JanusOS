@@ -36,6 +36,7 @@ jobs:
       release: ${{ steps.prepare.outputs.release }}
       # The program and the version of each release: one of a tag's, or two of a rehearsal's
       releases: ${{ steps.prepare.outputs.releases }}
+      partners: ${{ steps.prepare.outputs.partners }}
     steps:
       # With all the tags, and main: this one is to be higher than the last, and on main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +60,42 @@ jobs:
     name: CI
     needs: prepare
     uses: ./.github/workflows/ci.yml
+
+  # What watches have: the released programs that this one is tried with, each built for QEMU from
+  # the tree of its tag
+  partners:
+    name: Released, ${{ matrix.partner }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        partner: ${{ fromJSON(needs.prepare.outputs.partners) }}
+    steps:
+      # With all the tags and what they are on
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          keys: 'true'
+      - name: Build it in a checkout of its own
+        env:
+          PARTNER: ${{ matrix.partner }}
+        run: python3 -I tools/release/partner.py --jobs "${JOBS:-$(nproc)}" "$PARTNER"
+      - uses: ./.github/actions/handover
+        with:
+          put: partner-${{ matrix.partner }}
+          path: out/release/partners
+      - name: Keep what went wrong
+        uses: ./.github/actions/handover
+        if: ${{ failure() }}
+        with:
+          put: failed-partner-${{ matrix.partner }}
+          missing: ignore
+          path: out/release/build/partners/*/build/*.log
 
   package:
     name: Package, ${{ matrix.program }}
@@ -93,7 +130,7 @@ jobs:
 
   verify:
     name: Verify, ${{ matrix.program }}
-    needs: [prepare, package]
+    needs: [prepare, package, partners]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -118,16 +155,22 @@ jobs:
           path: build/ci
       - uses: ./.github/actions/handover
         with:
+          get: partner-*
+          path: out/release/partners
+      - uses: ./.github/actions/handover
+        with:
           get: release-${{ matrix.program }}
           path: out/release/${{ matrix.program }}
       - name: Verify and install in QEMU
         env:
           PROGRAM: ${{ matrix.program }}
           VERSION: ${{ matrix.version }}
+          PARTNERS: ${{ matrix.partners }}
         run: |
           for t in build/ci/main.tar build/ci/jbm.tar; do tar -C build/ci -xf "$t"; done
+          # Each a word of its own
           python3 -I tools/release/verify.py --program "$PROGRAM" --version "$VERSION" \
-            --jbm build/ci/jbm --janus build/ci/main
+            --jbm build/ci/jbm --janus build/ci/main $PARTNERS
       - name: Keep what went wrong
         uses: ./.github/actions/handover
         if: ${{ failure() }}
@@ -135,8 +178,8 @@ jobs:
           put: failed-verify-${{ matrix.program }}
           missing: ignore
           path: |
-            out/release/install/*.log
-            out/release/install/*.png
+            out/release/install/**/*.log
+            out/release/install/**/*.png
 
   publish:
     name: Draft

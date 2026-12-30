@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Usage: verify.py --program jbm|janusos [--version VERSION] [--out DIR] [--jbm DIR --janus DIR]
+# Usage: verify.py --program jbm|janusos [--version VERSION] [--out DIR]
+#                  [--jbm DIR --janus DIR PROGRAM@TAG...]
 #
 # Whether what package.py made of a program in DIR/<program>/dist may be given out, against the
 # firmware build.py left in DIR/firmware, out/release by default. It stops, exit status 1, with
@@ -22,7 +23,10 @@
 #
 # With --jbm and --janus, build directories of both for QEMU, it then installs each of JanusOS's
 # packages through JBM in QEMU, and starts a JanusOS built for QEMU installed the same way
-# (install.py, which says what that shows and what it does not).
+# (install.py, which says what that shows and what it does not). A watch has the other program from
+# another release, so it does that with those too, as prepare.py names them and partner.py builds
+# them. It stops without the one a release cannot do without: for JanusOS the JBM it needs at least,
+# for JBM the last JanusOS and the JBM that installed it.
 
 import argparse
 import hashlib
@@ -36,6 +40,7 @@ import tarfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import install
+import partner
 import release
 from release import Stop
 
@@ -225,6 +230,20 @@ def verify(out, program, version=None, t=None, say=print):
             for k in packages if k['kind'] == 'janus']
 
 
+def partners(program, names, t):
+    """Stop if a release of program is to be tried without what it has to work with."""
+    have = {partner.parse(n)[:2] for n in names}
+    if program == 'jbm':
+        missing = [p for p in ('janusos', 'jbm') if p not in {p for p, _ in have}]
+    else:
+        # This commit's own JBM is tried in any case
+        n = release.needs_jbm(t)
+        missing = [] if ('jbm', n) in have or n == release.number('jbm') else ['jbm ' + n]
+    if missing:
+        raise Stop('a release of %s is to be tried with a released %s: see what prepare.py names, '
+                   'and partner.py' % (program, ' and '.join(missing)))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--program', required=True, choices=release.PROGRAMS)
@@ -232,18 +251,19 @@ def main():
     p.add_argument('--out', default=release.OUT)
     p.add_argument('--jbm')
     p.add_argument('--janus')
+    p.add_argument('partners', nargs='*', metavar='PROGRAM@TAG')
     a = p.parse_args()
+    if (a.jbm is None) != (a.janus is None) or a.partners and not a.jbm:
+        p.error('--jbm, --janus and what was released go together')
     out = os.path.abspath(a.out)
-    janus = verify(out, a.program, a.version)
     if a.jbm:
-        logs = os.path.join(out, 'install')
+        partners(a.program, a.partners, release.table())
+    given = verify(out, a.program, a.version)
+    if a.jbm:
+        logs = os.path.join(out, 'install', a.program)
         os.makedirs(logs, exist_ok=True)
-        for path, d in janus:
-            flash = install.install(a.jbm, path, os.path.join(d, 'zephyr.bin'),
-                                    os.path.join(d, 'sys.img'), logs)
-            os.unlink(flash)
-        if a.janus:
-            install.install_and_start(a.jbm, a.janus, logs)
+        released = {n: partner.opened(out, n, os.path.join(logs, 'partners')) for n in a.partners}
+        install.with_partners(a.program, a.jbm, a.janus, given, released, logs)
 
 
 if __name__ == '__main__':

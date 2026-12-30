@@ -8,8 +8,9 @@
 # third_party/), with git, CMake and Node. The version and prepare.py are tried on small
 # repositories made for it, with tags of their own; package.py and verify.py on firmware made up
 # of a few bytes, signed with a key made for it: once as it is to be, then spoilt in each way
-# verify.py is there to stop at; publish.sh on a gh played by a script. Nothing is built, QEMU does
-# not run (install.py), and nothing is asked of the network.
+# verify.py is there to stop at; publish.sh on a gh played by a script. Of the trials with released
+# programs it is which there are and what is put together (partner.py, install.py). Nothing is
+# built, QEMU does not run, and nothing is asked of the network.
 
 import fnmatch
 import json
@@ -31,6 +32,7 @@ import build
 import install
 import keys
 import package
+import partner
 import prepare
 import release
 import verify
@@ -441,7 +443,9 @@ class Prepare(Tree):
         r, out = self.script('--tag', 'janusos-v0.0.2')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(out['release'], 'true')
-        self.assertEqual(json.loads(out['releases']), [{'program': 'janusos', 'version': '0.0.2'}])
+        self.assertEqual(json.loads(out['releases']),
+                         [{'program': 'janusos', 'version': '0.0.2', 'partners': 'jbm@v0.0.1'}])
+        self.assertEqual(json.loads(out['partners']), ['jbm@v0.0.1'])
 
     def test_output_of_a_rehearsal(self):
         # On a tag too: nothing is given out
@@ -452,8 +456,11 @@ class Prepare(Tree):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(out['release'], 'false')
         self.assertEqual(json.loads(out['releases']),
-                         [{'program': 'jbm', 'version': '0.0.2-' + self.hash},
-                          {'program': 'janusos', 'version': '0.0.10-' + self.hash}])
+                         [{'program': 'jbm', 'version': '0.0.2-' + self.hash,
+                           'partners': 'janusos@v0.0.1 jbm@v0.0.1'},
+                          {'program': 'janusos', 'version': '0.0.10-' + self.hash,
+                           'partners': 'jbm@v0.0.1'}])
+        self.assertEqual(json.loads(out['partners']), ['janusos@v0.0.1', 'jbm@v0.0.1'])
 
     def test_both_say_why(self):
         self.changes({'jbm': {}, 'janusos': {}})
@@ -463,6 +470,160 @@ class Prepare(Tree):
             self.assertIn('does not say what is new in %s 0.0.2' % program, r.stderr)
         for args in ((), ('--tag', 'jbm-v0.0.2', '--program', 'jbm'), ('--program', 'janus')):
             self.assertEqual(self.script(*args)[0].returncode, 2)
+
+    def partners(self, program, tag=None):
+        return prepare.partners(str(self.top), program, tag)
+
+    def test_tried_with_the_joint_release(self):
+        self.git('tag', 'jbm-v0.0.2')
+        self.assertEqual(self.partners('jbm', 'jbm-v0.0.2'), ['janusos@v0.0.1', 'jbm@v0.0.1'])
+        self.git('tag', '-d', 'jbm-v0.0.2')
+        self.assertEqual(self.partners('jbm'), ['janusos@v0.0.1', 'jbm@v0.0.1'])
+        self.assertEqual(self.partners('janusos'), ['jbm@v0.0.1'])
+
+    def test_tried_with_the_last_and_the_oldest_jbm(self):
+        self.git('tag', 'jbm-v0.0.2')
+        for tag in ('jbm-v0.0.9', 'jbm-v0.0.10'):
+            self.commit(tag)
+            self.git('tag', tag)
+        self.git('tag', 'janusos-v0.0.2')
+        self.assertEqual(self.partners('janusos', 'janusos-v0.0.2'),
+                         ['jbm@jbm-v0.0.10', 'jbm@v0.0.1'])
+        self.table(needs={'jbm': '0.0.9'})
+        self.assertEqual(self.partners('janusos'), ['jbm@jbm-v0.0.10', 'jbm@jbm-v0.0.9'])
+        self.table(needs={'jbm': '0.0.10'})
+        self.assertEqual(self.partners('janusos'), ['jbm@jbm-v0.0.10'])
+        # Released again: with the JBM before it, not with itself
+        self.assertEqual(self.partners('jbm', 'jbm-v0.0.10')[1], 'jbm@jbm-v0.0.9')
+
+    def test_tried_with_a_janusos_that_is_on_watches(self):
+        self.git('tag', 'janusos-v0.0.2')
+        self.commit('later')
+        self.git('tag', 'janusos-v0.0.3')
+        self.git('tag', 'jbm-v0.0.2')
+        # Both tags pushed at once: 0.0.3 is this very commit's
+        self.assertEqual(self.partners('jbm', 'jbm-v0.0.2'),
+                         ['janusos@janusos-v0.0.2', 'jbm@v0.0.1'])
+
+    def test_nothing_to_try_it_with(self):
+        self.git('tag', '-d', 'v0.0.1')
+        self.stops('no release to try jbm with: no tag v0.0.1 is here', self.partners, 'jbm')
+        self.git('tag', 'v0.0.1', 'HEAD~1')
+        # Not with a JBM too old for it
+        self.table(needs={'jbm': '0.0.2'})
+        self.commit('needs its own JBM')
+        self.on_main()
+        self.assertEqual(self.partners('janusos'), [])
+        r, out = self.script('--program', 'janusos')
+        self.assertEqual((r.returncode, out), (1, None))
+        self.assertIn('rehearse both', r.stderr)
+        r, out = self.script('--program', 'both')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(out['partners']), ['janusos@v0.0.1', 'jbm@v0.0.1'])
+
+
+class Partner(Tree):
+    """The trees of released programs; what is built of them is not tried here."""
+
+    def setUp(self):
+        super().setUp()
+        for path in ('manifest/west.yml', 'zephyr/patches.yml', 'zephyr/patches/a.patch',
+                     'third_party/zephyr/a.c', '.west/config'):
+            (self.top / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.top / path).write_text(path)
+        (self.top / '.gitignore').write_text('/third_party/\n/.west/\n/out/\n')
+        # Fails twice, as a server that has too much to do, and for good where west would have to
+        # begin a workspace: it begins none inside another
+        setup = self.top / 'tools' / 'setup.sh'
+        setup.write_text('#!/bin/sh\n[ -e .west/config ] || exit 1\n'
+                         'echo "$WEST_UPDATE_OPTIONS $ZEPHYR_BASE" >> tries\n'
+                         '[ $(wc -l < tries) = 3 ] && mkdir .venv\n')
+        setup.chmod(0o755)
+        self.commit('a workspace')
+        self.git('tag', 'jbm-v0.0.2')
+        self.tree = self.top / 'out' / 'tree'
+        self.log = str(self.top / 'log')
+
+    def workspace(self, **kw):
+        partner.checkout('jbm-v0.0.2', str(self.tree), str(self.top))
+        return partner.workspace('jbm-v0.0.2', str(self.tree), self.log, str(self.top),
+                                 say=self.say, **kw)
+
+    def test_name(self):
+        self.assertEqual(partner.parse('jbm@v0.0.1'), ('jbm', '0.0.1', 'v0.0.1'))
+        self.assertEqual(partner.parse('janusos@v0.0.1'), ('janusos', '0.0.1', 'v0.0.1'))
+        self.assertEqual(partner.parse('jbm@jbm-v0.0.12'), ('jbm', '0.0.12', 'jbm-v0.0.12'))
+        for name in ('jbm', 'jbm@', 'jbm@v0.0.2', 'jbm@janusos-v0.0.2', 'janus@v0.0.1', '@v0.0.1',
+                     'jbm@jbm-v0.0.2-rc1', 'jbm@../jbm-v0.0.2'):
+            self.stops('is no program and its release', partner.parse, name)
+
+    def test_checkout(self):
+        self.number('jbm', '0.0.3')
+        self.commit('after')
+        append(self.top / 'main' / 'Kconfig')
+        self.workspace()
+        # The version it was released as, in a tree that changed since
+        self.assertEqual(release.version('jbm', str(self.tree)), '0.0.2')
+        self.assertRegex(release.version('janusos', str(self.tree)), '^0.0.2-.......$')
+
+    def test_same_sources(self):
+        self.commit('after')
+        env = self.workspace()
+        self.assertEqual(env['ZEPHYR_BASE'], str(self.tree / 'third_party' / 'zephyr'))
+        self.assertEqual(env['PATH'], os.environ['PATH'])
+        self.assertEqual((self.tree / '.west' / 'config').read_text(), '.west/config')
+        self.assertTrue((self.tree / 'third_party/zephyr/a.c').samefile(
+            self.top / 'third_party/zephyr/a.c'))
+        self.assertFalse((self.tree / 'tries').exists())
+        shutil.rmtree(self.top / 'third_party')
+        self.stops('no workspace here, no .*/third_party ', self.workspace)
+        shutil.rmtree(self.top / '.west')
+        self.stops('no workspace here, no .*/.west ', self.workspace)
+
+    def test_other_sources(self):
+        for path in ('manifest/west.yml', 'zephyr/patches.yml', 'zephyr/patches/b.patch',
+                     'tools/setup.sh'):
+            with self.subTest(path=path):
+                append(self.top / path)
+                self.git('add', '-A')
+                env = self.workspace(pauses=(0, 0, 0))
+                self.assertFalse((self.tree / 'third_party').exists())
+                self.assertEqual((self.tree / 'tries').read_text(), '--narrow -o=--depth=1 \n' * 3)
+                self.assertEqual(env['PATH'].split(os.pathsep)[0], str(self.tree / '.venv/bin'))
+                self.assertEqual(env['ZEPHYR_BASE'], str(self.tree / 'third_party' / 'zephyr'))
+                self.git('reset', '-q', '--hard')
+        append(self.top / 'manifest/west.yml')
+        self.stops('is not to be had', self.workspace, pauses=(0,))
+
+    def test_not_what_was_released(self):
+        # A build that leaves its version alone, as west would
+        west = self.top / 'west'
+        west.write_text('#!/bin/sh\nmkdir -p build/jbm/zephyr build/jbm/bridge tools/release\n'
+                        'cd build/jbm && touch zephyr/zephyr.elf bridge/janus_bridge\n'
+                        'touch ftab_sim.bin ftab_sim_backup.bin\n'
+                        'printf "$VERSION" > zephyr/zephyr.bin\n'
+                        'touch ../../tools/release/install.bridge\n')
+        west.chmod(0o755)
+        partner.checkout('jbm-v0.0.2', str(self.tree), str(self.top))
+        (self.tree / 'build').mkdir()
+        for version, right in (('0.0.2', True), ('0.0.2-1a2b3c4', False), ('0.0.1', False),
+                               ('0.0.2+debug', False)):
+            args = ('jbm@jbm-v0.0.2', str(self.tree),
+                    dict(os.environ, PATH='%s:%s' % (self.top, os.environ['PATH']),
+                         VERSION=version + '\\0'), str(self.top), 1)
+            with self.subTest(version=version):
+                if right:
+                    partner.build(*args, say=self.say)
+                    d = partner.opened(str(self.top), args[0], str(self.top / 'opened'))
+                    self.assertEqual(sorted(os.listdir(d)), [
+                        'bridge', 'ftab_sim.bin', 'ftab_sim_backup.bin', 'install.bridge',
+                        'zephyr'])
+                else:
+                    self.stops('does not call itself 0.0.2', partner.build, *args, say=self.say)
+
+    def test_none_built(self):
+        self.stops(r'there is no .*jbm@v0.0.1.tar to try it with: build it, .* jbm@v0.0.1',
+                   partner.opened, str(self.top), 'jbm@v0.0.1', str(self.top))
 
 
 class Table(Quiet):
@@ -1163,6 +1324,105 @@ class Install(Quiet):
                 '[00:00:00.010] <inf> jbm: region sys: 0x2000000 bytes at 0xe80000\n')
         self.assertEqual(install.regions(text), {'code-a': (0x6c0000, 0x3c0000),
                                                  'sys': (0xe80000, 0x2000000)})
+
+    def tried(self, program, given, partners):
+        """What with_partners() does, in order."""
+        did = []
+
+        def note(what, result=None):
+            def call(*args, **_):
+                did.append((what, *(a for a in args if isinstance(a, str) and '/' not in a)))
+                return result
+            return call
+
+        with mock.patch.multiple(install, install=note('install', ('flash', {})),
+                                 install_and_start=note('start')), \
+                mock.patch.object(install.os, 'unlink'):
+            install.with_partners(program, 'JBM', 'JANUS', given, partners, str(self.top),
+                                  say=self.say)
+        return did
+
+    def test_janusos_with_every_jbm(self):
+        self.assertEqual(self.tried('janusos', [('a.zip', '/a'), ('b.zip', '/b')],
+                                    {'jbm@jbm-v0.0.2': 'last', 'jbm@v0.0.1': 'oldest'}),
+                         [(what, jbm, *more) for jbm in ('JBM', 'last', 'oldest')
+                          for what, *more in (('install', 'a.zip'), ('install', 'b.zip'),
+                                              ('start', 'JANUS'))])
+
+    def test_jbm_with_the_janusos_there_is(self):
+        self.assertEqual(self.tried('jbm', [], {'janusos@v0.0.1': 'old', 'jbm@v0.0.1': 'before'}),
+                         [('start', 'JBM', 'JANUS'), ('start', 'JBM', 'old'),
+                          # Installed by the JBM there was, started again by the new one
+                          ('start', 'before', 'old', 'JBM')])
+
+    def test_not_without_what_was_released(self):
+        t = dict(release.table(), needs={'jbm': '0.0.1'})
+        verify.partners('jbm', ['janusos@v0.0.1', 'jbm@v0.0.1'], t)
+        verify.partners('janusos', ['jbm@jbm-v0.0.9', 'jbm@v0.0.1'], t)
+        for program, names, why in (
+                ('jbm', [], 'a released janusos and jbm'),
+                ('jbm', ['jbm@v0.0.1'], 'a released janusos'),
+                ('jbm', ['janusos@v0.0.1'], 'a released jbm'),
+                ('janusos', [], 'a released jbm 0.0.1'),
+                ('janusos', ['jbm@jbm-v0.0.9'], 'a released jbm 0.0.1'),
+                ('janusos', ['janusos@v0.0.1'], 'a released jbm 0.0.1')):
+            with self.subTest(program=program, names=names):
+                self.stops(why + ':', verify.partners, program, names, t)
+        # This commit's own JBM is tried in any case
+        verify.partners('janusos', [], dict(t, needs={'jbm': release.number('jbm')}))
+        # Said before anything is looked at
+        with mock.patch.object(sys, 'argv', ['verify.py', '--program', 'jbm', '--jbm', 'a',
+                                             '--janus', 'b', '--out', str(self.top)]):
+            self.stops('a released janusos and jbm:', verify.main)
+
+    # What the programs say of themselves from the install on
+    FIRST = 'boot: on trial, /user left alone\nsvc: ready at 1\ngui: started at 2\n' \
+            'boot: confirmed slot A in the boot record\nboot: /user ready\n'
+    AGAIN = 'jbm: Janus Boot Manager 0.0.2\njbm: record: A confirmed, B empty\n' \
+            'jbm: starting JanusOS A, try 1 of 3\n'
+    SECOND = 'boot: confirmed, slot A\nsvc: ready at 1\ngui: started at 2\n' \
+             'shot: a.png, 47573 lit pixels\n'
+
+    def bridge(self, program, script):
+        """A build directory whose bridge does this."""
+        bridge = self.top / program / 'bridge' / 'janus_bridge'
+        bridge.parent.mkdir(parents=True, exist_ok=True)
+        bridge.write_text('#!/bin/sh\n' + script)
+        bridge.chmod(0o755)
+        return str(self.top / program)
+
+    def life(self, first=FIRST, again=AGAIN, second=SECOND, status=77, then=True):
+        """An install by one JBM, the starts after it with another in its place, or the same."""
+        janus = self.bridge('janus', "case \"$*\" in\n*--script*) printf '%s' ;;\n"
+                                     "*) printf '%s' ;;\nesac\n" % (first, second))
+        (Path(janus) / partner.PACKAGE).touch()
+        starts = self.bridge('new' if then else 'old', "printf '%s'\nexit %d\n" % (again, status))
+        old = self.bridge('old', 'exit 1\n') if then else starts
+        flash = self.top / 'flash'
+        flash.touch()
+        with mock.patch.multiple(install, install=mock.DEFAULT, taken_over=mock.DEFAULT) as fake:
+            fake['install'].return_value = str(flash), {}
+            install.install_and_start(old, janus, str(self.top), starts if then else None,
+                                      say=self.say)
+            fake['taken_over'].assert_called_once_with(old, str(flash), {})
+            self.assertEqual(fake['install'].call_args.args[0], old)
+        self.assertFalse(flash.exists())
+
+    def test_started_again(self):
+        self.life()
+        self.life(then=False)
+        janus, jbm = 'JanusOS does not come up on what JBM installed', 'JBM does not start'
+        for change, why in (
+                ({'first': self.FIRST.replace('on trial', 'no ftab')}, janus),
+                ({'first': self.FIRST.replace('confirmed slot A', 'not confirmed')}, janus),
+                ({'first': 'cannot mount it\n' + self.FIRST}, janus),
+                ({'again': self.AGAIN.replace('confirmed', 'verified')}, jbm),
+                ({'again': self.AGAIN.replace('starting', 'checking')}, jbm),
+                ({'status': 0}, 'JBM beside JanusOS fails \\(0\\)'),
+                ({'second': self.SECOND.replace('confirmed', 'on trial')}, janus),
+                ({'second': self.SECOND.replace('47573', '0')}, janus)):
+            with self.subTest(change=change):
+                self.stops(why, self.life, **change)
 
 
 if __name__ == '__main__':

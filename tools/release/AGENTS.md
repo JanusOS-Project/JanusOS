@@ -21,6 +21,11 @@ out, package it and check the packages. They contact no watch. Each has its use 
   When an option must not go out, add it to `NEVER` or `PLAIN` there with the reason.
 - Keep the outputs a function of their inputs: sorted names, the commit's time, which `build.py`
   notes in `build.json`, no host paths.
+- Try a release with the other program as it was released, not only with that of its own commit:
+  `prepare.py` names the tags, `partner.py` builds them for QEMU and `verify.py` stops without them.
+- `install.py` reads the log lines of released programs, and `partner.py` runs the scripts of their
+  trees. A line changed in JBM or JanusOS stays readable there in its old form as long as a release
+  with it may be tried.
 - Let warnings through in `build.py` only by their text, each with why it is there on purpose.
 - Add a new outside repository or a file taken from others to `notices.json` with its license
   text. `package.py` stops at a repository that the firmware compiles and the list lacks. `NOTICE`

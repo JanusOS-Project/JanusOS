@@ -163,7 +163,7 @@ qemu() {
 	main) tar -C build/ci -cf build/ci/handover/main.tar main/bridge/janus_bridge \
 		main/zephyr/zephyr.elf main/zephyr/zephyr.bin main/sys.img ;;
 	jbm) tar -C build/ci -cf build/ci/handover/jbm.tar jbm/bridge/janus_bridge \
-		jbm/zephyr/zephyr.elf ;;
+		jbm/zephyr/zephyr.elf jbm/ftab_sim.bin jbm/ftab_sim_backup.bin ;;
 	esac
 }
 
