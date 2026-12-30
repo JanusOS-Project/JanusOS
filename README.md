@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://janus.troy-y.org/"><b>Install</b></a> ·
+  <a href="https://janusos-project.github.io/Janus-WebOTA/"><b>Install</b></a> ·
   <a href="#try-it-without-a-watch">Simulator</a> ·
   <a href="https://github.com/JanusOS-Project/Janus-App">Phone app</a> ·
   <a href="docs/README.md">Documentation</a> ·
@@ -73,7 +73,7 @@ Do you have another watch with an SF32LB52 chip? Start with [porting a board](do
 You need an HK10 Pro Max+, its charger, and Chrome or Edge on a computer or an Android phone.
 
 1. Put the watch on its charger, with at least 50% battery.
-2. Open **[janus.troy-y.org](https://janus.troy-y.org/)** and follow the steps.
+2. Open **[janusos-project.github.io/Janus-WebOTA](https://janusos-project.github.io/Janus-WebOTA/)** and follow the steps.
 
 The same page updates JanusOS and repairs a watch on which it does not start.
 All files are in the [releases](https://github.com/JanusOS-Project/JanusOS/releases), and

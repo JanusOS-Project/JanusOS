@@ -1,5 +1,5 @@
 {
-  "page": "https://janus.troy-y.org/",
+  "page": "https://janusos-project.github.io/Janus-WebOTA/",
   "models": [
     {"name": "hk10promaxplus", "title": "HK10 Pro Max+", "board": "hk10promax/sf32lb525uc6/plus"}
   ],
