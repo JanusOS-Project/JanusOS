@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A release: a tag v<major>.<minor>.<patch> pushed is looked at, goes through all of ci.yml, and
+# the firmware built there is packaged, verified and given out. Started by hand it is a rehearsal:
+# the same of the commit as it is, up to the verification, and nothing is given out.
+# docs/development/release.md is how to make one and what to do where it stops; the scripts are
+# tools/release/'s.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      release: ${{ steps.prepare.outputs.release }}
+    steps:
+      # With all the tags, and main: this one is to be higher than the last, and on main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          workspace: 'false'
+      - id: prepare
+        name: Whether this can be released
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: python3 -I tools/release/prepare.py ${TAG:+--tag "$TAG"} --github "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Package
+    needs: [prepare, ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The workspace for the licenses of what is in the firmware
+      - uses: ./.github/actions/setup
+        with:
+          keys: 'true'
+      - uses: ./.github/actions/handover
+        with:
+          get: firmware-*
+          path: out/release/firmware
+      - name: Make the files of the release
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 -I tools/release/package.py --version "$VERSION"
+          mkdir out/release/given
+          mv out/release/dist out/release/notes.md out/release/given
+      - uses: ./.github/actions/handover
+        with:
+          put: release
+          path: out/release/given
+
+  verify:
+    name: Verify
+    needs: [prepare, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          qemu: 'true'
+          keys: 'true'
+      - uses: ./.github/actions/handover
+        with:
+          get: firmware-*
+          path: out/release/firmware
+      - uses: ./.github/actions/handover
+        with:
+          get: qemu-*
+          path: build/ci
+      - uses: ./.github/actions/handover
+        with:
+          get: release
+          path: out/release
+      - name: Verify and install in QEMU
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          for t in build/ci/main.tar build/ci/jbm.tar; do tar -C build/ci -xf "$t"; done
+          python3 -I tools/release/verify.py --version "$VERSION" --jbm build/ci/jbm \
+            --janus build/ci/main
+      - name: Keep what went wrong
+        uses: ./.github/actions/handover
+        if: ${{ failure() }}
+        with:
+          put: failed-verify
+          missing: ignore
+          path: |
+            out/release/install/*.log
+            out/release/install/*.png
+
+  publish:
+    name: Publish
+    needs: [prepare, verify]
+    if: ${{ needs.prepare.outputs.release == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/handover
+        with:
+          get: release
+          path: out/release
+      # act has nowhere to publish: there it says what would go out
+      - name: Give it out
+        env:
+          GH_TOKEN: ${{ !env.ACT && github.token || '' }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: tools/release/publish.sh ${ACT:+--list} "$TAG"

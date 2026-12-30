@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the jobs need before they start, each thing at one version: Ubuntu's packages, the Arm GNU
+# toolchain, QEMU, the west workspace with its Python environment and the keys packages are signed
+# with, all but the first kept from one run to the next.
+name: Set up
+description: The toolchain, QEMU and the west workspace, activated for the steps that follow
+inputs:
+  workspace:
+    description: The toolchain and the workspace; without them only git, CMake and Python are there
+    default: 'true'
+  qemu:
+    description: QEMU, for a job that runs firmware
+    default: 'false'
+  phone:
+    description: Bumble, for a job that tests the link to a phone, as $JANUS_BUMBLE_PYTHON
+    default: 'false'
+  keys:
+    description: The example keys SiFli publishes, for a job that signs packages, as $SIFLI02_KEYS
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: The system's packages
+      shell: bash
+      env:
+        WORKSPACE: ${{ inputs.workspace }}
+        QEMU: ${{ inputs.qemu }}
+      run: |
+        packages=(cmake git)
+        [[ $WORKSPACE != true ]] || packages+=(build-essential device-tree-compiler gperf
+          libpng-dev ninja-build perl pkg-config python3-venv)
+        # With their headers, to build QEMU where it is not kept
+        [[ $QEMU != true ]] || packages+=(libglib2.0-dev libslirp-dev zlib1g-dev)
+        sudo apt-get update -q
+        sudo apt-get install -qy --no-install-recommends "${packages[@]}"
+        # The version is asked of git, which reads no tree of another owner, as act's copy is
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        mkdir -p "$HOME/janus-tools"
+
+    - name: The toolchain, kept
+      if: ${{ inputs.workspace == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/janus-tools/gcc
+        key: gcc-${{ hashFiles('.github/actions/setup/toolchain.sh') }}
+    - name: The toolchain
+      if: ${{ inputs.workspace == 'true' }}
+      shell: bash
+      run: |
+        "$GITHUB_ACTION_PATH/toolchain.sh" "$HOME/janus-tools/gcc"
+        {
+          echo "ZEPHYR_TOOLCHAIN_VARIANT=gnuarmemb"
+          echo "GNUARMEMB_TOOLCHAIN_PATH=$HOME/janus-tools/gcc"
+        } >> "$GITHUB_ENV"
+
+    - name: QEMU, kept
+      if: ${{ inputs.qemu == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/janus-tools/qemu
+        key: qemu-${{ hashFiles('.github/actions/setup/qemu.sh') }}
+    - name: QEMU
+      if: ${{ inputs.qemu == 'true' }}
+      shell: bash
+      run: |
+        "$GITHUB_ACTION_PATH/qemu.sh" "$HOME/janus-tools/qemu"
+        echo "$HOME/janus-tools/qemu/bin" >> "$GITHUB_PATH"
+
+    - name: The phone, kept
+      if: ${{ inputs.phone == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/janus-tools/bumble
+        key: bumble-${{ hashFiles('.github/actions/setup/bumble.txt') }}
+    - name: The phone
+      if: ${{ inputs.phone == 'true' }}
+      shell: bash
+      run: |
+        phone=$HOME/janus-tools/bumble
+        "$phone/bin/python" -c 'import bumble' 2> /dev/null || {
+          python3 -m venv --clear "$phone"
+          "$phone/bin/pip" install -q --disable-pip-version-check --only-binary=:all: \
+            --require-hashes -r "$GITHUB_ACTION_PATH/bumble.txt"
+        }
+        echo "JANUS_BUMBLE_PYTHON=$phone/bin/python" >> "$GITHUB_ENV"
+
+    # tools/setup.sh is what puts the workspace together, and leaves alone one that is whole. What
+    # it makes depends on these files only: another manifest or another patch is another workspace.
+    # And on where it is, which the programs in .venv have in them
+    - name: The west workspace, kept
+      id: west
+      if: ${{ inputs.workspace == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          .venv
+          .west
+          third_party
+        key: west-${{ github.workspace }}-${{ hashFiles('manifest/west.yml', 'zephyr/patches.yml', 'zephyr/patches/**', 'tools/setup.sh') }}
+    - name: The west workspace
+      if: ${{ inputs.workspace == 'true' && steps.west.outputs.cache-hit != 'true' }}
+      shell: bash
+      env:
+        WEST_UPDATE_OPTIONS: --narrow -o=--depth=1
+      # It goes on from where a failed download stopped it. A server that has too much to do needs minutes
+      run: |
+        for pause in 10 30 60 120; do
+          tools/setup.sh && exit
+          echo "tools/setup.sh stopped, next try in $pause s"
+          sleep "$pause"
+        done
+        tools/setup.sh
+    - name: The west workspace, activated
+      if: ${{ inputs.workspace == 'true' }}
+      shell: bash
+      run: |
+        echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+        echo "ZEPHYR_BASE=$GITHUB_WORKSPACE/third_party/zephyr" >> "$GITHUB_ENV"
+
+    # No secret: a pull request from anywhere signs with them too
+    - name: The keys, kept
+      if: ${{ inputs.keys == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/janus-tools/keys
+        key: keys-${{ hashFiles('tools/release/keys.py') }}
+    - name: The keys
+      if: ${{ inputs.keys == 'true' }}
+      shell: bash
+      run: |
+        python3 -I tools/release/keys.py "$HOME/janus-tools/keys"
+        echo "SIFLI02_KEYS=$HOME/janus-tools/keys" >> "$GITHUB_ENV"

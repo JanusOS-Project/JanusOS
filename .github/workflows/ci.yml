@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Every check that needs no watch, in jobs side by side: .github/ci.sh has what each runs. A
+# release goes through the same one, and takes the watches' firmware it built (release.yml). Runs on
+# GitHub, and with act on a machine of one's own (.github/act.sh): docs/development/testing.md, "In
+# continuous integration".
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A newer commit's run takes the place of one under way, but a release's goes to its end
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  style:
+    name: Style and documents
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Check
+        run: .github/ci.sh style
+
+  host:
+    name: Tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          keys: 'true'
+      - name: Test
+        run: .github/ci.sh host
+
+  qemu:
+    name: QEMU, ${{ matrix.firmware }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [main, main-apps, main-trace, main-replay, main-record, main-ram, jbm, jbm-debug]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          qemu: 'true'
+      - name: Build and test
+        run: .github/ci.sh qemu ${{ matrix.firmware }}
+      # For the release's verification to install a package with (tools/release/install.py)
+      - uses: ./.github/actions/handover
+        if: ${{ matrix.firmware == 'main' || matrix.firmware == 'jbm' }}
+        with:
+          put: qemu-${{ matrix.firmware }}
+          path: build/ci/handover
+      - name: Keep what went wrong
+        uses: ./.github/actions/handover
+        if: ${{ failure() }}
+        with:
+          put: failed-qemu-${{ matrix.firmware }}
+          missing: ignore
+          path: |
+            build/ci/*.log
+            build/ci/*/*.png
+            build/ci/*/Testing/Temporary/*.log
+            build/ci/*/ram_image/**/*.log
+
+  chain:
+    name: QEMU, jbm-chain ${{ matrix.part }}/3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          qemu: 'true'
+      - name: Build and test
+        run: .github/ci.sh qemu jbm-chain ${{ matrix.part }}/3
+      - name: Keep what went wrong
+        uses: ./.github/actions/handover
+        if: ${{ failure() }}
+        with:
+          put: failed-qemu-jbm-chain-${{ matrix.part }}
+          missing: ignore
+          path: |
+            build/ci/*.log
+            build/ci/*/Testing/Temporary/*.log
+            build/ci/*/chain/**/*.log
+
+  phone:
+    name: Phone, ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [web, link, unowned, whole, ram]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          qemu: 'true'
+          phone: 'true'
+      - name: Build and test
+        run: .github/ci.sh phone ${{ matrix.part }}
+      - name: Keep what went wrong
+        uses: ./.github/actions/handover
+        if: ${{ failure() }}
+        with:
+          put: failed-phone-${{ matrix.part }}
+          missing: ignore
+          path: |
+            build/ci/*.log
+            build/ci/*/companion_*.log
+            build/ci/*/ram_image_link.log
+            build/ci/*/Testing/Temporary/*.log
+
+  twister:
+    name: Twister, part ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          qemu: 'true'
+      - name: Build and test
+        run: .github/ci.sh twister ${{ matrix.part }}/4
+      - name: Keep what went wrong
+        uses: ./.github/actions/handover
+        if: ${{ failure() }}
+        with:
+          put: failed-twister-${{ matrix.part }}
+          missing: ignore
+          path: |
+            build/ci/twister/twister*.log
+            build/ci/twister/twister*.xml
+            build/ci/twister/**/build.log
+            build/ci/twister/**/handler.log
+
+  models:
+    name: The models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.table.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: table
+        run: echo "names=$(python3 -I tools/release/build.py --matrix)" >> "$GITHUB_OUTPUT"
+
+  watch:
+    name: Firmware, ${{ matrix.model }}
+    needs: models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(needs.models.outputs.names) }}
+    steps:
+      # A tag's own commit comes with the tag, which the version is asked of git by
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build all variants
+        run: .github/ci.sh watch ${{ matrix.model }}
+      - uses: ./.github/actions/handover
+        with:
+          put: firmware-${{ matrix.model }}
+          path: out/release/firmware
+      - name: Keep what went wrong
+        uses: ./.github/actions/handover
+        if: ${{ failure() }}
+        with:
+          put: failed-firmware-${{ matrix.model }}
+          missing: ignore
+          path: out/release/firmware/**/build.log
