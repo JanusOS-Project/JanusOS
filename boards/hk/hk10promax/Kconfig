@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The HK10 Pro Max board's own options.
+
+# An image built without the NAND's flash device, as tools/ramboot's are: the flash map and its
+# partitions, which the ftab wants, build all the same, and every partition is missing at run
+# time. With it, the flash device selects these itself.
+config BOARD_HK10PROMAX_NO_NAND_DRIVER
+	def_bool y
+	depends on BOARD_HK10PROMAX && !FLASH_NAND_BBM
+	select FLASH_HAS_DRIVER_ENABLED
+	select FLASH_HAS_PAGE_LAYOUT

@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The HK10 Pro Max: a 1 Gbit NAND, 128 MB, the HSESYHDSW1G (ID 3c d1 d1).
+ */
+
+/dts-v1/;
+
+#include "hk10promax.dtsi"
+#include "hk10promax-layout.dtsi"
+
+/ {
+	model = "HK10 Pro Max";
+};

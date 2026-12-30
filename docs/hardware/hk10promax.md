@@ -1,0 +1,43 @@
+# HK10 Pro Max family
+
+The [board directory](../../boards/hk/hk10promax/) has a shared hardware
+description, separate storage layout and two board targets.
+
+| Board argument | Nominal NAND capacity |
+| --- | --- |
+| `hk10promax/sf32lb525uc6` | 128 MiB |
+| `hk10promax/sf32lb525uc6/plus` | 256 MiB |
+
+Confirm chip identification and geometry independently. A model string or
+the ability to load a RAM image gives insufficient evidence for writing a
+partition. Inspect the effective partition layout in each build.
+
+## Trace a peripheral
+
+- The [shared description](../../boards/hk/hk10promax/hk10promax.dtsi)
+  chooses ILI8688F for display and describes an alternate FT2308 panel.
+  Both declare 410 by 494 pixels. Inspect the active panel and its MSPI
+  frequency before attributing a refresh problem to LVGL.
+- The FT3168 touch controller uses I2C. The shared description uses the
+  compatible FT5336 interface. The [JanusOS overlay](../../main/boards/hk10promax.overlay)
+  selects the dedicated FT3168 driver. The [JBM overlay](../../jbm/boards/hk10promax.overlay)
+  defers touch initialization. Inspect each generated tree when debugging
+  coordinates or wake behavior.
+- GPIO keys report presses separately from the crown's two rotation phases.
+- The ETA4662 charger uses I2C3 at 100 kHz, address `0x07`. JBM and JanusOS
+  reset the I2C controller at startup to clear any transfer state left
+  by the previous image. Reset
+  line 40 selects bit 8 in the second bank. If the first read encounters
+  a busy bus, I/O failure or timeout, the driver requests a bounded bus
+  clear before retrying once. It never replays setup writes. PA27 is the
+  active-low interrupt input with a pull-up. Keep it as an input.
+- The voltage divider feeds an independent ADC gauge. A voltage reading
+  alone cannot establish whether an external supply is present or the
+  battery is charging. Check both input and charge status in register
+  `0x08` before interpreting the percentage. A bench configuration changes
+  how the software interprets the supply.
+- MPI provides the external memory interfaces. Keep execution memory and
+  NAND geometry separate when diagnosing a boot issue.
+
+Review [SoC integration](sf32lb52x.md), [storage](../architecture/storage.md)
+and the [porting guide](../guides/porting-a-board.md) before adding a variant.

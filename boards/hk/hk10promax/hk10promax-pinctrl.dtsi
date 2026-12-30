@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The HK10 Pro Max's pads that are known, both variants.
+ */
+
+#include <zephyr/dt-bindings/pinctrl/sf32lb52x-pinctrl.h>
+
+&pinctrl {
+	/* The debug UART, the pads the boot ROM uses too */
+	usart1_default: usart1_default {
+		group1 {
+			pinmux = <PA19_USART1_TXD>;
+		};
+
+		group2 {
+			pinmux = <PA18_USART1_RXD>;
+			input-enable;
+			bias-pull-up;
+		};
+	};
+
+	/*
+	 * The 64 Mbit PSRAM in the SF32LB525's package on MPI1, its pads as the SDK's boot loader
+	 * sets them (board_psram.c): data and DQS pulled down, SA00 and SA06 unused. The drive
+	 * and the fast slew rate are the pads' reset values, which the boot loader keeps: the
+	 * pinctrl binding's default slew rate, slow, does not carry the DDR bus.
+	 */
+	mpi1_default: mpi1_default {
+		group1 {
+			pinmux = <SA01_MPI1_DIO0>, <SA02_MPI1_DIO1>, <SA03_MPI1_DIO2>,
+				 <SA04_MPI1_DIO3>, <SA08_MPI1_DIO4>, <SA09_MPI1_DIO5>,
+				 <SA10_MPI1_DIO6>, <SA11_MPI1_DIO7>, <SA12_MPI1_DQSDM>;
+			input-enable;
+			bias-pull-down;
+			drive-strength = <8>;
+			slew-rate = <1>;
+		};
+
+		group2 {
+			pinmux = <SA07_MPI1_CLK>, <SA05_MPI1_CS>;
+			input-enable;
+			drive-strength = <8>;
+			slew-rate = <1>;
+		};
+
+		group3 {
+			pinmux = <SA00_ANALOG>, <SA06_ANALOG>;
+		};
+	};
+
+	/*
+	 * The SPI NAND on MPI2, the pads the boot ROM loads the boot loader through, pulled as
+	 * hal_sifli's users of it pull them; drive and slew rate the pads' reset values, as above
+	 */
+	mpi2_default: mpi2_default {
+		group1 {
+			pinmux = <PA16_MPI2_CLK>, <PA12_MPI2_CS>;
+			input-enable;
+			drive-strength = <8>;
+			slew-rate = <1>;
+		};
+
+		group2 {
+			pinmux = <PA15_MPI2_DIO0>, <PA13_MPI2_DIO1>;
+			input-enable;
+			bias-pull-down;
+			drive-strength = <8>;
+			slew-rate = <1>;
+		};
+
+		group3 {
+			pinmux = <PA14_MPI2_DIO2>, <PA17_MPI2_DIO3>;
+			input-enable;
+			bias-pull-up;
+			drive-strength = <8>;
+			slew-rate = <1>;
+		};
+	};
+
+	/* The GPADC only measures VBAT, inside the SoC: no pad */
+	gpadc_default: gpadc_default {
+	};
+
+	/*
+	 * The screen on the LCDC in QSPI: clock, chip select, the four data lines, which a
+	 * register is also read back on. Pulls: only D0 pulled down. The panel's
+	 * tearing effect signal, PA02, is a GPIO of the panel's driver.
+	 */
+	lcdc_default: lcdc_default {
+		group1 {
+			pinmux = <PA04_LCDC1_SPI_CLK>, <PA03_LCDC1_SPI_CS>;
+		};
+
+		group2 {
+			pinmux = <PA05_LCDC1_SPI_DIO0>;
+			input-enable;
+			bias-pull-down;
+		};
+
+		group3 {
+			pinmux = <PA06_LCDC1_SPI_DIO1>, <PA07_LCDC1_SPI_DIO2>, <PA08_LCDC1_SPI_DIO3>;
+			input-enable;
+		};
+	};
+
+	/* No driven signal into an unpowered display. */
+	lcdc_sleep: lcdc_sleep {
+		group1 {
+			pinmux = <PA03_GPIO>, <PA04_GPIO>, <PA05_GPIO>,
+				 <PA06_GPIO>, <PA07_GPIO>, <PA08_GPIO>;
+			bias-pull-down;
+		};
+	};
+
+	/* The touch panel's I2C, pulled up */
+	i2c1_default: i2c1_default {
+		group1 {
+			pinmux = <PA42_I2C1_SCL>, <PA41_I2C1_SDA>;
+			input-enable;
+			bias-pull-up;
+		};
+	};
+
+	/* Dedicated touch bus. Release the internal pull-ups before power loss. */
+	i2c1_sleep: i2c1_sleep {
+		group1 {
+			pinmux = <PA42_GPIO>, <PA41_GPIO>;
+		};
+	};
+
+	/* The charger's bus */
+	i2c3_default: i2c3_default {
+		group1 {
+			pinmux = <PA29_I2C3_SCL>, <PA28_I2C3_SDA>;
+			input-enable;
+			bias-pull-up;
+		};
+	};
+};

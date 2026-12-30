@@ -1,0 +1,214 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * What Janus lays out on the HK10 Pro Max watches, the same on both variants: the NAND's
+ * partitions and the blocks its raw NAND changes, the SRAM of the log and of JBM's
+ * trampoline, and the boot state in an RTC backup register. The hardware is hk10promax.dtsi's.
+ */
+
+#include <zephyr/dt-bindings/memory-attr/memory-attr-arm.h>
+
+/ {
+	/*
+	 * The log JBM and JanusOS keep in turn, and the record of the last crash
+	 * (logram): 64 KB of lines and a 4 KB slot of the SRAM, which a reset keeps, and no
+	 * program places anything in
+	 */
+	log_ram: memory@20050000 {
+		compatible = "zephyr,memory-region";
+		zephyr,memory-region = "LOG_RAM";
+		reg = <0x20050000 DT_SIZE_K(68)>;
+		/* Not cached: a watchdog's reset loses what the D-cache has not written back */
+		zephyr,memory-attr = <( DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE) )>;
+	};
+
+	/*
+	 * Where JBM's few instructions that start a program run from, copying a new
+	 * JBM over the running one first (boot/trial.c), just below the mailbox: only
+	 * in the moment the program is started, which may use it after; and the last of
+	 * powering off, once the PSRAM's supply goes (sifli,poweroff-ram)
+	 */
+	boot_tramp: memory@2007fb00 {
+		compatible = "zephyr,memory-region";
+		reg = <0x2007fb00 0x100>;
+		zephyr,memory-region = "BOOT_TRAMP";
+	};
+};
+
+&pmuc {
+	sifli,poweroff-ram = <&boot_tramp>;
+};
+
+/*
+ * The boot state, the word JBM and JanusOS keep across a reset (boot/state.h), how many
+ * boots failed and whether to stay in JBM, in BKP6R (at 0x18): the one register neither the
+ * boot loader (BKP0R only) nor the watch's own firmware (BKP1R to BKP5R, BKP7R to BKP9R)
+ * touches, and so kept whichever of them ran last.
+ */
+&rtc {
+	backup-registers@30 {
+		boot_state: retention@18 {
+			compatible = "zephyr,retention";
+			reg = <0x18 0x4>;
+		};
+	};
+};
+
+/*
+ * The blocks of the raw NAND the driver never changes (janus,nand-common.yaml): the table at
+ * 0x0, block 0, without which the watch starts nothing and nothing but a serial line inside the
+ * case helps, and the boot loader and payment data, blocks 2 to 5. Every other block may be
+ * changed, whatever the chip's size: the backup table, block 1, which the flash device keeps read
+ * only but to JBM (boot/ftab.c), what JanusOS lays out from block 6 on, the crash
+ * record and the log where the original sys volume was, then the original code slots on, and
+ * the spare area, the chip's last 1/32 (blocks 992 to 1023 of 1 Gbit, 1984 to 2047 of 2 Gbit),
+ * which sifli_bbm keeps its table in and takes the blocks for that stand in for bad ones: on a
+ * Pro Max, one of its seven blocks bad from the factory is in /sys, and is written at block 1022. A
+ * program that is to write fewer, as tests/nand_hw, protects more in its own devicetree.
+ */
+&nand {
+	protected-blocks = <0 1>, <2 4>;
+};
+
+/*
+ * The partition table: the original first 768 KB as they are, the crash
+ * record and the log; from 0x2c0000, where the original two code slots were, JBM's slots A and
+ * B, 2 MB each, and JanusOS's code slots A and B, 3.75 MB each, all but the first of them written
+ * only once the watch is taken over; the boot record, /sys, the device info and /user. On a watch
+ * that a JBM from before 0.0.1 took over, the four slots are in other places of the same blocks
+ * (boot/layout.h). Each partition is a
+ * whole number of 128 KB blocks; the last 1/32 of a 1 Gbit flash, 4 MB from 0x7c00000, are
+ * sifli_bbm's spare blocks, in no partition and not in the flash device above sifli_bbm. The
+ * same on both variants, though their NANDs differ: the Pro Max's a 1 Gbit one, its ID
+ * 3c d1 d1; the Pro Max+'s a 2 Gbit GD5F2GM7, c8 92 c8, whose own firmware fills it to
+ * its spare area. On the larger chip the flash device is 248 MB, its
+ * spare blocks the chip's last 8 MB, and /user, which runs to the end of the device
+ * (janus,to-end), is 120 MB larger. The
+ * boot loader and payment data are read-only: the flash device refuses to change them
+ * (janus/drivers/nand_bbm.h).
+ */
+&nand_flash {
+	flash0: flash@0 {
+		compatible = "soc-nv-flash";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		reg = <0x00000000 0x07c00000>;
+		erase-block-size = <DT_SIZE_K(128)>;
+		write-block-size = <2048>;
+
+		partitions {
+			ranges;
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			ftab_partition: partition@0 {
+				compatible = "zephyr,mapped-partition";
+				label = "ftab";
+				reg = <0x00000000 DT_SIZE_K(128)>;
+				read-only;
+			};
+
+			ftab_backup_partition: partition@20000 {
+				compatible = "zephyr,mapped-partition";
+				label = "ftab-backup";
+				reg = <0x00020000 DT_SIZE_K(128)>;
+				read-only;
+			};
+
+			vendor_boot_partition: partition@40000 {
+				compatible = "zephyr,mapped-partition";
+				label = "vendor-boot";
+				reg = <0x00040000 DT_SIZE_K(256)>;
+				read-only;
+			};
+
+			secure_partition: partition@80000 {
+				compatible = "zephyr,mapped-partition";
+				label = "secure-data";
+				reg = <0x00080000 DT_SIZE_K(128)>;
+				read-only;
+			};
+
+			upay_partition: partition@a0000 {
+				compatible = "zephyr,mapped-partition";
+				label = "upay-safety";
+				reg = <0x000a0000 DT_SIZE_K(128)>;
+				read-only;
+			};
+
+			crash_partition: partition@c0000 {
+				compatible = "zephyr,mapped-partition";
+				label = "crash";
+				reg = <0x000c0000 DT_SIZE_K(512)>;
+			};
+
+			log_partition: partition@140000 {
+				compatible = "zephyr,mapped-partition";
+				label = "log";
+				reg = <0x00140000 DT_SIZE_K(1536)>;
+			};
+
+			/*
+			 * Where the watch's own slot A begins, which the table at 0x0 runs for
+			 * good: what the boot loader starts without a backup table
+			 */
+			jbm_a_partition: partition@2c0000 {
+				compatible = "zephyr,mapped-partition";
+				label = "jbm-a";
+				reg = <0x002c0000 DT_SIZE_M(2)>;
+			};
+
+			jbm_b_partition: partition@4c0000 {
+				compatible = "zephyr,mapped-partition";
+				label = "jbm-b";
+				reg = <0x004c0000 DT_SIZE_M(2)>;
+			};
+
+			code_a_partition: partition@6c0000 {
+				compatible = "zephyr,mapped-partition";
+				label = "code-a";
+				reg = <0x006c0000 0x003c0000>;
+			};
+
+			code_b_partition: partition@a80000 {
+				compatible = "zephyr,mapped-partition";
+				label = "code-b";
+				reg = <0x00a80000 0x003c0000>;
+			};
+
+			boot_record_partition: partition@e40000 {
+				compatible = "zephyr,mapped-partition";
+				label = "boot-record";
+				reg = <0x00e40000 DT_SIZE_K(256)>;
+			};
+
+			sys_partition: partition@e80000 {
+				compatible = "zephyr,mapped-partition";
+				label = "sys";
+				reg = <0x00e80000 DT_SIZE_M(32)>;
+			};
+
+			/*
+			 * What the watch's firmware said of it, written once as JBM takes
+			 * it over (jbm/watch/devinfo.h), never again
+			 */
+			device_info_partition: partition@2e80000 {
+				compatible = "zephyr,mapped-partition";
+				label = "device-info";
+				reg = <0x02e80000 DT_SIZE_K(128)>;
+			};
+
+			/*
+			 * To the end of the flash device, whatever the chip: the size here is a
+			 * 1 Gbit chip's, for the simulator and the build's checks
+			 */
+			user_partition: partition@2ea0000 {
+				compatible = "janus,mapped-partition", "zephyr,mapped-partition";
+				label = "user";
+				reg = <0x02ea0000 0x04d60000>;
+				janus,to-end;
+			};
+		};
+	};
+};

@@ -1,0 +1,530 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The HK10 Pro Max and Pro Max+, their hardware: what Janus lays out on it, the NAND's partitions
+ * and the blocks it changes, the SRAM it keeps across a reset and the boot state, is
+ * hk10promax-layout.dtsi's. Devices without a driver in Zephyr yet are left out or disabled,
+ * so that the board builds as it is.
+ */
+
+#include <sifli/sf32lb52x.dtsi>
+#include <zephyr/dt-bindings/adc/adc.h>
+#include <zephyr/dt-bindings/adc/sf32lb-adc.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <zephyr/dt-bindings/memory-attr/memory-attr-arm.h>
+#include <zephyr/dt-bindings/reset/sf32lb_reset.h>
+
+#include "hk10promax-pinctrl.dtsi"
+
+/ {
+	model = "HK10 Pro Max";
+	compatible = "hk,hk10promax";
+
+	chosen {
+		zephyr,sram = &psram;
+		zephyr,console = &usart1;
+		zephyr,shell-uart = &usart1;
+		zephyr,display = &ili8688f;
+		zephyr,touch = &touch;
+		zephyr,bt-hci = &mailbox;
+		zephyr,entropy = &trng;
+	};
+
+	aliases {
+		rtc = &rtc;
+		fuel-gauge0 = &battery;
+		charger0 = &charger;
+		sw0 = &key_crown;
+		sw1 = &key_down;
+		crown-key = &key_crown;
+		down-key = &key_down;
+		watchdog0 = &wdt;
+	};
+
+	/*
+	 * The 8 MB PSRAM in the SF32LB525's package, on MPI1, which the boot loader, or
+	 * tools/ramboot/stage1, has set up when Janus starts (&mpi1 below), seen at two addresses:
+	 * on the system bus at 0x60000000 (psram), where a program's data is, and the same bytes on
+	 * the code bus at 0x10000000 (psram_code), where the boot loader copies a slot's code to
+	 * and runs it. The board's linker script lays a program out in it (psram.ld): JBM's code at
+	 * the bottom and its data after its slot, JanusOS's code at the top, which JBM leaves
+	 * free, and its data below. The SoC's 512 KB SRAM at 0x20000000 is not used yet, but for
+	 * JBM's trampoline and the mailbox below.
+	 */
+	psram: memory@60000000 {
+		compatible = "mmio-sram";
+		reg = <0x60000000 DT_SIZE_M(8)>;
+	};
+
+	psram_code: memory@10000000 {
+		compatible = "zephyr,memory-region";
+		reg = <0x10000000 DT_SIZE_M(8)>;
+		zephyr,memory-region = "PSRAM_CODE";
+	};
+
+	hwinfo {
+		compatible = "zephyr,hwinfo-nvmem";
+		nvmem-cells = <&chip_uid>;
+		nvmem-cell-names = "device-id";
+	};
+
+	/*
+	 * What the HCPU shares with the LCPU, out of the D-cache: the HCPU's two mailbox rings at
+	 * the top of its SRAM (hal_sifli's mem_map.h, HCPU2LCPU_MB_CH2/CH1), and the LPSYS RAM, with
+	 * the LCPU's rings to the HCPU and its ROM's configuration. Cached, the HCI driver reads
+	 * stale ring indexes and loses or repeats what the controller sent; the D-cache turned off
+	 * instead leaves the HCPU running from the PSRAM uncached, too slow to keep the controller
+	 * busy.
+	 */
+	hcpu_mbox: memory@2007fc00 {
+		compatible = "zephyr,memory-region";
+		reg = <0x2007fc00 0x400>;
+		zephyr,memory-region = "HCPU_MBOX";
+		zephyr,memory-attr = <( DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE) )>;
+	};
+
+	lpsys_ram: memory@20400000 {
+		compatible = "zephyr,memory-region";
+		reg = <0x20400000 DT_SIZE_K(64)>;
+		zephyr,memory-region = "LPSYS_RAM";
+		zephyr,memory-attr = <( DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE) )>;
+	};
+
+	/*
+	 * The keys, none with an internal pull, so with resistors on the board, wired the same on
+	 * both models: the crown's press on PA26, active low, and the down key on PA34, active
+	 * high. The codes are placeholders until the system handles keys.
+	 */
+	buttons: buttons {
+		compatible = "gpio-keys";
+
+		key_crown: key-crown {
+			label = "Crown press";
+			gpios = <&gpioa_00_31 26 (GPIO_ACTIVE_LOW | GPIO_INT_WAKEUP)>;
+			zephyr,code = <INPUT_KEY_ENTER>;
+		};
+
+		key_down: key-down {
+			label = "Down key";
+			gpios = <&gpioa_32_44 2 (GPIO_ACTIVE_HIGH | GPIO_INT_WAKEUP)>;
+			zephyr,code = <INPUT_KEY_1>;
+		};
+	};
+
+	/*
+	 * The vibration motor, an ERM switched on PA20, high to run, the pad pulled down while
+	 * idle; no PWM and no driver chip
+	 */
+	vibrator: vibrator {
+		compatible = "gpio-erm";
+		gpios = <&gpioa_00_31 20 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+	};
+
+	/*
+	 * The crown's rotation, a quadrature encoder on PA32 (A) and PA33 (B), pulled up while
+	 * the watch is awake.
+	 */
+	crown: crown {
+		compatible = "janus,gpio-crown";
+		gpios = <&gpioa_32_44 0 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>,
+			<&gpioa_32_44 1 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+		zephyr,axis = <INPUT_REL_WHEEL>;
+	};
+
+	/*
+	 * The battery, measured on the GPADC's channel 7, the SoC's own monitor of VBAT behind a
+	 * divider of 2 (SDK drv_adc.c:432-438): no
+	 * fuel gauge chip, the charge comes from the voltage. The GPADC's driver connects the
+	 * monitor and corrects its readings with the factory's calibration from the eFuse; the
+	 * voltage is the generic voltage divider's. The charge for a voltage is two tables, at
+	 * every 10 %: off the charger, and on it, while charging (99 % taken as 100 %), which reads
+	 * higher. The averaging of readings and the smoothing of the charge are the power service's
+	 * (main/boards/hk10promax.conf).
+	 */
+	vbat: vbat {
+		compatible = "voltage-divider";
+		io-channels = <&gpadc 7>;
+		output-ohms = <1>;
+		full-ohms = <2>;
+	};
+
+	battery: battery {
+		compatible = "zephyr,fuel-gauge-composite";
+		source-primary = <&vbat>;
+		device-chemistry = "lithium-ion-polymer";
+		ocv-capacity-table-0 = <3550000 3690000 3750000 3820000 3860000 3890000
+					3930000 3990000 4050000 4140000 4270000>;
+		ocv-charging-capacity-table-0 = <3600000 3750000 3810000 3880000 3920000 3950000
+						 3990000 4050000 4110000 4200000 4310000>;
+		charger-status = <&charger>;
+	};
+};
+
+&cpu0 {
+	clock-frequency = <DT_FREQ_M(240)>;
+};
+
+&hxt48 {
+	status = "okay";
+};
+
+/*
+ * The system on DLL1 at 240 MHz; the PSRAM (MPI1) and the NAND (MPI2) on DLL2 at 288 MHz, as the
+ * boot loader leaves them when it starts an image:
+ * the image then starts with MPI1's clock as it is, which the clock driver leaves running.
+ */
+&rcc_clk {
+	status = "okay";
+
+	sifli,hdiv = <1>;
+	sifli,pdiv1 = <1>;
+	sifli,pdiv2 = <6>;
+	sifli,sys-clk-src = "dll1";
+	sifli,mpi1-clk-src = "dll2";
+	sifli,mpi2-clk-src = "dll2";
+
+	dll1 {
+		status = "okay";
+		clock-frequency = <DT_FREQ_M(240)>;
+	};
+
+	dll2 {
+		status = "okay";
+		clock-frequency = <DT_FREQ_M(288)>;
+	};
+};
+
+&rcc_rst {
+	status = "okay";
+};
+
+&pinctrl {
+	status = "okay";
+};
+
+&gpioa_00_31 {
+	status = "okay";
+};
+
+&gpioa_32_44 {
+	status = "okay";
+};
+
+&dmac {
+	status = "okay";
+};
+
+/* The debug UART: pads PA19 (TX) and PA18 (RX), 1 Mbaud, 3.3 V, as the ROM's own */
+&usart1 {
+	status = "okay";
+	current-speed = <1000000>;
+	pinctrl-0 = <&usart1_default>;
+	pinctrl-names = "default";
+};
+
+/*
+ * The RTC, and its backup registers, BKP0R to BKP9R (the SoC devicetree's node, which has no
+ * label), which hk10promax-layout.dtsi keeps the boot state in
+ */
+&rtc {
+	status = "okay";
+
+	backup-registers@30 {
+		status = "okay";
+		#address-cells = <1>;
+		#size-cells = <1>;
+	};
+};
+
+/*
+ * What wakes the watch from power-off (sys_poweroff()): the
+ * crown's pin, low while it is pressed, and the charger's nINT, which falls at
+ * each change of its input
+ */
+&pmuc {
+	wakeup-gpios = <&gpioa_00_31 26 GPIO_ACTIVE_LOW>, <&gpioa_00_31 27 GPIO_ACTIVE_LOW>;
+};
+
+/*
+ * WDT1, which the boot loader stops before it starts an image: off until the image
+ * starts it, which it may then set up again only stopped (Zephyr's wdt_sf32lb). It resets the
+ * HPSYS alone, not the whole chip (no sifli,reset-all): the whole chip's reset loses the SRAM,
+ * and with it the log RAM above, the very log that tells why the watchdog struck. The LCPU's
+ * Bluetooth controller it leaves running is reset and loaded again by the next program's
+ * Bluetooth start (hal_sifli's lcpu_power_on()). The RTC's backup registers, the boot state
+ * among them, outlive both.
+ */
+&wdt {
+	status = "okay";
+};
+
+/*
+ * The LCPU's watchdog, stopped by the Bluetooth driver before it starts the LCPU: started there
+ * too, once the LPSYS it is in is awake and reset. The LCPU's ROM feeds it while Bluetooth is
+ * open; an LCPU that hangs lets it time out, which resets the whole chip. It is stopped while
+ * Bluetooth is closed.
+ */
+&wdt2 {
+	status = "okay";
+	zephyr,deferred-init;
+	sifli,reset-all;
+};
+
+/*
+ * The PSRAM on MPI1 (the memory regions above), on DLL2 (&rcc_clk above), 144 MHz on the bus: only
+ * an image that starts another from it sets it up (tools/ramboot/stage1, CONFIG_MEMC); one running
+ * from it leaves it alone. Its supply, the 1.8 V LDO, stays on, whatever else turns regulators off.
+ */
+&mpi1 {
+	compatible = "sifli,sf32lb-mpi-psram";
+	size = <DT_SIZE_M(64)>;
+	pinctrl-0 = <&mpi1_default>;
+	pinctrl-names = "default";
+	vdd-supply = <&ldo1_1v8>;
+	status = "okay";
+};
+
+&ldo1_1v8 {
+	regulator-always-on;
+	status = "okay";
+};
+
+/* A 3.3 V analog supply, as every SF32LB525's */
+&gpadc {
+	status = "okay";
+	pinctrl-0 = <&gpadc_default>;
+	pinctrl-names = "default";
+	sifli,analog-supply-microvolt = <3300000>;
+	nvmem-cells = <&adc_calibration>;
+	nvmem-cell-names = "calibration";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/*
+	 * The RF's peak detector, which the Bluetooth RF calibration reads, as it is: the input
+	 * of channel 0, whose own pad, PA28, is i2c3's SDA here and never read
+	 */
+	channel@0 {
+		reg = <0>;
+		zephyr,input-positive = <SF32LB_ADC_INPUT_RF>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+
+	channel@7 {
+		reg = <7>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+};
+
+/*
+ * The SPI NAND on MPI2: a 1 Gbit HSESYHDSW1G on the Pro Max, a 2 Gbit GD5F2GM7 on the Pro Max+. The
+ * boot ROM, the boot loader and sifli_bbm see it in 128 KB blocks of 2 KB pages, the last
+ * 1/32 of them spare blocks. Above it, as on the simulator, sifli_bbm is the flash device
+ * (janus,nand-bbm), which is the first 31/32 of the chip; hk10promax-layout.dtsi gives it its size
+ * and its partitions, and the raw NAND its protected-blocks. The raw NAND's driver
+ * (sifli,sf32lb-mpi-nand) runs at the boot loader's 57.6 MHz, DLL2's 288 divided by 5. A
+ * chip of other blocks than 128 KB is only read: these blocks would be other bytes of it. One of
+ * another size is the same from its start, the ftab first: only its end moves.
+ */
+&mpi2 {
+	nand: nand@0 {
+		compatible = "sifli,sf32lb-mpi-nand";
+		reg = <0>;
+		clocks = <&rcc_clk SF32LB52X_CLOCK_MPI2>;
+		clock-frequency = <57600000>;
+		pinctrl-0 = <&mpi2_default>;
+		pinctrl-names = "default";
+		block-size = <0x20000>;
+	};
+};
+
+/ {
+	nand_flash: nand-flash-controller {
+		compatible = "janus,nand-bbm";
+		nand = <&nand>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+	};
+};
+
+/*
+ * The Bluetooth controller, SiFli's, in the LCPU, which Zephyr's HCI driver starts and talks to
+ * through the mailbox; its code and patch are hal_sifli's blobs (west blobs fetch hal_sifli),
+ * and resets the LPSYS before it starts the LCPU. The board selects the internal LRC10
+ * for clk_rtc, the controller's sleep clock. The external LXT32 is disabled in devicetree,
+ * and hal_sifli tells the LCPU's ROM so. Nothing starts the LCPU before bt_enable(): the
+ * JBM calls it only when it shows its menu, and boots on to JanusOS without it.
+ */
+/*
+ * The eFuse, read only, and what is in it: the chip's unique ID, 16 bytes at the start of bank 0,
+ * where SiFli's SDK keeps it (middleware/dfu/efuse.c, EFUSE_OFFSET_UID), the board's hwinfo
+ * device ID through Zephyr's generic hwinfo of an NVMEM cell; and bank 1, with the factory's
+ * calibration of the GPADC (the SDK's bf0_sys_cfg.c, FACTORY_CFG_ID_ADC).
+ */
+&efuse {
+	status = "okay";
+
+	nvmem-layout {
+		compatible = "fixed-layout";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		chip_uid: unique-id@0 {
+			reg = <0x0 0x10>;
+			#nvmem-cell-cells = <0>;
+		};
+
+		/* Bank 1: the factory's calibration of the GPADC, among others */
+		adc_calibration: adc-calibration@20 {
+			reg = <0x20 0x20>;
+			#nvmem-cell-cells = <0>;
+		};
+	};
+};
+
+&mailbox {
+	status = "okay";
+	/* The RF calibration's GPADC reads, through the GPADC's driver */
+	io-channels = <&gpadc 0>;
+};
+
+/* The SoC's true random number generator, for the Bluetooth host's crypto */
+&trng {
+	status = "okay";
+};
+
+/*
+ * The SoC's third 3.3 V LDO, which the panel needs to light: without it the panel answers,
+ * scans and sends TE, but shows nothing. The panel's driver turns it on, as its vin-supply,
+ * before its supply switches.
+ */
+&ldo3_3v3 {
+	status = "okay";
+};
+
+/*
+ * The screen: a 410x494 AMOLED on the LCDC in QSPI, its driver IC an ILI8688F (48 MHz) or an
+ * FT2308 (DDR, 40 MHz), the watches having come with either; each has a node of its own on the
+ * one chip select, and a driver that reads the IC's ID first and fails if it is not its own, so
+ * the screen is the one that comes up: the ILI8688F, zephyr,display, first, then the other
+ * (screen/screen.c). Pixels go by the LCDC's own reads of memory, through its driver as an
+ * MSPI controller.
+ * Its supplies are switched on by PA01 and PA30, high before the panel is probed and low at its
+ * power down; the panel reads nothing without them. Reset on PA00; the
+ * panel's TE on PA02, as a GPIO. An AMOLED has no backlight: the brightness is a command of the
+ * panel.
+ * zephyr,deferred-init: JBM brings it up only when it shows its menu, and JanusOS
+ * when it starts its UI (screen/screen.c).
+ */
+&lcdc {
+	interrupts = <63 2>;
+	compatible = "sifli,sf32lb-lcdc-mspi";
+	status = "okay";
+	resets = <&rcc_rst SF32LB_RESET_LCDC1>;
+	/*
+	 * Reads come back on D0 from the ILI8688F (its ID seen there), on D3 from the FT2308.
+	 * D3 is read with the pins as GPIOs, not with the LCDC's read select, which reads only
+	 * zeros on the Pro Max+: these are, CS, CLK and D0 to D3 (PA03, PA04, PA05 to PA08)
+	 */
+	sifli,read-data-lines = <0 3>;
+	read-gpios = <&gpioa_00_31 3 GPIO_ACTIVE_LOW>, <&gpioa_00_31 4 GPIO_ACTIVE_HIGH>,
+		     <&gpioa_00_31 5 GPIO_ACTIVE_HIGH>, <&gpioa_00_31 6 GPIO_ACTIVE_HIGH>,
+		     <&gpioa_00_31 7 GPIO_ACTIVE_HIGH>, <&gpioa_00_31 8 GPIO_ACTIVE_HIGH>;
+	pinctrl-0 = <&lcdc_default>;
+	pinctrl-1 = <&lcdc_sleep>;
+	pinctrl-names = "default", "sleep";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/delete-node/ mipi-dbi;
+
+	ili8688f: panel@0 {
+		compatible = "ilitek,ili8688f";
+		reg = <0>;
+		mspi-max-frequency = <DT_FREQ_M(48)>;
+		mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+		mspi-endian = "MSPI_BIG_ENDIAN";
+		width = <410>;
+		height = <494>;
+		pixel-align = <2>;
+		vin-supply = <&ldo3_3v3>;
+		supply-gpios = <&gpioa_00_31 1 GPIO_ACTIVE_HIGH>, <&gpioa_00_31 30 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpioa_00_31 0 GPIO_ACTIVE_LOW>;
+		te-gpios = <&gpioa_00_31 2 GPIO_ACTIVE_HIGH>;
+		default-brightness = <153>;
+		zephyr,deferred-init;
+	};
+
+	/* Its own unit address on the same chip select, which the LCDC's driver does not look at */
+	ft2308: panel@1 {
+		compatible = "focaltech,ft2308";
+		reg = <1>;
+		mspi-max-frequency = <DT_FREQ_M(40)>;
+		mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+		mspi-data-rate = "MSPI_DATA_RATE_S_S_D";
+		mspi-endian = "MSPI_BIG_ENDIAN";
+		width = <410>;
+		height = <494>;
+		pixel-align = <2>;
+		vin-supply = <&ldo3_3v3>;
+		supply-gpios = <&gpioa_00_31 1 GPIO_ACTIVE_HIGH>, <&gpioa_00_31 30 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpioa_00_31 0 GPIO_ACTIVE_LOW>;
+		te-gpios = <&gpioa_00_31 2 GPIO_ACTIVE_HIGH>;
+		default-brightness = <153>;
+		zephyr,deferred-init;
+	};
+};
+
+/*
+ * The charger, an ETA4662 at 0x07 on i2c3 at 100 kHz, left as it is found
+ * unless CONFIG_CHARGER_ETA4662_SETUP; the power service's charger0. Its interrupt on
+ * PA27, falling, with a pull-up (the pin also resets the
+ * battery's FET when held low, which only the charger does).
+ */
+&i2c3 {
+	status = "okay";
+	resets = <&rcc_rst SF32LB_RESET_I2C3>;
+	clock-frequency = <I2C_BITRATE_STANDARD>;
+	pinctrl-0 = <&i2c3_default>;
+	pinctrl-names = "default";
+
+	charger: charger@7 {
+		compatible = "eta,eta4662";
+		reg = <0x07>;
+		int-gpios = <&gpioa_00_31 27 (GPIO_ACTIVE_LOW | GPIO_PULL_UP | GPIO_INT_WAKEUP)>;
+	};
+};
+
+/*
+ * The touch panel, a FocalTech FT3168 at 0x38 on i2c1: its registers are the
+ * FT5336's, the points read from 0x02 on and sleep set with 0xA5 = 3, so Zephyr's
+ * focaltech,ft5336 can drive it, as in JBM. JanusOS has its own driver for it, which its overlay
+ * selects. Interrupt on PA43, reset on PA44 (pulsed low 5 ms by Zephyr's driver). The FT5336
+ * driver reads a point's first coordinate as its row, where the FT3168 sends x first: swapped-x-y
+ * puts them back. The bus runs at a standard rate, the only ones Zephyr's I2C takes.
+ */
+&i2c1 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	pinctrl-0 = <&i2c1_default>;
+	pinctrl-names = "default";
+
+	touch: touch@38 {
+		compatible = "focaltech,ft5336";
+		reg = <0x38>;
+		int-gpios = <&gpioa_32_44 11 (GPIO_ACTIVE_LOW | GPIO_INT_WAKEUP)>;
+		reset-gpios = <&gpioa_32_44 12 GPIO_ACTIVE_LOW>;
+		screen-width = <410>;
+		screen-height = <494>;
+		swapped-x-y;
+	};
+};

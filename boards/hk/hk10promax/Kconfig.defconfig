@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The HK10 Pro Max's defaults, both variants: here rather than in a defconfig, which Zephyr only
+# takes by the board target's full name, one per variant.
+
+if BOARD_HK10PROMAX
+
+# Use running supply transitions only with the Max+ memory wiring.
+# Clock-only scaling remains available when retained SRAM is absent.
+configdefault SF32LB52X_DVFS
+	default y if BOARD_HK10PROMAX_SF32LB525UC6_PLUS && JANUS_CPU_FREQ
+
+configdefault JANUS_CPU_GOVERNOR
+	default y if SF32LB52X_DVFS && JANUS_TIMER_IDLE
+
+configdefault ARM_MPU
+	default y
+
+configdefault HW_STACK_PROTECTION
+	default y
+
+configdefault SERIAL
+	default y
+
+configdefault GPIO
+	default y
+
+# The screen's bus: the LCDC as an MSPI controller (hk10promax.dtsi)
+configdefault MSPI
+	default y if DISPLAY
+
+configdefault CONSOLE
+	default y
+
+configdefault UART_CONSOLE
+	default y
+
+# The chip's unique ID and the GPADC's factory calibration are cells of the eFuse (the
+# devicetree's hwinfo and gpadc nodes), read through Zephyr's OTP driver
+configdefault OTP
+	default y if HWINFO || ADC
+
+# The NAND cannot be run from: the boot loader copies the code of a slot into the
+# PSRAM, at 0x10000000 on the code bus, and starts it there, so the "flash" a program is linked
+# into is the PSRAM on the code bus (psram_code in hk10promax.dtsi), all 8 MB of it, which the
+# board's linker script shares between the program's code and its data (psram.ld). An
+# application that has a zephyr,flash of its own, as one loaded into the SRAM over the debug
+# UART (tools/ramboot/), is linked there instead.
+DT_CHOSEN_Z_FLASH := zephyr,flash
+
+config FLASH_BASE_ADDRESS
+	default $(dt_chosen_reg_addr_hex,$(DT_CHOSEN_Z_FLASH)) if $(dt_chosen_enabled,$(DT_CHOSEN_Z_FLASH))
+	default $(dt_nodelabel_reg_addr_hex,psram_code)
+
+config FLASH_SIZE
+	default $(dt_chosen_reg_size_int,$(DT_CHOSEN_Z_FLASH),0,K) if $(dt_chosen_enabled,$(DT_CHOSEN_Z_FLASH))
+	default $(dt_nodelabel_reg_size_int,psram_code,0,K)
+
+config USE_DT_CODE_PARTITION
+	default n
+
+endif # BOARD_HK10PROMAX

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The HK10 Pro Max for twister, which only builds its tests (--build-only): they run on the
+# watch itself, loaded into its PSRAM from RAM by tools/ramboot/watch_tests.py
+identifier: hk10promax/sf32lb525uc6
+name: HK10 Pro Max
+type: mcu
+arch: arm
+ram: 4096
+flash: 4096
+toolchain:
+  - gnuarmemb
+  - zephyr
+supported:
+  - adc
+  - gpio
+  - i2c
+  - watchdog
+testing:
+  default: false
+vendor: hk
