@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Window management's options.
+
+menu "wm"
+	depends on JANUS_GUI
+
+config JANUS_LAUNCHER_ICON_KB
+	int "Launcher decoded icon budget in KiB"
+	range 0 1024
+	default 240 if LV_MEM_SIZE >= 2097152
+	default 96
+	depends on LV_USE_CANVAS
+	help
+	  Reserve no memory at boot. While open, keep an image of each icon
+	  as large as it gets within this cap, those nearest to the middle
+	  first, to draw it from while the grid moves. On a 410x494 screen
+	  one takes 12.5 KiB: the larger cap has room for 19, the first
+	  icon and two rings, and the smaller for one ring. While one in
+	  view has no image, a moving grid takes longer to draw. Zero keeps
+	  the vector drawing path only.
+
+config JANUS_LAUNCHER_STANDBY
+	bool "Prepare one disposable launcher viewport during idle time"
+	depends on JANUS_COMPOSITOR_KB >= 800
+	default y if LV_MEM_SIZE >= 2097152
+	help
+	  After the first frame, prepare the resting grid in small bands
+	  when the GUI is idle. Reuse it only for the exact viewport,
+	  clock minute and language. It shares the compositor budget and yields to
+	  foreground captures or memory pressure.
+
+config JANUS_PM_DEPTH
+	int "Pages an app opens over its own, at most"
+	range 1 8
+	default 3
+	help
+	  How many pages deep an app can go from the page it is shown
+	  with, each opened by the one below it. One more is not opened.
+
+config JANUS_LAYER_MAX
+	int "Layers, at most"
+	range 2 16
+	default 8
+	help
+	  How many layers can be stacked up, each with the gestures that
+	  count while it is on top.
+
+config JANUS_PICKER_LOOP_LOG
+	bool "Print how long the gui's turns take as the face picker opens"
+	help
+	  From the zoom down onto the face in use to the faces of the
+	  cards near the middle drawn, a line for each turn of the gui
+	  thread longer than 16 ms, and once they are all drawn the
+	  longest: what the face picker's cards going live, one a frame,
+	  cost each frame; and a line if a card is built in the same
+	  turn as the one before. JanusOS's QEMU settings
+	  (main/boards/) turn it on.
+
+config JANUS_BACKGROUND_APPS
+	int "Maximum number of running background apps"
+	range 0 16
+	default 1
+	help
+	  Limit the number of apps allowed to keep running after they leave
+	  the foreground. Set to zero to disable background execution.
+
+config JANUS_SUSPENDED_APPS
+	int "Maximum number of restartable suspended apps"
+	range 0 128
+	default 4
+	help
+	  Retain at most this many inactive app instances for quick return.
+	  A lower limit leaves more memory for the foreground app.
+
+config JANUS_WM_LOG_LEVEL
+	int "wm: the window manager: the root, layers, pages and the face picker"
+	range 0 4
+	default 3
+	help
+	  The level the log module wm logs up to: 0 nothing, 1 errors, 2
+	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
+	  by default. Lines above it are not built into the program.
+
+endmenu
