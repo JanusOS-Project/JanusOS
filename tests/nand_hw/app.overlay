@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The board's NAND and partitions, and the raw NAND for the test (main.c), which may change
+ * blocks 110 to 113 only: the last 512 KB of code-b, at 0xdc0000, which a JanusOS installed there
+ * leaves alone while it is no larger than 3.25 MB, and the original root file system's until the
+ * takeover, before which main.c writes nothing. All others protected, to the chip's end
+ * whatever its size, sifli_bbm's spare blocks among them: nothing is swapped.
+ */
+&nand {
+	protected-blocks = <0 110>, <114 0>;
+};

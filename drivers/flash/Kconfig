@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Flash devices: the NAND over a raw NAND driver, its bad blocks managed by sifli_bbm.
+
+config FLASH_NAND_BBM
+	bool "NAND flash device, bad blocks managed by sifli_bbm"
+	default y
+	depends on DT_HAS_JANUS_NAND_BBM_ENABLED
+	depends on FLASH
+	select FLASH_HAS_DRIVER_ENABLED
+	select FLASH_HAS_EXPLICIT_ERASE
+	select FLASH_HAS_PAGE_LAYOUT
+	select FLASH_HAS_EX_OP
+	select FLASH_EX_OP_ENABLED
+	help
+	  The NAND as a Zephyr flash device (janus,nand-bbm), on top of a
+	  raw NAND driver (janus/drivers/nand.h). hal_sifli's sifli_bbm swaps
+	  each block that goes bad for one of the chip's last 1/32, in the
+	  table format the SiFli ROM and bootloader use, so the device
+	  has no bad blocks and littlefs is mounted on it as on any flash.
+
+if FLASH_NAND_BBM
+
+config FLASH_NAND_BBM_INIT_PRIORITY
+	int "NAND flash device init priority"
+	default 60
+	range 0 98
+	help
+	  After the raw NAND driver's (the fake NAND's is
+	  CONFIG_JANUS_NAND_SIM_INIT_PRIORITY) and before the file systems
+	  mount at boot (CONFIG_FILE_SYSTEM_INIT_PRIORITY, 99).
+
+config FLASH_NAND_BBM_MAKE_TABLE
+	bool "Make sifli_bbm's table on a chip that has none"
+	default y
+	help
+	  What sifli_bbm does with a chip that lacks its table, as one that
+	  leaves the factory: it erases the last 1/32 of the chip and makes
+	  one there. Off, nothing of such a chip is erased nor written, and
+	  it gets no flash device, as a chip its driver only reads: for a
+	  program that is not to change a flash before it has been backed
+	  up, as Janus Boot Manager on a watch.
+
+config FLASH_NAND_BBM_MAP_TO_END
+	bool "Partitions to the end of the NAND flash device"
+	default y
+	depends on FLASH_MAP
+	select FLASH_MAP_CUSTOM
+	help
+	  The flash map in RAM (flash_map_to_end.c) in place of Zephyr's,
+	  the same partitions, so that one marked janus,to-end
+	  (janus,mapped-partition) is given the rest of the flash device as
+	  it starts: a chip larger than the one the board is laid out for is
+	  used to its end.
+
+config FLASH_NAND_BBM_TEST_FAIL_ERASES
+	string "Blocks whose erases fail, for a test of the swap"
+	default ""
+	help
+	  Physical blocks, by number, separated by spaces, whose erases fail
+	  as a worn-out block's do: sifli_bbm swaps each for a spare one the
+	  first time and writes its table again, as no block of a good chip
+	  would make it. The block itself is neither erased nor marked bad:
+	  what it held stays, as the chip's backup has it, for a restore of
+	  the whole chip to put back. Block 0 and sifli_bbm's spare blocks are
+	  left alone. Only for the test of the swap on a watch, never in a
+	  build given out.
+
+endif # FLASH_NAND_BBM

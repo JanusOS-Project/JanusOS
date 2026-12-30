@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Raw NAND drivers (janus/drivers/nand.h), which Zephyr has no subsystem of: the SF32LB52's SPI NAND
+# on MPI2, and the simulator's fake NAND.
+
+module = JANUS_NAND
+module-str = janus_nand
+source "subsys/logging/Kconfig.template.log_config"
+
+config JANUS_NAND_SF32LB_CHIPS
+	bool "The SPI NAND chips SiFli's boot ROM knows"
+	help
+	  hal_sifli's nand_table.c, the chips SiFli's boot ROM and boot loader
+	  know by their ID, and what the MPI2 driver takes of each
+	  (nand_sf32lb_chip.h).
+
+config JANUS_NAND_SF32LB_MPI
+	bool "SPI NAND on the SF32LB52's MPI2"
+	default y
+	depends on DT_HAS_SIFLI_SF32LB_MPI_NAND_ENABLED
+	select PINCTRL
+	select JANUS_NAND_SF32LB_CHIPS
+	help
+	  The raw NAND (janus/drivers/nand.h) on MPI2 (sifli,sf32lb-mpi-nand),
+	  any of the chips of hal_sifli's table, found by its ID; one not in
+	  it is read on one line, as every SPI NAND reads, and changed only
+	  in the block that is unlocked for JBM's way back.
+	  It never changes the blocks of its node's protected-blocks.
+
+config JANUS_NAND_SF32LB_MPI_TEST_NOT_KNOWN
+	bool "Take the chip for one not in hal_sifli's table, for a test"
+	depends on JANUS_NAND_SF32LB_MPI
+	help
+	  Drive the chip as one that is not in the table, whatever its ID,
+	  the driver and its early operations (janus/drivers/nand_early.h)
+	  alike: read on one line, of the size its parameter page gives, and
+	  changed only in the block that is unlocked. For a watch whose chip
+	  is in the table: tests/nand_hw reads it so, and a JBM built with
+	  this has only the backup and the way back to the watch's own
+	  firmware, as on a watch whose chip it does not know. Such a JBM
+	  installs nothing: it is not for a watch already taken over. Never
+	  in a build given out.
+
+config JANUS_NAND_SF32LB_MPI_INIT_PRIORITY
+	int "SF32LB52 NAND init priority"
+	default 40
+	depends on JANUS_NAND_SF32LB_MPI
+	help
+	  Before the flash device over it, at CONFIG_FLASH_NAND_BBM_INIT_PRIORITY.
+
+config JANUS_NAND_SIM
+	bool "The simulator's fake NAND"
+	default y
+	depends on DT_HAS_JANUS_SIM_NAND_ENABLED
+	depends on SEMIHOST
+	# A power cut starts the board over
+	select REBOOT
+	help
+	  The watch's NAND as a file of the host (janus,sim-nand), on mps2
+	  through semihosting.
+
+config JANUS_NAND_SIM_INIT_PRIORITY
+	int "Fake NAND init priority"
+	default 40
+	depends on JANUS_NAND_SIM
+	help
+	  Before the flash device over it, at CONFIG_FLASH_NAND_BBM_INIT_PRIORITY.
+
+config JANUS_NAND_SIM_ERASED_AT_BOOT
+	bool "Fake NAND all erased at boot"
+	depends on JANUS_NAND_SIM
+	help
+	  Erase the whole fake NAND as the board starts, /sys too, whatever
+	  the file kept: for tests whose two runs are to start alike, as
+	  twister's. Blocks bad from the factory are marked again.

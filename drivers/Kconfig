@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The drivers of drivers/, one directory per subsystem as Zephyr has them, each turned on by
+# its devicetree node; and what of the SF32LB52 is not a driver yet (sifli/).
+
+menu "Drivers"
+
+rsource "flash/Kconfig"
+rsource "nand/Kconfig"
+
+endmenu

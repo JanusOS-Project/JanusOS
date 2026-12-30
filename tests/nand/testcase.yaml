@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The fake NAND's tests for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.nand: {}
+  # The whole chip erased as the board starts: the same, run after run
+  janus.nand.erased:
+    extra_configs:
+      - CONFIG_JANUS_NAND_SIM_ERASED_AT_BOOT=y
+  # A 2 Gbit chip its driver knows, as the Pro Max+'s: /user to the end of the flash device,
+  # 120 MB more than on the watch's
+  janus.nand.user_to_end:
+    extra_args: TEST_LARGE_NAND=1
+  # sifli_bbm's spare blocks not writable, as on the watch: no block swapped
+  janus.nand.no_swap:
+    extra_args: TEST_NO_SWAP=1
+  # A chip with no table of sifli_bbm's, and none made, as JBM on a watch: nothing erased nor
+  # written, no flash device
+  janus.nand.no_table:
+    extra_configs:
+      - CONFIG_JANUS_NAND_SIM_ERASED_AT_BOOT=y
+      - CONFIG_FLASH_NAND_BBM_MAKE_TABLE=n
+  # Blocks 914 and 915's erases fail on purpose, as on a watch for the swap's test; block 0 and
+  # a spare one, 1023, are left alone
+  janus.nand.fail_erases:
+    extra_configs:
+      - CONFIG_JANUS_NAND_SIM_ERASED_AT_BOOT=y
+      - CONFIG_FLASH_NAND_BBM_TEST_FAIL_ERASES="0 914 915 1023 x"
+    harness_config:
+      type: multi_line
+      ordered: true
+      regex:
+        - "block 0 cannot fail its erases for the test"
+        - "block 914: its erases fail, for the test"
+        - "block 915: its erases fail, for the test"
+        - "block 1023 cannot fail its erases for the test"
+        - "blocks to fail for the test not read: \"x\""
+        - "^0 failure\\(s\\)$"

@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Blocks bad from the factory: one among the test's own (main.c), past the flash device, and one
+ * inside it, which sifli_bbm swaps as it makes its table (test_bbm.c); every block writable
+ * but 980 to 983, in the flash device, which the fake NAND refuses to change (main.c)
+ */
+&nand {
+	factory-bad-blocks = <1020 910>;
+	protected-blocks = <980 4>;
+};
+
+/* And two partitions read only, which the flash device refuses to change till unlocked (main.c) */
+&crash_partition {
+	read-only;
+};
+
+&log_partition {
+	read-only;
+};

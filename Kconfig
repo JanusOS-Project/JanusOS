@@ -38,6 +38,7 @@ config JANUS_RAM_IMAGE
 rsource "osal/Kconfig"
 rsource "trace/Kconfig"
 rsource "datacenter/Kconfig"
+rsource "drivers/Kconfig"
 endif # JANUS
 
 # Zephyr's own options, where JanusOS needs other defaults; set before Zephyr's own (modules

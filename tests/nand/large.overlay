@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Exercise a 2 Gbit chip with a user partition extending to the end of flash.
+ */
+&nand {
+	block-count = <2048>;
+};

@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The watch's NAND on MPI2, as the driver reads its node: blocks 0 and 1022 on protected, the
+ * registers the test's, never read as memory; the window, 0x50000000 higher as on the watch, in
+ * QEMU's 16 MB of RAM past the board's 8 MB and its host link.
+ */
+/ {
+	test_clock: test-clock {
+		compatible = "janus,test-mpi-clock";
+		#clock-cells = <1>;
+	};
+
+	test_pins: test-pins {
+	};
+
+	test_mpi: mpi@50042000 {
+		reg = <0x50042000 0x1000>, <0x30f00000 0x2000>;
+		reg-names = "ctrl", "nor";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		test_nand: nand@0 {
+			compatible = "sifli,sf32lb-mpi-nand";
+			reg = <0>;
+			clocks = <&test_clock 0>;
+			clock-frequency = <57600000>;
+			pinctrl-0 = <&test_pins>;
+			pinctrl-names = "default";
+			block-size = <0x20000>;
+			protected-blocks = <0 1 1022 0>;
+		};
+	};
+};

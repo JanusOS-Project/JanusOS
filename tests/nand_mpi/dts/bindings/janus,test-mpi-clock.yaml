@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,test-mpi-clock, what the node of the NAND under test names.
+
+description: |
+  A clock no driver has, for the clocks property of the NAND under test (tests/nand_mpi): its
+  driver, compiled into the test, is given one that is always on.
+
+compatible: "janus,test-mpi-clock"
+
+include: base.yaml
+
+properties:
+  "#clock-cells":
+    type: int
+    const: 1
+
+clock-cells:
+  - id

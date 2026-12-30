@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Drivers for the chips Zephyr has none for, written as Zephyr drivers and bound through the
+# devicetree (bindings in dts/bindings/), one directory per subsystem as Zephyr has them, each
+# file where it would be upstream; and the headers in include/ the drivers share with their
+# users, such as the private sensor channels of janus/drivers/sensor/health.h and the raw NAND of
+# janus/drivers/nand.h. They include Zephyr, so only code that sees Zephyr links this.
+# What is built is Zephyr libraries, in the image whenever their option is on, linked whole, as
+# Zephyr's own, so that a device is there for whoever looks it up in the devicetree.
+
+janus_add_layer(drivers SRC_DIRS include)
+# Zephyr finds the raw NAND and blit device API classes through their
+# __subsystem declarations and gives each a linker section.
+zephyr_syscall_include_directories(include)
+
+add_subdirectory(flash)
+add_subdirectory(nand)
+

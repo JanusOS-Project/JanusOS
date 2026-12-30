@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * sifli_bbm's spare blocks, the chip's last 32, not writable, as on the watch while the original
+ * firmware is on it: no block is swapped (main.c). All from 992 to the chip's end, as a count of
+ * 0 has it
+ */
+&nand {
+	protected-blocks = <980 4>, <992 0>;
+};
