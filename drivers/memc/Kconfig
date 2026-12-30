@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Memory controllers: the SF32LB52's PSRAM on its MPI controller.
+
+config MEMC_SF32LB_PSRAM
+	bool "OPI PSRAM on an SF32LB52x's MPI controller"
+	default y
+	depends on DT_HAS_SIFLI_SF32LB_MPI_PSRAM_ENABLED
+	depends on MEMC
+	select PINCTRL
+	select REGULATOR if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_MPI_PSRAM),vdd-supply)
+	help
+	  The PSRAM in the SF32LB52x's package (sifli,sf32lb-mpi-psram), set
+	  up for the CPU's reads and writes through its controller's memory
+	  window, at the controller's clock. Only in an image that sets the
+	  PSRAM up for another, as tools/ramboot/stage1: one running from
+	  the PSRAM leaves it as it is.
+
+config MEMC_SF32LB_PSRAM_INIT_PRIORITY
+	int "SF32LB52x PSRAM init priority"
+	default 60
+	depends on MEMC_SF32LB_PSRAM
+	help
+	  At POST_KERNEL, so after its supply's regulator, at PRE_KERNEL_1.

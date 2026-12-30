@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Retained memory devices: the SF32LB52's RTC backup registers, and QEMU's file.
+
+config RETAINED_MEM_SF32LB_RTC_BACKUP
+	bool "SF32LB52 RTC backup registers as retained memory"
+	default y
+	depends on DT_HAS_SIFLI_SF32LB_RTC_BACKUP_ENABLED
+	select RETAINED_MEM
+	help
+	  The SF32LB52's RTC backup registers as a Zephyr retained memory
+	  device (sifli,sf32lb-rtc-backup), read and written a 32-bit
+	  register at a time: kept through a reset and hibernation.
+
+config RETAINED_MEM_SF32LB_RTC_BACKUP_INIT_PRIORITY
+	int "RTC backup registers init priority"
+	default 10 if !RTC_SF32LB
+	default 51
+	depends on RETAINED_MEM_SF32LB_RTC_BACKUP
+	help
+	  In PRE_KERNEL_1 without the RTC's driver: the registers need
+	  neither it nor a clock set up, and JBM counts its start in them
+	  before the clocks are (JBM_START_COUNT_INIT_PRIORITY). With the
+	  RTC's driver, whose node they are under, in POST_KERNEL after
+	  it (RTC_INIT_PRIORITY).
+
+config RETAINED_MEM_SIM
+	bool "The simulator's retained memory"
+	default y
+	depends on DT_HAS_JANUS_SIM_RETAINED_ENABLED
+	depends on SEMIHOST
+	select RETAINED_MEM
+	help
+	  Retained memory that outlives the program, a file of the host
+	  (janus,sim-retained) through semihosting, on mps2: in place of the
+	  watch's RTC backup registers, which keep the boot state
+	  (boot/state.c), and of the SRAM JBM leaves its handoff in
+	  (boot/trial.c).
+
+config RETAINED_MEM_SIM_INIT_PRIORITY
+	int "Simulator's retained memory init priority"
+	default 10
+	depends on RETAINED_MEM_SIM
+	help
+	  In PRE_KERNEL_1, as early as the watch's RTC backup registers
+	  (RETAINED_MEM_SF32LB_RTC_BACKUP_INIT_PRIORITY): before JBM counts
+	  its start in it (JBM_START_COUNT_INIT_PRIORITY).

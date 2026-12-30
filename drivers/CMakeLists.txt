@@ -15,5 +15,8 @@ janus_add_layer(drivers SRC_DIRS include)
 zephyr_syscall_include_directories(include)
 
 add_subdirectory(flash)
+add_subdirectory(hwinfo)
+add_subdirectory(memc)
 add_subdirectory(nand)
+add_subdirectory(retained_mem)
 

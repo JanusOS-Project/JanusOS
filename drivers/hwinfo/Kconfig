@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# hwinfo of the SoCs Zephyr has no hwinfo driver of.
+
+config HWINFO_SF32LB
+	bool "SF32LB52 hwinfo"
+	default y
+	depends on HWINFO
+	depends on SOC_SERIES_SF32LB52X
+	select HWINFO_HAS_DRIVER
+	help
+	  hwinfo_get_reset_cause() and hwinfo_clear_reset_cause() on the
+	  SF32LB52, from the PMU's CR and wake sources (WSR). Its device ID
+	  is a cell of its eFuse, given by Zephyr's HWINFO_NVMEM.
