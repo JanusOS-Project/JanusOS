@@ -1,0 +1,83 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (c) 2026 Troy Mitchell <me@troy-y.org> -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 504" width="1200" height="504" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<title>What happens at a start, at a tap and at an update</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8590"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0707f"/></marker></defs>
+<text x="20" y="24" font-size="18" fill="#f0f6fc" text-anchor="start" font-weight="600">You turn it on</text>
+<rect x="20" y="38" width="212" height="76" rx="10" fill="#12301f" stroke="#46b872" stroke-width="1.5"/>
+<text x="126.0" y="63.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Boot manager</text>
+<text x="126.0" y="83.0" font-size="14" fill="#9198a1" text-anchor="middle">picks the newest</text>
+<text x="126.0" y="102.0" font-size="14" fill="#9198a1" text-anchor="middle">system that is whole</text>
+<rect x="257" y="38" width="212" height="76" rx="10" fill="#12301f" stroke="#46b872" stroke-width="1.5"/>
+<text x="363.0" y="63.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">One start counted</text>
+<text x="363.0" y="83.0" font-size="14" fill="#9198a1" text-anchor="middle">as failed, until the</text>
+<text x="363.0" y="102.0" font-size="14" fill="#9198a1" text-anchor="middle">system says otherwise</text>
+<path d="M234 76L253 76" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="494" y="38" width="212" height="76" rx="10" fill="#12301f" stroke="#46b872" stroke-width="1.5"/>
+<text x="600.0" y="63.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Services</text>
+<text x="600.0" y="83.0" font-size="14" fill="#9198a1" text-anchor="middle">load your settings</text>
+<text x="600.0" y="102.0" font-size="14" fill="#9198a1" text-anchor="middle">from the flash</text>
+<path d="M471 76L490 76" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="731" y="38" width="212" height="76" rx="10" fill="#12301f" stroke="#46b872" stroke-width="1.5"/>
+<text x="837.0" y="63.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">First frame</text>
+<text x="837.0" y="83.0" font-size="14" fill="#9198a1" text-anchor="middle">the watch face,</text>
+<text x="837.0" y="102.0" font-size="14" fill="#9198a1" text-anchor="middle">or a recovery view</text>
+<path d="M708 76L727 76" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="968" y="38" width="212" height="76" rx="10" fill="#12301f" stroke="#46b872" stroke-width="1.5"/>
+<text x="1074.0" y="72.5" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Up for 5 seconds</text>
+<text x="1074.0" y="92.5" font-size="14" fill="#9198a1" text-anchor="middle">the count is cleared</text>
+<path d="M945 76L964 76" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<text x="20" y="164" font-size="18" fill="#f0f6fc" text-anchor="start" font-weight="600">You tap a button</text>
+<rect x="20" y="178" width="212" height="76" rx="10" fill="#231d44" stroke="#9d86ff" stroke-width="1.5"/>
+<text x="126.0" y="203.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Touch</text>
+<text x="126.0" y="223.0" font-size="14" fill="#9198a1" text-anchor="middle">wakes the one thread</text>
+<text x="126.0" y="242.0" font-size="14" fill="#9198a1" text-anchor="middle">that owns the screen</text>
+<rect x="257" y="178" width="212" height="76" rx="10" fill="#231d44" stroke="#9d86ff" stroke-width="1.5"/>
+<text x="363.0" y="203.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Page</text>
+<text x="363.0" y="223.0" font-size="14" fill="#9198a1" text-anchor="middle">turns the tap into</text>
+<text x="363.0" y="242.0" font-size="14" fill="#9198a1" text-anchor="middle">an event or command</text>
+<path d="M234 216L253 216" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="494" y="178" width="212" height="76" rx="10" fill="#231d44" stroke="#9d86ff" stroke-width="1.5"/>
+<text x="600.0" y="203.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Service or app</text>
+<text x="600.0" y="223.0" font-size="14" fill="#9198a1" text-anchor="middle">does the work on a</text>
+<text x="600.0" y="242.0" font-size="14" fill="#9198a1" text-anchor="middle">thread of its own</text>
+<path d="M471 216L490 216" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="731" y="178" width="212" height="76" rx="10" fill="#231d44" stroke="#9d86ff" stroke-width="1.5"/>
+<text x="837.0" y="203.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Data center</text>
+<text x="837.0" y="223.0" font-size="14" fill="#9198a1" text-anchor="middle">has the new state for</text>
+<text x="837.0" y="242.0" font-size="14" fill="#9198a1" text-anchor="middle">all who want it</text>
+<path d="M708 216L727 216" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="968" y="178" width="212" height="76" rx="10" fill="#231d44" stroke="#9d86ff" stroke-width="1.5"/>
+<text x="1074.0" y="203.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Page</text>
+<text x="1074.0" y="223.0" font-size="14" fill="#9198a1" text-anchor="middle">shows it, drawn in step</text>
+<text x="1074.0" y="242.0" font-size="14" fill="#9198a1" text-anchor="middle">with the panel</text>
+<path d="M945 216L964 216" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<text x="20" y="304" font-size="18" fill="#f0f6fc" text-anchor="start" font-weight="600">You update it</text>
+<rect x="20" y="318" width="212" height="76" rx="10" fill="#12263f" stroke="#58a6ff" stroke-width="1.5"/>
+<text x="126.0" y="343.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Six digits</text>
+<text x="126.0" y="363.0" font-size="14" fill="#9198a1" text-anchor="middle">the same on both</text>
+<text x="126.0" y="382.0" font-size="14" fill="#9198a1" text-anchor="middle">screens, and your yes</text>
+<rect x="257" y="318" width="212" height="76" rx="10" fill="#12263f" stroke="#58a6ff" stroke-width="1.5"/>
+<text x="363.0" y="343.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Encrypted</text>
+<text x="363.0" y="363.0" font-size="14" fill="#9198a1" text-anchor="middle">into the slot that</text>
+<text x="363.0" y="382.0" font-size="14" fill="#9198a1" text-anchor="middle">is not in use</text>
+<path d="M234 356L253 356" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="494" y="318" width="212" height="76" rx="10" fill="#12263f" stroke="#58a6ff" stroke-width="1.5"/>
+<text x="600.0" y="343.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Read back</text>
+<text x="600.0" y="363.0" font-size="14" fill="#9198a1" text-anchor="middle">and checked against</text>
+<text x="600.0" y="382.0" font-size="14" fill="#9198a1" text-anchor="middle">its signature</text>
+<path d="M471 356L490 356" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="731" y="318" width="212" height="76" rx="10" fill="#12263f" stroke="#58a6ff" stroke-width="1.5"/>
+<text x="837.0" y="343.0" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">On trial</text>
+<text x="837.0" y="363.0" font-size="14" fill="#9198a1" text-anchor="middle">it has three starts</text>
+<text x="837.0" y="382.0" font-size="14" fill="#9198a1" text-anchor="middle">to come up</text>
+<path d="M708 356L727 356" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="968" y="318" width="212" height="76" rx="10" fill="#12263f" stroke="#58a6ff" stroke-width="1.5"/>
+<text x="1074.0" y="352.5" font-size="16" fill="#f0f6fc" text-anchor="middle" font-weight="600">Confirmed</text>
+<text x="1074.0" y="372.5" font-size="14" fill="#9198a1" text-anchor="middle">it is your system now</text>
+<path d="M945 356L964 356" stroke="#7d8590" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<path d="M837 396L837 426" stroke="#f0707f" stroke-width="2" fill="none" marker-end="url(#r)"/>
+<rect x="507" y="430" width="660" height="62" rx="10" fill="#3b1a20" stroke="#f0707f" stroke-width="1.5"/>
+<text x="837.0" y="457.5" font-size="17" fill="#f0f6fc" text-anchor="middle" font-weight="600">It did not come up</text>
+<text x="837.0" y="477.5" font-size="14" fill="#9198a1" text-anchor="middle">The boot manager starts the system before it, or opens its menu if that has lost its files</text>
+</svg>
