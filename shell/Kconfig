@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The development shell's option.
+
+config JANUS_SHELL
+	bool "A command line on the web page's link, for development"
+	depends on SHELL_BACKEND_DUMMY
+	select JANUS_DFU
+	help
+	  Zephyr's shell, its commands run one line at a time from the web page over Bluetooth
+	  (SHELL_RUN, dfu/shell.c), JBM's or JanusOS's: I2C, GPIO and memory read
+	  and written, the panel's registers over the LCDC, a module's log level, a reset. Off:
+	  no shell is built, and the page is told there is none. Turned on with the fragment
+	  shell/shell.conf, for a development build only: whoever is in Bluetooth range
+	  can then write any address.

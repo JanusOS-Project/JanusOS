@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The development shell's tests for twister: with the shell, and without it.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+tests:
+  janus.shell:
+    extra_args:
+      - EXTRA_CONF_FILE=../../shell/shell.conf
+      - EXTRA_DTC_OVERLAY_FILE=eeprom.overlay
+    extra_configs:
+      - CONFIG_EMUL=y
+      - CONFIG_I2C=y
+      - CONFIG_I2C_EMUL=y
+      # The board's emulated bus has the battery's charger on it too, whose driver the bus
+      # then needs (boards/janus/janus-sim.dtsi)
+      - CONFIG_CHARGER=y
+      - CONFIG_EEPROM=y
+      - CONFIG_EEPROM_AT2X_EMUL=y
+      - CONFIG_GPIO=y
+      - CONFIG_GPIO_EMUL=y
+      - CONFIG_LOG=y
+  # The build without the option: no shell, and the page told so
+  janus.shell.off:
+    extra_configs:
+      - CONFIG_JANUS_DFU=y

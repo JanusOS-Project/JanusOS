@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The shell test's own option: the level of the log module whose level the test changes.
+
+config JANUS_SHELLTEST_LOG_LEVEL
+	int "shelltest: the module the shell test sets the level of"
+	range 0 4
+	default 4
+	help
+	  The highest level the test's own module, shelltest, logs at:
+	  0 nothing, 1 errors, 2 warnings too, 3 also what goes on, 4
+	  also what helps debug it. 4 by default: the test sets the
+	  module's level up to 4 with the shell's level command, which
+	  cannot go past what is built in.
+
+source "Kconfig.zephyr"
