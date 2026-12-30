@@ -5,8 +5,10 @@
 
 description: |
   ETA4662, an I2C single-cell Li-ion charger with power path, behind Zephyr's charger
-  interface: input, charge state, faults, charging on and off. With
-  CONFIG_CHARGER_ETA4662_SETUP, set up at boot as the HK10's vendor firmware sets it up.
+  interface: input, charge state, faults, charging on and off. Set up at boot, with
+  CONFIG_CHARGER_ETA4662_SETUP as the HK10's vendor firmware sets it up. With
+  CONFIG_CHARGER_ETA4662_AS_FOUND only read until eta4662_set_up() is called
+  (janus/drivers/charger_eta4662.h), for a program that may run on a watch it does not know.
 
 compatible: "eta,eta4662"
 
@@ -17,4 +19,5 @@ properties:
     type: phandle-array
     description: |
       nINT, open drain, low-going at each change of the input or the charge: PA27 on the
-      HK10, active low. Without it, nothing tells the consumer of a change.
+      HK10, active low. Without it, nothing tells the consumer of a change. Not touched
+      while the chip is only read.

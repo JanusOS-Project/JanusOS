@@ -5,7 +5,8 @@
  * ETA4662s on an emulated I2C bus (drivers/charger/emul_eta4662.c): the charger at the HK10's
  * 0x07, its nINT on an emulated GPIO; at 0x08 a chip whose part code is not the ETA4662's, and at
  * 0x09 one with an input there from the start and no nINT, both made so by the test before it
- * brings them up. At 0x0a a charger stays unreachable throughout the probe.
+ * brings them up. At 0x0a a charger stays unreachable throughout the probe. From 0x0b on, three whose
+ * setup fails at a write, the first, one in the middle and the last.
  */
 #include <zephyr/dt-bindings/gpio/gpio.h>
 #include <zephyr/dt-bindings/i2c/i2c.h>
@@ -52,6 +53,24 @@
 		plugged: charger@9 {
 			compatible = "eta,eta4662";
 			reg = <0x09>;
+			zephyr,deferred-init;
+		};
+
+		fails_first: charger@b {
+			compatible = "eta,eta4662";
+			reg = <0x0b>;
+			zephyr,deferred-init;
+		};
+
+		fails_middle: charger@c {
+			compatible = "eta,eta4662";
+			reg = <0x0c>;
+			zephyr,deferred-init;
+		};
+
+		fails_last: charger@d {
+			compatible = "eta,eta4662";
+			reg = <0x0d>;
 			zephyr,deferred-init;
 		};
 	};

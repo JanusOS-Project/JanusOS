@@ -9,7 +9,12 @@
  * HK10 had after the watch's own firmware, as read on the watch. Either way charging is left on
  * (CEB clear), the fast charge current is set and read, and nINT, on an emulated GPIO, has the
  * notifiers called once the edges have been quiet for the debounce time.
+ *
+ * With CONFIG_CHARGER_ETA4662_AS_FOUND the chips are first only read, whatever is asked of the
+ * driver: not one write is sent to them. Once eta4662_set_up() was called they are to be all that
+ * the driver's own setup at boot makes of them, by the same tests.
  */
+#include "janus/drivers/charger_eta4662.h"
 #include "janus/drivers/emul_eta4662.h"
 
 #include <zephyr/device.h>
@@ -370,6 +375,156 @@ static void test_irq(void)
 	CHECK_EQ(emul_eta4662_long_reads(s_emul), 0);
 }
 
+/* The chip's side of a failed setup: the write that fails, counted from 1, and the writes so far */
+static int s_fail_at, s_writes;
+
+static int fail_write(const struct emul *target, struct i2c_msg *msgs, int count, int addr)
+{
+	ARG_UNUSED(target);
+	ARG_UNUSED(addr);
+	if (count == 1 && !(msgs[0].flags & I2C_MSG_READ) && ++s_writes == s_fail_at)
+		return -EIO;
+	/* Else the emulated chip answers */
+	return -ENOSYS;
+}
+
+static struct i2c_emul_api s_write_fault = { .transfer = fail_write };
+
+/* What a chip that is held refuses, with nothing written */
+static void check_refused(const struct device *dev, const struct emul *chip)
+{
+	union charger_propval v = { .const_charge_current_ua = 96000 };
+	int before = emul_eta4662_writes(chip);
+
+	CHECK_EQ(charger_set_prop(dev, CHARGER_PROP_CONSTANT_CHARGE_CURRENT_UA, &v), -EACCES);
+	v.const_charge_current_ua = 8000;
+	CHECK_EQ(charger_set_prop(dev, CHARGER_PROP_CONSTANT_CHARGE_CURRENT_UA, &v), -EACCES);
+	CHECK_EQ(charger_charge_enable(dev, true), -EACCES);
+	CHECK_EQ(charger_charge_enable(dev, false), -EACCES);
+	CHECK_EQ(emul_eta4662_writes(chip), before);
+}
+
+/*
+ * Held: the chip as it powered on, CEB set, whatever is asked of the driver and whatever nINT
+ * does; nINT's pin not touched; and all that is read right all the same
+ */
+static void test_held(void)
+{
+	const struct device *gpio = DEVICE_DT_GET(DT_NODELABEL(test_gpio));
+	union charger_propval v;
+	gpio_flags_t flags;
+	uint8_t want[12];
+
+	check_regs(s_emul, s_power_on);
+	CHECK(emul_eta4662_get(s_emul, R01) & CEB);
+	CHECK_EQ(gpio_emul_flags_get(gpio, 3, &flags), 0);
+	CHECK_EQ(flags, 0);
+	check_refused(s_dev, s_emul);
+	check_refused(s_plugged, s_emul_plugged);
+
+	test_online();
+	test_status();
+	test_health();
+	CHECK_EQ(prop(s_dev, CHARGER_PROP_CONSTANT_CHARGE_CURRENT_UA, &v), 0);
+	CHECK_EQ(v.const_charge_current_ua, 128000);
+	check_regs(s_emul, s_power_on);
+
+	/* The notifiers set, and an input that comes: nobody is told, CEB is not repaired */
+	v.status_notification = on_status;
+	CHECK_EQ(charger_set_prop(s_dev, CHARGER_PROP_STATUS_NOTIFICATION, &v), 0);
+	v.online_notification = on_online;
+	CHECK_EQ(charger_set_prop(s_dev, CHARGER_PROP_ONLINE_NOTIFICATION, &v), 0);
+	s_statuses = s_onlines = 0;
+	gpio_emul_input_set(gpio, 3, 1);
+	emul_eta4662_input(s_emul, true, EMUL_ETA4662_CHARGING);
+	edge();
+	k_msleep(CONFIG_CHARGER_ETA4662_DEBOUNCE_MS + 50);
+	CHECK_EQ(s_statuses, 0);
+	CHECK_EQ(s_onlines, 0);
+	memcpy(want, s_power_on, sizeof(want));
+	want[R08] = PG_STAT | CHG_STAT(2);
+	check_regs(s_emul, want);
+	emul_eta4662_input(s_emul, false, EMUL_ETA4662_STOPPED);
+
+	CHECK_EQ(emul_eta4662_writes(s_emul), 0);
+	CHECK_EQ(emul_eta4662_writes(s_emul_plugged), 0);
+	CHECK_EQ(emul_eta4662_long_reads(s_emul), 0);
+}
+
+/* A chip that is not set up at any call: of another part code, and one that never answered */
+static void test_not_ready(void)
+{
+	const struct emul *silent = EMUL_DT_GET(DT_NODELABEL(silent));
+
+	CHECK_EQ(eta4662_set_up(s_other), -ENODEV);
+	CHECK_EQ(eta4662_set_up(DEVICE_DT_GET(DT_NODELABEL(silent))), -ENODEV);
+	CHECK_EQ(emul_eta4662_writes(s_emul_other), 0);
+	CHECK_EQ(emul_eta4662_writes(silent), 0);
+}
+
+/* Set up: the registers of test_setup(), told of an input by the notifiers set before */
+static void test_set_up(void)
+{
+	CHECK_EQ(eta4662_set_up(s_dev), 0);
+	CHECK(emul_eta4662_writes(s_emul) > 0);
+	CHECK_EQ(eta4662_set_up(s_plugged), 0);
+	test_setup();
+	emul_eta4662_input(s_emul, true, EMUL_ETA4662_CHARGING);
+	k_msleep(CONFIG_CHARGER_ETA4662_DEBOUNCE_MS + 50);
+	CHECK_EQ(s_statuses, 1);
+	CHECK_EQ(s_onlines, 1);
+	CHECK_EQ(s_online, CHARGER_ONLINE_FIXED);
+	emul_eta4662_input(s_emul, false, EMUL_ETA4662_STOPPED);
+	k_msleep(CONFIG_CHARGER_ETA4662_DEBOUNCE_MS + 50);
+	CHECK_EQ(s_onlines, 2);
+}
+
+/*
+ * A setup that fails in its write nth: the error, the chip still held, and the next call does all
+ * of it, as on a chip that never failed
+ */
+static void fails_at(const struct device *dev, const struct emul *chip, int nth)
+{
+	CHECK_EQ(device_init(dev), 0);
+	s_writes = 0;
+	s_fail_at = nth;
+	chip->bus.i2c->mock_api = &s_write_fault;
+	CHECK_EQ(eta4662_set_up(dev), -EIO);
+	chip->bus.i2c->mock_api = NULL;
+	CHECK_EQ(s_writes, nth);
+	check_refused(dev, chip);
+	CHECK_EQ(eta4662_set_up(dev), 0);
+	for (uint8_t i = 0; i < 12; i++)
+		CHECK_EQ(emul_eta4662_get(chip, i), emul_eta4662_get(s_emul, i));
+	CHECK_EQ(charger_charge_enable(dev, true), 0);
+}
+
+static void test_set_up_fails(void)
+{
+	/* As many as a setup that does not fail makes, s_dev's: one alone without the limits */
+	int last = emul_eta4662_writes(s_emul);
+
+	fails_at(DEVICE_DT_GET(DT_NODELABEL(fails_first)), EMUL_DT_GET(DT_NODELABEL(fails_first)),
+		 1);
+	fails_at(DEVICE_DT_GET(DT_NODELABEL(fails_middle)), EMUL_DT_GET(DT_NODELABEL(fails_middle)),
+		 (last + 1) / 2);
+	fails_at(DEVICE_DT_GET(DT_NODELABEL(fails_last)), EMUL_DT_GET(DT_NODELABEL(fails_last)),
+		 last);
+}
+
+/* A chip that is set up, by the driver at boot or by a call: no other call writes to it */
+static void test_set_up_again(void)
+{
+	int before = emul_eta4662_writes(s_emul);
+
+	CHECK_EQ(eta4662_set_up(s_dev), 0);
+	/* Not even with CEB found set, which is debounced()'s to repair */
+	emul_eta4662_set(s_emul, R01, emul_eta4662_get(s_emul, R01) | CEB);
+	CHECK_EQ(eta4662_set_up(s_dev), 0);
+	CHECK_EQ(emul_eta4662_writes(s_emul), before);
+	emul_eta4662_set(s_emul, R01, emul_eta4662_get(s_emul, R01) & ~CEB);
+}
+
 /* What it does not do: notifiers without nINT, other properties */
 static void test_unsupported(void)
 {
@@ -386,7 +541,14 @@ int main(void)
 {
 	run("boot", test_boot);
 	run("unreachable", test_unreachable);
+	if (IS_ENABLED(CONFIG_CHARGER_ETA4662_AS_FOUND)) {
+		run("held", test_held);
+		run("not ready", test_not_ready);
+		run("set up", test_set_up);
+		run("set up fails", test_set_up_fails);
+	}
 	run("setup", test_setup);
+	run("set up again", test_set_up_again);
 	run("online", test_online);
 	run("status", test_status);
 	run("health", test_health);
