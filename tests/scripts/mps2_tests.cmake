@@ -790,6 +790,24 @@ if(NOT CONFIG_JANUS_RESOURCE_OVERRIDES)
         FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
 endif()
 
+# The first start after an install, with /user formatted while the watch face is up: every page of
+# Settings opens then, and the power menu, in each language, with no font and no language pack staged
+# twice (first_start.py). A RAM image confirms nothing and formats nothing
+if(NOT JANUS_RAM_IMAGE)
+    dt_nodelabel(first_record_part NODELABEL boot_record_partition)
+    dt_reg_addr(first_record PATH ${first_record_part})
+    foreach(lang en zh)
+        add_test(NAME qemu_first_start_${lang}
+                 COMMAND ${PYTHON_EXECUTABLE} -I ${janus_root}/tests/scripts/first_start.py
+                         --bridge ${bridge} --program ${fw} --tables ${CMAKE_BINARY_DIR}
+                         --out ${CMAKE_BINARY_DIR}/first_start --record ${first_record} ${lang})
+        set_tests_properties(qemu_first_start_${lang} PROPERTIES
+            TIMEOUT 300
+            PASS_REGULAR_EXPRESSION "first_start: passed"
+            FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
+    endforeach()
+endif()
+
 # The RAM image's volatile volume (main/ram_image.cmake) over a readable /sys of another version:
 # its fonts/ holds a loose font file, as before the font families, and a family whose description
 # this version cannot read, no stack, styles, page or face. The seed is written in full before the

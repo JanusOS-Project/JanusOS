@@ -74,7 +74,8 @@ endif()
 # The layers' warnings: the variable is the module's, not seen here
 get_property(warnings GLOBAL PROPERTY JANUS_C_WARNINGS)
 target_compile_options(app PRIVATE ${warnings})
-target_link_libraries(app PRIVATE janus_services janus_datacenter janus_osal janus_drivers)
+target_link_libraries(app PRIVATE janus_services janus_datacenter janus_osal janus_drivers
+                      janus_resources)
 # The version system/device publishes, which test_device.c checks
 include(${CMAKE_CURRENT_LIST_DIR}/../common/version.cmake)
 # Private to the services: the tests call storage and core directly

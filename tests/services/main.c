@@ -200,6 +200,7 @@ static void runner(void *arg)
 	run("trial: Zephyr's settings after the attach", test_trial_zephyr_settings_after);
 #endif
 	run("trial: then as any boot", test_trial_any_boot);
+	run("trial: what the resources hear", test_trial_resources);
 #elif defined(CONFIG_JANUS_POWER_MINUTE_POLL)
 	run("power: boot", test_power_boot);
 #if CONFIG_JANUS_POWER_DARK_POLL_S > CONFIG_JANUS_POWER_POLL_S

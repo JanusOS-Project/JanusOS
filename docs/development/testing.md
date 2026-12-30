@@ -1598,6 +1598,17 @@ JanusOS a034f902, of formats before the present ones, and with its settings. It
 confirms itself, shows what `/sys` has, starts once more, has the settings and
 leaves every file as it was.
 
+The CTests `qemu_first_start_en` and `qemu_first_start_zh`
+([first_start.py](../../tests/scripts/first_start.py)) start the firmware as an
+install leaves it, on trial and with no `/user` of its own. Once the log says that
+`/user` is formatted they open each page of Settings and go back, then open the power
+menu. They fail on a page that does not open, on `cannot stage`, and on a font or
+language pack that `gui staging` lists twice; for that command the QEMU board sets
+`CONFIG_JANUS_PRELOAD_LEDGER`. They print the bytes staged with the largest page
+and at most. A new page of Settings needs its row in the script. When storage
+counts a resource revision, `test_trial.c` checks in `janus.services.user_later` and,
+in a build that reads resources on `/user`, `janus.services.user_later_overrides`.
+
 `tests/fonts` tests the font catalog and resolver: each language's text
 and `tnum` lists, `Zsye` skipped in the default order and in
 `lang.scripts`, the weight table, replacement between face, `/user` and

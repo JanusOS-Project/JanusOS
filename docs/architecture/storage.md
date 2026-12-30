@@ -32,6 +32,10 @@ boundary in a recovery review. Ordinary resource lookup uses the
 [merged resource tree](resources.md). It cannot establish that an update or
 a first boot is safe for existing data.
 
+This happens some seconds after the watch face is up. The new volume has no
+resources, so what the GUI has loaded by then stays good, and the pages, settings
+and languages can be used at once, without a restart.
+
 Use simulated storage to test unreadable pages, interrupted writes, rollover
 and repeated initialization. Start with [boot tests](../../tests/boot/) and
 [NAND tests](../../tests/nand/).

@@ -40,7 +40,10 @@ The implementation has no second page parser or unstaged XML path.
   bytes atomically and notify through `resource_changed`. New lookups and
   revision-sensitive caches can then see the replacement. A live widget may
   still own an earlier decoded image. Storage counts a revision too when it
-  mounts or erases `/user`, whose files may stand in for the system's.
+  mounts a `/user` that has files to stand in for the system's, and when it erases
+  one, but only in a build that reads them there. Do not count one when nothing has
+  changed: the pages that are open keep what they have staged, and the next page
+  stages all of it again beside that, for which the budget has no room.
 
 ## Fonts
 

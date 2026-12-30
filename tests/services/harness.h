@@ -191,6 +191,7 @@ void test_trial_boot(void);
 void test_trial_saves_wait(void);
 void test_trial_full(void);
 void test_trial_attach(void);
+void test_trial_resources(void);
 void test_trial_posts(void);
 void test_trial_posts_after(void);
 void test_trial_any_boot(void);
