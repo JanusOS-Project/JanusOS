@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# What the release scripts of this directory share: the table of the firmware built and the install
+# page's address (variants.json), what is new in each release (changes.json), the names of the files
+# given out, and the version, in one place each. The workflows read the same through these scripts
+# (.github/AGENTS.md). Python's own library only.
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+# Where the scripts leave what they make, unless told otherwise: a build of its own under
+# build/, what is taken from it under firmware/, and dist/, what is given out
+OUT = os.path.join(ROOT, 'out', 'release')
+
+TABLE = 'tools/release/variants.json'
+CHANGES = 'tools/release/changes.json'
+# What is new is said in each of them
+LANGUAGES = ('en', 'zh')
+
+NUMBER = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)')
+# The option each application's number is in, by its directory
+NUMBER_OPTION = {'main': 'JANUS_VERSION', 'jbm': 'JBM_VERSION'}
+
+
+class Stop(Exception):
+    """What a release stops at, said as it is printed."""
+
+
+def table(root=ROOT):
+    path = os.path.join(root, TABLE)
+    with open(path, encoding='utf-8') as f:
+        t = json.load(f)
+    for key in ('models', 'firmware'):
+        names = [x['name'] for x in t[key]]
+        if not names or len(set(names)) != len(names):
+            raise Stop('%s: %s: none, or a name twice' % (path, key))
+    return t
+
+
+def page(t):
+    """The address of the page that installs a release, the table's "page"; None while that says
+    that it is not set."""
+    return t['page'] if re.fullmatch(r'https://[^\s/]+/\S*', t['page']) else None
+
+
+def changes(number, root=ROOT):
+    """What is new in the release of this number, for who wears the watch: the lines of each of
+    LANGUAGES, as many in each; Stop if changes.json does not have it like that."""
+    try:
+        with open(os.path.join(root, CHANGES), encoding='utf-8') as f:
+            c = json.load(f).get(number)
+    except (OSError, ValueError, AttributeError) as e:
+        raise Stop('%s does not read: %s' % (CHANGES, e))
+    if c is None:
+        raise Stop('%s does not say what is new in %s' % (CHANGES, number))
+    lines = [c.get(x) if isinstance(c, dict) else None for x in LANGUAGES]
+    if not all(isinstance(x, list) and x and
+               all(isinstance(s, str) and s and s == ' '.join(s.split()) for s in x)
+               for x in lines) or len(c) != len(LANGUAGES):
+        raise Stop('%s: what is new in %s is not one or more lines in each of %s'
+                   % (CHANGES, number, ' and '.join(LANGUAGES)))
+    if len({len(x) for x in lines}) != 1:
+        raise Stop('%s: what is new in %s has %s lines: give each as many' % (
+            CHANGES, number, ' and '.join('%d %s' % (len(x), n)
+                                          for n, x in zip(LANGUAGES, lines))))
+    return c
+
+
+def pick(rows, names, what):
+    """The table's rows of these names, all of them for none given."""
+    known = {r['name']: r for r in rows}
+    for n in names or ():
+        if n not in known:
+            raise Stop('no %s %s: there are %s' % (what, n, ', '.join(known)))
+    return [r for r in rows if not names or r['name'] in names]
+
+
+def number_of(kconfig, option):
+    """The default of a version's option in the text of a Kconfig file."""
+    m = re.search(r'^config %s\n((?:[ \t].*\n|\n)*)' % option, kconfig, re.M)
+    d = m and re.search(r'^\tdefault "([^"]*)"$', m.group(1), re.M)
+    if not d or not NUMBER.fullmatch(d.group(1)):
+        raise Stop('%s has no default of the form 0.0.1' % option)
+    return d.group(1)
+
+
+def number(root=ROOT):
+    """The number both applications have, equal in main/Kconfig and jbm/Kconfig."""
+    got = {}
+    for app, option in NUMBER_OPTION.items():
+        with open(os.path.join(root, app, 'Kconfig'), encoding='utf-8') as f:
+            got[app] = number_of(f.read(), option)
+    if got['main'] != got['jbm']:
+        raise Stop('main/Kconfig has %s and jbm/Kconfig %s: the two are given out together, and '
+                   'have one number' % (got['main'], got['jbm']))
+    return got['main']
+
+
+def version(root=ROOT, variant=''):
+    """The whole version a build of this tree has (cmake/janus_version.cmake)."""
+    r = subprocess.run(['cmake', '-DVERSION=' + number(root), '-DVARIANT=' + variant,
+                        '-DROOT=' + root, '-P',
+                        os.path.join(root, 'cmake', 'janus_version.cmake')],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise Stop('no version: ' + r.stderr.strip())
+    return r.stdout.strip()
+
+
+def number_in(plain):
+    """The number of the release a version without a variant is of, or is built before."""
+    return NUMBER.match(plain).group(0)
+
+
+def with_variant(plain, variant):
+    return plain + ('+' + variant if variant else '')
+
+
+# The option of CMake's that makes a JanusOS for RAM, and the one of Kconfig's it is known by
+RAM_IMAGE = 'JANUS_RAM_IMAGE'
+
+
+def for_ram(firmware):
+    """Whether this row's firmware is made to be loaded into RAM, and nothing else."""
+    return RAM_IMAGE in firmware.get('cmake', {})
+
+
+def ways(firmware):
+    """The packages made of a row's firmware, for each the end of its name, mkpkg.mjs's option and
+    the page's word for its kind. A JBM is linked to run at the bottom of the RAM, where the one on
+    the watch puts a program for there over itself (boot/place.h): the plain one goes as it is."""
+    if firmware['app'] == 'main':
+        return [('', 'ram', 'ram') if for_ram(firmware) else ('', 'hcpu', 'janus')]
+    return [('-install', 'hcpu', 'stock'), ('-update', 'jbm', 'jbm')] + (
+        [] if firmware['variant'] else [('-ram', 'ram', 'ram')])
+
+
+def packages(t, plain):
+    """The packages given out at version plain ("0.0.1", "0.0.1-1a2b3c4"), one dictionary each:
+    file, model, firmware (the table's rows), what (what is in it) and kind, the page's word for
+    it (tools/webota/src/kind.js)."""
+    out = []
+    for m in t['models']:
+        for f in t['firmware']:
+            program = 'janus' if f['app'] == 'main' else 'jbm'
+            stem = '%s-%s-v%s' % (program, m['name'], plain)
+            if f['variant']:
+                stem += '-' + f['variant']
+            for end, image, kind in ways(f):
+                out.append({'file': stem + end + '.zip', 'model': m, 'firmware': f,
+                            'image': image, 'kind': kind})
+    return out
+
+
+def symbols_name(plain):
+    return 'symbols-v%s.tar.xz' % plain
+
+
+SUMS = 'SHA256SUMS'
+NOTICE = 'NOTICE'
+# What the release says of itself, for the install page: janus-webota's tools/release.mjs reads it
+ABOUT = 'release.json'
+ABOUT_FORMAT = 1
+# The packages the page takes of a watch, all of them or none: the plain ones, by their kind
+PAGE_KINDS = {'stock', 'jbm', 'janus'}
+
+
+def about(plain, when, watches):
+    """What ABOUT says of the release of version plain, whose commit is of the time when, in
+    seconds, with the page's packages for these watches."""
+    return {
+        'format': ABOUT_FORMAT, 'version': plain,
+        'date': time.strftime('%Y-%m-%d', time.gmtime(when)),
+        'watches': watches, 'changes': changes(number_in(plain)),
+    }
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        while block := f.read(1 << 20):
+            h.update(block)
+    return h.hexdigest()
+
+
+def firmware_dir(out, model, firmware):
+    return os.path.join(out, 'firmware', model['name'], firmware['name'])
+
+
+def built(out, model, firmware):
+    """What build.py left of one firmware: its build.json, each file's sum checked."""
+    d = firmware_dir(out, model, firmware)
+    try:
+        with open(os.path.join(d, 'build.json'), encoding='utf-8') as f:
+            b = json.load(f)
+    except OSError as e:
+        raise Stop('no build of %s for %s: %s' % (firmware['name'], model['name'], e))
+    for name, want in b['sha256'].items():
+        if sha256(os.path.join(d, name)) != want:
+            raise Stop('%s: not the file that was built' % os.path.join(d, name))
+    return b
+
+
+def main(run):
+    """A script's end: 0, or 1 with what it stopped at on standard error."""
+    try:
+        run()
+    except Stop as e:
+        print('%s: %s' % (os.path.basename(sys.argv[0]), e), file=sys.stderr)
+        sys.exit(1)

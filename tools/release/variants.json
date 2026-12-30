@@ -1,0 +1,15 @@
+{
+  "page": "https://janus.troy-y.org/",
+  "models": [
+    {"name": "hk10promaxplus", "title": "HK10 Pro Max+", "board": "hk10promax/sf32lb525uc6/plus"}
+  ],
+  "firmware": [
+    {"name": "janus", "app": "main", "variant": "", "conf": ["main/companion.conf"]},
+    {"name": "janus-trace", "app": "main", "variant": "trace",
+     "conf": ["main/companion.conf", "main/usage.conf"]},
+    {"name": "janus-ram", "app": "main", "variant": "ram", "conf": ["main/companion.conf"],
+     "cmake": {"JANUS_RAM_IMAGE": "ON"}},
+    {"name": "jbm", "app": "jbm", "variant": "", "conf": []},
+    {"name": "jbm-debug", "app": "jbm", "variant": "debug", "conf": ["jbm/debug.conf"]}
+  ]
+}
