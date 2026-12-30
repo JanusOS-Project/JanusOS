@@ -31,6 +31,7 @@ add_custom_target(janus_check_prints ALL
 
 # ---- Layers, bottom up ----
 add_subdirectory(osal)
+add_subdirectory(power)
 add_subdirectory(trace)
 add_subdirectory(datacenter)
 add_subdirectory(drivers)
