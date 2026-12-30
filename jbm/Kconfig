@@ -186,6 +186,14 @@ config JBM_TEST_CHARGER_AS_FOUND
 	  charged as the program before left the charger, or not at all.
 	  Never in a build given out.
 
+config JBM_TEST_TOUCH_UNSEEN
+	bool "Start the touch panel with no screen up, for a test without one"
+	help
+	  JBM starts the touch panel where it would otherwise leave it off
+	  because no display came up: for a development board, which has
+	  neither, to try JBM on a controller that is not there. Never in a
+	  build given out.
+
 config JBM_TEST_EARLY_FAULT
 	bool "Crash as soon as the start is counted, for a test of the way back"
 	help

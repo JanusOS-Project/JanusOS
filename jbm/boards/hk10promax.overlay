@@ -23,7 +23,14 @@
 	zephyr,deferred-init;
 };
 
+/*
+ * And the touch controller with it, by its own driver, the one JanusOS has. It has its supply, PA30,
+ * from the panels' supply-gpios: JBM starts it once the panel is up (jbm/start/wake.c). Not from a
+ * vin-supply as JanusOS's, whose regulator would drive that pin before main()
+ */
 &touch {
+	compatible = "focaltech,ft3168";
+	/delete-property/ swapped-x-y;
 	zephyr,deferred-init;
 };
 

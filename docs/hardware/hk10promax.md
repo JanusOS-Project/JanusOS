@@ -20,8 +20,12 @@ partition. Inspect the effective partition layout in each build.
   frequency before attributing a refresh problem to LVGL.
 - The FT3168 touch controller uses I2C. The shared description uses the
   compatible FT5336 interface. The [JanusOS overlay](../../main/boards/hk10promax.overlay)
-  selects the dedicated FT3168 driver. The [JBM overlay](../../jbm/boards/hk10promax.overlay)
-  defers touch initialization. Inspect each generated tree when debugging
+  and the [JBM overlay](../../jbm/boards/hk10promax.overlay) select the
+  dedicated FT3168 driver. PA30, one of the panel's two supplies, powers the controller too,
+  even with the panel held in reset. Without it a reset does nothing. A controller that
+  was not reset with its supply on answers `0xFE` in every register. JanusOS gives the pin to
+  a regulator that the driver takes. JBM must not drive it before it has counted its start, so it
+  defers the driver until the panel is up. Inspect each generated tree when debugging
   coordinates or wake behavior.
 - GPIO keys report presses separately from the crown's two rotation phases.
 - The ETA4662 charger uses I2C3 at 100 kHz, address `0x07`. JBM and JanusOS

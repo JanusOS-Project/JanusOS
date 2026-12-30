@@ -30,6 +30,7 @@ LOG_MODULE_DECLARE(jbm, CONFIG_JBM_LOG_LEVEL);
 int start_janus(uint8_t slot, const struct boot_rec_image *code)
 {
 	struct boot_state bs;
+	bool touch;
 	int rc;
 
 	/*
@@ -58,7 +59,10 @@ int start_janus(uint8_t slot, const struct boot_rec_image *code)
 			CONFIG_JANUS_BOOT_FAIL_LIMIT);
 		LOG_DBG("%u bytes, checksum 0x%08x", (unsigned int)code->len,
 			(unsigned int)code->crc);
+		touch = touch_stop();
 		rc = boot_trial_start(slot, code);
+		if (touch)
+			touch_start();
 	}
 	region_release();
 	return rc;
@@ -68,10 +72,14 @@ int start_janus(uint8_t slot, const struct boot_rec_image *code)
 static int start_ram(void)
 {
 	int rc = region_hold();
+	bool touch;
 
 	if (rc == 0) {
 		fallback_clear("starting the program");
+		touch = touch_stop();
 		rc = ram_start();
+		if (touch)
+			touch_start();
 		region_release();
 	}
 	return rc;

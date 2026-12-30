@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The touch controller, through its driver as on the watch: a client allowed by a finger on
+# "Allow". Then on the dark screen: the finger that lights it presses nothing, wherever it is and
+# however long, here "Restart", and the next one does.
+
+x screen
+until 30000 screen: menu
+x touch
+until 3000 touch: 
+x client new
+until 3000 nobody has allowed
+x remote_answer reboot
+until 30000 jbm: waiting for the web page
+
+x echo touch 1 allow
+until 3000 touch 1 allow
+x client ask 482913
+until 3000 vibrating
+wait 400
+p 298 251
+wait 60
+r
+until 3000 the client is allowed
+until 5000 jbm: menu published
+
+until 60000 the screen off
+x echo touch 2 dark
+until 3000 touch 2 dark
+p 112 270
+until 3000 the screen on
+wait 1000
+r
+wait 500
+x screen
+until 3000 screen: menu
+x echo touch 3 lit
+until 3000 touch 3 lit
+p 112 270
+wait 60
+r
+until 3000 jbm: answered
+until 30000 jbm: display on
+x echo bridge done
+until 3000 bridge done

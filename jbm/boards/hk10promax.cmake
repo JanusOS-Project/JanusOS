@@ -17,3 +17,16 @@ add_test(NAME jbm_start_order
                  ${ZEPHYR_BINARY_DIR}/zephyr.elf)
 set_tests_properties(jbm_start_order PROPERTIES PASS_REGULAR_EXPRESSION "start order: passed"
                      FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
+# The touch controller has JanusOS's driver, and nothing starts it but the screen once it is up; in
+# a build without the touch panel (hk10promax-dev.conf) there is no driver
+if(CONFIG_JANUS_SCREEN_TOUCH)
+    set(touch_driver "touch: touch@38, driver input_ft3168.c, init[(][)]\n")
+else()
+    set(touch_driver "touch: no driver, none is started\n")
+endif()
+add_test(NAME jbm_touch_start
+         COMMAND ${PYTHON_EXECUTABLE} -I ${CMAKE_CURRENT_LIST_DIR}/../tests/start_order.py --touch
+                 ${ZEPHYR_BINARY_DIR}/zephyr.elf)
+set_tests_properties(jbm_touch_start PROPERTIES
+                     PASS_REGULAR_EXPRESSION "${touch_driver}touch: passed"
+                     FAIL_REGULAR_EXPRESSION "FAILED|Traceback")

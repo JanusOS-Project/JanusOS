@@ -15,6 +15,12 @@
  *                    "battery"
  *   charger [regs|off|charging|full]
  *                    the charger alone, or its registers, as JanusOS's "charger"
+ *   touch            "touch: N transfers, N frames, N resets, N without its supply", what was done
+ *                    to the touch controller since the start
+ *   touch well|silent|garbage|stuck|no-panel
+ *                    what is broken about it from the next start on: it does not answer, answers
+ *                    nonsense whatever resets it, or holds the bus; or the panel does not come up,
+ *                    which has its supply
  *   screen           "screen: NAME", what JBM shows, and a client's number while it is asked
  *                    about
  *   send_janus NAME [unplug]
@@ -65,6 +71,7 @@
 #include "dfu/dfu.h"
 #include "jbm/session/view.h"
 #include "link_sim.h"
+#include "touch_sim.h"
 #include "jbm/front/remote.h"
 
 #include "boot/state.h"
@@ -441,6 +448,8 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 		*rc = sim_cmd_battery(args);
 	} else if (!strcmp(cmd, "charger")) {
 		*rc = sim_cmd_charger(args);
+	} else if (!strcmp(cmd, "touch")) {
+		*rc = touch_sim_cmd(args);
 	} else if (!strcmp(cmd, "screen")) {
 		char blocks[32] = "";
 

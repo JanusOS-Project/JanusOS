@@ -219,6 +219,10 @@ time. A suspend and a resume start afresh. The
 [emulated FT3168](../../drivers/input/emul_ft3168.c) has the supply and the reset
 as the chip does: it answers `0xFE` until it was reset with its supply on.
 
+JBM has the controller without device power management and without a regulator, as its
+supply is the panel's. It starts the device once the panel is up, and takes it down with
+`device_deinit()` before it starts another program.
+
 A contact that is there as the driver resumes lay on the glass while the screen was
 dark. It is not reported until it lifts, as it is no one's answer to what the screen
 shows. The controller may take a few scans to find it, so the first three frames count

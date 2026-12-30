@@ -7,7 +7,7 @@
 set(jbm_scripts ${CMAKE_CURRENT_LIST_DIR})
 set(jbm_flashes "")
 foreach(t full sparse backup bench ram ram_refused unknown plus pick battery stop_abort wait_gone menu_shot rest keys client client_keys page
-          charger_unknown charger_known)
+          charger_unknown charger_known touch touch_broken touch_no_panel)
     set(${t}_flash ${CMAKE_BINARY_DIR}/jbm_q_${t}.bin)
     list(APPEND jbm_flashes ${${t}_flash})
 endforeach()
@@ -35,11 +35,11 @@ function(jbm_q_test name script flash pass)
 endfunction()
 
 jbm_q_test(jbm_q_full full.bridge ${full_flash}
-    "jbm: record: A empty, B empty, 0 fails of none\n.*jbm: answered 7\n.*jbm: preparing, slot A\n.*jbm: receiving image 0, 5000 bytes, into code-a\n.*jbm: JanusOS is in, slot A, 5000 bytes and /sys 3000 bytes\n.*boot: trial janus A\n.*bridge: QEMU exited, status 77"
+    "jbm: record: A empty, B empty, 0 fails of none\n.*jbm: answered 7\n.*jbm: preparing, slot A\n.*jbm: receiving image 0, 5000 bytes, into code-a\n.*jbm: JanusOS is in, slot A, 5000 bytes and /sys 3000 bytes\n.*jbm: touch panel off\n[^\n]*boot: trial janus A\n.*bridge: QEMU exited, status 77"
     SETUP jbm_q_full)
 jbm_q_test(jbm_q_tried tried.bridge ${full_flash}
     "jbm: record: A verified, B empty, 0 fails of none\n.*jbm: checking JanusOS A again\n[^\n]*jbm: silent, starting JanusOS\n[^\n]*jbm: starting JanusOS A, try 1 of 3\n[^\n]*boot: trial janus A\n.*bridge: QEMU exited, status 77"
-    AFTER jbm_q_full FAIL "jbm: display on")
+    AFTER jbm_q_full FAIL "jbm: display on|jbm: touch panel|ft3168:")
 jbm_q_test(jbm_q_backup backup.bridge ${backup_flash}
     "link: dropped at page 20000\n.*jbm: the link is lost: the backup ends at [0-9]+ pages\n[^\n]*jbm: backup failed \\(-104\\)\n.*screen: menu .*link: backup from page 0 of 65536\n.*jbm: backup done\n.*jbm: preparing, slot A\n.*bridge done"
     FAIL "bridge: QEMU exited")
@@ -92,6 +92,26 @@ jbm_q_test(jbm_q_client client.bridge ${client_flash}
 jbm_q_test(jbm_q_client_keys client_keys.bridge ${client_keys_flash}
     "keys 1 dark\n.*vibrating.*the screen on.*client_ask 0% 482913\n.*keys 2 short\n.*client_ask 0% 482913\n.*keys 3 long\n.*allowed on the watch\n[^\n]*vibrating[^\n]*\n[^\n]*the client is allowed\n.*screen: menu.*keys 4 held before\n.*client_ask 0% 004829\n.*client_ask 0% 004829\n.*the client is allowed\n.*screen: menu.*bridge done"
     FAIL "bridge: QEMU exited|the client is allowed.*keys 3 long|held before\n.*the client is allowed.*client_ask")
+
+# The touch controller is started once the panel, which has its supply, is up, and before the model,
+# seconds of a watch's flash, is looked for: never reset without its supply. A finger is taken where
+# it is, on a dark screen only to light it
+jbm_q_test(jbm_q_touch touch.bridge ${touch_flash}
+    "jbm: display on\n[^\n]*jbm: touch panel on\n.*jbm: model .*screen: menu.*touch: [0-9]+ transfers, [1-9][0-9]* frames, 1 resets, 0 without its supply\n.*nobody has allowed.*touch 1 allow\n.*the client is allowed\n.*menu published.*touch 2 dark\n.*the screen on\n.*screen: menu.*touch 3 lit\n.*jbm: answered.*bridge done"
+    FAIL "touch 2 dark.*answered.*touch 3 lit|ft3168: invalid scan")
+# Without a finger on it: a controller that never answers, one that answers nonsense, and a bus held
+# low, each warned of once; and no panel, so no touch controller either
+set(broken_steps "")
+foreach(fault silent garbage stuck)
+    string(APPEND broken_steps ".*touch ${fault}\n.*jbm: touch panel on\n.*jbm: model .*ft3168: invalid scan "
+           ".*the client is allowed\n.*menu published.*screen: menu.*touch: [1-9][0-9]* transfers, 0 frames, ")
+endforeach()
+jbm_q_test(jbm_q_touch_broken touch_broken.bridge ${touch_broken_flash}
+    "${broken_steps}.*bridge done"
+    FAIL "ready after.*ready after|invalid scan.*invalid scan.*invalid scan.*invalid scan|no web page in")
+jbm_q_test(jbm_q_touch_no_panel touch_no_panel.bridge ${touch_no_panel_flash}
+    "touch no-panel\n.*jbm: no screen \\(-19\\), going on without it\n[^\n]*jbm: no screen, the touch panel stays off\n.*no finger\n.*the client is allowed\n.*menu published.*touch: 0 transfers, 0 frames, 0 resets, 0 without its supply\n.*bridge done"
+    FAIL "touch no-panel.*touch panel on|the client is allowed.*no finger")
 
 # Every control the simulator's page has for JBM, used as a hand uses it (tests/scripts/sim_page.mjs);
 # before its version 22, Node.js has to be told to have a WebSocket

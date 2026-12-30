@@ -66,6 +66,16 @@ of the crown, a touch or a new screen lights it. Screens that say not to turn
 the watch off stay lit, as a dark watch looks turned off. The web page keeps
 seeing JBM's screen throughout.
 
+The touch controller has its supply from the panel, and a reset without it does nothing. So JBM
+starts the controller's driver once the panel is up, and before it looks for the watch's model, which
+may take seconds ([wake.c](../../jbm/start/wake.c)). A silent start starts neither. With no panel the
+touch stays off, as nobody sees what there is to press. The driver reads the controller all the time,
+also while the screen is dark, and a finger there lights it and presses nothing. A controller that does
+not answer, answers nonsense or holds its bus stops nothing. The log says so once, the driver tries
+again by itself, and the keys and the web page are there without it. Before JBM starts another program
+it stops the driver, as no reset would end a transfer that is under way. `CONFIG_JBM_TEST_TOUCH_UNSEEN`
+has JBM start the touch controller without a panel too, for a test on a board that has neither.
+
 ## Back to the watch's own firmware
 
 Until JBM begins to [take the watch over](#taking-the-watch-over), the watch's own firmware is still in

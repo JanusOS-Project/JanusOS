@@ -228,9 +228,9 @@ static bool may_power_off(void)
  * on a watch JBM does not know, one that hangs as it starts resets the watch, its start one that
  * failed, for main() is watched meanwhile. One that does not come up is gone on without, as one
  * that is missing. Not the displays: the start brings the screen up only when it has something to
- * show (wake.c). Nor the watchdog the Bluetooth node names (sifli,wdt): it is the LCPU's, whose
- * registers fault while the LPSYS sleeps, and the Bluetooth driver starts it once the LPSYS is
- * awake.
+ * show, and then the touch panel, which has its supply from it (wake.c). Nor the watchdog the
+ * Bluetooth node names (sifli,wdt): it is the LCPU's, whose registers fault while the LPSYS sleeps,
+ * and the Bluetooth driver starts it once the LPSYS is awake.
  */
 #if DT_HAS_COMPAT_STATUS_OKAY(sifli_sf32lb_mailbox) && \
 	DT_NODE_HAS_PROP(DT_COMPAT_GET_ANY_STATUS_OKAY(sifli_sf32lb_mailbox), sifli_wdt)
@@ -248,7 +248,7 @@ static void parts_start(void)
 		int rc;
 
 		if (!(dev->flags & DEVICE_FLAG_INIT_DEFERRED) || DEVICE_API_IS(display, dev) ||
-		    dev == BT_WDT)
+		    dev == start_touch || dev == BT_WDT)
 			continue;
 		/* Already up after a wake-up by the charger */
 		rc = device_init(dev);

@@ -96,6 +96,7 @@ if(janus_port STREQUAL "mps2")
         sim/board_sim.c
         sim/page.c
         sim/sim_cmd.c
+        sim/touch_sim.c
         ${janus_root}/ports/sim/sim_battery.c
         ${janus_root}/ports/sim/sim_log.c)
     # With a radio (boards/mps2_radio.conf) the link is the watch's own (link/link_bt.c), and the

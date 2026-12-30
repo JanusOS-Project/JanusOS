@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A touch controller that is broken as JBM starts: JBM has its menu all the same, its link, over
+# which a client asks to be let in, and the keys, which let it in.
+
+x screen
+until 30000 screen: menu
+
+x echo touch silent
+until 3000 touch silent
+x touch silent
+x client new
+until 3000 nobody has allowed
+x remote_answer reboot
+until 30000 jbm: display on
+until 30000 jbm: waiting for the web page
+x client ask 482913
+until 3000 vibrating
+wait 400
+k crown down
+k side down
+until 3000 the client is allowed
+k side up
+k crown up
+until 5000 jbm: menu published
+wait 5000
+x screen
+until 3000 screen: menu
+x touch
+until 3000 touch: 
+
+x echo touch garbage
+until 3000 touch garbage
+x touch garbage
+x client new
+until 3000 nobody has allowed
+x remote_answer reboot
+until 30000 jbm: display on
+until 30000 jbm: waiting for the web page
+x client ask 482913
+until 3000 vibrating
+wait 400
+k crown down
+k side down
+until 3000 the client is allowed
+k side up
+k crown up
+until 5000 jbm: menu published
+wait 5000
+x screen
+until 3000 screen: menu
+x touch
+until 3000 touch: 
+
+x echo touch stuck
+until 3000 touch stuck
+x touch stuck
+x client new
+until 3000 nobody has allowed
+x remote_answer reboot
+until 30000 jbm: display on
+until 30000 jbm: waiting for the web page
+x client ask 482913
+until 3000 vibrating
+wait 400
+k crown down
+k side down
+until 3000 the client is allowed
+k side up
+k crown up
+until 5000 jbm: menu published
+wait 5000
+x screen
+until 3000 screen: menu
+x touch
+until 3000 touch: 
+
+x echo bridge done
+until 3000 bridge done

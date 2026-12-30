@@ -87,7 +87,14 @@ once its model is known, its current going with the screen. `jbm_chain_charger`
 looks at that over whole starts, a watch taken over and a silent start among
 them. All three check that a start looks for the model once at most, and with
 the screen on by then. The simulator has no reset cause, so none of them wakes
-up from power-off. `jbm_q_menu_shot` captures the
+up from power-off. JBM's simulator has the watch's touch controller, emulated, and its driver. Its supply comes
+on with the simulated panel, and every finger goes through both. `jbm_q_touch` checks that the
+controller is started after the panel and before the model is looked for, that no reset came without
+the supply, that a finger allows a client, and that one on the dark screen only lights it.
+`jbm_q_touch_broken` starts JBM with a controller that is silent, one that answers nonsense and
+a bus held low, and `jbm_q_touch_no_panel` without a panel: the menu, the link and the keys have to be
+there. In a watch build `jbm_touch_start` reads from the ELF which driver has the controller
+and that the start leaves it to the screen. `jbm_q_menu_shot` captures the
 menu screen with `--shot` and asserts non-blank lit pixels. QEMU does not execute the
 transferred watch image. The suite does not interrupt every step of a
 whole-chip restore. Validate reset retention, physical flash recovery,
@@ -1259,7 +1266,7 @@ What a hand does goes in where it does on a watch:
 | --- | --- | --- | --- |
 | Turns the crown | Wheel or drag on it, `↑` `↓`, the buttons | `c N`, detents | [keys.c](../../ports/mps2/keys.c) moves the two contacts on the emulated GPIO port, the crown's driver counts them |
 | Presses the crown or the side key | `C`, `S`, and `P` for a hold. In JBM a button for both at once, which a pointer cannot hold | `k crown\|side down\|up` | keys.c moves the key's pin, `gpio-keys` debounces it |
-| Touches the screen | Pointer | The ring in shared RAM | [screen.c](../../ports/mps2/screen.c) gives it to LVGL, and its start and end to Zephyr's input as a touch panel's driver does |
+| Touches the screen | Pointer | The ring in shared RAM | [screen.c](../../ports/mps2/screen.c) gives it to LVGL, and its start and end to Zephyr's input as a touch panel's driver does. In JBM it puts the finger on the emulated touch controller, whose driver tells the rest |
 
 Zephyr's events then go through [port_default.c](../../ports/port_default.c) in JanusOS and
 through [keys.c](../../jbm/start/keys.c) in JBM, the same code as on a watch. So a crown press

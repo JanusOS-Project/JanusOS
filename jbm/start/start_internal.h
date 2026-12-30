@@ -2,8 +2,8 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * Between the start's files: the boot's decision (start.c), bringing the screen and the link up
- * (wake.c), the charger (power.c) and leaving JBM (launch.c).
+ * Between the start's files: the boot's decision (start.c), bringing the screen, its touch panel
+ * and the link up (wake.c), the charger (power.c) and leaving JBM (launch.c).
  */
 #ifndef JBM_START_INTERNAL_H
 #define JBM_START_INTERNAL_H
@@ -14,6 +14,8 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+
+struct device;
 
 /*
  * Bring up the screen and Bluetooth, which the silent start never does: the model told, to the
@@ -40,6 +42,21 @@ const char *wake(bool menu);
  * installs nothing on, where a client was let in before, there is no end to the wait.
  */
 void wake_page(void);
+
+/*
+ * The touch panel, or NULL in a build without one. Its controller has its supply from the display,
+ * and a reset without that is lost on it: so wake() starts it, once the display is up, and
+ * parts_start() (power.c) leaves it alone. With no display it stays off.
+ */
+extern const struct device *const start_touch;
+
+/*
+ * Stopped before another program is started without a reset: its driver reads the controller all
+ * the time, and a transfer under way would be left to that program. True if it ran, and is to run
+ * again with touch_start() where JBM goes on after all.
+ */
+bool touch_stop(void);
+void touch_start(void);
 
 /*
  * The charger is set up on a watch JBM took over for certain or installs on. On any other it is

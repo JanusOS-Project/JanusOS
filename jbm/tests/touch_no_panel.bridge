@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A panel that does not come up: no touch controller is started, a finger does nothing, and the menu,
+# the link and the keys are there.
+
+x screen
+until 30000 screen: menu
+
+x echo touch no-panel
+until 3000 touch no-panel
+x touch no-panel
+x client new
+until 3000 nobody has allowed
+x remote_answer reboot
+until 30000 jbm: display on
+until 30000 jbm: waiting for the web page
+x client ask 482913
+until 3000 vibrating
+wait 400
+p 298 251
+wait 100
+r
+wait 500
+x echo no finger
+until 3000 no finger
+k crown down
+k side down
+until 3000 the client is allowed
+k side up
+k crown up
+until 5000 jbm: menu published
+wait 5000
+x screen
+until 3000 screen: menu
+x touch
+until 3000 touch: 
+
+x echo bridge done
+until 3000 bridge done

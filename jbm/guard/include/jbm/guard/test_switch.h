@@ -28,6 +28,13 @@ bool test_takeover_allowed(void);
 bool test_charger_as_found(void);
 
 /**
+ * @brief Whether the touch panel is started with no screen up too (CONFIG_JBM_TEST_TOUCH_UNSEEN).
+ *
+ * @return true if it is.
+ */
+bool test_touch_unseen(void);
+
+/**
  * @brief Whether to stall during startup (CONFIG_JBM_TEST_STALL).
  *
  * @return true to hang.
