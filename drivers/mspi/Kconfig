@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# MSPI controllers: the SF32LB52x's LCDC, for QSPI panels.
+
+config MSPI_SF32LB_LCDC
+	bool "SF32LB52x LCDC as an MSPI controller"
+	default y
+	depends on DT_HAS_SIFLI_SF32LB_LCDC_MSPI_ENABLED
+	depends on MSPI
+	select PINCTRL
+	select RESET if $(dt_compat_any_has_prop,$(DT_COMPAT_SIFLI_SF32LB_LCDC_MSPI),resets)
+	help
+	  The LCDC (sifli,sf32lb-lcdc-mspi) as the MSPI bus of a QSPI panel:
+	  commands on one line, pixels from memory on four by the LCDC's
+	  layer engine, at single or double data rate.

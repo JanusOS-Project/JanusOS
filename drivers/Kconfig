@@ -6,9 +6,11 @@
 
 menu "Drivers"
 
+rsource "display/Kconfig"
 rsource "flash/Kconfig"
 rsource "hwinfo/Kconfig"
 rsource "memc/Kconfig"
+rsource "mspi/Kconfig"
 rsource "nand/Kconfig"
 rsource "retained_mem/Kconfig"
 

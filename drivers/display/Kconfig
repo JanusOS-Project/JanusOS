@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Display drivers: the HK10's QSPI AMOLED driver ICs, on an MSPI bus.
+
+config DISPLAY_ILI8688F
+	bool "Ilitek ILI8688F QSPI AMOLED"
+	default y
+	depends on DT_HAS_ILITEK_ILI8688F_ENABLED
+	depends on DISPLAY
+	select MSPI
+	select GPIO
+	select REGULATOR if $(dt_compat_any_has_prop,$(DT_COMPAT_ILITEK_ILI8688F),vin-supply)
+	help
+	  The Ilitek ILI8688F on an MSPI bus (ilitek,ili8688f).
+
+config DISPLAY_FT2308
+	bool "FocalTech FT2308 QSPI AMOLED"
+	default y
+	depends on DT_HAS_FOCALTECH_FT2308_ENABLED
+	depends on DISPLAY
+	select MSPI
+	select GPIO
+	select REGULATOR if $(dt_compat_any_has_prop,$(DT_COMPAT_FOCALTECH_FT2308),vin-supply)
+	help
+	  The FocalTech FT2308 on an MSPI bus (focaltech,ft2308).

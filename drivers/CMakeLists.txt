@@ -14,9 +14,11 @@ janus_add_layer(drivers SRC_DIRS include)
 # __subsystem declarations and gives each a linker section.
 zephyr_syscall_include_directories(include)
 
+add_subdirectory(display)
 add_subdirectory(flash)
 add_subdirectory(hwinfo)
 add_subdirectory(memc)
+add_subdirectory(mspi)
 add_subdirectory(nand)
 add_subdirectory(retained_mem)
 
