@@ -90,6 +90,7 @@ void wm_poll(void)
 	if (lv_tick_elaps(last) < 40)
 		return;
 	last = lv_tick_get();
+	picker_trim();
 	gui_still_trim();
 	phone_panel_poll();
 	battery_poll();

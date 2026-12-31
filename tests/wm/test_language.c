@@ -34,7 +34,8 @@
 static const char en[] = "S:fonts/instrument-sans/";
 static const char zh[] = "S:fonts/noto-sans-sc/";
 
-static bool s_fail, s_reading;
+static bool s_fail;
+bool test_texts_wait;
 
 int __real_gui_page_step(lv_obj_t *parent, const struct gui_app_page *p, lv_obj_t **out);
 int __wrap_gui_page_step(lv_obj_t *parent, const struct gui_app_page *p, lv_obj_t **out);
@@ -49,7 +50,7 @@ bool __wrap_gui_text_settled(const lv_obj_t *tree);
 
 bool __wrap_gui_text_settled(const lv_obj_t *tree)
 {
-	return !s_reading && __real_gui_text_settled(tree);
+	return !test_texts_wait && __real_gui_text_settled(tree);
 }
 
 struct search {
@@ -262,11 +263,11 @@ static void check_reading(void)
 {
 	lv_obj_t *old = root_host(s_hello0);
 
-	s_reading = true;
+	test_texts_wait = true;
 	publish_language("zh");
 	stays(s_hello0, old, STILL_MS);
 	CHECK(!lv_obj_is_hidden(old));
-	s_reading = false;
+	test_texts_wait = false;
 	renewed(s_hello0, old, zh);
 	old = root_host(s_hello0);
 	publish_language("en");

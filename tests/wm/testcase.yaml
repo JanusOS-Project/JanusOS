@@ -62,7 +62,7 @@ tests:
       - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
       - CONFIG_LV_CACHE_DEF_SIZE=409600
   # The side key and the control center over all of window management, as the firmware starts it,
-  # with as much memory for pictures of a whole panel as the watch has: LVGL's as in
+  # and the face picker, with as much memory for pictures of a whole panel as the watch has: LVGL's as in
   # main/lvgl.conf, and the kernel's so large that 6.7 MB are left for the heap. LVGL writes to
   # address 0 when it has no memory for a font
   janus.wm.control:

@@ -909,9 +909,13 @@ static void little_memory(void)
 	CHECK(others < 2);
 	room = osal_malloc((3 - others) * PICTURE + BESIDES);
 	CHECK(room != NULL);
-	for (size_t size = 2 * PICTURE; size >= BESIDES; size /= 2) {
-		while (n < DC_ARRAY_SIZE(held) && (held[n] = osal_malloc(size)) != NULL)
-			n++;
+	/* Twice, as the face picker gives its pictures back once room is short */
+	for (int i = 0; i < 2; i++) {
+		for (size_t size = 2 * PICTURE; size >= BESIDES; size /= 2) {
+			while (n < DC_ARRAY_SIZE(held) && (held[n] = osal_malloc(size)) != NULL)
+				n++;
+		}
+		picker_trim();
 	}
 	CHECK(n < DC_ARRAY_SIZE(held));
 	osal_free(room);
@@ -1839,6 +1843,8 @@ void test_control(void)
 	gone("root", __LINE__);
 	go(4000);
 
+	/* With as much of LVGL's memory left as on a watch that has just started */
+	test_picker();
 	keys();
 	questions();
 	asked();

@@ -31,6 +31,17 @@ still thumbnails and live previews incrementally across GUI turns, and
 `face/watchface_set` validates an untried target face incrementally one build
 step per GUI turn before switching.
 
+The face picker makes the cards live one by one: those that have nothing to show
+first, and from the middle outwards. The files of the first card beside the face in
+use are read from the press on that may become a hold. While the strip scrolls,
+reading goes on and building waits; what has been begun is kept as long as its card
+ends in the middle or beside it. A card shows the last picture of its face until
+the live one is there, from the first time it has been drawn since the watch
+started. These pictures are copies in the heap, 176 KB each and 8 at most. They are
+made only where room for four pictures of the screen stays free, and are given back
+from `wm_poll()`, the oldest first, when it no longer does. That is before the
+[stills of pages at rest](graphics.md#pages-at-rest) have to go.
+
 ## Swiping along the strip
 
 A drag across is the strip's whenever the root is on top. The neighbour slides

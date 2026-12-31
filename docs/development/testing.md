@@ -774,7 +774,9 @@ launcher closed, whose kept viewport must go. Its `janus.wm.turn`
 configuration has a watch face and a display that keeps LVGL waiting as long
 as the watch's. It turns the crown on the launcher at several paces and
 checks in every frame that the page to open is there, up to date, and grows
-without a jump.
+without a jump. The configuration with the control center opens the face picker,
+too: a name must not show before all its glyphs are there, a scroll must not begin
+the next card anew, and from the second opening on no card may be black.
 
 `qemu_breathe` runs the sessions of [Breathe](../architecture/breathing.md).
 The crown sets two minutes, and the session's shots must have as many lit

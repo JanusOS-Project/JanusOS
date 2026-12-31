@@ -460,10 +460,11 @@ inserting line breaks before LVGL lays the text out:
 - The first 640 bytes and 48 inserted breaks are laid out by these rules;
   LVGL wraps anything beyond that with its own rules.
 
-Labels that only show ASCII digits, the watch face picker title, which is
-captured immediately after it is set, and the value over a `Picker`'s
+Labels that only show ASCII digits, and the value over a `Picker`'s
 caption, which is drawn as the roller draws its options, are set directly
-and skip this path.
+and skip this path. The title of the watch face picker shows as a picture of
+its label. It is taken once `gui_text_settled()` says that the outlines are
+there, and those of all names are asked for as the picker is built.
 
 Breaking stays in Janus rather than in a patched LVGL because LVGL offers no
 hook for language rules and a patch would grow with every rule.

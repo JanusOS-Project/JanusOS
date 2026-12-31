@@ -24,12 +24,20 @@
  * frame. A face live in the middle is registered, so that a tap puts it on at once.
  *
  * Building a face takes a frame or more of the board's, and drawing it whole another: the cards
- * go live one a frame, the middle one first, then the one to its right, then the one to its
- * left, each built after a frame is drawn and drawn on a later turn of the gui, so that no frame
- * waits for more than one of them. Until the card in the middle is drawn the zoom's last picture
- * stays on it. A scroll or a zoom stops the cards still to come. As the picker closes, only the
- * face in use stays registered: the faces of the cards beside it are let go of, their components,
- * styles and fonts with them, and registered again the next time the picker opens.
+ * go live one a frame, each built after a frame is drawn and drawn on a later turn of the gui, so
+ * that no frame waits for more than one of them. Those with nothing to show come first, and of
+ * those as of the others the one in the middle, then the one to its right, then the one to its
+ * left. Until the card of the face in use is drawn the zoom's last picture stays on it. The files
+ * of the first card beside it are read from the press on that may open the picker. A scroll holds
+ * the building up, not the reading, and throws away what has been built only if its card ends two
+ * or more away. As the picker closes, only the face in use stays registered: the faces of the
+ * cards beside it are let go of, their components, styles and fonts with them, and registered
+ * again the next time the picker opens.
+ *
+ * Until its face is live a card shows the picture its face had when it was last drawn whole here,
+ * in this opening of the picker or an earlier one (struct last). The pictures stay from one to the
+ * next while the heap has room for much else besides. A card is black only until its face has been
+ * drawn once.
  *
  * The picker is not a page of the page manager's: it builds and deletes itself, beside the face
  * page, and has a layer of its own, "picker", with no gestures: on top, it keeps the root's
@@ -43,11 +51,13 @@
 #include "gui/face.h"
 #include "gui/gui.h"
 #include "gui/preload.h"
+#include "gui/text.h"
 #include "gui/transition.h"
 #include "wm/layer.h"
 
 #include "datacenter/datacenter.h"
 #include "datacenter/topics/face.h"
+#include "osal/mem.h"
 #include "osal/osal.h"
 #include "osal/log.h"
 
@@ -64,8 +74,9 @@ struct picker {
 	/* The faces, n of them, as gui_faces() counted them on opening, and each one's card */
 	struct gui_face_info *faces;
 	lv_obj_t **card;
-	/* Each card's face, live (gui_face_live()); NULL if it has none */
+	/* Each card's live face (gui_face_live()) and its last picture; NULL if it has none */
 	lv_obj_t **live;
+	lv_obj_t **still;
 	size_t n;
 	/* The face in use; the card in the middle */
 	size_t in_use, middle;
@@ -81,17 +92,32 @@ struct picker {
 	/* When the tap that puts a face on came, for the log */
 	uint32_t tapped_ms;
 	/*
-	 * The cards still to go live, in order, from queue[next] to queue[nqueue], and the one
-	 * built last, till its face is drawn; NO_CARD if none
+	 * The cards still to go live, in order, from queue[next] to queue[nqueue], the one whose
+	 * files are asked for or which is being built, and the one built last, till its face is
+	 * drawn; NO_CARD if none
 	 */
 	size_t queue[3];
 	size_t next, nqueue;
-	size_t drawing;
-	/* The zoom's last picture, on the card in the middle till its face is drawn; or NULL */
+	size_t staging, drawing;
+	/* The zoom's last picture, on the card of the face in use till that is drawn; or NULL */
 	lv_obj_t *cover, *arriving;
 };
 
 #define NO_CARD SIZE_MAX
+
+/* A face as its card showed it when it was last drawn whole, for the card until it is again */
+struct last {
+	struct last *next;
+	lv_draw_buf_t buf;
+	char name[sizeof(((struct gui_face_info *)0)->name)];
+};
+/* So many of them at most, some 176 KB each on the watch */
+#define LAST_MAX 8
+/* Room for so many pictures of the whole screen stays free in the heap besides: more than the
+ * pictures of pages at rest leave (gui/still.h), which these are not to take the room of */
+#define LAST_LEAVES 4
+/* The one drawn last first */
+static struct last *s_last;
 
 static struct picker *s_pk;
 /* A card is to go live after the next frame (step()) */
@@ -151,22 +177,26 @@ static void title_deleted(lv_event_t *e)
  * The name above, as a picture of the hidden label taken once. Drawn as text, TinyTTF would look
  * up the kerning of each pair of letters in the font's file on every frame the strip scrolls or
  * a zoom passes over it. Avoid repeated glyph and kerning work as the title
- * moves. If no picture can be taken, the label shows instead.
+ * moves. The picture is not taken before the outlines of all its glyphs have been read: until then
+ * there is no name. If no picture can be taken, the label shows instead.
  */
-static void show_title(const char *text)
+static void picture_title(void *unused)
 {
 	const void *old;
-	lv_draw_buf_t *buf;
+	lv_draw_buf_t *buf = NULL;
 	int32_t ext;
 
-	if (s_pk->title == NULL)
+	LV_UNUSED(unused);
+	if (s_pk == NULL)
 		return;
-	lv_label_set_text(s_pk->title, text);
-	gui_layout(s_pk->title);
-	buf = s_pk->title_pic ? gui_snapshot(s_pk->title, LV_COLOR_FORMAT_RGB565) : NULL;
+	if (!gui_text_settled(s_pk->title)) {
+		if (gui_schedule(picture_title, &s_pk->title, true) == 0)
+			return;
+	} else if (s_pk->title_pic) {
+		gui_layout(s_pk->title);
+		buf = gui_snapshot(s_pk->title, LV_COLOR_FORMAT_RGB565);
+	}
 	if (buf == NULL) {
-		if (s_pk->title_pic)
-			lv_obj_set_hidden(s_pk->title_pic, true);
 		lv_obj_set_hidden(s_pk->title, false);
 		return;
 	}
@@ -179,7 +209,33 @@ static void show_title(const char *text)
 	lv_obj_set_pos(s_pk->title_pic, lv_obj_get_x(s_pk->title) - ext,
 		       lv_obj_get_y(s_pk->title) - ext);
 	lv_obj_set_hidden(s_pk->title_pic, false);
+}
+
+static void show_title(const char *text)
+{
+	if (s_pk->title == NULL)
+		return;
+	if (s_pk->title_pic)
+		lv_obj_set_hidden(s_pk->title_pic, true);
 	lv_obj_set_hidden(s_pk->title, true);
+	gui_text_set(s_pk->title, text);
+	picture_title(NULL);
+}
+
+/* All names at once in the title, which nobody sees yet: the outlines of their glyphs are read
+ * while the picker is being built, in the title's own weight and size */
+static void ask_for_names(const struct picker *pk)
+{
+	const size_t size = pk->n * sizeof(pk->faces->title);
+	char *all = pk->title ? lv_malloc(size) : NULL;
+	size_t len = 0;
+
+	if (all == NULL)
+		return;
+	for (size_t i = 0; i < pk->n; i++)
+		len += lv_strlcpy(all + len, pk->faces[i].title, size - len);
+	gui_text_set(pk->title, all);
+	lv_free(all);
 }
 
 /* Card i, in the middle: its name above, its dot, its brighter frame */
@@ -312,10 +368,121 @@ static bool all_live(void)
 	return true;
 }
 
+static struct last **last_of(const char *name)
+{
+	struct last **at = &s_last;
+
+	while (*at && strcmp((*at)->name, name) != 0)
+		at = &(*at)->next;
+	return at;
+}
+
+/* The heap has room for a picture of the screen so many times over, and size bytes more */
+static bool roomy(size_t size)
+{
+	lv_display_t *d = lv_display_get_default();
+	size_t screen = lv_draw_buf_width_to_stride(lv_display_get_horizontal_resolution(d),
+						    LV_COLOR_FORMAT_RGB565) *
+			(size_t)lv_display_get_vertical_resolution(d);
+	struct osal_heap_stats heap;
+
+	return osal_heap_stats(&heap) != 0 || heap.size - heap.used >= LAST_LEAVES * screen + size;
+}
+
+/* The picture at a place in the list goes, from the card that shows it too */
+static void forget(struct last **at)
+{
+	struct picker *pk = s_pk ? s_pk : building;
+	struct last *l = *at;
+
+	for (size_t i = 0; pk && i < pk->n; i++) {
+		if (pk->still[i] && lv_image_get_src(pk->still[i]) == &l->buf) {
+			lv_obj_delete(pk->still[i]);
+			pk->still[i] = NULL;
+		}
+	}
+	*at = l->next;
+	osal_free(l->buf.unaligned_data);
+	lv_free(l);
+}
+
+/* The one drawn longest ago goes, if there is any */
+static bool forget_oldest(void)
+{
+	struct last **at = &s_last;
+
+	if (*at == NULL)
+		return false;
+	while ((*at)->next)
+		at = &(*at)->next;
+	forget(at);
+	return true;
+}
+
+void picker_trim(void)
+{
+	while (s_last && !roomy(0))
+		forget_oldest();
+}
+
+/* A copy of a face's picture, first in the list, in the place of the one there was */
+static void keep_last(const char *name, const lv_draw_buf_t *from)
+{
+	struct last **at = last_of(name), *l = *at;
+	size_t n = 0;
+
+	if (l) {
+		*at = l->next;
+	} else {
+		void *data;
+
+		for (l = s_last; l; l = l->next)
+			n++;
+		while (n >= LAST_MAX && forget_oldest())
+			n--;
+		data = roomy(from->data_size) ?
+			       osal_malloc_aligned(LV_MAX(32, LV_DRAW_BUF_ALIGN), from->data_size) :
+			       NULL;
+		l = data ? lv_malloc_zeroed(sizeof(*l)) : NULL;
+		if (l == NULL) {
+			osal_free(data);
+			return;
+		}
+		lv_draw_buf_init(&l->buf, from->header.w, from->header.h, from->header.cf,
+				 from->header.stride, data, from->data_size);
+		lv_strlcpy(l->name, name, sizeof(l->name));
+	}
+	l->next = s_last;
+	s_last = l;
+	memcpy(l->buf.data, from->data, from->data_size);
+}
+
+/* Card i shows the last picture of its face, if there is one, under all else on it */
+static void show_last(struct picker *pk, size_t i)
+{
+	struct last *l = *last_of(pk->faces[i].name);
+	lv_obj_t *img = pk->still[i];
+
+	if (l == NULL)
+		return;
+	if (img == NULL) {
+		img = pk->still[i] = lv_image_create(pk->card[i]);
+		if (img == NULL)
+			return;
+		lv_obj_set_clickable(img, false);
+		lv_obj_set_ignore_layout(img, true);
+		lv_obj_set_pos(img, 0, 0);
+		lv_obj_move_to_index(img, 0);
+	}
+	lv_image_set_src(img, &l->buf);
+	lv_obj_set_hidden(img, false);
+}
+
 /*
- * A card's face was drawn into its picture, the first time or again. The first time on the card
- * in the middle, the zoom's last picture goes. While the strip scrolls it says so, with the
- * second: the test's proof that the seconds go on as the cards move.
+ * A card's face was drawn into its picture, the first time or again. The first time, the picture
+ * the card had until then goes, the zoom's last one too, and this one is kept for the next time.
+ * While the strip scrolls it says so, with the second: the test's proof that the seconds go on as
+ * the cards move.
  */
 static void redrawn(lv_event_t *e)
 {
@@ -324,10 +491,13 @@ static void redrawn(lv_event_t *e)
 
 	if (s_pk == NULL || i >= s_pk->n)
 		return;
-	if (i == s_pk->middle)
+	if (i == s_pk->in_use)
 		drop_cover();
 	if (i == s_pk->drawing) {
 		s_pk->drawing = NO_CARD;
+		if (s_pk->still[i])
+			lv_obj_set_hidden(s_pk->still[i], true);
+		keep_last(s_pk->faces[i].name, lv_image_get_src(s_pk->live[i]));
 		step_after_next();
 	}
 	if (all_live())
@@ -391,7 +561,7 @@ static void step_after_next(void)
 		s_step_due = true;
 }
 
-/* No more cards go live: a scroll or a zoom started */
+/* No more cards go live, and what was being prepared goes: a zoom started, or it is of no use */
 static void stop_queue(void)
 {
 	gui_cancel(&preview_owner);
@@ -401,12 +571,24 @@ static void stop_queue(void)
 	selection = NO_CARD;
 	s_pk->next = 0;
 	s_pk->nqueue = 0;
+	s_pk->staging = NO_CARD;
 	s_pk->drawing = NO_CARD;
+}
+
+/* Have card i's files read, or see how far that is */
+static enum gui_load stage(struct picker *pk, size_t i)
+{
+	char path[96];
+
+	lv_snprintf(path, sizeof(path), "S:faces/%s/face.xml", pk->faces[i].name);
+	pk->staging = i;
+	return gui_preload(&preview_owner, path);
 }
 
 /*
  * After a frame: the next card in the queue goes live, built now; the one after it once this
- * one is drawn, redrawn()
+ * one is drawn, redrawn(). While the strip scrolls its files are read, but it is not built: that
+ * would hold up the frames
  */
 static void step(void *unused)
 {
@@ -414,14 +596,11 @@ static void step(void *unused)
 
 	LV_UNUSED(unused);
 	s_step_due = false;
-	if (s_pk == NULL || s_pk->zooming || s_pk->scrolling || s_pk->next >= s_pk->nqueue)
+	if (s_pk == NULL || s_pk->zooming || s_pk->next >= s_pk->nqueue)
 		return;
 	i = s_pk->queue[s_pk->next];
 	if (!partial && i != s_pk->in_use) {
-		char path[96];
-		int rc;
-		lv_snprintf(path, sizeof(path), "S:faces/%s/face.xml", s_pk->faces[i].name);
-		rc = gui_preload(&preview_owner, path);
+		int rc = stage(s_pk, i);
 		if (!rc && !gui_schedule(step, &preview_owner, true)) {
 			s_step_due = true;
 			return;
@@ -429,15 +608,20 @@ static void step(void *unused)
 		if (rc != GUI_READY) {
 			gui_preload_release(&preview_owner);
 			s_pk->next++;
+			s_pk->staging = NO_CARD;
 			selection = NO_CARD;
-			LOG_ERR("picker: cannot prepare %s", path);
+			LOG_ERR("picker: cannot prepare %s", s_pk->faces[i].name);
 			step_later();
 			return;
 		}
 	}
+	if (s_pk->scrolling)
+		return;
+	s_pk->staging = i;
 	if (!go_live(i))
 		return;
 	s_pk->next++;
+	s_pk->staging = NO_CARD;
 	if (selection == i && s_pk->live[i]) {
 		selection = NO_CARD;
 		put_on(i);
@@ -450,41 +634,71 @@ static void step(void *unused)
 		step_later();
 }
 
-/* Card i lets its live face go, picture and all, and is an empty frame */
+/* Card i lets its live face go, and shows the last picture there is of it */
 static void go_still_at(size_t i)
 {
 	if (s_pk->live[i] == NULL)
 		return;
 	lv_obj_delete(s_pk->live[i]);
 	s_pk->live[i] = NULL;
+	if (s_pk->drawing == i)
+		s_pk->drawing = NO_CARD;
+	show_last(s_pk, i);
 }
 
-/* Card i is to go live, if it is there and is not live yet */
+/* Card i is to go live, if it is there, is not live yet and not in the queue */
 static void enqueue(size_t i)
 {
-	if (i < s_pk->n && s_pk->live[i] == NULL)
-		s_pk->queue[s_pk->nqueue++] = i;
+	if (i >= s_pk->n || s_pk->live[i] != NULL)
+		return;
+	for (size_t k = 0; k < s_pk->nqueue; k++) {
+		if (s_pk->queue[k] == i)
+			return;
+	}
+	s_pk->queue[s_pk->nqueue++] = i;
+}
+
+/* Card i, which is there, has nothing on it */
+static bool dark(size_t i)
+{
+	return s_pk->still[i] == NULL && !(i == s_pk->in_use && s_pk->cover);
 }
 
 /*
- * The card in the middle and those beside it go live, one a frame: the middle, its right, its
- * left. Those two or more away let their faces go first, and the face registered ahead is let go
- * of: room, in memory and in the engine's components, for the faces to come.
+ * The card in the middle and those beside it go live, one a frame: the one begun already, those
+ * with nothing on them, and the rest, each time the middle, its right, its left. Those two or more
+ * away let their faces go first, and the face registered ahead is let go of: room, in memory and
+ * in the engine's components, for the faces to come.
  */
 static void draw_around(void)
 {
-	size_t mid = s_pk->middle;
+	/* The one left of the first card is no card */
+	const size_t around[] = { s_pk->middle, s_pk->middle + 1, s_pk->middle - 1 };
+	size_t begun = s_pk->staging;
 
 	for (size_t i = 0; i < s_pk->n; i++) {
 		if (!near_middle(i))
 			go_still_at(i);
 	}
+	if (!near_middle(s_pk->in_use))
+		drop_cover();
 	gui_face_prepare(NULL);
-	stop_queue();
-	enqueue(mid);
-	enqueue(mid + 1);
-	if (mid > 0)
-		enqueue(mid - 1);
+	if (begun != NO_CARD && !near_middle(begun)) {
+		stop_queue();
+		begun = NO_CARD;
+	}
+	s_pk->next = 0;
+	s_pk->nqueue = 0;
+	enqueue(begun);
+	for (size_t k = 0; k < DC_ARRAY_SIZE(around); k++) {
+		if (around[k] < s_pk->n && dark(around[k]))
+			enqueue(around[k]);
+	}
+	for (size_t k = 0; k < DC_ARRAY_SIZE(around); k++)
+		enqueue(around[k]);
+	/* One is still to be drawn: redrawn() goes on from there */
+	if (s_pk->drawing != NO_CARD)
+		return;
 	if (s_pk->nqueue > 0)
 		step_later();
 	else if (all_live())
@@ -507,8 +721,8 @@ static void scroll_began(lv_event_t *e)
 		return;
 	gui_motion_stop(&s_pk->scroll);
 	s_pk->scrolling = true;
-	stop_queue();
-	drop_cover();
+	/* A tap whose card is not live yet is no choice any more */
+	selection = NO_CARD;
 	loop_stop(false);
 }
 
@@ -538,6 +752,7 @@ static void release_components(void)
 	gui_face_check_cancel();
 	discard_preview();
 	if (building) {
+		gui_preload_release(&preview_owner);
 		lv_obj_delete(building->box);
 		free_picker(building);
 		building = NULL;
@@ -575,6 +790,7 @@ static void close_now(void)
 	lv_obj_set_hidden(pk->box, true);
 	discard_preview();
 	gui_cancel(&pk->cover);
+	gui_cancel(&pk->title);
 	loop_stop(false);
 	gui_motion_stop(&pk->scroll);
 	stop_queue();
@@ -792,8 +1008,11 @@ static void card_clicked(lv_event_t *e)
 	s_pk->tapped_ms = osal_time_ms();
 	if (i != s_pk->in_use) {
 		if (!s_pk->live[i]) {
-			stop_queue();
+			if (s_pk->staging != i)
+				stop_queue();
 			selection = i;
+			s_pk->next = 0;
+			s_pk->nqueue = 0;
 			enqueue(i);
 			step(NULL);
 			return;
@@ -847,11 +1066,12 @@ static int fill(struct picker *pk)
 	if (max == 0)
 		return -1;
 	pk->faces = lv_malloc_zeroed(max * sizeof(*pk->faces));
-	/* The cards and their live faces, in one piece */
-	pk->card = lv_malloc_zeroed(2 * max * sizeof(*pk->card));
+	/* The cards, their live faces and their last pictures, in one piece */
+	pk->card = lv_malloc_zeroed(3 * max * sizeof(*pk->card));
 	if (pk->faces == NULL || pk->card == NULL)
 		return -1;
 	pk->live = pk->card + max;
+	pk->still = pk->live + max;
 	pk->n = gui_faces(pk->faces, max);
 	card = 0;
 	return pk->n > 0 ? 0 : -1;
@@ -869,6 +1089,7 @@ static int add_card(struct picker *pk, size_t i)
 		return -1;
 	if (strcmp(pk->faces[i].name, current) == 0)
 		pk->in_use = i;
+	show_last(pk, i);
 	return 0;
 }
 
@@ -913,9 +1134,11 @@ static struct picker *build(lv_obj_t *host)
 		lv_obj_set_clickable(pk->title_pic, false);
 		lv_obj_add_event_cb(pk->title_pic, title_deleted, LV_EVENT_DELETE, NULL);
 	}
+	pk->staging = NO_CARD;
 	pk->drawing = NO_CARD;
 	if (fill(pk) != 0)
 		goto fail;
+	ask_for_names(pk);
 	return pk;
 fail:
 	if (pk->box)
@@ -992,6 +1215,11 @@ static void prepare_picker(void *arg)
 			if (add_card(building, card++))
 				goto fail;
 		} else {
+			/* The first card to go live, beside the face in use, has its files read */
+			if (building->staging == NO_CARD && building->n > 1)
+				(void)stage(building, building->in_use + 1 < building->n ?
+							      building->in_use + 1 :
+							      building->in_use - 1);
 			if (!opening)
 				return;
 			if (reveal())
