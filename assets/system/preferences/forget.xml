@@ -16,10 +16,11 @@
     <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
     <Label id="title" text="@phone.forget" textStyle="title"/>
   </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
   <Label id="note" text="@phone.forget_note" align="top" y="116" width="334" textStyle="body"
       textColor="0xaaaaaf" textAlign="center"/>
-  <Row id="forget" align="bottom" y="-112" width="342" height="72" background="0xff453a"
-      pressedBackground="0xc2362e" style="pill" main="center" onTap="forgetPhone">
+  <Row id="forget" align="bottom" y="-112" width="342" height="72" background="0xd92c23"
+      pressedBackground="0xa8221b" style="pill" main="center" onTap="forgetPhone">
     <Label text="@phone.forget_do" textStyle="button"/>
   </Row>
   <Row id="cancel" align="bottom" y="-32" width="342" height="64" background="0x2c2c2e"

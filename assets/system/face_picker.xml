@@ -11,15 +11,15 @@
   <Resources>
     <Color id="bg" value="0x000000"/>
     <Color id="ink" value="0xFFFFFF"/>
-    <Number id="title_y" value="14"/>
-    <!-- The cards' frames, 4 px above their pictures, which the design has at 54 -->
-    <Number id="strip_y" value="50"/>
+    <Number id="title_y" value="12"/>
+    <!-- The cards' frames, 13 px below what is lowest in a name -->
+    <Number id="strip_y" value="60"/>
     <Number id="strip_h" value="334"/>
     <!-- (410 - 278) / 2: the card in the middle is centred, its picture 70 px in -->
     <Number id="side" value="66"/>
     <!-- 30 px between the pictures, less the two frames -->
     <Number id="gap" value="22"/>
-    <Number id="dots_y" value="398"/>
+    <Number id="dots_y" value="408"/>
     <Number id="dot_gap" value="8"/>
     <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
         textColor="#ink"/>

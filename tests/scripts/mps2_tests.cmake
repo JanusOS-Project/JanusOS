@@ -600,7 +600,7 @@ set_tests_properties(qemu_face_pick_close PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 90
     PASS_REGULAR_EXPRESSION
-        "face: 1 faces tried in [0-9]+ ms\n.*picker: minimal live\n.*picker opened\npixel 205 51: 383838\npixel 205 381: 383838\npixel 67 217: 383838\npixel 341 217: 383838\npixel 80 64: 383838\npixel 329 64: 383838\npixel 80 369: 383838\npixel 329 369: 383838\n([^\n]*screen: [^\n]*\n)*frame\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*minimal live\n.*picker: minimal on, [0-9]+ ms after the tap\n.*put on\n.*picker opened again\n.*layer: drag right from 5,247, edge left: nobody takes it, no rule of picker's fits\n.*layers: root picker\n.*edge kept\n.*picker: minimal on, [0-9]+ ms after the tap\n.*layers: root\n.*bridge done"
+        "face: 1 faces tried in [0-9]+ ms\n.*picker: minimal live\n.*picker opened\npixel 205 61: 383838\npixel 205 391: 383838\npixel 67 227: 383838\npixel 341 227: 383838\npixel 80 74: 383838\npixel 329 74: 383838\npixel 80 379: 383838\npixel 329 379: 383838\n([^\n]*screen: [^\n]*\n)*frame\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*minimal live\n.*picker: minimal on, [0-9]+ ms after the tap\n.*put on\n.*picker opened again\n.*layer: drag right from 5,247, edge left: nobody takes it, no rule of picker's fits\n.*layers: root picker\n.*edge kept\n.*picker: minimal on, [0-9]+ ms after the tap\n.*layers: root\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "No memory|cannot|does not|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|faces tried as it opens")
 
