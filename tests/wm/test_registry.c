@@ -178,21 +178,21 @@ static void check_empty(void)
 /*
  * The launcher of the firmware given out, by the places on its screen: what a user has learned to
  * find in one is there in the next version too. So a new surface goes to the end of
- * wm_system_surfaces(), and of this table. All of the group moves as it gets another row, or a row
- * another icon.
+ * wm_system_surfaces(), and of this table. The watch face is in the middle, whatever comes after
+ * it.
  */
 static const struct {
 	const char *name;
 	int x, y;
 } places[] = {
 	/* The watch face, and at its right */
-	{ NULL, 205, 209 },
-	{ "preferences", 293, 209 },
+	{ NULL, 205, 247 },
+	{ "preferences", 293, 247 },
 	/* Below them, from the right */
-	{ "steps", 249, 285 },
-	{ "breathe", 161, 285 },
+	{ "steps", 249, 323 },
+	{ "breathe", 161, 323 },
 	/* At the left of the watch face */
-	{ "music", 117, 209 },
+	{ "music", 117, 247 },
 };
 
 static void check_places(const struct launcher_model *model)
@@ -207,11 +207,9 @@ static void check_places(const struct launcher_model *model)
 		CHECK(LV_ABS(c.x - places[i].x) <= 1 && LV_ABS(c.y - places[i].y) <= 1);
 	}
 	/* Where the two there were in version 0.0.1 had their middle, the watch face and Settings,
-	 * are the upper edges of Breathe and Steps now, 2 px of either */
-	CHECK_EQ(honey_hit(&model->grid, 161, 247), 3);
-	CHECK_EQ(honey_hit(&model->grid, 161, 244), -1);
-	CHECK_EQ(honey_hit(&model->grid, 249, 247), 2);
-	CHECK_EQ(honey_hit(&model->grid, 249, 244), -1);
+	 * is between two icons now: neither is taken for another */
+	CHECK_EQ(honey_hit(&model->grid, 161, 247), -1);
+	CHECK_EQ(honey_hit(&model->grid, 249, 247), -1);
 }
 
 /*
@@ -253,10 +251,10 @@ static void check_destinations(size_t apps)
 	for (size_t i = 0; i < nsys; i++)
 		CHECK(launcher_target(&model, 1 + apps + i) == sys[i]);
 	CHECK(launcher_slot(&model, 1 + apps + nsys) == NULL);
-	/* Seen whole and centered, or panned with the watch face in the middle: honeycomb.h */
+	/* Seen whole, or panned, with the watch face in the middle: honeycomb.h */
 	CHECK_EQ(model.grid.fits, model.grid.count <= 7);
-	CHECK(!model.grid.fits || (!model.grid.x && !model.grid.y));
-	CHECK(model.grid.fits || honey_hit(&model.grid, 205, 247) == 0);
+	CHECK(!model.grid.x && !model.grid.y);
+	CHECK_EQ(honey_hit(&model.grid, 205, 247), 0);
 	if (!apps)
 		check_places(&model);
 	launcher_model_close(&model);
@@ -434,7 +432,7 @@ static void check_launcher(const struct apps_catalog *catalog)
 	if (!model.slots)
 		return;
 	CHECK_EQ(model.grid.fits, catalog->count < 7);
-	CHECK(model.grid.fits || honey_hit(&model.grid, 205, 247) == 0);
+	CHECK_EQ(honey_hit(&model.grid, 205, 247), 0);
 	CHECK(launcher_target(&model, 0) == NULL);
 	for (unsigned i = 0; i < model.grid.count; i++) {
 		const struct apps_desc *app = launcher_target(&model, i);
@@ -470,9 +468,9 @@ static void check_launcher(const struct apps_catalog *catalog)
 	model.grid.y = -17;
 	launcher_model_close(&model);
 	CHECK(launcher_model_open(&model, catalog, 410, 494));
-	/* A group seen whole has the one place */
-	CHECK_EQ(model.grid.x, model.grid.fits ? 0 : 13);
-	CHECK_EQ(model.grid.y, model.grid.fits ? 0 : -17);
+	/* Where it was left is no place to open at */
+	CHECK(!model.grid.x && !model.grid.y);
+	CHECK_EQ(model.grid.zoom, HONEY_NORMAL_ZOOM);
 	launcher_model_close(&model);
 	CHECK_EQ(osal_heap_used(), before);
 }

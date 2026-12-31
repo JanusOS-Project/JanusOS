@@ -773,7 +773,7 @@ bridge: catalog validation, cell placement, letter tiles and the app
 manager's rows for a surface, through a test surface that can refuse to
 enter. It also changes the language under an open launcher, whose cached
 letter must be the new title's; `qemu_launcher_standby` changes it with the
-launcher closed, whose kept viewport must go. Its `janus.wm.turn`
+launcher closed, whose kept picture must go. Its `janus.wm.turn`
 configuration has a watch face and a display that keeps LVGL waiting as long
 as the watch's. It turns the crown on the launcher at several paces and
 checks in every frame that the page to open is there, up to date, and grows

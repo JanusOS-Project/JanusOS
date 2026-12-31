@@ -269,19 +269,18 @@ destination of the catalog, in its order, and nothing else. The
 [grid](../../gui/include/gui/honeycomb.h) places them by one rule for any
 number of icons:
 
-- The first icon, and the others in rings around it. A ring starts at the right
-  and goes clockwise, so that two icons stand side by side, three as a triangle
-  and seven as a full ring.
+- The first icon is in the middle of the screen, however many there are, and the
+  others in rings around it. A ring starts at the right and goes clockwise, so
+  that two icons stand side by side, three as a triangle and seven as a full
+  ring. No icon moves to another place as others come after it.
 - A group that is seen whole at the normal size, clear of the lens at the
-  screen's edge, stands in the middle of the screen as a group: its left and its
-  right edge are as far from the screen's, and so are its upper and its lower one.
-  On a screen of 410x494 that is up to seven icons. There is nothing to pan to:
-  the middle is its one place, in which it is at rest.
-- A larger group has the first icon in the middle, and is panned.
+  screen's edge, has nothing to pan to: it is at rest there alone. On a screen of
+  410x494 that is up to seven icons.
+- A larger group is panned.
 
-Both have a home place, where the group or its first icon is in the middle. The
-launcher opens there the first time and after it has been reclaimed, and
-otherwise where it was left, which for a group that is seen whole is the same.
+The home place of both is the one with the first icon, the watch face, in the
+middle. The launcher opens there every time. Only an application that was opened
+from the grid, and is left again, finds it where it was.
 
 | Input | A group seen whole | A larger one |
 | --- | --- | --- |
@@ -289,7 +288,7 @@ otherwise where it was left, which for a group that is seen whole is the same.
 | Tap on an icon | The icon slides to the middle at once, while its page is prepared, and opens from there. The page returns into the icon at its own place | The same, and the grid stays with that icon in the middle |
 | Crown turns out | An overview about the middle | The same |
 | Crown turns in | The watch face's page grows out of its icon and opens | At the home place the same, elsewhere the icon nearest to the middle |
-| Crown press | Opens the watch face, whatever a finger or a turn is doing | At the home place the same, elsewhere slides back to it |
+| Crown press | Opens the watch face at once, whatever a finger or a turn is doing: its icon is there already | At the home place the same, elsewhere slides back to it |
 
 A turn chooses its icon as it takes the grid from its size
 (`honey_target()`) and keeps it until the grid is back. From the zoom at which
@@ -309,7 +308,7 @@ swipe, a control's `close="true"`, `pm_back()` and `pm_close()` take the top
 nested page off by the same slide, as [close a page](system-surfaces.md#close-a-page)
 describes. However a page opened over another ends, a system surface that asks
 is [told once](system-surfaces.md#know-that-a-page-closed). Leaving a
-launcher destination should reveal the previous viewport. The face shortcut
+launcher destination should reveal the grid where it was. The face shortcut
 uses the system face path. A press on the root opens the menu, and a press
 on a launched app or a nested page returns to it, through the
 `nav_menu_ops` the launcher registers with navigation. During [a visit](#a-visit) it returns to the
@@ -323,10 +322,7 @@ navigation prepares the first page. The aperture opens only after the
 grid arrives and the page is ready. A crown press during the slide
 returns to the starting viewport. A press during expansion closes the
 aperture over the icon, which goes along if the grid goes back to its place
-meanwhile. The clock shortcut preserves its entry
-viewport for the next menu visit. A deliberate crown recenter remains
-in effect until the user moves again or the launcher is reclaimed.
-[The grid of the launcher](#the-grid-of-the-launcher) says where that is.
+meanwhile. [The grid of the launcher](#the-grid-of-the-launcher) says where that is.
 
 A tap during a crown turn takes over at the current scale. Slide to the
 selected tile at that same scale. On cancellation, finish reversing the

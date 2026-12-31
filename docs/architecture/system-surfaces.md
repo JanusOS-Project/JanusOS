@@ -144,7 +144,7 @@ color and a drawing routine. A name not in the table draws the tile with
 the first letter of the translated title, in the launcher's built-in
 font; a letter that font lacks leaves the tile plain. Settings uses the
 `gear` symbol. The launcher keeps drawings between frames, each icon's
-tile while it is open and the whole resting viewport after it has closed;
+tile while it is open and the whole grid as it opens after it has closed;
 both go when the language changes, counted by `gui_language_changes()`
 once the titles are translated, and an open launcher is drawn again at
 once.
@@ -804,7 +804,7 @@ shares with the battery panel:
   it, another question after a no, a question that ends in the dark, the
   order of the panels, and nothing left of them.
 - QEMU: open and leave Settings by tap and crown press, return to the
-  previous launcher viewport, About by its row and back by the chevron, an
+  launcher's grid where it was, About by its row and back by the chevron, an
   edge swipe and a crown press, the same frame of it after the screen has
   been off, its scroll indicator after a crown turn, the switch of Date &
   Time by a tap and from elsewhere, crown editing of a date and a time and
@@ -819,9 +819,10 @@ shares with the battery panel:
 The watch step table `launcher_settings` repeats the QEMU launcher test
 on the HK10 Pro Max+, through the watch's own crown, buttons and touch
 panel. A crown press on the face opens the launcher at rest, the watch face's
-and Settings' icons side by side, those of the others under them and at the left. A tap on Settings'
-icon opens it: it is in front, and its root's `title` reads "Settings" in the image's
-English. A crown press returns to the launcher as it was. A turn of seven
+icon in the middle of the screen, Settings' at its right and those of the others
+around it. A tap on Settings' icon opens it: it is in front, and its root's
+`title` reads "Settings" in the image's English. A crown press returns to the
+launcher as it was. A turn of seven
 detents, the zoom's whole travel, requests one `detent` and opens the watch
 face. From the launcher again Settings opens a second time and returns, and one
 press opens the face. Each window also checks the event's delivery, the layer on top and

@@ -397,7 +397,6 @@ static bool center_test(uint32_t *next, unsigned *failures)
 	static unsigned stage, phases, sent, reversal, interruption;
 	const struct layer *top = layer_top();
 	struct launcher_view v = launcher_viewport();
-	static struct launcher_view saved;
 	static const int slow[] = { 226, 233, 239, 246 };
 	bool root = stage == 0 || stage == 2 || stage == 19 || stage == 23 || stage == 25 ||
 		    stage == 33;
@@ -448,11 +447,11 @@ static bool center_test(uint32_t *next, unsigned *failures)
 	}
 	if (stage == 20 && reversal == 2) {
 		LOG_INF("early reverse zoom %d preview %d", v.zoom, v.preview);
-		if (!top || strcmp(top->name, "launcher") || v.zoom != saved.zoom ||
-		    v.x != saved.x || v.y != saved.y || v.preview || am_foreground())
+		if (!top || strcmp(top->name, "launcher") || v.zoom != HONEY_NORMAL_ZOOM || v.x ||
+		    v.y || v.preview || am_foreground())
 			(*failures)++;
-		contact(117, true);
-		contact(117, false);
+		contact(205, true);
+		contact(205, false);
 		reversal++;
 		stage = 19;
 		*next = lv_tick_get() + 550;
@@ -473,13 +472,13 @@ static bool center_test(uint32_t *next, unsigned *failures)
 	if (!top || strcmp(top->name, expected) ||
 	    (launched ? am_foreground() != am_find("hello0") : am_foreground() != NULL) ||
 	    (stage == 2 && root_index() != 0) ||
-	    ((stage == 1 || stage == 24) && (v.x || v.y || v.zoom != HONEY_NORMAL_ZOOM)) ||
+	    /* Opened from the face, also after a pan: the clock is in the middle. */
+	    ((stage == 1 || stage == 20 || stage == 24) &&
+	     (v.x || v.y || v.zoom != HONEY_NORMAL_ZOOM)) ||
 	    (stage >= 10 && stage <= 13 && v.zoom != slow[stage - 10]) ||
 	    ((stage == 14 || stage == 16) && (v.zoom != HONEY_NORMAL_ZOOM || v.preview)) ||
 	    ((stage == 28 || stage == 31) && (v.x != -88 || v.y)) ||
-	    (stage == 32 && (v.x || v.y)) || (stage == 15 && (v.zoom != 336 || !v.preview)) ||
-	    (stage == 20 &&
-	     (!saved.x || v.x != saved.x || v.y != saved.y || v.zoom != saved.zoom))) {
+	    (stage == 32 && (v.x || v.y)) || (stage == 15 && (v.zoom != 336 || !v.preview))) {
 		LOG_ERR("center stage %u expected %s", stage, expected);
 		(*failures)++;
 	}
@@ -504,9 +503,12 @@ static bool center_test(uint32_t *next, unsigned *failures)
 		*next = lv_tick_get();
 		break;
 	case 1:
-	case 20:
 		contact(205, true);
 		contact(205, false);
+		break;
+	case 20:
+		contact(293, true);
+		contact(293, false);
 		break;
 	case 3:
 		crown_turn(12);
@@ -570,7 +572,6 @@ static bool center_test(uint32_t *next, unsigned *failures)
 		*next = lv_tick_get() + 850;
 		break;
 	case 18:
-		saved = v;
 		contact(117, true);
 		contact(117, false);
 		break;

@@ -16,7 +16,7 @@ until 15000 battery 60%
 x crown press
 until 3000 crown press: root taken
 wait 600
-p 161 285
+p 161 323
 wait 60
 r
 wait 1200

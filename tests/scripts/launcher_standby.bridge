@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Exercise launcher retention across a pan, app return, screen blanking and a new language.
+# Exercise the picture kept of the closed launcher across a pan, screen blanking and a new language.
+# However the grid was left, the launcher opens with the clock in the middle, as the picture has it.
 # Wait for each complete UART reply before the bridge can print a screenshot line.
 
 x monitors hide
@@ -41,7 +42,7 @@ wait 550
 x launcher standby
 until 3000 standby built
 shot launcher_standby_restored.png
-p 117 247
+p 205 247
 wait 60
 r
 wait 550
@@ -52,7 +53,7 @@ wait 550
 x launcher standby
 until 3000 standby built
 shot launcher_standby_changed.png
-p 117 247
+p 205 247
 wait 60
 r
 wait 550
@@ -93,8 +94,6 @@ wait 310
 shot launcher_standby_new_time.png
 
 # Kept as the launcher closes, and gone with the language: the letters of titles are drawn anew
-x crown press
-wait 550
 x crown press
 wait 550
 x launcher standby

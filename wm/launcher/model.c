@@ -2,8 +2,8 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The launcher's grid filled from the catalog. Closing it keeps where the grid was and its zoom,
- * which the next opening starts at.
+ * The launcher's grid filled from the catalog. It is at its home place each time it is opened, with
+ * the watch face in the middle.
  */
 #include "model.h"
 
@@ -12,18 +12,9 @@
 
 void launcher_model_close(struct launcher_model *m)
 {
-	/* Persist only the resting viewport, never a launch magnification. */
-	if (m->grid.nodes && !honey_resting(&m->grid)) {
-		struct honey_motion settle;
-		honey_restore(&m->grid, &settle, 0);
-		honey_tick(&m->grid, &settle, 1401);
-	}
 	osal_free(m->nodes);
 	osal_free(m->slots);
-	m->slots = NULL;
-	m->nodes = NULL;
-	m->grid.nodes = NULL;
-	m->grid.count = 0;
+	*m = (struct launcher_model){ 0 };
 }
 
 bool launcher_model_open(struct launcher_model *m, const struct apps_catalog *catalog, int width,
@@ -31,7 +22,6 @@ bool launcher_model_open(struct launcher_model *m, const struct apps_catalog *ca
 {
 	/* Place 0 always belongs to the watch face, the others to the destinations in order. */
 	unsigned count = 1, index = 1;
-	struct honeycomb saved = m->grid;
 
 	if (!catalog || m->slots)
 		return false;
@@ -43,8 +33,7 @@ bool launcher_model_open(struct launcher_model *m, const struct apps_catalog *ca
 	m->slots = osal_malloc(count * sizeof(*m->slots));
 	m->nodes = osal_malloc(count * sizeof(*m->nodes));
 	if (!m->slots || !m->nodes ||
-	    !honey_init(&m->grid, width, height, saved.zoom ? saved.zoom : HONEY_NORMAL_ZOOM,
-			m->nodes, count)) {
+	    !honey_init(&m->grid, width, height, HONEY_NORMAL_ZOOM, m->nodes, count)) {
 		launcher_model_close(m);
 		return false;
 	}
@@ -52,11 +41,6 @@ bool launcher_model_open(struct launcher_model *m, const struct apps_catalog *ca
 	for (size_t i = 0; i < catalog->count; i++) {
 		if (!(catalog->items[i]->flags & APP_HIDDEN))
 			m->slots[index++] = catalog->items[i];
-	}
-	if (saved.width == width && saved.height == height) {
-		m->grid.x = saved.x;
-		m->grid.y = saved.y;
-		honey_bound(&m->grid, 0);
 	}
 	return true;
 }

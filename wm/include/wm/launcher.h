@@ -55,14 +55,11 @@ struct launcher_standby_stats launcher_standby_read(void);
  */
 void launcher_prepare(void);
 
-/** What the menu shows, or showed last while it is closed. */
+/** What the menu shows. */
 struct launcher_view {
-	/** Where the grid's middle is, in px from the screen's middle. */
+	/** Where the grid's middle is, the watch face's icon, in px from the screen's middle. */
 	int x, y;
-	/**
-	 * Its zoom, #HONEY_OVERVIEW_ZOOM to #HONEY_MAX_ZOOM; 0 before the menu is first opened and
-	 * after launcher_reclaim().
-	 */
+	/** Its zoom, #HONEY_OVERVIEW_ZOOM to #HONEY_MAX_ZOOM; 0 while the menu is closed. */
 	int zoom;
 	/**
 	 * How far the crown has grown the preview of the middle icon's page, from 0, as
@@ -99,9 +96,9 @@ int launcher_animating(void);
 void launcher_settle(void);
 
 /**
- * @brief Give back what the closed menu keeps, for memory: its standby picture and its place.
+ * @brief Give back what the closed menu keeps, for memory: its standby picture.
  *
- * The next opening starts at the middle of the grid. An open menu stays as it is.
+ * An open menu stays as it is.
  */
 void launcher_reclaim(void);
 

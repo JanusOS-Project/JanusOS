@@ -78,7 +78,6 @@ static struct gui_motion reveal, expand, recenter, gliding;
 static lv_point_t pan_from, pan_to;
 /* The zoom at both ends of a slide: a press takes the grid back to its resting size on the way */
 static int zoom_from, zoom_to;
-static lv_point_t face_return;
 static bool open_after_pan, dial_launch;
 /* The launch is menu_launch()'s, which nobody sees */
 static bool unseen;
@@ -416,11 +415,6 @@ static void app_frame(void *user, int32_t value, bool done)
 	if (expanding_face) {
 		expanding_face = false;
 		if (p && layer_top() == &menu && !nav_menu_home() && !nav_menu_exit()) {
-			rest_grid();
-			/* A clock tap exits the menu. Preserve the user's last
-			 * viewport, not the temporary slide into the clock. */
-			model.grid.x = dial_launch ? 0 : face_return.x;
-			model.grid.y = dial_launch ? 0 : face_return.y;
 			gui_motion_set(&expand, 0, 0);
 			destroy();
 			standby_warm();
@@ -639,11 +633,11 @@ static void expand_preview(void)
 
 static void return_home(void)
 {
-	/* Even without snapshot memory the hidden root must stay covered. */
+	/* Even without snapshot memory the hidden root must stay covered. The slide to the clock
+	 * has ended, or ends here. */
 	if (!dial_launch) {
 		gui_motion_stop(&recenter);
-		model.grid.x = face_return.x;
-		model.grid.y = face_return.y;
+		model.grid.x = model.grid.y = 0;
 	}
 	opening = false;
 	returning_home = true;
@@ -778,8 +772,6 @@ static void launch(unsigned index, bool dial)
 		return;
 	selection = index;
 	dial_launch = dial;
-	if (!index && !dial)
-		face_return = resting_place();
 	if ((int)index == candidate) {
 		/* Continue the exact capture started on contact. Its final
 		 * callback owns the handoff if the surface is still pending. */
@@ -1091,8 +1083,10 @@ static void menu_frame(void *user, int32_t value, bool done)
 		    nav_menu_exit()) {
 			returning_home = false;
 			gui_motion_to(&reveal, TR_ONE, 170, menu_frame, NULL);
-		} else
+		} else {
 			destroy();
+			standby_warm();
+		}
 	}
 }
 
@@ -1350,8 +1344,6 @@ void launcher_reclaim(void)
 	standby_cancel();
 	standby_clear();
 	gui_still_next(NULL, false);
-	if (!canvas)
-		model.grid = (struct honeycomb){ 0 };
 }
 
 /* Only while the menu is on top: no other layer passes a turn down to it. */

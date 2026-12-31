@@ -22,12 +22,12 @@ config JANUS_LAUNCHER_ICON_KB
 	  the vector drawing path only.
 
 config JANUS_LAUNCHER_STANDBY
-	bool "Prepare one disposable launcher viewport during idle time"
+	bool "Prepare one disposable picture of the launcher during idle time"
 	depends on JANUS_COMPOSITOR_KB >= 800
 	default y if LV_MEM_SIZE >= 2097152
 	help
-	  After the first frame, prepare the resting grid in small bands
-	  when the GUI is idle. Reuse it only for the exact viewport,
+	  After the first frame, prepare the grid as the launcher opens with
+	  it, in small bands when the GUI is idle. Reuse it only for the same
 	  clock minute and language. It shares the compositor budget and yields to
 	  foreground captures or memory pressure.
 

@@ -52,7 +52,9 @@ until 3000 crown press: phone taken
 
 x echo ask not answered
 until 3000 ask not answered
-x phone ask 482913 3
+# Another number, as a phone has one each time. The same one, asked for again before the panel has
+# heard that the question before is over, is taken for the one that was answered
+x phone ask 482914 3
 until 8000 phone panel pairing
 until 5000 phone panel pairing closed
 x phone ask 482913
@@ -113,7 +115,7 @@ wait 100
 x wm
 until 3000 pm: depth
 x dc set phone/pairing state=0
-p 293 209
+p 293 247
 wait 60
 r
 wait 1000

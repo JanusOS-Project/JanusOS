@@ -873,20 +873,20 @@ endforeach()
 # Each script owns its flash image and its screenshot names. A comparison
 # requires the run that produced both frames, including for filtered CTest runs.
 set(check_settings "crown press: root taken\n.*grid 0 0 zoom 220 preview 0\n.*layers: root launcher launched\n.*foreground: preferences\n.*grid 0 0 zoom 220 preview 0\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*grid 0 0 zoom 220 preview 0\n.*shot: launcher_settings_tapped.png, [1-9][0-9]+ lit pixels\n.*layers: root launcher launched\n.*foreground: preferences\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*grid 0 0 zoom 220 preview 0\n.*shot: launcher_settings_again.png, [1-9][0-9]+ lit pixels\n.*settings done")
-# The grid of the firmware given out, whose few icons are seen whole. Whatever takes it from its
-# place, it comes back to it: a finger, a turn of the crown both ways, a tap taken back. A turn all
+# The grid of the firmware given out, whose few icons are seen whole around the first, the watch
+# face in the middle. Whatever takes it from its place, it comes back to it: a finger, a turn of the crown both ways, a tap taken back. A turn all
 # the way opens the watch face, and so does one press, at rest, in an overview and under a finger.
 set(pair_away "grid -[1-9][0-9]* [0-9-]+ zoom 220 preview 0\n.*")
 set(pair_home "grid 0 0 zoom 220 preview 0\n.*")
 set(pair_shot "[1-9][0-9]+ lit pixels\n.*")
 set(check_pair "icons used 64000 peak 64000 entries 5 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
 string(APPEND check_pair "pair 1 pull\n.*${pair_away}${pair_home}shot: launcher_pair_pulled.png, ${pair_shot}")
-string(APPEND check_pair "pair 2 turn\n.*grid 0 [1-9][0-9]* zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
-string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* [1-9][0-9]*\n.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")
+string(APPEND check_pair "pair 2 turn\n.*grid 0 0 zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
+string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* 0\n.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")
 string(APPEND check_pair "pair 4 overview\n.*grid 0 0 zoom 1[0-9]+ preview 0\n.*shot: launcher_pair_overview.png, ${pair_shot}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 5 finger\n.*crown press: root taken\n.*${pair_away}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 6 open\n.*crown press: root taken\n.*crown turn 7 28: launcher taken\n.*layers: root\nroot: .face.\n.*")
-string(APPEND check_pair "pair 7 press\n.*crown press: root taken\n.*${pair_home}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*pair done")
+string(APPEND check_pair "pair 7 press\n.*crown press: root taken\n.*${pair_home}clock held\n.*crown press: launcher taken\n.*clock stepped 60\ngrid 0 0 zoom 220 preview 0\n.*clock running\n.*layers: root\nroot: .face.\n.*pair done")
 
 launcher_tests(${launcher_cases})
 compare_grid(settings tapped again)

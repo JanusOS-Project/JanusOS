@@ -713,14 +713,18 @@ void test_launcher_haptics(void)
 	no_stray_plays(__LINE__);
 }
 
-/* ms in which the grid keeps its size, which a turn of the crown would change at once */
+/* ms in which the grid keeps its size, which a turn of the crown would change at once. A closed
+ * menu has none. */
 static void unzoomed_for(uint32_t ms, unsigned line)
 {
 	unsigned zoomed = 0;
 
 	for (uint32_t t = 0; t < ms; t += 5) {
+		int zoom;
+
 		run_for(5);
-		zoomed += launcher_viewport().zoom != HONEY_NORMAL_ZOOM;
+		zoom = launcher_viewport().zoom;
+		zoomed += zoom && zoom != HONEY_NORMAL_ZOOM;
 	}
 	if (zoomed)
 		fail_at(line, "the grid zoomed in %u turns of the gui", zoomed);
@@ -767,7 +771,6 @@ void test_launcher_press(void)
 		{ 0, 0, 1, 0 },	 { 0, 0, 0, -1 },  { 1, 1, -1, -1 },
 		{ -2, 5, 1, 1 }, { 3, -9, 2, -3 }, { -3, 28, -3, 1 },
 	};
-	int x = launcher_viewport().x;
 
 	settle();
 	for (unsigned i = 0; i < sizeof(jitters) / sizeof(jitters[0]); i++) {
@@ -812,15 +815,6 @@ void test_launcher_press(void)
 	run_for(500);
 	finger(0, 110, 120, false);
 	run_for(100);
-	at_root(__LINE__);
-	/* The grid where the tests after this one know it */
-	press();
-	run_for(450);
-	launcher_at_rest(__LINE__);
-	forget_plays();
-	drag(x - launcher_viewport().x, __LINE__);
-	press();
-	run_for(500);
 	at_root(__LINE__);
 	forget_plays();
 }

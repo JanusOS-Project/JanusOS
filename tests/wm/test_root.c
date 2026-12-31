@@ -421,13 +421,12 @@ static bool crown_press(void)
 	return wm_input(&event);
 }
 
-/* Keep the model across an ordinary close. Then force the real AM low
- * water mark while switching between two already resident applications. */
+/* Open the menu with the clock in the middle, wherever the grid was left. Then force the real AM
+ * low water mark while switching between two already resident applications. */
 static void check_pressure_eviction(void)
 {
 	const struct am_app *a = am_find("hello0"), *b = am_find("hello1");
 	struct osal_heap_stats heap;
-	struct launcher_view saved;
 	void **blocks = NULL;
 	unsigned reserve = CONFIG_JANUS_APP_STACK_SIZE;
 
@@ -437,12 +436,16 @@ static void check_pressure_eviction(void)
 	finger(50, 90, 120, true);
 	finger(120, 90, 120, false);
 	run_for(500);
-	saved = launcher_viewport();
-	CHECK(saved.x < 0);
+	CHECK(launcher_viewport().x < 0);
+	CHECK(crown_press());
+	run_for(700);
+	CHECK(crown_press());
+	run_for(700);
+	CHECK(!launcher_viewport().x && !launcher_viewport().y);
+	CHECK_EQ(launcher_viewport().zoom, HONEY_NORMAL_ZOOM);
 	CHECK(crown_press());
 	run_for(700);
 	wm_poll();
-	CHECK_EQ(launcher_viewport().x, saved.x);
 	CHECK(am_foreground() == a);
 	CHECK(!am_take_pressure_eviction());
 
@@ -468,7 +471,6 @@ static void check_pressure_eviction(void)
 	CHECK_EQ(am_state(a), AM_RECLAIMING);
 	run_for(80);
 	wm_poll();
-	CHECK_EQ(launcher_viewport().x, 0);
 	CHECK_EQ(launcher_viewport().zoom, 0);
 	CHECK(crown_press());
 	run_for(700);

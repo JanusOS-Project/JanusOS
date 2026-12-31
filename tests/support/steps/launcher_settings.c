@@ -9,21 +9,22 @@
  * face by its crown zoom and by a press, and a crown press returns from Settings each time, as
  * tests/scripts/launcher_settings.bridge and launcher_pair.bridge do on QEMU. Each window must
  * show the layer on top, the destination in front, Settings' title as the image's English has it,
- * and the launcher where it was: its first two icons side by side.
+ * and the launcher where it was: the face's icon in the middle and Settings' beside it.
  */
 #include "../watch_steps.h"
 
 #include "gui/honeycomb.h"
 #include "wm/launcher.h"
+#include <lvgl.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 
 /* The launcher at rest, its normal zoom without a preview or a reveal, with the watch face's icon
- * left of Settings' in one row. How far from the middle of the screen they are goes by the other
- * destinations, in the rows below: the group is in the middle as a whole. */
+ * in the middle of the screen and Settings' right of it */
 static bool side_by_side(char *note, size_t size)
 {
 	struct launcher_view view = launcher_viewport();
+	lv_display_t *disp = lv_display_get_default();
 	int fx, fy, sx, sy;
 
 	if (!ws_launcher_icon(NULL, &fx, &fy) || !ws_launcher_icon(WS_SETTINGS, &sx, &sy)) {
@@ -31,8 +32,9 @@ static bool side_by_side(char *note, size_t size)
 		return false;
 	}
 	snprintk(note, size, "face at %d,%d, settings at %d,%d", fx, fy, sx, sy);
-	return view.zoom == HONEY_NORMAL_ZOOM && !view.preview && view.reveal < 0 && fx < sx &&
-	       fy == sy;
+	return view.zoom == HONEY_NORMAL_ZOOM && !view.preview && view.reveal < 0 &&
+	       fx == lv_display_get_horizontal_resolution(disp) / 2 &&
+	       fy == lv_display_get_vertical_resolution(disp) / 2 && fx < sx && fy == sy;
 }
 
 /* The middle of Settings' icon, where a finger taps it */
