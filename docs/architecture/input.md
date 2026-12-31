@@ -518,11 +518,13 @@ selected option has the `Picker`'s own text style and color, so `textColor`,
 - **Rows:** the roller spaces its rows by the options' font and the
   `Picker`'s line spacing, and drags, throws and repeated pages follow that
   spacing. The selected option is centered in the field whatever the two
-  fonts, at rest and while it turns. It is cut to a band as high as the mean
-  of the two line heights plus the line spacing, so an option that crosses
-  the band's edge while turning is drawn in one text style on each side.
-  Raise `lineSpacing` when the figures of a much larger value reach out of
-  the band, or when the options come too close to it.
+  fonts, at rest and while it turns. An option is drawn whole and in one text
+  style: the `Picker`'s own within half a row of the middle, and the others'
+  outside that. Its color goes over from one to the other on the way there.
+  LVGL's roller would cut both styles at the edges of a band in the middle,
+  so the loader draws the options itself. Where a field has room behind the
+  options at rest, one that leaves fades out before the edge cuts it.
+  Raise `lineSpacing` when the options come too close to a much larger value.
 - **Caption:** the value and the caption are centered in the field together,
   the value with the same text style, alignment and place across as the
   roller gives it. Keep the top and bottom padding equal, as the roller

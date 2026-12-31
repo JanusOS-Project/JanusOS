@@ -567,14 +567,86 @@ static bool make_caption(const struct page_plan *plan, const struct ui_node *n, 
 	       lv_obj_add_event_cb(obj, captioned_event, LV_EVENT_ALL | LV_EVENT_PREPROCESS, box);
 }
 
-/* The roller draws the lines around the selected one in its main part, whose color is also
- * the selected line's: give them theirs as they are drawn, whatever state the Picker is in */
-static void option_drawn(lv_event_t *e)
-{
-	lv_draw_label_dsc_t *text = lv_draw_task_get_label_dsc(lv_event_get_draw_task(e));
+/* No optionTextColor: the options have the Picker's own */
+#define OWN_COLOR UINT32_MAX
 
-	if (text && text->base.part == LV_PART_MAIN)
-		text->color = lv_color_hex((uint32_t)(uintptr_t)lv_event_get_user_data(e));
+/* A roller's text, which draw_options() draws in place of LVGL */
+static void leave_text(lv_event_t *e)
+{
+	lv_event_stop_processing(e);
+}
+
+/*
+ * Draw the options of a Picker with a look of its own, each of them whole and in one text style:
+ * the Picker's own for the one within half a row of the middle, and the options' for the others.
+ * LVGL draws the options' and over it, in a band in the middle, the Picker's, which cuts the
+ * figures of both as they turn: leave_text() and a transparent selected line keep it from that.
+ * The color goes over from one to the other on the way to half a row. Where a page has left room
+ * behind the options at rest, one that leaves is gone before the Picker's edge cuts it. At rest
+ * nothing of this shows.
+ */
+static void draw_options(lv_event_t *e)
+{
+	lv_obj_t *obj = lv_event_get_current_target(e), *label = lv_obj_get_child(obj, 0);
+	uint32_t named = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+	lv_layer_t *layer = lv_event_get_layer(e);
+	int32_t border = lv_obj_get_style_border_width(obj, LV_PART_MAIN);
+	int32_t small, large, row, middle, half, edge, y;
+	const char *line = lv_label_get_text(label);
+	lv_draw_label_dsc_t value, option;
+	lv_area_t area, lines;
+	lv_opa_t opa;
+
+	lv_draw_label_dsc_init(&option);
+	option.base.layer = layer;
+	lv_obj_init_draw_label_dsc(obj, LV_PART_MAIN, &option);
+	option.flag |= LV_TEXT_FLAG_EXPAND;
+	opa = option.opa;
+	/* A caption is in the place of the options */
+	if (opa <= LV_OPA_MIN)
+		return;
+	value = option;
+	value.font = lv_obj_get_style_text_font(obj, LV_PART_SELECTED);
+	value.letter_space = lv_obj_get_style_text_letter_space(obj, LV_PART_SELECTED);
+	value.color = lv_obj_get_style_text_color(obj, LV_PART_SELECTED);
+	if (named != OWN_COLOR)
+		option.color = lv_color_hex(named);
+	small = lv_font_get_line_height(option.font);
+	large = lv_font_get_line_height(value.font);
+	row = small + option.line_space;
+	lv_obj_get_coords(obj, &area);
+	lv_obj_get_coords(label, &lines);
+	half = lv_area_get_height(&area) / 2;
+	middle = area.y1 + half;
+	/* As far from the middle as an option gets whole: figures are half as high as their line */
+	edge = half - border - small / 4;
+	area.x1 += lv_obj_get_style_pad_left(obj, LV_PART_MAIN) + border;
+	area.x2 -= lv_obj_get_style_pad_right(obj, LV_PART_MAIN) + border;
+	y = lines.y1 + small / 2;
+	for (; row > 0 && line && y - middle < half + small; y += row) {
+		uint32_t length = (uint32_t)strcspn(line, "\n");
+		int32_t away = LV_ABS(y - middle);
+		bool own = 2 * away < row;
+		lv_draw_label_dsc_t *look = own ? &value : &option;
+		lv_color_t color = look->color;
+
+		if (own)
+			look->color = lv_color_mix(option.color, color,
+						   (uint8_t)(2 * away * LV_OPA_COVER / row));
+		else if (away > row && edge > row)
+			look->opa = away < edge ? opa * (edge - away) / (edge - row) : 0;
+		else
+			look->opa = opa;
+		if (length && away < half + small) {
+			area.y1 = y - (own ? large : small) / 2;
+			area.y2 = area.y1 + (own ? large : small) - 1;
+			look->text = line;
+			look->text_length = length;
+			lv_draw_label(layer, look, &area);
+		}
+		look->color = color;
+		line = line[length] ? line + length + 1 : NULL;
+	}
 }
 
 /*
@@ -604,12 +676,12 @@ static bool picker_look(const struct page_plan *plan, const struct ui_node *n, l
 		lv_obj_set_style_text_font(obj, text.view, 0);
 		lv_obj_set_style_text_letter_space(obj, text.letter_spacing, 0);
 	}
-	if (color) {
-		lv_obj_set_send_draw_task_events(obj, true);
-		if (!lv_obj_add_event_cb(obj, option_drawn, LV_EVENT_DRAW_TASK_ADDED,
-					 (void *)(uintptr_t)color->number))
-			return false;
-	}
+	lv_obj_set_style_text_opa(obj, LV_OPA_TRANSP, LV_PART_SELECTED);
+	if (!lv_obj_add_event_cb(lv_obj_get_child(obj, 0), leave_text,
+				 LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, NULL) ||
+	    !lv_obj_add_event_cb(obj, draw_options, LV_EVENT_DRAW_POST,
+				 (void *)(uintptr_t)(color ? (uint32_t)color->number : OWN_COLOR)))
+		return false;
 	return !captioned || make_caption(plan, n, obj);
 }
 
