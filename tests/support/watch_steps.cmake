@@ -32,9 +32,15 @@ if(NOT JANUS_TEST_RTC_CORRECTION STREQUAL "")
         "JANUS_TEST_RTC_CORRECTION=(${JANUS_TEST_RTC_CORRECTION});JANUS_TEST_CONFIGURED=${configured}u")
 endif()
 
-# The one table that plays the phone, music, has the covers of the simulator's
+# The one table that plays the phone, music, has the covers of the simulator's, and a Chinese title
+# only in an image with the font for it. The table cannot look for the font's files itself: those of
+# the flash are found too, and not used (docs/development/ram-image.md)
 if(JANUS_TEST_RAM_STEPS STREQUAL "music")
     target_sources(app PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../main/sim/fake_cover.c)
+    if("noto-sans-sc" IN_LIST JANUS_RAM_IMAGE_SKIP_FONTS)
+        set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/steps/music.c PROPERTIES
+                                    COMPILE_DEFINITIONS JANUS_TEST_WITHOUT_HAN=1)
+    endif()
 endif()
 
 # Every call the haptics service makes into its backend, and every event wm_input() hands on to the

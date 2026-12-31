@@ -50,13 +50,19 @@
 
 /* ---------------------------------------------------------------- the phone */
 
+/* The last is Chinese where the image has the font for it (watch_steps.cmake): the page is checked
+ * for missing glyphs, and an image without that font has more memory, not a wrong page */
 static const struct track {
 	uint32_t duration_ms;
 	const char *title, *artist, *line;
 } s_tracks[] = {
 	{ 201000, "The Long Way Round the Harbour, Slowly, in the Rain", "Paper Boats", "" },
 	{ 238000, "Wind by the Sea", "Sam Lee", "And the tide knows the way back home" },
+#ifdef JANUS_TEST_WITHOUT_HAN
+	{ 95000, "Low Tide", "The Ferrymen", "" },
+#else
 	{ 95000, "今天的步数", "手机", "" },
+#endif
 };
 
 static struct dc_phone_music s_music;
