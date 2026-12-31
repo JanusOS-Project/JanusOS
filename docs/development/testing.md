@@ -1758,6 +1758,10 @@ much of the heap is used then, and that a page or a surface that finds no room d
 named in the log, and opens once the budget has room again. Then it takes the budget once more, over
 Now Playing with a cover, and has another track come.
 
+`qemu_heap_mark` turns the panel off after the start, and again after Settings and the control
+center: the [log line of the heap](../architecture/memory.md#allocations-and-lifetime) comes each time, as each
+time more of it was in use than before.
+
 `tests/fonts` tests the font catalog and resolver: each language's text
 and `tnum` lists, `Zsye` skipped in the default order and in
 `lang.scripts`, the weight table, replacement between face, `/user` and

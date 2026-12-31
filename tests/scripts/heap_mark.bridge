@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The log has how little of the heap was free since the start, as the panel goes off: after the
+# start, and again after the control center and Settings have been open.
+
+wait 550
+x monitors hide
+x idle on
+until 20000 port: panel off
+wait 300
+x echo heap used
+until 3000 heap used
+k crown down
+k crown up
+until 3000 port: panel wake
+wait 700
+x crown press
+until 3000 crown press: root taken
+wait 600
+p 293 247
+wait 60
+r
+wait 1500
+x side press
+until 5000 control center opens
+wait 800
+x mem
+until 3000 mem: heap
+until 20000 port: panel off
+wait 300
+x echo bridge done
+until 3000 bridge done

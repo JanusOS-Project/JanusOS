@@ -31,7 +31,7 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         settings_time_set settings_automatic settings_language settings_language_phone
         phone_panels phone_music alerts control_center control_motion night targets sim_keys
         sim_page steps breathe breathe_among staging_full
-        settings_daily settings_quiet control_quiet music)
+        settings_daily settings_quiet control_quiet music heap_mark)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -831,6 +831,18 @@ set_tests_properties(qemu_sim_keys PROPERTIES
     PASS_REGULAR_EXPRESSION "${check_sim_keys}"
     FAIL_REGULAR_EXPRESSION
         "keys 2 side\n.*svc_haptics: play detent|unknown (key|line)|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|did not come|stopped answering")
+
+# How little of the heap was free is logged as the panel goes off, once it was less than before
+set(check_heap "heap: [0-9]+ of [0-9]+ bytes free, [0-9]+ at least since the start\n")
+add_test(NAME qemu_heap_mark
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/heap_mark.bridge
+                 --flash ${heap_mark_flash} ${fw})
+set_tests_properties(qemu_heap_mark PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_heap}.*heap used\n.*mem: heap at .*${check_heap}.*bridge done"
+    FAIL_REGULAR_EXPRESSION
+        "${check_heap}.*${check_heap}.*heap used|cannot|did not come|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering")
 
 # The simulator's page, without a browser: no control on it is without a use and its texts are in
 # both languages; then every control used as a hand uses it, with this firmware behind the page.
