@@ -7,7 +7,7 @@
  */
 export const TEXT = {
 	title: { zh: "JanusOS 模拟器", en: "JanusOS simulator" },
-	helper: { zh: "安装助手 JBM", en: "Setup helper JBM" },
+	helper: { zh: "引导器 JBM", en: "Boot manager JBM" },
 	uilang: { zh: "网页语言", en: "Page language" },
 	theme: { zh: "网页深浅", en: "Page appearance" },
 	system_theme: { zh: "跟随系统", en: "Same as system" },
