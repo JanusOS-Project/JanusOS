@@ -29,8 +29,10 @@ LOG_MODULE_DECLARE(gui, CONFIG_JANUS_GUI_LOG_LEVEL);
 
 #define LIMIT	   (CONFIG_JANUS_PRELOAD_KB * 1024u)
 #define PATH_BYTES (LV_FS_MAX_PATH_LENGTH + 1)
-#define SLOT_COUNT 12
 #define MAX_FILES  16
+/* The slots for pages, and one more that only the glyphs read ahead take (ahead_step()) */
+#define PAGE_SLOTS 12
+#define SLOT_COUNT (PAGE_SLOTS + 1)
 
 /* Ledger attribution of a reservation. Without the ledger the counter
  * fields do not exist and every attribution compiles to NULL. */
@@ -53,29 +55,58 @@ enum phase {
 	REAP,
 	AGAIN
 };
-/* An exact glyf range. A fixed outline sits in its entry's set sorted by
- * file offset and counts the published requests that pinned it. Dynamic
- * text uses a separate, evictable recent list that records bursts. */
+/* One outline that dynamic text asked for, an exact glyf range. It sits in
+ * its entry's evictable recent list, which records bursts. */
 struct outline {
 	struct outline *next;
 	uint32_t offset, size;
-	union {
-		uint32_t seen; /* recent list: burst of the last use */
-		uint32_t pins; /* fixed set: published requests that need it */
-	};
+	uint32_t seen; /* burst of the last use */
 	uint8_t bytes[];
 };
 
+/*
+ * The outlines of a streamed font that the text of one language needs, read
+ * from the flash once and shared by every request. An entry is one file at
+ * one revision, so the entry and the language are a set's key. Under those of
+ * every language is one with ASCII and the English pack, which each language
+ * falls back to. The first of another language adds what its own pack needs,
+ * and a page whose own text needs more adds a set of just that, on top of the
+ * newest one of its language: no outline is in one and in another under it.
+ *
+ * The worker makes a set and reads its outlines in the order of the file.
+ * The index never changes, and loaded says how many outlines are there. The
+ * GUI thread reads those without a lock, and so it alone takes a set away
+ * (drop_sets()), one that no request uses. Until then a set stays for the
+ * next page, and holds a reference to its entry.
+ */
+struct outline_set {
+	/* Of the entry, the newest first. Linked by the worker, unlinked by the
+	 * GUI thread, both under the IRQ lock */
+	struct outline_set *next;
+	/* The next older set of the language, which this one uses, or NULL */
+	struct outline_set *under;
+	struct staged_entry *entry;
+	/* Under the IRQ lock: the requests that use it or one on top of it */
+	unsigned users;
+	unsigned level, count;
+	atomic_uint loaded;
+	/* Empty for the one under all */
+	char language[8];
+	/* Sorted by the offset in the file; at is where the bytes are among
+	 * those of the set, which follow the index. One more item ends it. */
+	struct {
+		uint32_t offset, at;
+	} index[];
+};
+
 /* A request's reference to an entry, and the handle request leases
- * return. The worker fills mine with outlines it staged for this
- * request's text, sorted by offset. After publication mine lists the
- * shared outlines the request pins, and only the GUI thread touches it.
- * An entry's own self handle has no slot and never pins anything. */
+ * return. set, the worker's, is the newest outline set the request's text
+ * needs, and with it all under that. An entry's own self handle has no slot
+ * and no set. */
 struct staged_file {
 	struct request *slot;
 	struct staged_entry *entry;
-	struct outline **mine;
-	unsigned count, capacity;
+	struct outline_set *set;
 };
 
 /*
@@ -84,10 +115,9 @@ struct staged_file {
  * and a promoted font get a private entry that no other request finds.
  *
  * The worker creates the entry, reads the prefix once and never writes it
- * again. Only the worker uses the file handle. The fixed set and the
- * recent list belong to the GUI thread: requests stage outlines privately
- * and merge them when the GUI first observes them READY. References come
- * from requests, request leases, entry leases and queued glyph reads. The
+ * again. Only the worker uses the file handle. The recent list belongs to
+ * the GUI thread. References come from requests, request leases, entry
+ * leases, outline sets and queued glyph reads. The
  * worker frees the entry when the last one goes, so no GUI read of it can
  * be in progress. The GUI thread never drops the last reference itself:
  * it links the entry on the reclaim list for the worker.
@@ -101,14 +131,16 @@ struct staged_entry {
 	unsigned revision;
 	/* GUI thread: open entry leases, each also counted in refs. */
 	unsigned leases;
-	/* The handle every entry lease returns: no slot and no pins. */
+	/* The handle every entry lease returns: no slot and no set. */
 	struct staged_file self;
 	bool shared, loaded, opened, missing;
 	struct fs_file_t handle;
 	uint32_t length, prefix;
 	uint8_t *data;
-	struct outline **fixed;
-	unsigned used, capacity;
+	_Atomic(struct outline_set *) sets;
+	/* Set by the worker as a set is complete: the recent list may have some
+	 * of its outlines too */
+	atomic_bool grown;
 	struct outline *recent;
 	unsigned nrecent;
 	uint32_t failed_at, epoch, last_miss, burst;
@@ -116,10 +148,9 @@ struct staged_entry {
 	unsigned protected_count, queued;
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
 	size_t prefix_bytes;
-	size_t fixed_array_bytes;
-	size_t fixed_outline_bytes;
+	size_t set_bytes;
 	size_t recent_outline_bytes;
-	unsigned fixed_count;
+	unsigned set_count;
 	unsigned recent_count;
 #endif
 	char path[PATH_BYTES];
@@ -144,8 +175,10 @@ struct request {
 	/* Set by the GUI before it hands a failed slot to the worker to clear:
 	 * the worker leaves it AGAIN instead of FREE. */
 	atomic_bool resubmit;
-	/* GUI thread: the private outlines were merged into the entries. */
-	bool published;
+	/* The glyphs of all text styles, for the pages to come (follow_text()) */
+	bool ahead;
+	/* Worker: its files are staged, and what is left are outlines */
+	bool staged;
 	struct gui_folder *folders;
 	struct ui_document *doc;
 	struct ui_diagnostic diagnostic;
@@ -158,6 +191,8 @@ struct request {
 	unsigned font_count;
 	enum fonts_error font_error;
 	uint32_t font_line;
+	/* Worker: when it began, on the trace's clock */
+	uint32_t began;
 #ifdef CONFIG_JANUS_GUI_PROFILE
 	/* When it was handed to the worker, on the trace's clock */
 	uint32_t asked;
@@ -165,9 +200,7 @@ struct request {
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
 	size_t parser_bytes;
 	size_t folder_bytes;
-	size_t private_outline_bytes;
-	unsigned private_count;
-	size_t pin_array_bytes;
+	size_t wanted_bytes;
 	size_t catalog_bytes;
 	size_t font_list_bytes;
 #endif
@@ -196,6 +229,8 @@ static struct request *preparing;
 static k_tid_t preparing_thread;
 static osal_workq_t queue;
 static struct gui_preload_stats stats;
+/* The owner of the request for the glyphs read ahead, in the last slot */
+static const char ahead;
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
 static struct request *active_parser;
 static struct request *active_catalog;
@@ -251,12 +286,16 @@ int gui_preload_ledger(struct gui_preload_ledger_entry *out, size_t max,
 			.missing = e->missing,
 			.struct_bytes = sizeof(*e),
 			.prefix_bytes = e->prefix_bytes,
-			.fixed_array_bytes = e->fixed_array_bytes,
-			.fixed_outline_bytes = e->fixed_outline_bytes,
+			.set_bytes = e->set_bytes,
 			.recent_outline_bytes = e->recent_outline_bytes,
-			.fixed_count = e->fixed_count,
+			.set_count = e->set_count,
 			.recent_count = e->recent_count,
 		};
+		for (const struct outline_set *set = e->sets; set; set = set->next) {
+			ef->outlines += set->count;
+			ef->loaded += set->loaded;
+			ef->idle_sets += !set->users;
+		}
 		strncpy(ef->path, e->path, sizeof(ef->path) - 1);
 		ef->path[sizeof(ef->path) - 1] = '\0';
 	}
@@ -283,9 +322,7 @@ int gui_preload_ledger(struct gui_preload_ledger_entry *out, size_t max,
 			.file_struct_bytes = s->count * sizeof(struct staged_file),
 			.parser_bytes = s->parser_bytes,
 			.folder_bytes = s->folder_bytes,
-			.private_outline_bytes = s->private_outline_bytes,
-			.private_count = s->private_count,
-			.pin_array_bytes = s->pin_array_bytes,
+			.wanted_bytes = s->wanted_bytes,
 			.catalog_bytes = s->catalog_bytes,
 			.font_list_bytes = s->font_list_bytes,
 		};
@@ -333,9 +370,9 @@ static bool take(size_t size)
 	return true;
 }
 
-/* A reservation did not fit the budget. On the worker, while it prepares a
- * request, mark that request: the GUI thread may make room and submit it
- * again. A refusal on the GUI thread or for a glyph read marks nothing. */
+/* A reservation did not fit the budget or the heap. On the worker, while it
+ * prepares a request, mark that request: the GUI thread may make room and submit
+ * it again. A refusal on the GUI thread or for a glyph read marks nothing. */
 static void refused(size_t size)
 {
 	if (preparing && preparing_thread == k_current_get()) {
@@ -359,7 +396,7 @@ static void *reserve(size_t size, size_t *counter, unsigned *count)
 		goto full;
 	p = osal_malloc(size);
 	if (!p)
-		return NULL;
+		goto full;
 	key = osal_irq_lock();
 	fits = take(size);
 	if (fits && counter)
@@ -395,34 +432,24 @@ static void release(void *p, size_t size, size_t *counter, unsigned *count)
 #define RELEASE(p, size, counter, count) release((p), (size), COUNTER(counter), COUNTER(count))
 
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
-/* Reattribute bytes whose owner changes without a new allocation. */
-static void move_acct(size_t size, size_t *from, unsigned *from_count, size_t *to,
-		      unsigned *to_count)
-{
-	osal_irq_state_t key = osal_irq_lock();
+static bool drop_sets(bool all);
 
-	*from -= size;
-	(*from_count)--;
-	*to += size;
-	(*to_count)++;
-	osal_irq_unlock(key);
-}
-#define MOVE(size, from, from_count, to, to_count) \
-	move_acct((size), (from), (from_count), (to), (to_count))
-
+/* What no request uses is as good as left, as a page that needs the room gets it: it goes
+ * first, on the worker */
 bool gui_preload_hold(size_t leave)
 {
 	static void *held;
 	static size_t size;
 
 	release(held, size, &unattributed_bytes, NULL);
+	drop_sets(true);
+	while (*(volatile unsigned *)&reclaiming)
+		osal_sleep_ms(1);
 	size = LIMIT - stats.used;
 	size -= MIN(size, leave);
 	held = size ? reserve(size, &unattributed_bytes, NULL) : NULL;
 	return held || !size;
 }
-#else
-#define MOVE(size, from, from_count, to, to_count) ((void)0)
 #endif
 
 /* Worker only. Create an entry holding its creator's reference. It is
@@ -433,8 +460,10 @@ static struct staged_entry *entry_new(const char *path, unsigned revision, bool 
 	osal_irq_state_t key;
 	bool fits;
 
-	if (!e)
+	if (!e) {
+		refused(sizeof(*e));
 		return NULL;
+	}
 	memset(e, 0, sizeof(*e));
 	atomic_init(&e->refs, 1);
 	e->self.entry = e;
@@ -466,9 +495,9 @@ static struct staged_entry *entry_find(const char *path, unsigned revision)
 }
 
 /* Worker only. Drop one reference: a request's, or one the GUI thread
- * handed over through the reclaim list. The last one frees the outlines,
- * which by then no request pins and no lease or transfer can read, and
- * closes the handle on the thread that owns it. */
+ * handed over through the reclaim list. The last one frees the recent
+ * outlines, which by then no lease or transfer can read, and closes the
+ * handle on the thread that owns it. A set has a reference: there is none. */
 static void entry_put(struct staged_entry *e)
 {
 	struct staged_entry **link = &entries;
@@ -482,12 +511,6 @@ static void entry_put(struct staged_entry *e)
 		e->recent = o->next;
 		RELEASE(o, sizeof(*o) + o->size, &e->recent_outline_bytes, &e->recent_count);
 	}
-	for (unsigned i = 0; i < e->used; i++) {
-		struct outline *o = e->fixed[i];
-
-		RELEASE(o, sizeof(*o) + o->size, &e->fixed_outline_bytes, &e->fixed_count);
-	}
-	RELEASE(e->fixed, e->capacity * sizeof(*e->fixed), &e->fixed_array_bytes, NULL);
 	if (e->opened)
 		fs_close(&e->handle);
 	RELEASE(e->data, e->prefix + 1, &e->prefix_bytes, NULL);
@@ -553,8 +576,10 @@ static struct staged_file *ref_new(struct request *s, struct staged_entry *e)
 	osal_irq_state_t key;
 	bool fits;
 
-	if (!f)
+	if (!f) {
+		refused(sizeof(*f));
 		return NULL;
+	}
 	*f = (struct staged_file){ .slot = s, .entry = e };
 	key = osal_irq_lock();
 	fits = take(sizeof(*f));
@@ -568,19 +593,38 @@ static struct staged_file *ref_new(struct request *s, struct staged_entry *e)
 	return NULL;
 }
 
-/* Worker only. Drop the request's last reference. A published request
- * was unpinned by the GUI thread before it was reaped, so mine holds
- * only outlines this request still owns. */
+/* Some set may have lost its last user since the GUI thread looked */
+static atomic_bool unused_sets;
+
+/* Worker only, under the IRQ lock. One user more of a set, and so of all
+ * those under it. */
+static void set_use(struct outline_set *set)
+{
+	for (; set; set = set->under)
+		set->users++;
+}
+
+/* Worker only. One user of a set less. The set stays: whether a page may
+ * still want it, and when to take it away, is the GUI thread's to say. */
+static void set_put(struct outline_set *set)
+{
+	osal_irq_state_t key = osal_irq_lock();
+	bool last = set->users == 1;
+
+	for (; set; set = set->under)
+		set->users--;
+	osal_irq_unlock(key);
+	if (last)
+		atomic_store(&unused_sets, true);
+}
+
+/* Worker only. Drop the request's last reference. */
 static void ref_free(struct request *s, struct staged_file *f)
 {
 	osal_irq_state_t key;
 
-	for (unsigned i = 0; i < f->count; i++) {
-		struct outline *o = f->mine[i];
-
-		RELEASE(o, sizeof(*o) + o->size, &s->private_outline_bytes, &s->private_count);
-	}
-	RELEASE(f->mine, f->capacity * sizeof(*f->mine), &s->pin_array_bytes, NULL);
+	if (f->set)
+		set_put(f->set);
 	entry_put(f->entry);
 	key = osal_irq_lock();
 	s->count--;
@@ -683,69 +727,170 @@ static bool open_file(struct staged_entry *f)
 	return true;
 }
 
-/* Index of the first outline in a sorted array starting after offset. */
-static unsigned after(struct outline *const *items, unsigned n, uint32_t offset)
+/* Either thread, with a hold on the set. The outline among the first n of
+ * the set that has the byte at offset of the file, or n. */
+static unsigned outline_at(const struct outline_set *set, unsigned n, uint32_t offset)
 {
 	unsigned low = 0, high = n;
 
 	while (low < high) {
 		unsigned mid = low + (high - low) / 2;
 
-		if (items[mid]->offset <= offset)
+		if (set->index[mid].offset <= offset)
 			low = mid + 1;
 		else
 			high = mid;
 	}
-	return low;
+	if (!low ||
+	    offset - set->index[low - 1].offset >= set->index[low].at - set->index[low - 1].at)
+		return n;
+	return low - 1;
 }
 
-/* GUI thread only, like the fixed set it searches. */
-static const struct outline *fixed_at(const struct staged_entry *e, uint32_t offset)
+static size_t set_size(const struct outline_set *set)
 {
-	unsigned i = after(e->fixed, e->used, offset);
-	const struct outline *o = i ? e->fixed[i - 1] : NULL;
-
-	return o && offset - o->offset < o->size ? o : NULL;
+	return sizeof(*set) + (set->count + 1) * sizeof(set->index[0]) + set->index[set->count].at;
 }
 
-/* Worker only. Stage one exact range into the request's private sorted
- * list. The shared fixed set belongs to the GUI thread and is never read
- * here: publication drops ranges it already holds. */
-static bool retain(struct staged_file *f, uint32_t start, uint32_t end)
+static uint8_t *set_bytes(struct outline_set *set)
 {
-	struct request *s = f->slot;
-	struct outline *o;
-	unsigned i = after(f->mine, f->count, start);
+	return (uint8_t *)&set->index[set->count + 1];
+}
 
-	if (start == end || (i && f->mine[i - 1]->offset == start))
+/* GUI thread. The byte at offset of the file in the outlines read for its
+ * sets, with how many of that outline follow from there on, or NULL. */
+static const uint8_t *in_sets(const struct staged_entry *e, uint32_t offset, uint32_t *left)
+{
+	for (struct outline_set *set = atomic_load(&e->sets); set; set = set->next) {
+		unsigned n = atomic_load(&set->loaded), i = outline_at(set, n, offset);
+
+		if (i == n)
+			continue;
+		offset -= set->index[i].offset;
+		*left = set->index[i + 1].at - set->index[i].at - offset;
+		return set_bytes(set) + set->index[i].at + offset;
+	}
+	return NULL;
+}
+
+/* Worker only. The outlines some text needs of a font, sorted by offset,
+ * but for those of the sets there are. */
+struct wanted {
+	struct request *slot;
+	const struct staged_entry *font;
+	/* The set to go on top of, or NULL, and the newest of those from it down
+	 * that the text needs */
+	struct outline_set *have, *need;
+	struct {
+		uint32_t offset, size;
+	} *items;
+	unsigned count, capacity;
+	uint32_t bytes;
+};
+
+/* Worker only. The text needs the outline from start to end. */
+static bool want(struct wanted *w, uint32_t start, uint32_t end)
+{
+	unsigned low = 0, high = w->count;
+
+	if (start == end)
 		return true;
-	if (f->count == f->capacity) {
-		unsigned capacity = f->capacity ? f->capacity * 2 : 32;
-		struct outline **items =
-			RESERVE(capacity * sizeof(*items), &s->pin_array_bytes, NULL);
+	for (struct outline_set *set = w->have; set; set = set->under) {
+		if (outline_at(set, set->count, start) == set->count)
+			continue;
+		if (set->level > w->need->level)
+			w->need = set;
+		return true;
+	}
+	while (low < high) {
+		unsigned mid = low + (high - low) / 2;
+
+		if (w->items[mid].offset < start)
+			low = mid + 1;
+		else
+			high = mid;
+	}
+	if (low < w->count && w->items[low].offset == start)
+		return true;
+	if (w->count == w->capacity) {
+		unsigned capacity = w->capacity ? w->capacity * 2 : 32;
+		void *items = RESERVE(capacity * sizeof(*w->items), &w->slot->wanted_bytes, NULL);
 
 		if (!items)
 			return false;
-		if (f->count)
-			memcpy(items, f->mine, f->count * sizeof(*items));
-		RELEASE(f->mine, f->capacity * sizeof(*items), &s->pin_array_bytes, NULL);
-		f->mine = items;
-		f->capacity = capacity;
+		if (w->count)
+			memcpy(items, w->items, w->count * sizeof(*w->items));
+		RELEASE(w->items, w->capacity * sizeof(*w->items), &w->slot->wanted_bytes, NULL);
+		w->items = items;
+		w->capacity = capacity;
 	}
-	o = RESERVE(sizeof(*o) + end - start, &s->private_outline_bytes, &s->private_count);
-	if (!o)
-		return false;
-	o->offset = start;
-	o->size = end - start;
-	o->pins = 0;
-	if (!read_at(f->entry, s, start, o->bytes, o->size)) {
-		RELEASE(o, sizeof(*o) + o->size, &s->private_outline_bytes, &s->private_count);
-		return false;
-	}
-	memmove(f->mine + i + 1, f->mine + i, (f->count - i) * sizeof(*f->mine));
-	f->mine[i] = o;
-	f->count++;
+	memmove(w->items + low + 1, w->items + low, (w->count - low) * sizeof(*w->items));
+	w->items[low].offset = start;
+	w->items[low].size = end - start;
+	w->count++;
+	w->bytes += end - start;
 	return true;
+}
+
+/* Worker only. Begin another list of what is wanted besides the outlines of a
+ * set and of all under it. Those up to level are needed whatever is wanted. */
+static void want_over(struct wanted *w, struct outline_set *have, unsigned level)
+{
+	w->count = 0;
+	w->bytes = 0;
+	w->have = have;
+	for (w->need = have; w->need->level > level;)
+		w->need = w->need->under;
+}
+
+/* Worker only. The newest set of a language, with the caller as its user from
+ * now on, so that neither it nor any under it goes meanwhile; or NULL. */
+static struct outline_set *set_find(struct staged_entry *e, const char *language)
+{
+	osal_irq_state_t key = osal_irq_lock();
+	struct outline_set *set = e->sets;
+
+	while (set && strcmp(set->language, language))
+		set = set->next;
+	set_use(set);
+	osal_irq_unlock(key);
+	return set;
+}
+
+/* Worker only. Make the set of what is wanted, with the caller as its user
+ * and nothing read yet. All of it is reserved at once, so that it fits or
+ * does not, however much of it is read later. */
+static struct outline_set *set_new(struct staged_entry *e, const struct wanted *w,
+				   const char *language)
+{
+	size_t index = (w->count + 1) * sizeof(((struct outline_set *)0)->index[0]);
+	struct outline_set *set =
+		RESERVE(sizeof(*set) + index + w->bytes, &e->set_bytes, &e->set_count);
+	osal_irq_state_t key;
+	uint32_t at = 0;
+
+	if (!set)
+		return NULL;
+	memset(set, 0, sizeof(*set));
+	set->entry = e;
+	set->under = w->have;
+	set->level = w->have ? w->have->level + 1 : 0;
+	set->count = w->count;
+	strcpy(set->language, language);
+	for (unsigned i = 0; i < w->count; i++) {
+		set->index[i].offset = w->items[i].offset;
+		set->index[i].at = at;
+		at += w->items[i].size;
+	}
+	set->index[w->count].offset = UINT32_MAX;
+	set->index[w->count].at = at;
+	atomic_fetch_add(&e->refs, 1);
+	key = osal_irq_lock();
+	set_use(set);
+	set->next = e->sets;
+	atomic_store(&e->sets, set);
+	osal_irq_unlock(key);
+	return set;
 }
 
 /* The installed CJK fonts are over 2 MiB each. For TrueType with the
@@ -857,7 +1002,8 @@ static bool glyph_range(const struct staged_entry *f, uint32_t cp, uint32_t *fir
 	return true;
 }
 
-static bool outlines(struct staged_file *f, const uint8_t *text)
+/* Worker only. Want the outlines of text, or of ASCII for NULL. */
+static bool outlines(struct wanted *w, const uint8_t *text)
 {
 	unsigned ascii = 0;
 	for (;;) {
@@ -891,37 +1037,200 @@ static bool outlines(struct staged_file *f, const uint8_t *text)
 				break;
 			cp = ascii++;
 		}
-		if (!glyph_range(f->entry, cp, &first, &end))
+		if (!glyph_range(w->font, cp, &first, &end))
 			return false;
-		if (!retain(f, first, end))
+		if (!want(w, first, end))
 			return false;
 	}
 	return true;
 }
 
-/* Worker only. Stage the outlines this request's text needs from a
- * streamed font, whether this request loaded its prefix or shares it.
- * A promoted font's request has no text and keeps no pins: its font
- * holds an entry lease and reads every outline on demand. */
-static bool stage_text(struct request *s, struct staged_file *f)
+/* The request's fully staged file of path, a pack or another text, or NULL
+ * when it staged none */
+static const struct staged_entry *staged_text(const struct request *s, const char *path)
 {
-	if (!f->entry->opened || s->direct_size)
-		return true;
-	if (!outlines(f, NULL))
+	for (unsigned i = 1; i < s->count; i++) {
+		const struct staged_entry *e = s->files[i]->entry;
+
+		if (e->data && !strcmp(e->path, path))
+			return e;
+	}
+	return NULL;
+}
+
+/* Worker only. Want the outlines of the system's pack of a language, if the
+ * request has staged one. */
+static bool pack_text(struct wanted *w, const char *language)
+{
+	const struct staged_entry *e;
+	char path[24];
+
+	snprintf(path, sizeof(path), "lang/%s.txt", language);
+	e = staged_text(w->slot, path);
+	return !e || outlines(w, e->data);
+}
+
+/* Whether path is one of the system's packs for the request: that of its
+ * language or English, which stands in. */
+static bool system_pack(const struct request *s, const char *path)
+{
+	const char *const languages[] = { s->language, "en" };
+
+	if (strncmp(path, "lang/", 5))
 		return false;
-	/* Use decoded values so numeric XML escapes and literal UTF-8
-	 * warm the same glyphs. Comments never allocate font data. */
-	for (const struct ui_node *n = ui_first(s->doc); n; n = n->next)
+	for (unsigned i = 0; i < ARRAY_SIZE(languages); i++) {
+		size_t n = strlen(languages[i]);
+
+		if (!strncmp(path + 5, languages[i], n) && !strcmp(path + 5 + n, ".txt"))
+			return true;
+	}
+	return false;
+}
+
+/* Worker only. Want the outlines of the texts the request has staged besides
+ * the system's packs. Labels bound to the keys of a face's own pack and the
+ * items of a Repeat draw them. */
+static bool other_texts(struct wanted *w)
+{
+	const struct request *s = w->slot;
+
+	for (unsigned i = 0; i < s->count; i++) {
+		const struct staged_entry *t = s->files[i]->entry;
+
+		if (t->data && strstr(t->path, ".txt") && !system_pack(s, t->path) &&
+		    !outlines(w, t->data))
+			return false;
+	}
+	return true;
+}
+
+/* Worker only. Want the outlines of the page's own text: decoded values,
+ * so that numeric XML escapes and literal UTF-8 warm the same glyphs.
+ * Comments never allocate font data. */
+static bool page_text(struct wanted *w)
+{
+	for (const struct ui_node *n = ui_first(w->slot->doc); n; n = n->next)
 		for (unsigned i = 0; i < n->count; i++) {
 			const struct ui_field *field = &n->fields[i];
 
 			if ((field->key == UI_CAPTION || field->key == UI_VALUE ||
 			     field->key == UI_OPTIONS || field->key == UI_FORMAT ||
 			     field->key == UI_PICKER_CAPTION || field->key == UI_EXTENSION) &&
-			    !outlines(f, (const uint8_t *)field->text))
+			    !outlines(w, (const uint8_t *)field->text))
 				return false;
 		}
 	return true;
+}
+
+/* Worker only. The newest set of the request's language, with the caller as
+ * its user, or NULL. A pack is gone through here once, for the first set with
+ * its text, and not for every page. */
+static struct outline_set *language_set(struct wanted *w, struct staged_entry *e)
+{
+	const char *language = w->slot->language;
+	struct outline_set *base = set_find(e, ""), *newest;
+
+	if (!base && outlines(w, NULL) && pack_text(w, "en"))
+		base = set_new(e, w, "");
+	if (!base)
+		return NULL;
+	newest = set_find(e, language);
+	if (!newest) {
+		if (!strcmp(language, "en"))
+			return base;
+		want_over(w, base, 0);
+		if (pack_text(w, language))
+			newest = set_new(e, w, language);
+	}
+	set_put(base);
+	return newest;
+}
+
+/*
+ * Worker only. Give the request the outline sets its text needs of a
+ * streamed font, whether it loaded the font's prefix or shares it: those of
+ * the packs, whose text any label may be bound to, those that are there of
+ * what the page has besides, and a new one for what they lack.
+ */
+static bool choose_sets(struct request *s, struct staged_file *f)
+{
+	struct wanted w = { .slot = s, .font = f->entry };
+	struct outline_set *newest = language_set(&w, f->entry);
+
+	if (newest) {
+		want_over(&w, newest, strcmp(s->language, "en") ? 1 : 0);
+		if (other_texts(&w) && page_text(&w)) {
+			if (w.count) {
+				f->set = set_new(f->entry, &w, s->language);
+			} else {
+				osal_irq_state_t key = osal_irq_lock();
+
+				set_use(w.need);
+				osal_irq_unlock(key);
+				f->set = w.need;
+			}
+		}
+		set_put(newest);
+	}
+	RELEASE(w.items, w.capacity * sizeof(*w.items), &s->wanted_bytes, NULL);
+	return f->set != NULL;
+}
+
+/* Worker only. Read on in a set, once: the next outline and those that
+ * follow it in the file without a gap. */
+static bool read_set(const struct request *s, struct outline_set *set)
+{
+	unsigned first = atomic_load(&set->loaded), end = first + 1;
+	uint32_t from = set->index[first].offset, at = set->index[first].at;
+
+	while (end < set->count && set->index[end].offset - from == set->index[end].at - at &&
+	       set->index[end + 1].at - at <= 4096)
+		end++;
+	if (!read_at(set->entry, s, from, set_bytes(set) + at, set->index[end].at - at))
+		return false;
+	atomic_store(&set->loaded, end);
+	stats.outlines_read += end - first;
+	if (end == set->count)
+		atomic_store(&set->entry->grown, true);
+	return true;
+}
+
+/* As many reads go in one turn of the worker. Each finds its place in the
+ * file first, which is about 3 pages of NAND in all: 10 ms a turn. */
+#define READS_A_TURN 8
+
+/*
+ * Worker only. Go on with the outlines of a request whose files are staged:
+ * true while there is more to do. The worker takes its other work between two
+ * turns, so that a page which has its glyphs does not wait for one that has
+ * not. Whoever needs a set that is not all there reads on where the last
+ * one stopped, and one whose sets are there has nothing to read.
+ */
+static bool read_on(struct request *s)
+{
+	unsigned reads = 0;
+
+	for (unsigned i = 0; i < s->count; i++) {
+		struct staged_file *f = s->files[i];
+
+		/* A promoted font's request has no text: its font holds an entry
+		 * lease and reads every outline on demand. */
+		if (!f->entry->opened || s->direct_size)
+			continue;
+		if (!f->set && !choose_sets(s, f))
+			goto failed;
+		for (struct outline_set *set = f->set; set; set = set->under)
+			while (atomic_load(&set->loaded) < set->count) {
+				if (reads++ == READS_A_TURN)
+					return true;
+				if (!read_set(s, set))
+					goto failed;
+			}
+	}
+	return false;
+failed:
+	s->failed = true;
+	return false;
 }
 
 /* Worker only. Whether the request already references the file of path */
@@ -943,7 +1252,7 @@ static bool load(struct request *s, const char *path, bool optional)
 	struct staged_file *f;
 	const char *ext;
 	uint8_t dir[1024];
-	bool own = !s->count;
+	bool own = !s->count, font;
 
 	if (strlen(path) >= PATH_BYTES || !resource_path(path))
 		return false;
@@ -962,7 +1271,7 @@ static bool load(struct request *s, const char *path, bool optional)
 			entry_put(e);
 			return false;
 		}
-		return e->missing ? optional : stage_text(s, f);
+		return !e->missing || optional;
 	}
 	e = entry_new(path, s->revision, !own);
 	if (!e)
@@ -982,8 +1291,16 @@ static bool load(struct request *s, const char *path, bool optional)
 		return optional && e->missing;
 	}
 	ext = strrchr(path, '.');
+	font = ext && !strcmp(ext, ".ttf");
+	/* A font that is staged whole has no outlines to keep for later. This
+	 * entry is not loaded, so that no other request shares it. */
+	if (s->ahead && font && e->length <= STAGE_FONT_THRESHOLD) {
+		fs_close(&e->handle);
+		e->opened = false;
+		return true;
+	}
 	e->prefix = e->length;
-	if (ext && !strcmp(ext, ".ttf") && e->length > STAGE_FONT_THRESHOLD) {
+	if (font && e->length > STAGE_FONT_THRESHOLD) {
 		if (!read_at(e, s, 0, dir, sizeof(dir)))
 			return false;
 		/* A valid sfnt can put its layout tables after the outlines.
@@ -1004,7 +1321,7 @@ static bool load(struct request *s, const char *path, bool optional)
 		e->opened = false;
 	}
 	e->loaded = true;
-	return stage_text(s, f);
+	return true;
 }
 
 /* Expat is reentrant. Use a private allocator so the parser never
@@ -1084,23 +1401,6 @@ static bool packs_load(struct request *s)
 			return false;
 		if (!strcmp(lang, "en"))
 			break;
-	}
-	return true;
-}
-
-/* Worker only. Warm the text of every pack the request staged into each of
- * its streamed fonts: labels bound to the pack's keys draw it. */
-static bool packs_text(struct request *s)
-{
-	for (unsigned i = 1; i < s->count; i++) {
-		struct staged_file *f = s->files[i];
-		if (!f->entry->opened)
-			continue;
-		for (unsigned j = 1; j < s->count; j++) {
-			const struct staged_entry *t = s->files[j]->entry;
-			if (t->data && strstr(t->path, ".txt") && !outlines(f, t->data))
-				return false;
-		}
 	}
 	return true;
 }
@@ -1309,17 +1609,72 @@ static bool named(const struct lists *l, const char *name)
 	return false;
 }
 
-/* The request's fully staged file of path, a pack or another text, or NULL
- * when it staged none */
-static const struct staged_entry *staged_text(const struct request *s, const char *path)
+/* Worker only. The catalog the fonts of s resolve with, of its language and revision and of
+ * face, or NULL without one, read with the system packs staged for s, its language's first: each
+ * names the scripts its fonts are tried for. NULL when it cannot be read, which is told. */
+static const struct fonts_catalog *catalog_of(struct request *s, const char *face)
 {
-	for (unsigned i = 1; i < s->count; i++) {
-		const struct staged_entry *e = s->files[i]->entry;
+	struct font_catalog_error error = { 0 };
+	const struct fonts_catalog *catalog;
+	struct fonts_pack packs[2];
+	unsigned pack_count = 0;
 
-		if (e->data && !strcmp(e->path, path))
-			return e;
+	for (unsigned i = 0; i < 2 && pack_count < ARRAY_SIZE(packs); i++) {
+		const char *lang = i ? "en" : s->language;
+		const struct staged_entry *e;
+		char path[24];
+
+		if (!lang[0] || (i && !strcmp(lang, "en")))
+			continue;
+		snprintf(path, sizeof(path), "lang/%s.txt", lang);
+		e = staged_text(s, path);
+		if (e)
+			packs[pack_count++] = (struct fonts_pack){
+				.lang = lang,
+				.text = { e->path, (const char *)e->data, e->length },
+			};
 	}
-	return NULL;
+	catalog = catalog_get(s, face, packs, pack_count, &error);
+	if (!catalog && error.error != FONTS_OK)
+		font_failed(s, error.error, 0, error.path[0] ? error.path : NULL);
+	return catalog;
+}
+
+/* Worker only. Stage every file of the lists once, as a shared dependency; a family of /user is
+ * taken from /user whole. The glyphs read ahead leave the worker to others after each file. */
+static bool list_files(struct request *s, const struct lists *l, bool face)
+{
+	for (unsigned i = 0; i < l->count; i++) {
+		const struct fonts_result *r = &l->items[i].result;
+
+		for (unsigned k = 0; k < r->count; k++) {
+			const char *path = r->faces[k].path;
+			enum fonts_error reason;
+
+			/* Lists share most files; one is looked up and staged once */
+			if (referenced(s, path + 2))
+				continue;
+			reason = catalogs[face ? 1 : 0].user ? font_catalog_member(path) : FONTS_OK;
+			if (reason) {
+				font_failed(s, reason, l->items[i].line, NULL);
+				return false;
+			}
+			/* The request's files go by their path without the S: of the catalog's.
+			 * A file that cannot be staged is missing to the page, as the catalog
+			 * maps a file system error, whether it is absent or its /user file
+			 * cannot be opened; a reservation the budget refused says so itself,
+			 * and a cancelled request reports nothing */
+			if (!load(s, path + 2, false)) {
+				if (!s->over_budget && !cancelled(s))
+					font_failed(s, FONTS_MISSING, l->items[i].line, NULL);
+				return false;
+			}
+			if (s->ahead)
+				return true;
+		}
+	}
+	s->staged = true;
+	return true;
 }
 
 /*
@@ -1341,10 +1696,8 @@ static bool resolve_fonts(struct request *s)
 	/* The attributes that name a text style; a Font has the first alone */
 	static const enum ui_key styled[] = { UI_TEXT_STYLE, UI_CAPTION_TEXT_STYLE,
 					      UI_OPTION_TEXT_STYLE };
-	struct font_catalog_error error = { 0 };
 	struct lists lists = { 0 };
 	struct fonts_request q = { .lang = s->language, .path = s->path };
-	struct fonts_pack packs[2];
 	const struct fonts_catalog *catalog;
 	struct stage_font_list *out = NULL;
 	struct stage_font_face *faces;
@@ -1353,7 +1706,6 @@ static bool resolve_fonts(struct request *s)
 	char id[FONTS_NAME];
 	char *paths;
 	size_t lists_bytes = 0, faces_bytes = 0, paths_bytes = 0, bytes = 0;
-	unsigned pack_count = 0;
 	bool ok = false;
 
 	/* A face's page resolves with the face's own families first */
@@ -1363,29 +1715,9 @@ static bool resolve_fonts(struct request *s)
 		id[at - s->path - 6] = '\0';
 		face = id;
 	}
-	/* The system packs staged for the page, its language's first: each names the scripts
-	 * its fonts are tried for */
-	for (unsigned i = 0; i < 2 && pack_count < ARRAY_SIZE(packs); i++) {
-		const char *lang = i ? "en" : s->language;
-		const struct staged_entry *e;
-		char path[24];
-
-		if (!lang[0] || (i && !strcmp(lang, "en")))
-			continue;
-		snprintf(path, sizeof(path), "lang/%s.txt", lang);
-		e = staged_text(s, path);
-		if (e)
-			packs[pack_count++] = (struct fonts_pack){
-				.lang = lang,
-				.text = { e->path, (const char *)e->data, e->length },
-			};
-	}
-	catalog = catalog_get(s, face, packs, pack_count, &error);
-	if (!catalog) {
-		if (error.error != FONTS_OK)
-			font_failed(s, error.error, 0, error.path[0] ? error.path : NULL);
+	catalog = catalog_of(s, face);
+	if (!catalog)
 		goto out;
-	}
 	/* Each Font by id and each text style once by name, in the order of the page */
 	for (n = root; n; n = n->next) {
 		const struct ui_field *size = ui_field(n, UI_SIZE),
@@ -1421,34 +1753,14 @@ static bool resolve_fonts(struct request *s)
 		if (!list_add(s, &lists, catalog, &q, "body", STAGE_FONT_LIST_STYLE))
 			goto out;
 	}
-	/* Every file once, as a shared dependency; a family of /user is taken from /user whole */
+	if (!list_files(s, &lists, face != NULL))
+		goto out;
 	for (unsigned i = 0; i < lists.count; i++) {
 		const struct fonts_result *r = &lists.items[i].result;
 
 		for (unsigned k = 0; k < r->count; k++) {
-			const char *path = r->faces[k].path;
-			enum fonts_error reason;
-
 			faces_bytes += sizeof(*faces);
-			paths_bytes += strlen(path) + 1;
-			/* Lists share most files; one is looked up and staged once */
-			if (referenced(s, path + 2))
-				continue;
-			reason = catalogs[face ? 1 : 0].user ? font_catalog_member(path) : FONTS_OK;
-			if (reason) {
-				font_failed(s, reason, lists.items[i].line, NULL);
-				goto out;
-			}
-			/* The request's files go by their path without the S: of the catalog's.
-			 * A file that cannot be staged is missing to the page, as the catalog
-			 * maps a file system error, whether it is absent or its /user file
-			 * cannot be opened; a reservation the budget refused says so itself,
-			 * and a cancelled request reports nothing */
-			if (!load(s, path + 2, false)) {
-				if (!s->over_budget && !cancelled(s))
-					font_failed(s, FONTS_MISSING, lists.items[i].line, NULL);
-				goto out;
-			}
+			paths_bytes += strlen(r->faces[k].path) + 1;
 		}
 	}
 	/* The lists in one block that stays with the request: the catalog's paths die with
@@ -1487,6 +1799,24 @@ static bool resolve_fonts(struct request *s)
 	s->font_count = lists.count;
 	ok = true;
 out:
+	RELEASE(lists.items, lists.capacity * sizeof(*lists.items), COUNTER(&s->font_list_bytes),
+		NULL);
+	return ok;
+}
+
+/* Worker only. Stage the next file of the text styles: what the pages to come may need. */
+static bool style_files(struct request *s)
+{
+	struct fonts_request q = { .lang = s->language, .path = s->path };
+	const struct fonts_catalog *catalog = catalog_of(s, NULL);
+	struct lists lists = { 0 };
+	bool ok = catalog != NULL;
+
+	for (size_t i = 0; ok && i < fonts_style_count(catalog); i++) {
+		q.style = fonts_style_name(catalog, i);
+		ok = list_add(s, &lists, catalog, &q, q.style, STAGE_FONT_LIST_STYLE);
+	}
+	ok = ok && list_files(s, &lists, false);
 	RELEASE(lists.items, lists.capacity * sizeof(*lists.items), COUNTER(&s->font_list_bytes),
 		NULL);
 	return ok;
@@ -1566,6 +1896,8 @@ static bool add_folder(void *owner, const char *name)
 	return true;
 }
 
+/* Worker only. Stage the files of the request: at once for a page, whose owner waits, and by
+ * turns until s->staged for the glyphs read ahead. */
 static bool prepare(struct request *s)
 {
 	const char *ext = strrchr(s->path, '.');
@@ -1573,10 +1905,13 @@ static bool prepare(struct request *s)
 	uint32_t start;
 	bool ok;
 
+	s->staged = !s->ahead;
 	if (s->directory)
 		return sys_folders(s->path, add_folder, s);
 	if (!load(s, s->path, false))
 		return false;
+	if (s->ahead)
+		return packs_load(s) && style_files(s);
 	if (!ext || strcmp(ext, ".xml"))
 		return true;
 	e = s->files[0]->entry;
@@ -1601,7 +1936,7 @@ static bool prepare(struct request *s)
 		start = ui_trace_begin();
 		ok = resolve_fonts(s);
 		ui_trace_end(UI_RESOLVE, start, ok);
-		return ok && packs_text(s);
+		return ok;
 	}
 	if (s->diagnostic.error != UI_CANCELLED)
 		LOG_WRN("%s line %u %s", s->path, s->diagnostic.line,
@@ -1613,18 +1948,28 @@ static void worker(void *arg)
 {
 	struct request *s = arg;
 	int expected = READING;
-	uint32_t start;
+	bool more;
 
 	if (atomic_load(&s->phase) == READING) {
 		preparing_thread = k_current_get();
 		preparing = s;
+		if (!s->count) {
 #ifdef CONFIG_JANUS_GUI_PROFILE
-		ui_trace_end(UI_PREPARE_WAIT, s->asked, 1);
+			ui_trace_end(UI_PREPARE_WAIT, s->asked, 1);
 #endif
-		start = ui_trace_begin();
-		s->failed = !prepare(s);
-		ui_trace_end(UI_PREPARE, start, !s->failed);
+			s->began = ui_trace_begin();
+		}
+		if (!s->staged)
+			s->failed = !prepare(s);
+		more = !s->failed && (!s->staged || read_on(s));
 		preparing = NULL;
+		/* Behind what else the worker has been given; if the request is cancelled
+		 * meanwhile, that turn clears the slot */
+		if (more) {
+			osal_work_submit(s->job);
+			return;
+		}
+		ui_trace_end(UI_PREPARE, s->began, !s->failed);
 		/* What did not fit may be tried again, and its owner says so if not */
 		if (atomic_load(&s->phase) == READING && s->failed && !s->over_budget &&
 		    !s->diagnostic.error && !s->font_error)
@@ -1643,117 +1988,80 @@ static void worker(void *arg)
 	gui_wake();
 }
 
-/* GUI thread. Make room for one more outline in an entry's fixed set. */
-static bool grow_fixed(struct staged_entry *e)
+/* GUI thread. The language a request is staged for and a new plan's
+ * document must match: English until one is set. */
+static const char *current_language(void)
 {
-	unsigned capacity;
-	struct outline **items;
+	const char *lang = text_language();
 
-	if (e->used < e->capacity)
-		return true;
-	capacity = e->capacity ? e->capacity * 2 : 32;
-	items = RESERVE(capacity * sizeof(*items), &e->fixed_array_bytes, NULL);
-	if (!items)
-		return false;
-	if (e->used)
-		memcpy(items, e->fixed, e->used * sizeof(*items));
-	RELEASE(e->fixed, e->capacity * sizeof(*items), &e->fixed_array_bytes, NULL);
-	e->fixed = items;
-	e->capacity = capacity;
-	return true;
+	return lang ? lang : "en";
 }
 
-/* GUI thread: how often a request has made room for others, as its outlines were merged into those
- * that are there already, or as it went. */
-static unsigned room;
+/* So many sets with the text of pages of their own stay without a user, for
+ * each font and language. The system's pages and faces make one or two. */
+#define KEPT_SETS 8
+
+/* Under the IRQ lock. A set no page will ask for again: of a language or of
+ * resources that are not the present ones, or of a file that was a request's
+ * alone. And one too many. */
+static bool outdated(const struct outline_set *set)
+{
+	return !set->entry->shared || set->entry->revision != resource_revision() ||
+	       (set->language[0] && strcmp(set->language, current_language())) ||
+	       set->level > KEPT_SETS;
+}
 
 /*
- * GUI thread. The first time the GUI observes a request READY, before any
- * lease can read through it, merge its private outlines into the shared
- * fixed sets. A range the set already holds gains a pin and the copy is
- * freed. Afterwards mine lists the shared outlines this request pins.
- * When the set cannot grow, the outline is freed and its glyph is read on
- * demand like any other dynamic glyph.
+ * GUI thread. Take away the sets that nobody uses, all of them or those that
+ * are outdated, and tell whether there was one. The newest go first, so that
+ * none goes from under another. Never while stage_read() copies from one,
+ * which this thread does too. The epoch change makes cached glyph lookups
+ * probe again. A file that only its sets have kept goes with the last of
+ * them, on the worker.
  */
-static void publish(struct request *s)
+static bool drop_sets(bool all)
 {
-	if (s->published || s->failed || atomic_load(&s->phase) != READY)
-		return;
-	s->published = true;
-	room++;
-	for (unsigned k = 0; k < s->count; k++) {
-		struct staged_file *f = s->files[k];
-		struct staged_entry *e = f->entry;
-		unsigned kept = 0;
+	bool any = false;
 
-		for (unsigned i = 0; i < f->count; i++) {
-			struct outline *o = f->mine[i];
-			unsigned at = after(e->fixed, e->used, o->offset);
-			struct outline *have = at ? e->fixed[at - 1] : NULL;
+	for (;;) {
+		struct outline_set *set = NULL;
+		osal_irq_state_t key = osal_irq_lock();
+		struct staged_entry *e;
 
-			if (have && have->offset == o->offset) {
-				have->pins++;
-				RELEASE(o, sizeof(*o) + o->size, &s->private_outline_bytes,
-					&s->private_count);
-				f->mine[kept++] = have;
-			} else if (grow_fixed(e)) {
-				MOVE(sizeof(*o) + o->size, &s->private_outline_bytes,
-				     &s->private_count, &e->fixed_outline_bytes, &e->fixed_count);
-				o->pins = 1;
-				memmove(e->fixed + at + 1, e->fixed + at,
-					(e->used - at) * sizeof(*e->fixed));
-				e->fixed[at] = o;
-				e->used++;
-				f->mine[kept++] = o;
-			} else {
-				RELEASE(o, sizeof(*o) + o->size, &s->private_outline_bytes,
-					&s->private_count);
-			}
-		}
-		f->count = kept;
-	}
-}
+		for (e = entries; e && !set; e = e->next) {
+			struct outline_set *above = NULL;
 
-/* GUI thread. Drop a published request's pins before the worker reclaims
- * it. An outline nobody pins leaves the fixed set and is freed here,
- * never while stage_read() copies from it. The epoch change makes cached
- * glyph lookups probe again. */
-static void unpin(struct request *s)
-{
-	if (!s->published)
-		return;
-	s->published = false;
-	for (unsigned k = 0; k < s->count; k++) {
-		struct staged_file *f = s->files[k];
-		struct staged_entry *e = f->entry;
-
-		for (unsigned i = 0; i < f->count; i++) {
-			struct outline *o = f->mine[i];
-			unsigned at;
-
-			if (--o->pins)
+			for (set = e->sets; set; above = set, set = set->next)
+				if (!set->users && (all || outdated(set)))
+					break;
+			if (!set)
 				continue;
-			at = after(e->fixed, e->used, o->offset) - 1;
-			memmove(e->fixed + at, e->fixed + at + 1,
-				(e->used - at - 1) * sizeof(*e->fixed));
-			e->used--;
-			RELEASE(o, sizeof(*o) + o->size, &e->fixed_outline_bytes, &e->fixed_count);
-			e->epoch++;
+			if (above)
+				above->next = set->next;
+			else
+				atomic_store(&e->sets, set->next);
 		}
-		RELEASE(f->mine, f->capacity * sizeof(*f->mine), &s->pin_array_bytes, NULL);
-		f->mine = NULL;
-		f->count = f->capacity = 0;
-		if (!e->used) {
-			RELEASE(e->fixed, e->capacity * sizeof(*e->fixed), &e->fixed_array_bytes,
-				NULL);
-			e->fixed = NULL;
-			e->capacity = 0;
-		}
+		osal_irq_unlock(key);
+		if (!set)
+			return any;
+		e = set->entry;
+		e->epoch++;
+		RELEASE(set, set_size(set), &e->set_bytes, &e->set_count);
+		entry_drop(e);
+		any = true;
 	}
 }
 
-/* GUI thread. A request lease holds its request, and with it the
- * request's pins, and a reference to the entry until stage_close(). */
+bool stage_trim(void)
+{
+	return drop_sets(true);
+}
+
+/* GUI thread: how often a request has made room for others as it went. */
+static unsigned room;
+
+/* GUI thread. A request lease holds its request, and with it the outline
+ * sets the request uses, and a reference to the entry until stage_close(). */
 static void lease(struct staged_file *f)
 {
 	f->slot->readers++;
@@ -1773,7 +2081,6 @@ static void reap(struct request *s)
 {
 	if (s->owner || s->readers)
 		return;
-	unpin(s);
 	/* One that did not fit has given all back already */
 	room += s->count != 0;
 	atomic_store(&s->phase, REAP);
@@ -1790,23 +2097,17 @@ stage_reclaim_fn stage_set_reclaim(stage_reclaim_fn fn)
 
 /*
  * GUI thread. A request that failed only because staging was full is tried
- * again for as long as others make room. Each of them brings its own copy
- * of the outlines it needs, most of them the same ones, until the GUI has
- * seen it: a change of the language stages all pages at once, and some
- * copies are more than the budget has. So those that wait to be seen are
- * merged first. If nobody has made room since this one was submitted, the
- * reclaim callback may release something once, such as idle font faces.
+ * again for as long as others make room. If nobody has made any since this one
+ * was submitted, the reclaim callback may release something once: what is
+ * kept for later alone, as idle font faces and outline sets without a user.
  * All that is freed by the worker, which runs that work before it clears
  * this slot, so the retry sees the room. The owner keeps its slot and sees
- * GUI_LOADING meanwhile. A failed request has no readers and was never
- * published.
+ * GUI_LOADING meanwhile. A failed request has no readers.
  */
 static bool again(struct request *s)
 {
 	if (!s->over_budget)
 		return false;
-	for (unsigned i = 0; i < SLOT_COUNT; i++)
-		publish(&slots[i]);
 	if (s->room == room) {
 		if (s->trimmed || !releaser || !releaser())
 			return false;
@@ -1878,7 +2179,8 @@ static int submit(struct request *free_slot, const void *owner, const char *path
 	free_slot->trimmed = false;
 	free_slot->room = room;
 	free_slot->told = false;
-	free_slot->published = false;
+	free_slot->ahead = owner == &ahead;
+	free_slot->staged = false;
 	free_slot->directory = directory;
 	snprintf(free_slot->language, sizeof(free_slot->language), "%s", lang);
 	strcpy(free_slot->path, path);
@@ -1929,7 +2231,7 @@ int stage_promote(const void *owner, const char *path, struct fs_file_t *handle,
 	for (unsigned i = 0; i < SLOT_COUNT; i++) {
 		struct request *s = &slots[i];
 		if (s->owner != owner) {
-			if (!available && vacant(s))
+			if (!available && i < PAGE_SLOTS && vacant(s))
 				available = s;
 			continue;
 		}
@@ -1951,15 +2253,6 @@ int stage_promote(const void *owner, const char *path, struct fs_file_t *handle,
 		return GUI_LOAD_FAILED;
 	fs_file_t_init(handle);
 	return GUI_LOADING;
-}
-
-/* GUI thread. The language a request is staged for and a new plan's
- * document must match: English until one is set. */
-static const char *current_language(void)
-{
-	const char *lang = text_language();
-
-	return lang ? lang : "en";
 }
 
 static enum gui_load request(const void *owner, const char *path, const struct gui_folder **out)
@@ -2000,13 +2293,12 @@ static enum gui_load request(const void *owner, const char *path, const struct g
 				stats.failures++;
 				return GUI_LOAD_FAILED;
 			} else {
-				publish(s);
 				if (out)
 					*out = s->folders;
 				return GUI_READY;
 			}
 		}
-		if (!free_slot && vacant(s))
+		if (!free_slot && i < PAGE_SLOTS && vacant(s))
 			free_slot = s;
 	}
 	return submit(free_slot, owner, path, rev, lang, NULL, 0, out != NULL);
@@ -2052,7 +2344,7 @@ const struct staged_entry *stage_entry(const struct staged_file *file)
 	return file ? file->entry : NULL;
 }
 
-/* GUI thread. The ready request's reference to a file, published, or
+/* GUI thread. The ready request's reference to a file, or
  * NULL. A missing optional file sets *length to -ENOENT. */
 static struct staged_file *find(const char *path, unsigned revision, off_t *length)
 {
@@ -2069,7 +2361,6 @@ static struct staged_file *find(const char *path, unsigned revision, off_t *leng
 					*length = -ENOENT;
 					return NULL;
 				}
-				publish(s);
 				*length = f->entry->length;
 				return f;
 			}
@@ -2122,7 +2413,7 @@ const char *gui_preload_error(const void *owner, uint32_t *line)
  * GUI thread. A request lease on the main document of a ready request for
  * path at revision in the current language, or NULL. Requests in another
  * language, failed ones and those without a document are skipped before
- * they are published, counted or leased, and the search goes on. A
+ * they are counted or leased, and the search goes on. A
  * request whose owner has gone qualifies while a lease still holds it.
  * Only the slot table is read: no file is opened and nothing is queued.
  */
@@ -2137,7 +2428,6 @@ static struct staged_file *open_document(const char *path, unsigned revision)
 		    s->revision != revision || strcmp(s->language, lang) || strcmp(s->path, path))
 			continue;
 		stats.hits++;
-		publish(s);
 		lease(s->files[0]);
 		return s->files[0];
 	}
@@ -2170,6 +2460,49 @@ void stage_close(struct staged_file *f)
 	atomic_fetch_sub(&f->entry->refs, 1);
 	f->slot->readers--;
 	reap(f->slot);
+}
+
+/* GUI thread: the glyphs of the language are read ahead, and have to be yet */
+static bool ahead_on, ahead_due;
+
+void gui_preload_ahead(void)
+{
+	ahead_on = ahead_due = true;
+	gui_wake();
+}
+
+/*
+ * GUI thread, each turn. Once the language or the resources are others than
+ * at the last turn, the sets of the old ones go as soon as nobody uses them,
+ * and those of the new ones are read ahead. That is a request as any other,
+ * for the type scale, whose files are the fonts of all text styles. It is
+ * asked for when the worker has nothing else to do and yields to every page
+ * after that (read_on()). Nothing is freed for it: what does not fit is read
+ * by the page that needs it. The sets stay when the request goes.
+ */
+static void follow_text(void)
+{
+	static char language[SIZEOF_FIELD(struct request, language)];
+	static unsigned revision;
+	struct request *s = &slots[PAGE_SLOTS];
+
+	if (revision != resource_revision() || strcmp(language, current_language())) {
+		revision = resource_revision();
+		snprintf(language, sizeof(language), "%s", current_language());
+		ahead_due = ahead_on;
+		gui_preload_release(&ahead);
+		atomic_store(&unused_sets, true);
+	}
+	if (atomic_exchange(&unused_sets, false))
+		drop_sets(false);
+	if (s->owner && atomic_load(&s->phase) == READY) {
+		stats.ahead += !s->failed;
+		gui_preload_release(&ahead);
+	}
+	if (ahead_due && vacant(s) && gui_preload_settled()) {
+		ahead_due = false;
+		(void)submit(s, &ahead, "fonts/styles.txt", revision, language, NULL, 0, false);
+	}
 }
 
 /* One worker owns the file position. The GUI owns the cache and only
@@ -2229,6 +2562,26 @@ static void read_outlines(void *unused)
 	}
 }
 
+/* GUI thread. Dynamic text may have asked for an outline before the set that
+ * has it was read. The set's is the one that stays. */
+static void purge_recent(struct staged_entry *e)
+{
+	struct outline **link = &e->recent, *o;
+	uint32_t left;
+
+	while ((o = *link)) {
+		if (!in_sets(e, o->offset, &left)) {
+			link = &o->next;
+			continue;
+		}
+		*link = o->next;
+		e->nrecent--;
+		if (o->seen == e->burst)
+			e->protected_count--;
+		RELEASE(o, sizeof(*o) + o->size, &e->recent_outline_bytes, &e->recent_count);
+	}
+}
+
 uint32_t stage_epoch(const struct staged_file *f)
 {
 	return f->entry->epoch;
@@ -2238,15 +2591,17 @@ int stage_glyph(struct staged_file *f, uint32_t cp)
 {
 	struct transfer *room = NULL;
 	struct staged_entry *e;
-	uint32_t start, end;
+	uint32_t start, end, left;
 
-	/* Everything else, ASCII too, may be unpinned behind an entry lease. */
+	/* Everything else, ASCII too, may be in no set behind an entry lease. */
 	if (!f || !f->entry->opened || cp < 0x20 || cp > UINT16_MAX)
 		return GUI_READY;
 	e = f->entry;
 	if (!glyph_range(e, cp, &start, &end))
 		return GUI_LOAD_FAILED;
-	if (start == end || fixed_at(e, start))
+	if (atomic_load(&e->grown) && atomic_exchange(&e->grown, false))
+		purge_recent(e);
+	if (start == end || in_sets(e, start, &left))
 		return GUI_READY;
 	for (struct outline **link = &e->recent; *link; link = &(*link)->next) {
 		struct outline *o = *link;
@@ -2301,6 +2656,7 @@ bool stage_collect(void)
 {
 	bool changed = false;
 
+	follow_text();
 	if (retry_pending && osal_time_ms() - retry_start >= 120) {
 		retry_pending = false;
 		changed = true;
@@ -2311,13 +2667,18 @@ bool stage_collect(void)
 		struct transfer *t = &transfers[i];
 		struct staged_entry *e;
 		struct outline *o;
+		uint32_t left;
 
 		if (atomic_load(&t->state) != TRANSFER_DONE)
 			continue;
 		e = t->entry;
 		o = t->result;
 		e->queued--;
-		if (o) {
+		if (o && in_sets(e, o->offset, &left)) {
+			RELEASE(o, sizeof(*o) + o->size, &e->recent_outline_bytes,
+				&e->recent_count);
+			stats.glyph_reads++;
+		} else if (o) {
 			o->seen = e->burst;
 			e->protected_count++;
 			o->next = e->recent;
@@ -2387,19 +2748,22 @@ ssize_t stage_read(struct staged_file *file, off_t pos, void *buf, uint32_t len)
 			n = MIN(f->prefix - offset, len - done);
 			src = f->data + offset;
 		} else {
-			const struct outline *o = fixed_at(f, offset);
+			uint32_t left;
 
-			if (!o) {
-				o = f->recent;
+			src = in_sets(f, offset, &left);
+			if (!src) {
+				const struct outline *o = f->recent;
+
 				while (o && offset - o->offset >= o->size)
 					o = o->next;
+				if (!o) {
+					stats.fallback++;
+					return -EAGAIN;
+				}
+				src = o->bytes + (offset - o->offset);
+				left = o->size - (offset - o->offset);
 			}
-			if (!o) {
-				stats.fallback++;
-				return -EAGAIN;
-			}
-			n = MIN(o->size - (offset - o->offset), len - done);
-			src = o->bytes + (offset - o->offset);
+			n = MIN(left, len - done);
 		}
 		memcpy((uint8_t *)buf + done, src, n);
 		done += n;

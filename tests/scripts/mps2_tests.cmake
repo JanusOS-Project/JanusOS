@@ -1067,6 +1067,16 @@ if(NOT JANUS_RAM_IMAGE)
             PASS_REGULAR_EXPRESSION "first_start: passed"
             FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
     endforeach()
+    # How much of the NAND it takes to open a page, the first time and again, in each language: the
+    # outlines of its text are read before, once for all pages (page_reads.py). A RAM image has no
+    # /sys to read them from
+    add_test(NAME qemu_page_reads
+             COMMAND ${PYTHON_EXECUTABLE} -I ${janus_root}/tests/scripts/page_reads.py
+                     --bridge ${bridge} --program ${fw} --out ${CMAKE_BINARY_DIR}/page_reads)
+    set_tests_properties(qemu_page_reads PROPERTIES
+        TIMEOUT 300
+        PASS_REGULAR_EXPRESSION "page_reads: passed"
+        FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
 endif()
 
 # The RAM image's volatile volume (main/ram_image.cmake) over a readable /sys of another version:

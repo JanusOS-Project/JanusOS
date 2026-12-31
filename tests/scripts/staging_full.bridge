@@ -25,17 +25,6 @@ p 205 220
 wait 60
 r
 wait 1200
-# Fonts that nothing shows any more are given up for a page that has no room: not later, where it
-# would make the room that is not to be there
-x gui staging hold 0
-until 3000 staging: held
-p 205 220
-wait 60
-r
-until 5000 cannot open page time
-x gui staging hold off
-until 3000 staging: held
-wait 500
 p 205 126
 wait 60
 r

@@ -141,6 +141,7 @@ extern atomic_uint test_read_bytes;
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
 void test_staging(void);
 void test_staging_settled(void);
+void test_staging_ahead(void);
 
 /*
  * test_staging.c paces the preload worker's file reads to observe a

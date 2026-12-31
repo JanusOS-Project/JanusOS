@@ -330,7 +330,7 @@ static void staged(void)
 
 /* Wait, bounded, until the worker owes nothing: no request loading or being reclaimed and no
  * staged file waiting for its final release. */
-static void settle(struct gui_preload_stats *out)
+static void worker_done(struct gui_preload_stats *out)
 {
 	for (unsigned i = 0; i < 500; i++) {
 		gui_preload_stats(out);
@@ -339,6 +339,14 @@ static void settle(struct gui_preload_stats *out)
 		osal_sleep_ms(2);
 	}
 	CHECK_EQ(out->pending, 0);
+}
+
+/* The same, and nothing is left of what is kept for the next page either */
+static void settle(struct gui_preload_stats *out)
+{
+	worker_done(out);
+	stage_trim();
+	worker_done(out);
 }
 
 /* A plan's document in the language it was staged for. Same path, same revision. */

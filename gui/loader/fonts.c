@@ -147,8 +147,8 @@ static int adopt(struct font_face *face, bool request)
 /*
  * Whether TinyTTF can read what a code point needs now. Control characters it answers without
  * the file. Through a direct handle it reads the file itself, so ASCII is always there and other
- * text first moves the font to staging. A staged font may hold any outline only while some
- * request pins it or the recent list has it: probe every code point there.
+ * text first moves the font to staging. A staged font has an outline only while a set of its
+ * outlines or the recent list does: probe every code point there.
  */
 static int probe(struct font_face *face, uint32_t cp)
 {
@@ -471,14 +471,14 @@ static void sweep(bool all)
 	}
 }
 
-/* Staging is full for a request: idle faces give back their staged files, which the worker
- * frees before the request is tried again. */
+/* Staging is full for a request: idle faces and the outline sets that nobody uses give back
+ * their staged files, which the worker frees before the request is tried again. */
 static bool release_idle(void)
 {
-	if (!s.idle)
-		return false;
-	font_trim();
-	return true;
+	bool faces = s.idle;
+
+	sweep(true);
+	return stage_trim() || faces;
 }
 
 void font_collect(void)
@@ -490,6 +490,7 @@ void font_collect(void)
 void font_trim(void)
 {
 	sweep(true);
+	stage_trim();
 }
 
 struct font_face *font_face_get(const char *path, int32_t size)

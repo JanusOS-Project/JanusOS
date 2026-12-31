@@ -1670,9 +1670,12 @@ The GUI Twister tests also open two sizes of one staged font, inject a
 missing file, release the page owner and exercise both cursor close orders.
 `janus.gui.staging` enables `CONFIG_JANUS_PRELOAD_LEDGER` with the 640 KiB
 budget. It checks that requests share one staged copy per file and revision,
-that the fixed outlines are the union of live requests in both release
-orders, and that cancellation, a lease outliving its request, concurrent
-reads and a revision change leave the ledger balanced and empty at the end.
+that two pages have the same outlines in either order, each read once, that opening
+one again reads none, and that cancellation, a lease outliving its request, two requests at
+once, concurrent reads, too little memory, and a change of the language or the revision, also while
+outlines are read, leave each outline there once and the ledger balanced and empty at the end.
+Reading ahead must have all weights of the present language and nothing else, and let a page
+that has its outlines pass.
 That run also stages a `Repeat`'s source as a shared dependency. The source
 must stay while a plan's lease holds the page, and go with a failed
 request, whether the reader rejected it or the system does not have it. The
@@ -1715,9 +1718,8 @@ reading the prefix again, and that the worker closes the file at eviction.
 It fills the 640 KiB budget with private staged copies: a page that fits
 only without the idle faces loads after one retry, a page that cannot fit
 fails once with "staging budget exceeded", a reclaim that frees nothing
-gets exactly one retry, and a missing file is never retried. Of pages in
-Chinese that are staged at once, more than fit with their private outlines,
-the one that did not fit holds nothing and loads once the others are merged.
+gets exactly one retry, and a missing file is never retried. Of two pages
+staged at once with room for one, the other holds nothing and loads once the first has gone.
 
 The suites that put [resources on `/user`](../architecture/resources.md) set
 `CONFIG_JANUS_TEST_OVERRIDES`, as only a build with the resource editor or a RAM
@@ -1742,6 +1744,13 @@ and at most. A new page of Settings needs its row in the script, a new page of t
 its button, and a new surface its place in the launcher. When storage
 counts a resource revision, `test_trial.c` checks in `janus.services.user_later` and,
 in a build that reads resources on `/user`, `janus.services.user_later_overrides`.
+
+`qemu_page_reads` ([page_reads.py](../../tests/scripts/page_reads.py)) opens surfaces of the
+launcher, pages of Settings and those of the control center twice, in English and then in Chinese,
+and counts the pages of the simulated NAND and the outlines each opening reads. Before that, the
+outlines must have been read ahead in that language, and all three weights be there. The first opening may read the few
+characters of a page that are in no pack, and the second none, and at most 170 pages in all. It
+prints them as a table.
 
 `qemu_staging_full` has the whole staging budget in use, with a page over a page of Settings and the
 control center over that, in Chinese: `gui staging hold` takes what these leave of it. It holds how

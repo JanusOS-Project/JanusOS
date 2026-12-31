@@ -64,9 +64,10 @@ the panel's scan or a starved thread cost, so a good time on QEMU proves
 nothing. The count of work is the same on both.
 
 1. On QEMU, assert the count: files read, catalogs parsed, objects built,
-   frames that drew widgets. A second opening of a page prepares nothing that
-   the first one kept. A test of this kind fails when a cache stops working,
-   and does not depend on the speed of the host.
+   pages of the NAND read, frames that drew widgets. A second opening of a page prepares nothing
+   that the first one kept. A test of this kind fails when a cache stops working,
+   and does not depend on the speed of the host. `qemu_page_reads` prints the pages of the NAND
+   that each opening reads, in English and in Chinese: the watch takes 0.35 to 0.44 ms for one.
 2. On the watch, run the [step table](../development/testing.md#step-tables-on-the-watch)
    of the surface with the [performance monitor](#performance-monitor).
    `ws_step.respond_ms` and `ws_step.pace_as` turn the budgets into checks,

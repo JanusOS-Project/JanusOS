@@ -3,8 +3,8 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * Shared staging with a firmware-like 640 KiB budget: one staged copy per
- * file and revision, the union of outlines pinned by live requests, and
- * leases that outlive their requests. The ledger accounts every byte.
+ * file and revision, the outlines of a language read once for all requests,
+ * and leases that outlive their requests. The ledger accounts every byte.
  */
 #include "harness.h"
 
@@ -59,14 +59,12 @@ static const uint32_t both[] = { 0x673a, 0x95f4 };
 struct ledger_totals {
 	size_t files;
 	size_t prefix;
-	size_t fixed_array;
-	size_t fixed_outline;
+	size_t sets;
 	size_t recent_outline;
 	size_t refs;
 	size_t parser;
 	size_t folders;
-	size_t private_outline;
-	size_t pins;
+	size_t wanted;
 	size_t catalog;
 	size_t font_lists;
 	size_t grand;
@@ -76,8 +74,9 @@ static struct gui_preload_ledger_entry s_requests[GUI_PRELOAD_LEDGER_MAX_SLOTS];
 static struct gui_preload_ledger_file s_files[GUI_PRELOAD_LEDGER_MAX_ENTRIES];
 static struct gui_preload_ledger_summary s_sum;
 static int s_count;
-/* Fixed outlines of Noto Sans SC with A and B both live, from the first order. */
+/* Outlines and bytes of the sets of Noto Sans SC for A and B, from the first order. */
 static unsigned s_union_count;
+static size_t s_union_bytes;
 
 static const char *phase_name(enum gui_preload_phase phase)
 {
@@ -118,14 +117,13 @@ static struct ledger_totals snapshot(const char *label)
 
 		tot.files += f->struct_bytes;
 		tot.prefix += f->prefix_bytes;
-		tot.fixed_array += f->fixed_array_bytes;
-		tot.fixed_outline += f->fixed_outline_bytes;
+		tot.sets += f->set_bytes;
 		tot.recent_outline += f->recent_outline_bytes;
 		printf("  [%u] %-36s rev=%u refs=%u len=%7u struct=%zu prefix=%7zu "
-		       "fixed=%3u(%zu+%zu) recent=%u(%zu)%s%s\n",
+		       "sets=%u(%u idle, %u/%u, %zu) recent=%u(%zu)%s%s\n",
 		       i, f->path, f->revision, f->refs, (unsigned int)f->length, f->struct_bytes,
-		       f->prefix_bytes, f->fixed_count, f->fixed_array_bytes,
-		       f->fixed_outline_bytes, f->recent_count, f->recent_outline_bytes,
+		       f->prefix_bytes, f->set_count, f->idle_sets, f->loaded, f->outlines,
+		       f->set_bytes, f->recent_count, f->recent_outline_bytes,
 		       f->shared ? "" : " private", f->missing ? " missing" : "");
 	}
 	for (int i = 0; i < s_count; i++) {
@@ -134,29 +132,25 @@ static struct ledger_totals snapshot(const char *label)
 		tot.refs += e->file_struct_bytes;
 		tot.parser += e->parser_bytes;
 		tot.folders += e->folder_bytes;
-		tot.private_outline += e->private_outline_bytes;
-		tot.pins += e->pin_array_bytes;
+		tot.wanted += e->wanted_bytes;
 		tot.catalog += e->catalog_bytes;
 		tot.font_lists += e->font_list_bytes;
 		printf("  %-34s %-9s rev=%u rdrs=%u parser=%zu folders=%zu refs=%zu "
-		       "private=%u(%zu) pins=%zu catalog=%zu lists=%zu files=",
+		       "wanted=%zu catalog=%zu lists=%zu files=",
 		       e->path, phase_name(e->phase), e->revision, e->readers, e->parser_bytes,
-		       e->folder_bytes, e->file_struct_bytes, e->private_count,
-		       e->private_outline_bytes, e->pin_array_bytes, e->catalog_bytes,
+		       e->folder_bytes, e->file_struct_bytes, e->wanted_bytes, e->catalog_bytes,
 		       e->font_list_bytes);
 		for (unsigned k = 0; k < e->file_count; k++)
 			printf("%s%d", k ? "," : "", e->files[k]);
 		printf("%s\n", e->failed ? " FAILED" : "");
 	}
-	tot.grand = tot.files + tot.prefix + tot.fixed_array + tot.fixed_outline +
-		    tot.recent_outline + tot.refs + tot.parser + tot.folders + tot.private_outline +
-		    tot.pins + tot.catalog + tot.font_lists + s_sum.unattributed_bytes;
-	printf("totals: files=%zu prefix=%zu fixed=%zu(%zu+%zu) recent=%zu refs=%zu parser=%zu "
-	       "folders=%zu private=%zu pins=%zu catalog=%zu lists=%zu unattr=%zu sum=%zu "
-	       "stats.used=%zu\n",
-	       tot.files, tot.prefix, tot.fixed_array + tot.fixed_outline, tot.fixed_array,
-	       tot.fixed_outline, tot.recent_outline, tot.refs, tot.parser, tot.folders,
-	       tot.private_outline, tot.pins, tot.catalog, tot.font_lists, s_sum.unattributed_bytes,
+	tot.grand = tot.files + tot.prefix + tot.sets + tot.recent_outline + tot.refs + tot.parser +
+		    tot.folders + tot.wanted + tot.catalog + tot.font_lists +
+		    s_sum.unattributed_bytes;
+	printf("totals: files=%zu prefix=%zu sets=%zu recent=%zu refs=%zu parser=%zu "
+	       "folders=%zu wanted=%zu catalog=%zu lists=%zu unattr=%zu sum=%zu stats.used=%zu\n",
+	       tot.files, tot.prefix, tot.sets, tot.recent_outline, tot.refs, tot.parser,
+	       tot.folders, tot.wanted, tot.catalog, tot.font_lists, s_sum.unattributed_bytes,
 	       tot.grand, s_sum.stats.used);
 	CHECK_EQ(s_count, (int)s_sum.total_live);
 	CHECK_EQ(s_sum.file_count, s_sum.total_files);
@@ -213,9 +207,20 @@ static void settle(unsigned live)
 	CHECK_EQ(st.pending, 0);
 }
 
-/* After all releases nothing is staged and no slot is live. */
+/* After all releases no slot is live, and nothing is staged but the outline
+ * sets kept for the next page, which go when asked to. */
 static void check_empty(const char *label)
 {
+	settle(0);
+	query();
+	for (unsigned i = 0; i < s_sum.file_count; i++) {
+		const struct gui_preload_ledger_file *f = &s_files[i];
+
+		CHECK(f->set_count > 0);
+		CHECK_EQ(f->idle_sets, f->set_count);
+		CHECK_EQ(f->refs, f->set_count);
+	}
+	stage_trim();
 	settle(0);
 	snapshot(label);
 	CHECK_EQ(s_sum.stats.used, 0);
@@ -270,6 +275,14 @@ static unsigned check_glyphs(struct staged_file *lease, const uint32_t *cps, siz
 		}
 	}
 	return bad;
+}
+
+static uint32_t outlines_read(void)
+{
+	struct gui_preload_stats st;
+
+	gui_preload_stats(&st);
+	return st.outlines_read;
 }
 
 static const struct gui_preload_ledger_file *noto(void)
@@ -333,17 +346,16 @@ static void shared_pages(void)
 	CHECK(references(eb, NOTO_PATH));
 	CHECK(references(ea, INSTRUMENT_550_PATH));
 	CHECK(references(eb, INSTRUMENT_550_PATH));
-	/* Published requests keep no private outlines. */
-	CHECK(ea && !ea->private_count && !ea->private_outline_bytes);
-	CHECK(eb && !eb->private_count && !eb->private_outline_bytes);
 	f = noto();
-	CHECK(f && f->shared && f->refs >= 2);
-	CHECK(f && f->prefix_bytes == NOTO_PREFIX_BYTES && f->fixed_count > 0);
+	CHECK(f && f->shared && f->refs == 2 + f->set_count);
+	/* English and what each page adds to it, all read. */
+	CHECK(f && f->prefix_bytes == NOTO_PREFIX_BYTES && f->set_count == 3);
+	CHECK(f && f->outlines > 0 && f->loaded == f->outlines);
 	/* Version 2 resolves weight 500 to Noto w500 + Instrument Sans w550; Instrument w550 is
 	 * also staged once and shared across both pages. */
 	CHECK_EQ(files_named(INSTRUMENT_550_PATH, &fi), 1);
 	CHECK(fi && fi->shared && fi->refs >= 2 && fi->prefix_bytes == INSTRUMENT_550_BYTES &&
-	      !fi->fixed_count && !fi->fixed_array_bytes && !fi->fixed_outline_bytes);
+	      !fi->set_count);
 	for (unsigned i = 0; i < s_sum.file_count; i++)
 		prefixes += s_files[i].prefix_bytes == NOTO_PREFIX_BYTES;
 	CHECK_EQ(prefixes, 1);
@@ -366,14 +378,13 @@ static void shared_pages(void)
 	CHECK(references(ec, INSTRUMENT_PATH));
 	CHECK(references(ec, NOTO_400_PATH));
 	f = noto();
-	CHECK(f && f->refs >= 3);
+	CHECK(f && f->refs == 3 + f->set_count);
 	CHECK_EQ(files_named(INSTRUMENT_550_PATH, &fi), 1);
 	CHECK(fi && fi->refs >= 3);
 	CHECK_EQ(files_named(INSTRUMENT_PATH, &fi), 1);
-	CHECK(fi && fi->shared && fi->prefix_bytes == fi->length + 1u && !fi->fixed_count &&
-	      !fi->fixed_array_bytes && !fi->fixed_outline_bytes);
+	CHECK(fi && fi->shared && fi->prefix_bytes == fi->length + 1u && !fi->set_count);
 	CHECK_EQ(files_named(NOTO_400_PATH, &f4), 1);
-	CHECK(f4 && f4->shared && f4->prefix_bytes == NOTO_PREFIX_BYTES && f4->fixed_count > 0);
+	CHECK(f4 && f4->shared && f4->prefix_bytes == NOTO_PREFIX_BYTES && f4->set_count > 0);
 
 	/* A dynamic outline read and a folder listing fill the last categories. */
 	lease = open_noto();
@@ -394,13 +405,11 @@ static void shared_pages(void)
 	tot = snapshot("all categories (+ dynamic outline + folder listing)");
 	CHECK(tot.files > 0);
 	CHECK(tot.prefix > 0);
-	CHECK(tot.fixed_array > 0);
-	CHECK(tot.fixed_outline > 0);
+	CHECK(tot.sets > 0);
 	CHECK(tot.recent_outline > 0);
 	CHECK(tot.refs > 0);
 	CHECK(tot.parser > 0);
 	CHECK(tot.folders > 0);
-	CHECK(tot.pins > 0);
 	edir = request_named("S:test");
 	CHECK(edir && edir->folder_bytes > 0);
 	if (lease)
@@ -413,11 +422,12 @@ static void shared_pages(void)
 }
 
 /*
- * The fixed set is the union of what live requests pinned. A lease taken
- * while the kept page was alone holds that page's request, so releasing
- * the other page frees exactly the outlines only it used.
+ * A page adds to the outlines of the language those of its own text that are
+ * not there yet: in either order the two pages have the same ones, each
+ * once. They stay when their page goes, for its next opening, which reads
+ * none, until the room is asked for. What the kept page uses never goes.
  */
-static void union_and_pins(bool release_b)
+static void shared_sets(bool release_b)
 {
 	const char *keep_path = release_b ? PAGE_A : PAGE_B;
 	const char *drop_path = release_b ? PAGE_B : PAGE_A;
@@ -428,42 +438,61 @@ static void union_and_pins(bool release_b)
 	unsigned alone_count = 0, union_count = 0;
 	size_t alone_bytes = 0, union_bytes = 0;
 	int keep = 0, drop = 0;
+	uint32_t read;
 
-	printf("\n--- union and pins, releasing %s first ---\n", release_b ? "B" : "A");
+	printf("\n--- shared sets, releasing %s first ---\n", release_b ? "B" : "A");
+	read = outlines_read();
 	CHECK_EQ(wait_ready(&keep, keep_path), GUI_READY);
 	lease = open_noto();
 	if (!lease)
 		return;
-	snapshot("union: kept page alone");
+	snapshot("sets: kept page alone");
 	f = noto();
 	if (f) {
-		alone_count = f->fixed_count;
-		alone_bytes = f->fixed_outline_bytes;
+		alone_count = f->outlines;
+		alone_bytes = f->set_bytes;
 	}
 	CHECK_EQ(check_glyphs(lease, dropped, ARRAY_SIZE(only_a), false), 0);
 
 	CHECK_EQ(wait_ready(&drop, drop_path), GUI_READY);
-	snapshot("union: both pages");
+	snapshot("sets: both pages");
 	f = noto();
 	if (f) {
-		union_count = f->fixed_count;
-		union_bytes = f->fixed_outline_bytes;
+		union_count = f->outlines;
+		union_bytes = f->set_bytes;
 	}
 	CHECK(union_count > alone_count);
-	if (s_union_count)
+	if (s_union_count) {
 		CHECK_EQ(union_count, s_union_count);
-	else
+		CHECK_EQ(union_bytes, s_union_bytes);
+	} else {
 		s_union_count = union_count;
+		s_union_bytes = union_bytes;
+	}
+	CHECK_EQ(outlines_read() - read, union_count);
 	CHECK_EQ(check_glyphs(lease, dropped, ARRAY_SIZE(only_a), true), 0);
 	CHECK_EQ(check_glyphs(lease, kept, ARRAY_SIZE(only_a), true), 0);
 	CHECK_EQ(check_glyphs(lease, both, ARRAY_SIZE(both), true), 0);
 
 	gui_preload_release(&drop);
 	settle(1);
-	snapshot("union: after releasing the other page");
+	snapshot("sets: after releasing the other page");
 	f = noto();
-	CHECK(f && f->fixed_count == alone_count);
-	CHECK(f && f->fixed_outline_bytes == alone_bytes);
+	CHECK(f && f->outlines == union_count && f->idle_sets == 1);
+	CHECK_EQ(check_glyphs(lease, dropped, ARRAY_SIZE(only_a), true), 0);
+	CHECK_EQ(wait_ready(&drop, drop_path), GUI_READY);
+	CHECK_EQ(outlines_read() - read, union_count);
+	/* Neither page's go while both have theirs open. */
+	CHECK(!stage_trim());
+	gui_preload_release(&drop);
+	settle(1);
+
+	CHECK(stage_trim());
+	settle(1);
+	snapshot("sets: room asked for");
+	f = noto();
+	CHECK(f && f->outlines == alone_count);
+	CHECK(f && f->set_bytes == alone_bytes);
 	printf("released page's exclusive outlines: %u, %zu bytes\n", union_count - alone_count,
 	       union_bytes - alone_bytes);
 	CHECK_EQ(check_glyphs(lease, kept, ARRAY_SIZE(only_a), true), 0);
@@ -472,10 +501,10 @@ static void union_and_pins(bool release_b)
 
 	stage_close(lease);
 	gui_preload_release(&keep);
-	check_empty("union: all released");
+	check_empty("sets: all released");
 }
 
-/* A lease keeps its request's pins and the entry after the owner leaves. */
+/* A lease keeps its request's outlines and the entry after the owner leaves. */
 static void lease_outlives_request(void)
 {
 	const struct gui_preload_ledger_entry *ea;
@@ -490,11 +519,12 @@ static void lease_outlives_request(void)
 	gui_preload_release(&a);
 	/* Give a wrong reap the time to reach the worker. */
 	osal_sleep_ms(20);
+	CHECK(!stage_trim());
 	snapshot("lease outlives its request");
 	ea = request_named(PAGE_A);
 	CHECK(ea && ea->phase == GUI_PRELOAD_READY && ea->readers == 1);
 	f = noto();
-	CHECK(f && f->refs == 2 && f->fixed_count > 0);
+	CHECK(f && f->set_count > 0 && f->refs == 2 + f->set_count);
 	CHECK_EQ(check_glyphs(lease, only_a, ARRAY_SIZE(only_a), true), 0);
 	CHECK_EQ(check_glyphs(lease, both, ARRAY_SIZE(both), true), 0);
 	stage_close(lease);
@@ -514,17 +544,18 @@ static bool gate_stopped(void)
 }
 
 /* Cancelling a READING request that already shares the font leaves the
- * READY request's data and pins as they were. */
+ * READY request's data and outlines as they were. What it has read of its own
+ * outlines is there for the next request, which reads the rest. */
 static void cancel_while_reading(void)
 {
 	const struct gui_preload_ledger_entry *eb = NULL;
 	const struct gui_preload_ledger_file *f;
 	struct gui_preload_stats st;
 	struct staged_file *lease;
-	unsigned count = 0, refs = 0;
+	unsigned count = 0, sets = 0, partly = 0;
 	size_t used, bytes = 0;
 	bool sharing = false;
-	uint32_t cancelled;
+	uint32_t cancelled, read;
 	int a = 0, b = 0;
 
 	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
@@ -536,10 +567,11 @@ static void cancel_while_reading(void)
 	cancelled = s_sum.stats.cancelled;
 	f = noto();
 	if (f) {
-		count = f->fixed_count;
-		bytes = f->fixed_outline_bytes;
-		refs = f->refs;
+		count = f->outlines;
+		bytes = f->set_bytes;
+		sets = f->set_count;
 	}
+	read = outlines_read();
 	atomic_store(&read_gate.hold, true);
 	CHECK_EQ(gui_preload(&b, PAGE_B), GUI_LOADING);
 	/* Let B read one block at a time until it references the shared font
@@ -547,7 +579,9 @@ static void cancel_while_reading(void)
 	for (unsigned i = 0; i < 4000 && gate_stopped(); i++) {
 		query();
 		eb = request_named(PAGE_B);
-		sharing = eb && references(eb, NOTO_PATH) && eb->private_count > 0;
+		f = noto();
+		sharing = eb && references(eb, NOTO_PATH) && f && f->set_count > sets &&
+			  f->loaded > count;
 		if (sharing)
 			break;
 		atomic_fetch_add(&read_gate.credits, 1);
@@ -562,15 +596,285 @@ static void cancel_while_reading(void)
 	snapshot("cancel: after");
 	gui_preload_stats(&st);
 	CHECK_EQ(st.cancelled, cancelled + 1);
-	CHECK_EQ(s_sum.stats.used, used);
 	f = noto();
-	CHECK(f && f->fixed_count == count && f->fixed_outline_bytes == bytes && f->refs == refs);
+	partly = f ? f->loaded : 0;
+	CHECK(f && partly > count && partly < f->outlines && f->idle_sets == 1);
+	CHECK_EQ(s_sum.stats.used, used + (f ? f->set_bytes - bytes : 0));
 	CHECK_EQ(check_glyphs(lease, only_a, ARRAY_SIZE(only_a), true), 0);
 	CHECK_EQ(check_glyphs(lease, both, ARRAY_SIZE(both), true), 0);
 	CHECK_EQ(check_glyphs(lease, only_b, ARRAY_SIZE(only_b), false), 0);
+	CHECK_EQ(wait_ready(&b, PAGE_B), GUI_READY);
+	query();
+	f = noto();
+	CHECK(f && f->set_count == sets + 1 && f->loaded == f->outlines);
+	/* Each once, the ones of the cancelled request too */
+	CHECK(f && outlines_read() - read == f->outlines - count);
+	CHECK_EQ(check_glyphs(lease, only_b, ARRAY_SIZE(only_b), true), 0);
+	gui_preload_release(&b);
+	settle(1);
+	CHECK(stage_trim());
+	settle(1);
+	snapshot("cancel: room asked for");
+	CHECK_EQ(s_sum.stats.used, used);
+	f = noto();
+	CHECK(f && f->outlines == count && f->set_bytes == bytes && f->refs == 2 + sets);
 	stage_close(lease);
 	gui_preload_release(&a);
 	check_empty("cancel: all released");
+}
+
+/* Two requests that need the same outlines at the same time, with nothing
+ * there yet, read each once. */
+static void two_at_once(void)
+{
+	const struct gui_preload_ledger_file *f;
+	struct staged_file *lease;
+	uint32_t read = outlines_read();
+	int a = 0, b = 0;
+
+	CHECK_EQ(gui_preload(&a, PAGE_A), GUI_LOADING);
+	CHECK_EQ(gui_preload(&b, PAGE_A), GUI_LOADING);
+	CHECK_EQ(wait_ready(&b, PAGE_A), GUI_READY);
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
+	snapshot("two at once");
+	f = noto();
+	CHECK(f && f->set_count == 2 && f->loaded == f->outlines);
+	CHECK(f && outlines_read() - read == f->outlines);
+	lease = open_noto();
+	if (lease) {
+		CHECK_EQ(check_glyphs(lease, only_a, ARRAY_SIZE(only_a), true), 0);
+		stage_close(lease);
+	}
+	gui_preload_release(&a);
+	gui_preload_release(&b);
+	check_empty("two at once: all released");
+}
+
+/* An outline that dynamic text asked for before a page's set had it is there
+ * once after that, whether its read had been collected or not. */
+static void recent_or_set(void)
+{
+	const struct gui_preload_ledger_file *f;
+	struct staged_file *lease;
+	int a = 0, b = 0;
+
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
+	lease = open_noto();
+	if (!lease)
+		return;
+	CHECK_EQ(stage_glyph(lease, only_b[0]), GUI_LOADING);
+	while (!gui_preload_settled())
+		osal_sleep_ms(1);
+	stage_collect();
+	CHECK_EQ(stage_glyph(lease, only_b[0]), GUI_READY);
+	CHECK_EQ(stage_glyph(lease, only_b[1]), GUI_LOADING);
+	query();
+	f = noto();
+	CHECK(f && f->recent_count == 1);
+	CHECK_EQ(wait_ready(&b, PAGE_B), GUI_READY);
+	stage_collect();
+	CHECK_EQ(stage_glyph(lease, only_b[0]), GUI_READY);
+	CHECK_EQ(stage_glyph(lease, only_b[1]), GUI_READY);
+	snapshot("recent or in a set");
+	f = noto();
+	CHECK(f && f->recent_count == 0 && !f->recent_outline_bytes);
+	CHECK_EQ(check_glyphs(lease, only_b, ARRAY_SIZE(only_b), true), 0);
+	stage_close(lease);
+	gui_preload_release(&b);
+	gui_preload_release(&a);
+	check_empty("recent or in a set: all released");
+}
+
+/* Let the worker read one block at a time until it is among the outlines of
+ * Noto Sans SC, and stop it there. */
+static bool stop_among_outlines(void)
+{
+	for (unsigned i = 0; i < 4000 && gate_stopped(); i++) {
+		const struct gui_preload_ledger_file *f;
+
+		query();
+		if (files_named(NOTO_PATH, &f) == 1 && f->loaded && f->loaded < f->outlines)
+			return true;
+		atomic_fetch_add(&read_gate.credits, 1);
+	}
+	return false;
+}
+
+/* The language changes while the worker reads the outlines of the old one: its
+ * request is cancelled, the new one's are read, and nothing of the old one
+ * stays. */
+static void language_while_reading(void)
+{
+	const struct gui_preload_ledger_file *f;
+	unsigned outlines = 0, sets = 0;
+	struct staged_file *lease;
+	char language[8];
+	size_t used;
+	int a = 0;
+
+	snprintf(language, sizeof(language), "%s", text_language());
+	/* What the new language takes on its own */
+	text_set_language("zh");
+	stage_collect();
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
+	snapshot("language: the new one alone");
+	used = s_sum.stats.used;
+	f = noto();
+	if (f) {
+		outlines = f->outlines;
+		sets = f->set_count;
+	}
+	gui_preload_release(&a);
+	check_empty("language: before");
+
+	text_set_language("en");
+	stage_collect();
+	atomic_store(&read_gate.hold, true);
+	CHECK_EQ(gui_preload(&a, PAGE_A), GUI_LOADING);
+	CHECK(stop_among_outlines());
+	text_set_language("zh");
+	stage_collect();
+	CHECK_EQ(gui_preload(&a, PAGE_A), GUI_LOADING);
+	atomic_store(&read_gate.hold, false);
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
+	settle(1);
+	stage_collect();
+	settle(1);
+	snapshot("language: changed while reading");
+	CHECK_EQ(s_sum.stats.used, used);
+	f = noto();
+	CHECK(f && f->outlines == outlines && f->loaded == outlines && f->set_count == sets);
+	lease = open_noto();
+	if (lease) {
+		CHECK_EQ(check_glyphs(lease, only_a, ARRAY_SIZE(only_a), true), 0);
+		stage_close(lease);
+	}
+	gui_preload_release(&a);
+	text_set_language(language);
+	stage_collect();
+	check_empty("language: all released");
+}
+
+/* How many bytes have to be left for a page to load with nothing staged, from
+ * least on */
+static size_t room_for(const char *path, size_t least)
+{
+	enum gui_load r = GUI_LOAD_FAILED;
+	int a = 0;
+
+	for (; r != GUI_READY && least < CONFIG_JANUS_PRELOAD_KB * 1024u; least += 1024) {
+		CHECK(gui_preload_hold(least));
+		r = wait_ready(&a, path);
+		gui_preload_release(&a);
+		settle(0);
+		stage_trim();
+		settle(0);
+	}
+	CHECK_EQ(r, GUI_READY);
+	return least - 1024;
+}
+
+/* A page whose outlines do not fit fails as one whose files do not, with
+ * nothing of it left, and loads when they do. Those kept of a page that has
+ * gone make room for it, once. */
+static void too_little_memory(void)
+{
+	const struct gui_preload_ledger_file *f;
+	stage_reclaim_fn manager = stage_set_reclaim(NULL);
+	unsigned outlines = 0;
+	size_t need, sets, room, other;
+	uint32_t read, retries;
+	int a = 0, b = 0;
+
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
+	snapshot("little memory: what the page takes");
+	need = s_sum.stats.used;
+	f = noto();
+	sets = f ? f->set_bytes : 0;
+	outlines = f ? f->outlines : 0;
+	gui_preload_release(&a);
+	check_empty("little memory: before");
+
+	/* All but its outlines */
+	CHECK(gui_preload_hold(need - sets));
+	read = outlines_read();
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_LOAD_FAILED);
+	CHECK(gui_preload_error(&a, NULL) != NULL &&
+	      !strcmp(gui_preload_error(&a, NULL), "staging budget exceeded"));
+	CHECK_EQ(outlines_read(), read);
+	query();
+	CHECK_EQ(s_sum.file_count, 0);
+	gui_preload_release(&a);
+	settle(0);
+
+	room = room_for(PAGE_A, need);
+	other = room_for(PAGE_B, need);
+	room = MAX(room, other);
+	CHECK(gui_preload_hold(room));
+	stage_set_reclaim(stage_trim);
+	CHECK_EQ(wait_ready(&b, PAGE_B), GUI_READY);
+	gui_preload_release(&b);
+	settle(0);
+	query();
+	f = noto();
+	CHECK(f && f->idle_sets == 2);
+	retries = s_sum.stats.retries;
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
+	settle(1);
+	query();
+	f = noto();
+	printf("little memory: a page takes %zu, %zu to load, %u outlines\n", need, room,
+	       f ? f->outlines : 0);
+	CHECK_EQ(s_sum.stats.retries, retries + 1);
+	CHECK(f && f->outlines == outlines && f->loaded == outlines && !f->idle_sets);
+	stage_set_reclaim(manager);
+	gui_preload_release(&a);
+	settle(0);
+	CHECK(gui_preload_hold(CONFIG_JANUS_PRELOAD_KB * 1024u));
+	check_empty("little memory: all released");
+}
+
+/* The heap's free blocks, held by the test */
+static void *taken[128];
+static unsigned ntaken;
+
+static bool give_heap(void)
+{
+	bool any = ntaken > 0;
+
+	while (ntaken)
+		osal_free(taken[--ntaken]);
+	return any;
+}
+
+/* A page the heap has no room for is as one the budget has none for: it
+ * fails and leaves nothing, or loads once there is room. */
+static void too_little_heap(void)
+{
+	stage_reclaim_fn manager = stage_set_reclaim(NULL);
+	uint32_t retries;
+	int a = 0;
+
+	for (size_t size = 4u << 20; size >= 512; size /= 2)
+		while (ntaken < ARRAY_SIZE(taken) && (taken[ntaken] = osal_malloc(size)))
+			ntaken++;
+	CHECK(ntaken < ARRAY_SIZE(taken));
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_LOAD_FAILED);
+	CHECK(gui_preload_error(&a, NULL) != NULL &&
+	      !strcmp(gui_preload_error(&a, NULL), "staging budget exceeded"));
+	query();
+	CHECK_EQ(s_sum.file_count, 0);
+	gui_preload_release(&a);
+	settle(0);
+	retries = s_sum.stats.retries;
+	stage_set_reclaim(give_heap);
+	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
+	query();
+	CHECK_EQ(s_sum.stats.retries, retries + 1);
+	CHECK_EQ(ntaken, 0);
+	stage_set_reclaim(manager);
+	gui_preload_release(&a);
+	check_empty("little heap: all released");
 }
 
 /* The GUI thread reads A's outlines while the worker stages B against the
@@ -633,19 +937,26 @@ static void revision(void)
 	unsigned old = resource_revision(), seen = 0;
 	struct staged_file *lease;
 	int a = 0, x = 0;
+	uint32_t read;
 
 	CHECK_EQ(wait_ready(&a, PAGE_A), GUI_READY);
 	lease = open_noto();
 	if (!lease)
 		return;
 	resource_changed();
+	stage_collect();
+	read = outlines_read();
 	CHECK_EQ(wait_ready(&x, PAGE_B), GUI_READY);
+	read = outlines_read() - read;
 	snapshot("revision: old and new");
 	CHECK_EQ(files_named(NOTO_PATH, &f), 2);
 	for (unsigned i = 0; i < s_sum.file_count; i++) {
 		if (strcmp(s_files[i].path, NOTO_PATH))
 			continue;
 		CHECK_EQ(s_files[i].prefix_bytes, NOTO_PREFIX_BYTES);
+		/* The outlines of the new file come from the new file, all of them. */
+		if (s_files[i].revision != old)
+			CHECK_EQ(read, s_files[i].outlines);
 		seen |= s_files[i].revision == old ? 1u : 0u;
 		seen |= s_files[i].revision == old + 1 ? 2u : 0u;
 	}
@@ -656,6 +967,9 @@ static void revision(void)
 	CHECK_EQ(files_named(NOTO_PATH, &f), 2);
 	CHECK_EQ(check_glyphs(lease, only_a, ARRAY_SIZE(only_a), true), 0);
 	stage_close(lease);
+	settle(1);
+	/* Outlines of a file that is no more are kept for nobody. */
+	stage_collect();
 	settle(1);
 	snapshot("revision: lease closed");
 	CHECK_EQ(files_named(NOTO_PATH, &f), 1);
@@ -939,12 +1253,17 @@ void test_staging(void)
 	CHECK_EQ(initial.used, 0);
 	CHECK_EQ(initial.live, 0);
 	shared_pages();
-	union_and_pins(true);
-	union_and_pins(false);
+	shared_sets(true);
+	shared_sets(false);
+	two_at_once();
+	recent_or_set();
 	lease_outlives_request();
 	cancel_while_reading();
 	interleave();
 	revision();
+	language_while_reading();
+	too_little_memory();
+	too_little_heap();
 	version2_lists();
 	catalog_kept();
 	cancel_catalog();
@@ -995,8 +1314,6 @@ void test_staging_settled(void)
 	query();
 	e = request_named(PAGE_A);
 	CHECK(e && e->phase == GUI_PRELOAD_READY);
-	/* publish() has not merged its outlines: the GUI thread has not observed it */
-	CHECK(e && e->private_count > 0);
 	CHECK_EQ(gui_preload(&a, PAGE_A), GUI_READY);
 	CHECK(gui_preload_settled());
 
@@ -1040,6 +1357,8 @@ void test_staging_settled(void)
 	CHECK(request_named(PAGE_A) == NULL);
 
 	/* The last drop of an entry, handed to the worker to free. */
+	CHECK(stage_trim());
+	CHECK(gui_preload_settled());
 	stage_close(entry);
 	gui_preload_stats(&st);
 	CHECK(st.pending > 0);
@@ -1047,6 +1366,159 @@ void test_staging_settled(void)
 	CHECK(wait_settled());
 	check_empty("settled: all released");
 	CHECK(gui_preload_settled());
+	read_gate.exempt = NULL;
+}
+
+#define AHEAD_PAGE "S:fonts/styles.txt"
+
+/* Turn the GUI until the outlines read ahead are there and nothing is owed. */
+static void ahead_done(void)
+{
+	for (unsigned i = 0; i < 2000; i++) {
+		stage_collect();
+		query();
+		if (!s_sum.stats.live && !s_sum.stats.pending && i)
+			break;
+		osal_sleep_ms(2);
+	}
+	CHECK_EQ(s_sum.stats.live, 0);
+	CHECK_EQ(s_sum.stats.pending, 0);
+}
+
+/* Nothing is staged but the three weights of Noto Sans SC at this revision,
+ * each with so many sets, all read: one with English, and for another language
+ * one more. Returns the outlines of a weight. */
+static unsigned only_ahead(const char *label, unsigned sets)
+{
+	unsigned outlines = s_sum.file_count ? s_files[0].outlines : 0;
+
+	snapshot(label);
+	CHECK_EQ(s_sum.file_count, 3);
+	for (unsigned i = 0; i < s_sum.file_count; i++) {
+		const struct gui_preload_ledger_file *f = &s_files[i];
+
+		CHECK(strstr(f->path, "NotoSansSC") != NULL);
+		CHECK_EQ(f->revision, resource_revision());
+		CHECK_EQ(f->set_count, sets);
+		CHECK_EQ(f->idle_sets, sets);
+		CHECK_EQ(f->loaded, f->outlines);
+		CHECK_EQ(f->outlines, outlines);
+	}
+	return outlines;
+}
+
+/* Outlines read as a page opens and goes */
+static uint32_t opening(const char *path)
+{
+	uint32_t read = outlines_read();
+	int owner = 0;
+
+	CHECK_EQ(wait_ready(&owner, path), GUI_READY);
+	gui_preload_release(&owner);
+	settle(0);
+	return outlines_read() - read;
+}
+
+/*
+ * The outlines of the language are read before a page needs them: once asked
+ * to, after a change of the language, also while the old one's are read, and
+ * after one of the resources. A page that has its glyphs does not wait for
+ * them, and what does not fit is left to the page that needs it. Last of the
+ * tests, as reading ahead goes on from here.
+ */
+void test_staging_ahead(void)
+{
+	const struct gui_preload_ledger_entry *e;
+	struct gui_preload_stats before;
+	unsigned en, zh;
+	uint32_t read;
+	int a = 0, b = 0;
+
+	read_gate.exempt = k_current_get();
+	text_set_language("en");
+	stage_collect();
+	check_empty("ahead: before");
+	stage_collect();
+	CHECK(gui_preload_settled());
+
+	gui_preload_ahead();
+	ahead_done();
+	en = only_ahead("ahead: English", 1);
+	CHECK_EQ(s_sum.stats.ahead, 1);
+	CHECK_EQ(opening(V2_PAGE), 0);
+	/* What the other language has besides, and nothing on the way back */
+	read = outlines_read();
+	text_set_language("zh");
+	ahead_done();
+	zh = only_ahead("ahead: from English to Chinese", 2);
+	CHECK(zh > en);
+	CHECK_EQ(s_sum.stats.ahead, 2);
+	CHECK_EQ(outlines_read() - read, 3 * (zh - en));
+	text_set_language("en");
+	ahead_done();
+	CHECK_EQ(only_ahead("ahead: back to English", 1), en);
+	CHECK_EQ(outlines_read() - read, 3 * (zh - en));
+	CHECK(opening(PAGE_A) > 0);
+	CHECK_EQ(opening(PAGE_A), 0);
+	stage_trim();
+	settle(0);
+	/* It is read once and not each turn: what goes for others' room stays away */
+	ahead_done();
+	CHECK_EQ(s_sum.file_count, 0);
+
+	text_set_language("zh");
+	ahead_done();
+	CHECK_EQ(only_ahead("ahead: Chinese", 2), zh);
+	CHECK_EQ(opening(V2_PAGE), 0);
+	resource_changed();
+	ahead_done();
+	CHECK_EQ(only_ahead("ahead: other resources", 2), zh);
+	CHECK_EQ(opening(V2_PAGE), 0);
+
+	/* The page's weight is there, the two others are being read */
+	CHECK_EQ(wait_ready(&a, V2_PAGE), GUI_READY);
+	CHECK(stage_trim());
+	settle(1);
+	atomic_store(&read_gate.delay_ms, 2);
+	gui_preload_ahead();
+	stage_collect();
+	CHECK(!gui_preload_settled());
+	CHECK_EQ(wait_ready(&b, V2_PAGE), GUI_READY);
+	snapshot("ahead: a page passes");
+	e = request_named(AHEAD_PAGE);
+	CHECK(e && e->phase == GUI_PRELOAD_READING);
+	gui_preload_release(&a);
+	gui_preload_release(&b);
+
+	/* Among the Chinese outlines */
+	atomic_store(&read_gate.delay_ms, 0);
+	atomic_store(&read_gate.hold, true);
+	CHECK(stop_among_outlines());
+	text_set_language("en");
+	stage_collect();
+	query();
+	e = request_named(AHEAD_PAGE);
+	CHECK(e && e->phase == GUI_PRELOAD_CANCELLED);
+	atomic_store(&read_gate.hold, false);
+	ahead_done();
+	CHECK_EQ(only_ahead("ahead: changed while reading", 1), en);
+
+	/* Room for one weight and not for three */
+	stage_trim();
+	settle(0);
+	CHECK(gui_preload_hold(150u * 1024u));
+	gui_preload_stats(&before);
+	gui_preload_ahead();
+	ahead_done();
+	printf("ahead: %u files with too little memory\n", s_sum.file_count);
+	CHECK(s_sum.file_count < 3);
+	CHECK_EQ(s_sum.stats.ahead, before.ahead);
+	CHECK_EQ(s_sum.stats.retries, before.retries);
+	CHECK_EQ(s_sum.stats.failures, before.failures);
+	CHECK(gui_preload_hold(CONFIG_JANUS_PRELOAD_KB * 1024u));
+	CHECK_EQ(wait_ready(&a, V2_PAGE), GUI_READY);
+	gui_preload_release(&a);
+	check_empty("ahead: all released");
 	read_gate.exempt = NULL;
 }
 

@@ -957,6 +957,8 @@ static void check_tried(void)
 	gui_step();
 	CHECK(!watchface_check_active());
 	CHECK_EQ(registered(), 1);
+	/* The outlines a request uses are idle, too, once it has gone */
+	wait_preload_live(&pre_after, pre_before.live);
 	font_trim();
 	wait_preload_live(&pre_after, pre_before.live);
 	CHECK_EQ(pre_after.live, pre_before.live);
@@ -1933,7 +1935,8 @@ void test_face(void)
 
 		if (comp)
 			loader_component_drop(comp);
-		/* With the faces kept for reuse, nothing is staged */
+		/* With the faces and the outlines kept for reuse, nothing is staged */
+		wait_preload_idle(&st);
 		font_trim();
 		wait_preload_idle(&st);
 		CHECK_EQ(st.live, 0);

@@ -31,6 +31,7 @@
 #include "gui/compositor.h"
 #include "gui/gui.h"
 #include "gui/face.h"
+#include "gui/preload.h"
 #include "lvgl.h"
 #include "osal/osal.h"
 #include "port.h"
@@ -87,11 +88,13 @@ void main_screen_state(enum dc_screen_state state)
 	dc_publish(&dc_system_screen, &sc, sizeof(sc));
 }
 
-/* After the root's first frame: JanusOS is up (services/confirm.h) */
+/* After the root's first frame: JanusOS is up (services/confirm.h), and the glyphs of the pages
+ * to come may be read */
 static void first_frame(void *user)
 {
 	(void)user;
 	confirm_ui_up();
+	gui_preload_ahead();
 }
 
 static bool root_ready;

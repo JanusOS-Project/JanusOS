@@ -192,6 +192,7 @@ static void runner(void *arg)
 	run("staging ledger", test_staging);
 	run("staging: the worker settled", test_staging_settled);
 	run("font faces and views", test_fonts);
+	run("staging: read ahead", test_staging_ahead);
 #else
 #ifdef CONFIG_JANUS_GUI_PROFILE
 	run("UI trace", test_trace);
