@@ -997,8 +997,26 @@ class Fonts(Rule):
             yield path, line, _ascii(msg)
 
 
+class Legible(Rule):
+    """
+    Text of the system's pages that is small or faint (legible.py), with the exceptions that are
+    listed there.
+    """
+
+    name = 'legible'
+    kinds = ('text', 'xml')
+    agents = 'assets'
+    whole_tree = True
+
+    def finish(self, tree):
+        import legible
+        for path, line, msg in legible.check(tree.root):
+            yield path, line, _ascii(msg)
+
+
 ALL = [CommentAscii, HowFound, NoPeople, Hal, FlashWrite, KconfigHelp, KconfigName, LogModule,
-       PublicHeader, FileHeader, Doxygen, ClangFormat, LineLength, Checkpatch, Generated, Fonts]
+       PublicHeader, FileHeader, Doxygen, ClangFormat, LineLength, Checkpatch, Generated, Fonts,
+       Legible]
 
 
 def find_clang_format(tool_root):

@@ -27,7 +27,10 @@ fonts' envelope and rejected font families. It checks the text of a
 cannot; the list of the languages, which is not in the tree, it makes from
 the packs with the build's generator. The main build runs it as the
 `font_coverage` CTest, on the `family.txt` and `coverage.txt` that build
-made. The tests of the font family generator and of the RAM image's
+made. The `legible` check reports a text of a system page below 24 px, or
+below 19 px for the notes it lists with their reasons, and one with a contrast
+below 4.5:1 against what its page puts under it. It does not see what C colors.
+The tests of the font family generator and of the RAM image's
 font cut ([The volume](ram-image.md#the-volume)) build synthetic fonts with
 fontTools, which `tools/setup.sh` pins. `tests/scripts/test_mksys.py` checks
 page envelopes and, on files made at test time, the `Repeat` sources that
