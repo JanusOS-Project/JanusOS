@@ -386,12 +386,18 @@ static bool cover_seen(void)
 static bool with_cover(char *note, size_t size)
 {
 	lv_obj_t *cover = on_screen("cover"), *ground = on_screen("ground");
+	const char *lacks = !on_page()				 ? "the title or time" :
+			    !cover || !lv_image_get_src(cover)	 ? "the cover" :
+			    !ground || !lv_image_get_src(ground) ? "the ground" :
+			    ws_missing()			 ? "glyphs" :
+								   NULL;
 
-	snprintk(note, size, "cover made in %u ms, seen in %u, %u KB free",
+	/* What fails goes first: there is no room for all of it */
+	snprintk(note, size, "%s%s%scover made in %u ms, seen in %u, %u KB free",
+		 lacks ? "without " : "", lacks ? lacks : "", lacks ? ", " : "",
 		 s_cover.made - s_cover.given, s_cover.seen - s_cover.given,
 		 (unsigned int)(s_cover.free / 1024));
-	return on_page() && cover && lv_image_get_src(cover) && ground &&
-	       lv_image_get_src(ground) && !ws_missing();
+	return !lacks;
 }
 
 /* The title has begun to run, and has gone on for a while */

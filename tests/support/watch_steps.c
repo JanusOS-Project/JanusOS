@@ -1131,7 +1131,7 @@ static void close_window(const struct ws_test *test, uint32_t now, bool settle)
 	int screen = panel_state();
 	struct focus_walk f = { 0 };
 	lv_obj_t *page = NULL;
-	int value = 0, end = 0, nominal = 0, lo = -1, hi = -1;
+	int value = 0, end = 0, nominal = 0, lo = -1, hi = -1, off_lo = -1, off_hi = -1;
 	int kind = wm_kind(st);
 	unsigned depth = pm_depth();
 	char why[96];
@@ -1224,6 +1224,8 @@ static void close_window(const struct ws_test *test, uint32_t now, bool settle)
 		if (start->rc || !stop || stop->rc || lo < nominal - TICK_MS ||
 		    hi > nominal + TICK_MS) {
 			s.bad |= BAD_WIDTH;
+			off_lo = lo;
+			off_hi = hi;
 		}
 		/* Those of a rhythm come by themselves, whatever else does */
 		if (started && named(started->name, "score")) {
@@ -1235,6 +1237,11 @@ static void close_window(const struct ws_test *test, uint32_t now, bool settle)
 			s.bad |= BAD_PULSE;
 		}
 		last = started ? started->name : NULL;
+	}
+	/* The line has the last pulse, or of a rhythm the one that is off */
+	if (s.bad & BAD_WIDTH) {
+		lo = off_lo;
+		hi = off_hi;
 	}
 	s.pulses += starts;
 	if (st->pulse ? !last || !named(last, st->pulse) || (starts - scores > 1 && !st->several) :
