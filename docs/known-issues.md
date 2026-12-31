@@ -48,7 +48,9 @@ repair it is said by the [install page](https://github.com/JanusOS-Project/Janus
 ## Your data
 
 - The watch keeps its settings, its steps and the keys of paired phones in its flash. They go to a phone you
-  paired and to nobody else, over an encrypted connection. The phone app has no permission to use the network.
+  paired and to nobody else, over an encrypted connection. The phone app uses the network for one thing: it reads
+  the public list of versions on the site of the install page, when you ask for it, or once a day if you turn that
+  on. It sends nothing about you or the watch, but a site sees the network address of whoever reads it.
 - The install page runs in your browser and sends nothing but to the watch. What a server that hosts it sees of a
   visit is up to who runs that.
 - A client you allow on the watch can read all of its flash, as a backup does, and install programs. Allow one only
