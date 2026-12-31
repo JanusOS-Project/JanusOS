@@ -6,7 +6,7 @@
  * Then the page over the root, with the test in the place of the companion: it publishes
  * phone/music and phone/cover, gives a cover's bytes, and takes the commands, on an executor that
  * it runs. What it says and does not say decides what is seen, how much is drawn, what the phone is
- * asked for and when, and which pictures there are.
+ * asked for and when, which pictures there are, and what a launch shows first.
  */
 #include "harness.h"
 #include "settings_pages.h"
@@ -21,8 +21,10 @@
 #include "gui/transition.h"
 #include "music/music.h"
 #include "music/position.h"
+#include "need/need.h"
 #include "osal/mem.h"
 #include "wm/input.h"
+#include "wm/navigation.h"
 #include "wm/page_manager.h"
 
 #include <stdlib.h>
@@ -882,6 +884,52 @@ static void leaves(void)
 	}
 }
 
+/* A launch from the launcher, whose pictures are of the page long before the player is entered: it
+ * has the track where it is now, and not where the visit before left it. Nobody looks yet, and a
+ * launch that is given up leaves nothing behind */
+static void launched(void)
+{
+	unsigned int follows;
+	nav_token_t token;
+	int rc = 0;
+
+	/* Navigation asks what the phone can do. test_need.c starts it anew */
+	need_start();
+	offers(DC_FEATURE_READY);
+	track("Wind by the Sea", 0);
+	says();
+	if (!enter())
+		return;
+	leave();
+	CHECK_EQ(player("playing"), 1);
+	s_music.position_ms = 20000;
+	s_music.playing = 0;
+	s_music.volume = 35;
+	says();
+	follows = s_phone.follows;
+	token = nav_predict(music_desc.name);
+	CHECK(token != 0);
+	for (int i = 0; token && rc == 0 && i < 400; i++) {
+		turn(5);
+		rc = nav_continue(token);
+	}
+	CHECK_EQ(rc, 1);
+	s_page = nav_host(token);
+	if (s_page != NULL) {
+		reads("passed", "0:20", __LINE__);
+		reads("left", "-3:40", __LINE__);
+		CHECK(!pauses());
+		CHECK_EQ(player("size"), 84);
+		CHECK_EQ(player("volume"), 35);
+	}
+	s_page = NULL;
+	nav_cancel(token);
+	s_published = 0;
+	turn(1500);
+	CHECK_EQ(s_published, 0);
+	CHECK_EQ(s_phone.follows, follows);
+}
+
 void test_music(void)
 {
 	dc_sub_t sub;
@@ -916,5 +964,6 @@ void test_music(void)
 	covers();
 	leave();
 	leaves();
+	launched();
 	dc_unsubscribe(sub);
 }

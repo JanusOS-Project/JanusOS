@@ -125,23 +125,18 @@ static struct dc_phone_music music_as_shown(void)
 	return m;
 }
 
-static void update(void)
+static void show(const struct dc_phone_music *m, uint32_t now)
 {
-	const struct dc_phone_music m = music_as_shown();
-	uint32_t now = osal_time_ms(), second = position_at(&m, now) / 1000;
-	uint32_t all = m.duration_ms / 1000, next;
-	struct player p = { .playing = m.playing, .size = m.playing ? 100 : PAUSED };
+	uint32_t second = position_at(m, now) / 1000, all = m->duration_ms / 1000;
+	struct player p = { .playing = m->playing, .size = m->playing ? 100 : PAUSED };
 
-	stop(&s_tick);
-	if (!s_entered || !s_lit)
-		return;
 	/* The phone's word comes a little later one time than another. A clock does not go back by
 	 * a second for that */
-	if (m.playing && s_player.playing && second + 1 == s_second)
+	if (m->playing && s_player.playing && second + 1 == s_second)
 		second = s_second;
 	s_second = second;
 	position_text(p.passed, sizeof(p.passed), second);
-	if (m.duration_ms != 0) {
+	if (m->duration_ms != 0) {
 		uint32_t left = all > second ? all - second : 0;
 
 		p.left[0] = '-';
@@ -149,11 +144,22 @@ static void update(void)
 		p.bar = all != 0 ? (int32_t)((uint64_t)(all - left) * BAR / all) : BAR;
 	}
 	p.turning = s_volume.rest != NULL;
-	p.volume = p.turning ? s_volume.value : m.volume;
+	p.volume = p.turning ? s_volume.value : m->volume;
 	if (memcmp(&p, &s_player, sizeof(p))) {
 		s_player = p;
 		dc_publish(&music_player, &p, sizeof(p));
 	}
+}
+
+static void update(void)
+{
+	const struct dc_phone_music m = music_as_shown();
+	uint32_t now = osal_time_ms(), next;
+
+	stop(&s_tick);
+	if (!s_entered || !s_lit)
+		return;
+	show(&m, now);
 	next = position_next(&m, now);
 	if (next != 0)
 		start(&s_tick, ticked, next);
@@ -380,6 +386,17 @@ static void leave(void)
 	cover_leave();
 }
 
+/* The page of a launch is seen before the player is entered. Without this it would have the last
+ * visit's position and button in it */
+static void prepare(void)
+{
+	struct dc_phone_music now = { 0 };
+
+	memset(&s_player, 0, sizeof(s_player));
+	(void)dc_read(&dc_phone_music, &now, sizeof(now));
+	show(&now, osal_time_ms());
+}
+
 static int enter(void)
 {
 	struct dc_system_screen screen = { .state = DC_SCREEN_ON };
@@ -408,6 +425,7 @@ static int enter(void)
 }
 
 static const struct apps_system controller = {
+	.prepare = prepare,
 	.enter = enter,
 	.leave = leave,
 };

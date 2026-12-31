@@ -327,9 +327,9 @@ static void runner(void *arg)
 }
 
 #ifndef TEST_CONTROL
-/* Steps, which is launched as well (test_steps.c), but hidden: the tests count on the launcher's
- * cells */
-static struct apps_desc hidden_steps;
+/* Steps and Now Playing, which are launched as well (test_steps.c, test_music.c), but hidden: the
+ * tests count on the launcher's cells */
+static struct apps_desc hidden_steps, hidden_music;
 #endif
 
 /* The apps for tests, then destinations of these alone; before the topic table, which has theirs */
@@ -340,7 +340,8 @@ static int register_catalog(void)
 	static const struct apps_desc *const own[] = { &settings_desc, &steps_desc, &breathe_desc };
 #else
 	static const struct apps_desc *const own[] = { &test_surface_desc, &test_need_surface,
-						       &test_need_app, &hidden_steps };
+						       &test_need_app, &hidden_steps,
+						       &hidden_music };
 #endif
 	static const struct apps_desc *catalog[12];
 	size_t n = 0;
@@ -348,6 +349,8 @@ static int register_catalog(void)
 #ifndef TEST_CONTROL
 	hidden_steps = steps_desc;
 	hidden_steps.flags |= APP_HIDDEN;
+	hidden_music = music_desc;
+	hidden_music.flags |= APP_HIDDEN;
 #endif
 	if (apps_builtin_count + DC_ARRAY_SIZE(own) > DC_ARRAY_SIZE(catalog))
 		return -1;
@@ -365,8 +368,7 @@ static const struct dc_topic **topic_table(size_t *n)
 #ifdef TEST_CONTROL
 	return apps_topic_table(n);
 #else
-	static const struct apps_desc *const surfaces[] = { &settings_desc, &breathe_desc,
-							    &music_desc };
+	static const struct apps_desc *const surfaces[] = { &settings_desc, &breathe_desc };
 	const struct dc_topic **catalog = apps_topic_table(n), **table = NULL;
 	size_t more = 0;
 

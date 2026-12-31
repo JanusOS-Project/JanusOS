@@ -109,11 +109,13 @@ left, and three large buttons. The crown sets the volume, and a bar shows it whi
 - The cover of a paused track is a little smaller.
 
 The page binds the texts to `phone/music` itself. The [controller](../../wm/music/music.c) adds
-`music/player`: the phone's word with what the user has asked for on top. Where the track is follows
-from the state and the uptime alone ([position.c](../../wm/music/position.c)). One timer, to the next
-whole second, runs while the page is lit and the track plays. The bar has 1,000 steps and is
-drawn where it changes, once a second. If the phone's word comes a little later than the last time, the
-clock does not go back by that one second; a jump is shown.
+`music/player`: the phone's word with what the user has asked for on top. A launch has it before [the
+page is built](system-surfaces.md#app-manager), so that no picture of it shows where the last visit left
+the track. Where the track is follows from the state and the uptime alone
+([position.c](../../wm/music/position.c)). One timer, to the next whole second, runs while the page is
+lit and the track plays. The bar has 1,000 steps and is drawn where it changes, once a second. If the
+phone's word comes a little later than the last time, the clock does not go back by that one second; a
+jump is shown.
 
 | `phone/music.state` | The page |
 | --- | --- |
@@ -141,7 +143,7 @@ that ends at each point. [`qemu_link_whole_music`](../../tests/scripts/companion
 play to JanusOS over Bluetooth.
 
 The surface's position is tested with a clock that the test moves, and its page in `tests/wm` with the
-test in the companion's place: what the phone says, refuses and never answers, the pace of the
-volume, the dark, and covers that are late, broken or replaced while they are read. The page's widgets
-and the decoder are tested in `tests/gui`, and `qemu_music` takes the page's pictures in both
-languages.
+test in the companion's place: what the phone says, refuses and never answers, the pace of the volume,
+the dark, covers that are late, broken or replaced while they are read, and what a launch shows before
+the player is entered. The page's widgets and the decoder are tested in `tests/gui`, and `qemu_music`
+takes the page's pictures in both languages.

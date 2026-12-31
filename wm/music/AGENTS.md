@@ -12,6 +12,7 @@ sign on the watch face opens. The app manager calls `enter` when it becomes the 
   and test each rule with a clock the test moves.
 - Have one timer for the position, to the next whole second, and none in the dark, while the track
   stands or after `leave`. Publish only what differs.
+- Publish in `prepare` what the page of a launch shows before `enter`, and start nothing there.
 - Show a press at once and take it back when the phone refuses or does not follow. Send the last volume
   of a turn whatever ends the turn.
 - Take the bytes of a cover for anything at all. Decode and draw them in `art.c`, which touches no object
