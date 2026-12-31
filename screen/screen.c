@@ -487,12 +487,13 @@ lv_display_t *screen_start(const struct device *dev)
 	usage_set(USAGE_TOUCH, 1);
 #endif
 	buf_size = (size_t)cap.x_resolution * cap.y_resolution * sizeof(uint16_t);
-	if (dev && IS_ENABLED(CONFIG_JANUS_SCREEN_FRAME_BUFFER)) {
-		/* No unrelated allocation may share the first or last DMA line. */
+	if (IS_ENABLED(CONFIG_JANUS_SCREEN_FRAME_BUFFER)) {
+		/* No unrelated allocation may share the first or last DMA line. Without a display,
+		 * too: the drawing is then the one with a display, and takes as long */
 		buf_size = ROUND_UP(buf_size, FRAME_ALIGN);
 		buf = osal_malloc_aligned(FRAME_ALIGN, buf_size);
 	}
-	reveal_frame = buf != NULL;
+	reveal_frame = dev != NULL && buf != NULL;
 	if (!buf) {
 		buf_size = (size_t)cap.x_resolution * (cap.y_resolution / DRAW_BUF_LINES_DIV) *
 			   sizeof(uint16_t);

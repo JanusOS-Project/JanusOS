@@ -372,9 +372,10 @@ with the same table's on another image.
 
 A board without a panel, a touch controller or a battery runs the tables too:
 the firmware draws every frame, takes the runner's touches and has its motor's
-output timed. There a frame counts as shown once it is drawn, so that a speed has
-neither the transfer to a panel nor the wait for its scan in it. `early_light`
-alone needs the panel, whose power it follows.
+output timed. It draws into a whole frame, as on a watch and as fast. There a
+frame counts as shown once it is drawn, so that a speed has neither the transfer
+to a panel nor the wait for its scan in it. `early_light` alone needs the panel,
+whose power it follows.
 
 The runner, [watch_steps.c](../../tests/support/watch_steps.c), sends
 each step's event through the watch's crown, buttons and touch panel, or
