@@ -388,6 +388,30 @@ one. The tests' images get 0.5 MB of that back from LVGL's pool
 speed is that of a watch with a large application open: a first motion may come some
 tens of milliseconds later than on an installed image, never sooner.
 
+#### Speed tables from the flash
+
+A RAM image has its fonts and pages in RAM, so its speeds say nothing of what a page
+reads. `ui_speed` and `daily_speed` also go into an image to install, which has them in
+the flash and the memory of any other:
+
+```sh
+west build -b hk10promax/sf32lb525uc6/plus -d build/speed main -- \
+    -DJANUS_TEST_RAM_STEPS=ui_speed -DJANUS_TEST_STEPS_INSTALLED=ON \
+    -DJANUS_TEST_STEPS_LANGUAGE=zh \
+    -DCONFIG_JANUS_TEST_APPS=y -DCONFIG_JANUS_GUI_PROFILE=y
+node tools/webota/mkpkg.mjs --hcpu build/speed/zephyr/zephyr.bin \
+    --res build/speed/sys.img --model hk10promaxplus -o speed.zip
+```
+
+Such an image is for the bench. It keeps its version number, is never published, and runs its table
+after each start until another one is installed. `JANUS_TEST_STEPS_LANGUAGE`, `en` or `zh`, works
+in a RAM image too: the runner sets the language as Settings does, waits 5 s, logs `ui speed
+test: in zh, its files from the flash`, and puts the language back at the end. Without the option
+the table runs in the language the watch is set to, and `ui_speed` expects English titles.
+Look for the `speed` lines, the time to the first motion against its budget, and `files`,
+how long the file worker took for the pages meanwhile. Two builds that differ in one
+commit compare what it changed.
+
 The runner, [watch_steps.c](../../tests/support/watch_steps.c), sends
 each step's event through the watch's crown, buttons and touch panel, or
 runs the table's action on the gui thread, and judges each window as

@@ -2,9 +2,10 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The watch test of the speed of what daily_pages opens, docs/architecture/performance.md, for the
- * development RAM image of the HK10 Pro Max+ only (-DJANUS_TEST_RAM_STEPS=daily_speed, with
- * CONFIG_JANUS_GUI_PROFILE and the tests' applications, whose launcher has a grid to drag), as
+ * The watch test of the speed of what daily_pages opens, docs/architecture/performance.md, for a
+ * development image of the HK10 Pro Max+ only (-DJANUS_TEST_RAM_STEPS=daily_speed, with
+ * CONFIG_JANUS_GUI_PROFILE and the tests' applications, whose launcher has a grid to drag), from
+ * RAM or, with -DJANUS_TEST_STEPS_INSTALLED=ON, from the flash as on a watch in use, as
  * steps of the watch step runner (watch_steps.h): the control center from the side key's press to
  * its first frame, over the face, the launcher and a session of Breathe; and the frames of its
  * sheet, of Steps under a finger and the crown and of Breathe's flower beside those of

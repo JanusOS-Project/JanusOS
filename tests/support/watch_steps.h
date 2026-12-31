@@ -2,7 +2,8 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * A watch test of the development RAM image as a table of steps, for the HK10 Pro Max+ only
+ * A watch test of a development image, from RAM but for the two of speeds
+ * (JANUS_TEST_STEPS_INSTALLED), as a table of steps, for the HK10 Pro Max+ only
  * (watch_steps.c). Each step sends one event through the watch's own input devices, as the
  * hardware sends it, or does what the table's action does, and opens a window, which closes once
  * what the event set off has settled; the step says what the window must show then. The runner
@@ -348,7 +349,9 @@ extern const struct ws_test ws_table;
  *        the root is up.
  *
  * The first call starts the run's clock. 5 s later the watch must be lit, on a normal or low
- * battery reading, with nothing held and the root on top; the first step follows at once, and
+ * battery reading, with nothing held and the root on top. With JANUS_TEST_STEPS_LANGUAGE the
+ * runner then sets that language and waits another 5 s, for what is read ahead of the pages to
+ * come, and puts the language back as the run ends. The first step follows at once, and
  * each one after as soon as the window before has settled. The run ends after the last window,
  * or after a window that missed its settle, could not send its event or found the panel other
  * than its step expects; it calls ws_test::finish until that is done and logs its result. A wake

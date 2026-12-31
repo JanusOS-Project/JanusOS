@@ -2,9 +2,10 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The watch test of the user interface's speed, docs/architecture/performance.md, for the
- * development RAM image of the HK10 Pro Max+ only (-DJANUS_TEST_RAM_STEPS=ui_speed, with
- * CONFIG_JANUS_GUI_PROFILE and the tests' applications, whose launcher has a grid to drag), as
+ * The watch test of the user interface's speed, docs/architecture/performance.md, for a
+ * development image of the HK10 Pro Max+ only (-DJANUS_TEST_RAM_STEPS=ui_speed, with
+ * CONFIG_JANUS_GUI_PROFILE and the tests' applications, whose launcher has a grid to drag), from
+ * RAM or, with -DJANUS_TEST_STEPS_INSTALLED=ON, from the flash as on a watch in use, as
  * steps of the watch step runner (watch_steps.h): the launcher's grid dragged as the reference,
  * then Settings, the one destination with pages to open, lists to drag and pages to close. A page
  * opened for the first time since the boot has 200 ms from the finger's lift to its first motion
@@ -27,6 +28,19 @@
 #define AGAIN 100
 /* The window of the launcher's grid dragged */
 #define REFERENCE 2
+
+/* The pages' titles, in the language of the run */
+#if JANUS_TEST_CHINESE
+#define SETTINGS "设置"
+#define ABOUT	 "关于"
+#define DATETIME "日期与时间"
+#define LANGUAGE "语言"
+#else
+#define SETTINGS "Settings"
+#define ABOUT	 "About"
+#define DATETIME "Date & Time"
+#define LANGUAGE "Language"
+#endif
 
 /* The middle of Settings' cell, where a finger taps it */
 static bool settings_cell(int *x, int *y)
@@ -94,9 +108,9 @@ static int back_and_on(void)
 }
 
 /* Settings' root in front */
-#define ROOT(what_, within_, check_)                                                     \
-	.what = (what_), .event = WS_TAP, .layer = "launched", .front = "preferences",   \
-	.target = "list", .label = "title", .text = "Settings", .respond_ms = (within_), \
+#define ROOT(what_, within_, check_)                                                   \
+	.what = (what_), .event = WS_TAP, .layer = "launched", .front = "preferences", \
+	.target = "list", .label = "title", .text = SETTINGS, .respond_ms = (within_), \
 	.check = (check_)
 
 /* A page of Settings in front, its target_ the crown's */
@@ -130,22 +144,22 @@ static const struct ws_step s_steps[] = {
 	GRID("2 drag the grid up", WS_DRAG_UP),
 	GRID("3 drag the grid down", WS_DRAG_DOWN),
 	{ ROOT("4 tap settings", FIRST, row_noted), .at = settings_cell },
-	OPEN("5 tap about", "about", "About", "list", FIRST, back_noted),
-	DRAG("6 drag about up", WS_DRAG_UP, "About"),
-	DRAG("7 drag about down", WS_DRAG_DOWN, "About"),
+	OPEN("5 tap about", "about", ABOUT, "list", FIRST, back_noted),
+	DRAG("6 drag about up", WS_DRAG_UP, ABOUT),
+	DRAG("7 drag about down", WS_DRAG_DOWN, ABOUT),
 	BACK("8 tap back", NULL),
-	OPEN("9 tap date", "datetime", "Date & Time", "list", FIRST, NULL),
+	OPEN("9 tap date", "datetime", DATETIME, "list", FIRST, NULL),
 	BACK("10 tap back", NULL),
-	OPEN("11 tap language", "language", "Language", "list", FIRST, NULL),
+	OPEN("11 tap language", "language", LANGUAGE, "list", FIRST, NULL),
 	BACK("12 tap back", NULL),
 	/* Everything has been open once */
-	OPEN("13 tap about", "about", "About", "list", AGAIN, NULL),
-	{ PAGE("14 back and date", WS_ACTION, "Date & Time", "list"), .action = back_and_on,
+	OPEN("13 tap about", "about", ABOUT, "list", AGAIN, NULL),
+	{ PAGE("14 back and date", WS_ACTION, DATETIME, "list"), .action = back_and_on,
 	  .respond_ms = AGAIN },
 	BACK("15 tap back", NULL),
-	OPEN("16 tap language", "language", "Language", "list", AGAIN, NULL),
+	OPEN("16 tap language", "language", LANGUAGE, "list", AGAIN, NULL),
 	BACK("17 tap back", NULL),
-	OPEN("18 tap date", "datetime", "Date & Time", "list", AGAIN, NULL),
+	OPEN("18 tap date", "datetime", DATETIME, "list", AGAIN, NULL),
 	BACK("19 tap back", NULL),
 	PRESS("20 settings press", "launched", "launcher", AGAIN),
 	{ ROOT("21 tap settings", AGAIN, NULL), .at = settings_cell },

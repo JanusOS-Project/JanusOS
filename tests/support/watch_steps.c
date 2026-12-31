@@ -2,8 +2,8 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The runner of the watch tests that are tables of steps (watch_steps.h), for the development
- * RAM image of the HK10 Pro Max+ only: watch_steps.cmake adds it, and main/CMakeLists.txt has
+ * The runner of the watch tests that are tables of steps (watch_steps.h), for a development
+ * image of the HK10 Pro Max+ only: watch_steps.cmake adds it, and main/CMakeLists.txt has
  * checked the configuration. Nothing here switches the motor or changes a layer, a page or the
  * haptics service: the events come in through the input devices, as the hardware's do.
  *
@@ -452,6 +452,7 @@ static const char *const bad_name[BAD_COUNT] = {
 enum stage {
 	ST_BEGIN,
 	ST_READY,
+	ST_LANGUAGE,
 	ST_WINDOW,
 	ST_FINISH,
 	ST_DONE
@@ -1321,6 +1322,45 @@ static void verdict(const struct ws_test *test, uint32_t now)
 	s.stage = ST_DONE;
 }
 
+#ifdef JANUS_TEST_LANGUAGE
+/* The language the watch was in, empty until the run has asked for its own */
+static char s_found[SIZEOF_FIELD(struct dc_settings_locale, language)];
+
+/* Set the language of the run: more than 0 until that is done, less than 0 if it cannot be */
+static int run_language(void)
+{
+	struct dc_settings_locale locale;
+
+	if (!s_found[0]) {
+		if (dc_read(&dc_settings_locale, &locale, sizeof(locale)) != DC_OK ||
+		    !locale.language[0]) {
+			return -EIO;
+		}
+		strcpy(s_found, locale.language);
+	}
+	return ws_set_language(JANUS_TEST_LANGUAGE);
+}
+#endif
+
+/* As ws_test::finish: the table's, then the language as the run found it */
+static int put_back(const struct ws_test *test)
+{
+	static bool done;
+	int rc = 0;
+
+	if (!done) {
+		rc = test->finish ? test->finish() : 0;
+		if (rc) {
+			return rc;
+		}
+		done = true;
+	}
+#ifdef JANUS_TEST_LANGUAGE
+	rc = s_found[0] ? ws_set_language(s_found) : 0;
+#endif
+	return rc;
+}
+
 /* The run's end, whatever ended it: what the table puts back, at this turn and the next ones until
  * it is done, then the result */
 static void finish(const struct ws_test *test, uint32_t now)
@@ -1331,7 +1371,7 @@ static void finish(const struct ws_test *test, uint32_t now)
 		s.stage = ST_FINISH;
 		s.at = now;
 	}
-	rc = test->finish ? test->finish() : 0;
+	rc = put_back(test);
 	if (rc > 0 && !due(now, s.at + FINISH_MS)) {
 		return;
 	}
@@ -1354,6 +1394,27 @@ static bool ready(int *screen_state, int *level)
 	*level = ok ? battery.level : -1;
 	return ok && screen.state == DC_SCREEN_ON && battery.level <= DC_BATTERY_LOW &&
 	       !atomic_get(&s_held) && named(top_name(), "root") && still();
+}
+
+/* An installed image has its screen dark at the first start after an update: one press of the crown
+ * lights it, and nothing else. A RAM image starts lit, or its run fails */
+static void light(int screen, uint32_t now)
+{
+	static bool down, done;
+	static uint32_t up_at;
+
+	if (IS_ENABLED(CONFIG_JANUS_RAM_IMAGE) || done) {
+		return;
+	}
+	if (down && due(now, up_at)) {
+		(void)ws_crown_key(false);
+		done = true;
+		s.at = now;
+	} else if (!down && screen != DC_SCREEN_ON) {
+		(void)ws_crown_key(true);
+		down = true;
+		up_at = now + PRESS_MS;
+	}
 }
 
 #ifdef CONFIG_JANUS_GUI_PROFILE
@@ -1392,6 +1453,10 @@ void watch_steps_poll(void)
 	uint32_t now = osal_time_ms();
 	int screen, level;
 	size_t i;
+#ifdef JANUS_TEST_LANGUAGE
+	static bool in_language;
+	int rc;
+#endif
 
 	switch (s.stage) {
 	case ST_BEGIN:
@@ -1409,6 +1474,7 @@ void watch_steps_poll(void)
 			return;
 		}
 		if (!ready(&screen, &level)) {
+			light(screen, now);
 			if (due(now, s.at + READY_MS)) {
 				fail(test, "not ready: screen, battery level", screen, level);
 				fail(test, "not ready: held, root on top", (int)atomic_get(&s_held),
@@ -1417,9 +1483,35 @@ void watch_steps_poll(void)
 			}
 			return;
 		}
+#ifdef JANUS_TEST_LANGUAGE
+		if (!in_language) {
+			s.stage = ST_LANGUAGE;
+			return;
+		}
+		LOG_INF("%s: in %s, its files from %s", test->name, JANUS_TEST_LANGUAGE,
+			IS_ENABLED(CONFIG_JANUS_RAM_IMAGE) ? "RAM" : "the flash");
+#endif
 		s.stage = ST_WINDOW;
 		open_window(test, 0, now);
 		return;
+#ifdef JANUS_TEST_LANGUAGE
+	case ST_LANGUAGE:
+		rc = run_language();
+		if (rc > 0) {
+			return;
+		}
+		if (rc < 0) {
+			fail(test, "the language was not set", rc, 0);
+			finish(test, now);
+			return;
+		}
+		/* What the change asks of the flash is no page's: the run begins after it */
+		in_language = true;
+		s.began = now;
+		s.at = now + START_MS;
+		s.stage = ST_READY;
+		return;
+#endif
 	case ST_WINDOW:
 		if (due(now, s.began + (test->total_ms ? test->total_ms : TOTAL_MS))) {
 			close_window(test, now, false);

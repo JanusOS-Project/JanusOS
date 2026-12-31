@@ -12,6 +12,16 @@ target_sources(app PRIVATE ${CMAKE_CURRENT_LIST_DIR}/watch_steps.c
 get_filename_component(main_c ${CMAKE_CURRENT_LIST_DIR}/../../main/main.c ABSOLUTE)
 set_source_files_properties(${main_c} PROPERTIES COMPILE_DEFINITIONS JANUS_TEST_RAM_STEPS=1)
 
+# The language of a speed table (main/CMakeLists.txt), for the runner, which sets it, and for the
+# table, whose texts are in it
+if(NOT JANUS_TEST_STEPS_LANGUAGE STREQUAL "")
+    string(COMPARE EQUAL "${JANUS_TEST_STEPS_LANGUAGE}" zh steps_chinese)
+    set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/watch_steps.c
+                                ${CMAKE_CURRENT_LIST_DIR}/steps/${JANUS_TEST_RAM_STEPS}.c
+                                PROPERTIES COMPILE_DEFINITIONS
+                                "JANUS_TEST_LANGUAGE=\"${JANUS_TEST_STEPS_LANGUAGE}\";JANUS_TEST_CHINESE=${steps_chinese}")
+endif()
+
 # The one table that sets the watch's clock, settings_time_set, does so only in an image configured
 # with how far that clock is off, the host's time less the watch's in seconds, to put it right
 # afterwards; the time of the configuration tells it a correction that cannot be right

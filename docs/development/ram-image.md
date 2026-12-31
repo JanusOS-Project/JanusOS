@@ -128,6 +128,7 @@ reads the battery.
 | --- | --- |
 | `-DEXTRA_CONF_FILE=...;main/usage.conf` | The [power diary](../architecture/power-usage.md), kept as long as the image runs. The version ends in `+ramtrace` |
 | `-DJANUS_TEST_RAM_STEPS=<name>`, `-DJANUS_TEST_RAM_HAPTICS=ON` | A [watch test](testing.md#step-tables-on-the-watch) in the image. Its screen is dim |
+| `-DJANUS_TEST_STEPS_LANGUAGE=<en\|zh>` | The language the tables `daily_speed` and `ui_speed` run in, whatever the watch is set to |
 | `-DJANUS_RAM_IMAGE_SUBSET_FONTS=<families>` | The font families to cut, `noto-sans-sc` by default |
 | `-DJANUS_RAM_IMAGE_SKIP_FONTS=<families>` | The font families to leave out, none by default |
 | `-DCONFIG_CHARGER_ETA4662_AS_FOUND=y` | The charger is only read, for [a watch nobody knows](#a-watch-nobody-knows) |

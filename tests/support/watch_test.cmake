@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# What every watch test of the RAM image needs of the configuration: the volatile
-# user volume, the HK10 Pro Max+, its real motor, the Zephyr input thread its input callbacks run
-# on, the haptics profile the tests judge pulses by, and a log that keeps main's info lines, in
-# which each test reports. main/CMakeLists.txt calls this, once the configuration is known, for
-# each such test it adds; what it checks beyond this is the test's own.
+# What every watch test needs of the configuration: a RAM image with its volatile user volume, but
+# for a speed table in an image to install, the HK10 Pro Max+, its real motor, the Zephyr input
+# thread its input callbacks run on, the haptics profile the tests judge pulses by, and a log that
+# keeps main's info lines, in which each test reports. main/CMakeLists.txt calls this, once the
+# configuration is known, for each such test it adds; what it checks beyond this is the test's own.
 #
 #   janus_watch_test_checks(<what>)
 #
 # <what> names the test in the messages, as the start of a sentence ("The haptics timing test").
 
 function(janus_watch_test_checks what)
-    if(NOT JANUS_RAM_IMAGE)
+    if(NOT JANUS_RAM_IMAGE AND NOT JANUS_TEST_STEPS_INSTALLED)
         message(FATAL_ERROR "${what} is a test for a RAM image: "
                             "set JANUS_RAM_IMAGE=ON")
     endif()

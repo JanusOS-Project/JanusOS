@@ -76,6 +76,8 @@ nothing. The count of work is the same on both.
    image with the [tests' applications](../development/testing.md#the-tests-applications):
    the grid of a few icons goes nowhere under a finger, and is no reference.
    The table `music` has Now Playing's, with the time that a cover takes.
+   A RAM image reads no flash. After a change to what a page reads, run the two tables of
+   speeds [from an installed image](../development/testing.md#speed-tables-from-the-flash), in Chinese.
 3. Compare with the launcher in the same image. Give both numbers in the
    commit message of a change to a surface: the time to the first motion and
    the frames a second.
