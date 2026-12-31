@@ -201,7 +201,9 @@ While the page follows the finger on trial already, the widget waits on: nothing
 is seen. A drag that is taken it never hears of. So nothing on the page changes its look
 under a swipe back, nor has the swipe to wait until a `Picker` that was touched has been
 drawn. The receiver says whether a drag from that edge could be its, `GESTURE_PRESS`;
-everywhere else a press shows in the next frame.
+everywhere else a press shows in the next frame. What the drag would move can be made
+ready from then on: the receiver hears once that none comes any more, `GESTURE_GONE`, as
+the finger lets go or stays until it is a hold.
 
 A page that slides by itself, after a tap or once the finger has let go, starts with speed, at
 least half as fast again as its average. After a tap it does so as if it had started a frame

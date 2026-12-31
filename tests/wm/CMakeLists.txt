@@ -92,7 +92,7 @@ endif()
 # The side key and the control center, and the face picker, apart as well: on all of window
 # management, with a face
 if(TEST_CONTROL)
-	target_compile_definitions(app PRIVATE TEST_CONTROL)
+	target_compile_definitions(app PRIVATE TEST_CONTROL=${TEST_CONTROL})
 	target_sources(app PRIVATE test_control.c test_picker.c)
 	# So that test_picker.c can have a face take long to build
 	zephyr_link_libraries(-Wl,--wrap=gui_face_live_step)

@@ -76,6 +76,25 @@ static bool claims(const struct layer *layer, enum gesture_edge edge)
 	return false;
 }
 
+/* A finger is down within reach of an edge, or that is over, which the layer hears that was told */
+static bool near(const struct layer *top, enum gesture_edge edge, bool down)
+{
+	static const struct layer *told;
+	static enum gesture_edge at;
+
+	if (!down) {
+		if (told != NULL)
+			(void)told->near(at, false);
+		told = NULL;
+		return false;
+	}
+	if (!claims(top, edge) || (top->near != NULL && !top->near(edge, true)))
+		return false;
+	told = top->near != NULL ? top : NULL;
+	at = edge;
+	return true;
+}
+
 /* The first rule of the layer on top that fits takes the drag or the hold, or nobody does */
 static struct tr_run *begin(const struct gesture *g)
 {
@@ -85,8 +104,8 @@ static struct tr_run *begin(const struct gesture *g)
 	const struct layer_rule *r = NULL;
 	struct tr_run *run = NULL;
 
-	if (g->dir == GESTURE_PRESS)
-		return claims(top, g->edge) ? GESTURE_TAKEN : NULL;
+	if (g->dir == GESTURE_PRESS || g->dir == GESTURE_GONE)
+		return near(top, g->edge, g->dir == GESTURE_PRESS) ? GESTURE_TAKEN : NULL;
 	if (g->again && top != asked)
 		return NULL;
 	asked = top;

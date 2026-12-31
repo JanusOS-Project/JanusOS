@@ -98,6 +98,8 @@ static struct {
 	bool ours;
 	/* LVGL has not been told of it: it began at an edge */
 	bool kept;
+	/* The receiver may take a drag from that edge, and is told once none can come any more */
+	bool near;
 	/* The receiver was asked about a hold, and did not take it */
 	bool held;
 	/* It has been as far from where it pressed as a drag goes: it is no hold any more */
@@ -329,6 +331,17 @@ static void spring_back(void)
 		tr_settle(run);
 }
 
+/* No drag comes of the press at an edge */
+static void gone(void)
+{
+	struct gesture g = { .dir = GESTURE_GONE, .start = s_press.g.start };
+
+	if (!s_press.near)
+		return;
+	s_press.near = false;
+	(void)s_begin(&g);
+}
+
 /* Still for long enough: ask the receiver once whether it takes the hold */
 static void hold(lv_indev_t *indev)
 {
@@ -345,6 +358,7 @@ static void hold(lv_indev_t *indev)
 	}
 	s_press.decided = true;
 	own(indev);
+	gone();
 }
 
 static bool is_run(const struct tr_run *run)
@@ -532,17 +546,43 @@ static bool before_light(uint32_t t)
 	return !s_lit || (lv_tick_elaps(s_lit_at) < 1000 && (int32_t)(t - s_lit_at) < 0);
 }
 
+/* The finger lets go, at the point read last */
+static void lift(lv_indev_t *indev, const lv_indev_data_t *data, uint32_t t)
+{
+	bool commit;
+
+	if (gesture_taps()) {
+		tap(indev, data, t);
+		return;
+	}
+	/* It has been a tap that moved a little, but for a last point far away */
+	if (s_press.run != NULL && !s_press.decided)
+		own(indev);
+	if (s_press.run == NULL && !s_press.later)
+		return;
+	commit = commits(indev);
+	s_press.v = speed(SPEED_MS);
+	if (s_press.later)
+		ask(indev);
+	if (s_press.run != NULL)
+		let_go(indev, commit, s_press.v);
+	else if (commit)
+		s_press.let_go = lv_tick_get();
+	else
+		s_press.later = false;
+}
+
 static void see(lv_indev_t *indev, const lv_indev_data_t *data)
 {
 	bool pressed = data->state == LV_INDEV_STATE_PRESSED;
 	/* When the point was made, if the device says; LVGL takes it as now otherwise */
 	uint32_t t = data->timestamp != 0 ? data->timestamp : lv_tick_get();
-	bool commit;
 
 	if (s_press.run && tr_serial(s_press.run) != s_press.serial)
 		s_press.run = NULL;
 	if (pressed && !s_press.down) {
 		settle_pending();
+		gone();
 		s_tap.obj = NULL;
 		memset(&s_press, 0, sizeof(s_press));
 		s_press.down = true;
@@ -554,7 +594,7 @@ static void see(lv_indev_t *indev, const lv_indev_data_t *data)
 			s_press.decided = s_press.ours = true;
 			return;
 		}
-		s_press.kept = at_edge(indev);
+		s_press.kept = s_press.near = at_edge(indev);
 		still_touch();
 		return;
 	}
@@ -564,25 +604,9 @@ static void see(lv_indev_t *indev, const lv_indev_data_t *data)
 			return;
 		s_press.down = false;
 		track(data->point, t);
-		if (gesture_taps()) {
-			tap(indev, data, t);
-			return;
-		}
-		/* It has been a tap that moved a little, but for a last point far away */
-		if (s_press.run != NULL && !s_press.decided)
-			own(indev);
-		if (s_press.run == NULL && !s_press.later)
-			return;
-		commit = commits(indev);
-		s_press.v = speed(SPEED_MS);
-		if (s_press.later)
-			ask(indev);
-		if (s_press.run != NULL)
-			let_go(indev, commit, s_press.v);
-		else if (commit)
-			s_press.let_go = lv_tick_get();
-		else
-			s_press.later = false;
+		lift(indev, data, t);
+		if (!s_press.later)
+			gone();
 		return;
 	}
 	track(data->point, t);
@@ -638,11 +662,14 @@ void gesture_retry(void)
 		return;
 	if (!s_press.down && lv_tick_elaps(s_press.let_go) >= KEPT_MS) {
 		s_press.later = false;
+		gone();
 		return;
 	}
 	ask(s_indev);
 	if (s_press.run != NULL && !s_press.down)
 		let_go(s_indev, true, s_press.v);
+	if (!s_press.down && !s_press.later)
+		gone();
 }
 
 void gesture_cancel_contact(void)
@@ -652,6 +679,7 @@ void gesture_cancel_contact(void)
 	predict_hold(false);
 	s_press.later = false;
 	s_press.kept = false;
+	gone();
 	/* A press LVGL has is still let go of */
 	if (s_tap.left == TAP_PRESS)
 		s_tap.left = TAP_NONE;

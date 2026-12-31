@@ -59,6 +59,53 @@ until 3000 control center closed
 x wm
 until 3000 layers: root
 
+# A finger from the lower edge of the face: given back, and then up. In the launcher it brings nothing
+x echo control rise
+until 3000 control rise
+p 205 486
+wait 100
+m 205 470
+until 3000 control center follows the finger
+m 205 440
+wait 30
+m 205 410
+wait 300
+shot control_drawn.png
+r
+until 3000 control center closed
+x wm
+until 3000 layers: root
+p 205 486
+wait 30
+m 205 420
+until 3000 control center follows the finger
+m 205 330
+wait 30
+m 205 240
+wait 30
+r
+wait 800
+x wm
+until 3000 layers: root control
+x crown press
+until 3000 control center closed
+x crown press
+until 3000 crown press: root taken
+wait 900
+p 205 486
+wait 100
+m 205 400
+until 3000 nobody takes it, no rule of launcher's fits
+m 205 300
+wait 30
+r
+wait 900
+x wm
+until 3000 layers: root launcher
+x crown press
+until 3000 crown press: launcher taken
+wait 900
+
 x echo control dark
 until 3000 control dark
 x side press

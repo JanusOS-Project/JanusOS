@@ -82,3 +82,21 @@ tests:
       - CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
       - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
       - CONFIG_LV_CACHE_DEF_SIZE=409600
+  # Its other half, what the center does and how it goes. In one build the two take five minutes
+  janus.wm.control.use:
+    timeout: 300
+    extra_args: TEST_CONTROL=2
+    extra_configs:
+      - CONFIG_LVGL=y
+      - CONFIG_LV_Z_LIBRARY_ONLY=y
+      - CONFIG_JANUS_GUI=y
+      - CONFIG_JANUS_FACE_DEFAULT="tturn"
+      - CONFIG_JANUS_PRELOAD_LEDGER=y
+      - CONFIG_HEAP_MEM_POOL_SIZE=1572864
+      - CONFIG_LV_DEF_REFR_PERIOD=16
+      - CONFIG_LV_MEM_SIZE=2097152
+      - CONFIG_LV_FONT_MONTSERRAT_16=y
+      - CONFIG_LV_FONT_MONTSERRAT_32=y
+      - CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
+      - CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=0
+      - CONFIG_LV_CACHE_DEF_SIZE=409600

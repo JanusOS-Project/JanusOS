@@ -991,7 +991,8 @@ in the other tests, as drawing then takes about as long as on the watch. The tim
 firmware with another and are no measurement of the watch.
 
 `qemu_control_center` presses the side key with `x side press` over the face, the launcher, Settings,
-Steps and a session of Breathe, and goes through the buttons of the
+Steps and a session of Breathe, draws the center up over the face with a finger, and goes through the
+buttons of the
 [control center](../architecture/control-center.md) with the simulator's services and a question over
 it. Look at its shots `control_*.png` in the test directory, in English and Chinese.
 `qemu_control_center_steps` compares the second page of Steps before and after. In the build with the
@@ -1006,7 +1007,8 @@ tap, and has a reminder held back.
 
 `qemu_control_motion` runs as `qemu_page_motion` does, with `--shift 4`, and holds the time from such
 a press to the sheet against a limit, and the frames of the sheet against the launcher's in the same
-run: `x finger none MS` counts those of the next MS ms, whoever moves. What only calculates takes
+run, and those of the sheet a finger draws up over the face against a limit: `x finger none MS`
+counts those of the next MS ms, whoever moves. What only calculates takes
 longer in this test than on the watch, so its time to the sheet is an upper one.
 
 `qemu_strip_language` changes the language with `hello0` in the middle of

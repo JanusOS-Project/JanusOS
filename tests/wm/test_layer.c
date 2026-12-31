@@ -404,6 +404,49 @@ static void check_holds(void)
 	s_take = false;
 }
 
+static int s_near, s_over;
+static bool s_could;
+
+static bool near(enum gesture_edge edge, bool down)
+{
+	CHECK_EQ(edge, GESTURE_EDGE_BOTTOM);
+	if (down)
+		s_near++;
+	else
+		s_over++;
+	return s_could;
+}
+
+/* A finger at an edge that a rule is for: the layer hears of it, and that it is over, whatever is
+ * on top by then. One that could not take a drag from there now hears of it only as it is asked */
+static void check_near(void)
+{
+	static const struct layer low = {
+		.name = "low", .rules = s_b_rules, .nrules = 3, .near = near
+	};
+	int32_t h = lv_display_get_vertical_resolution(lv_display_get_default());
+
+	CHECK_EQ(layer_push(&low), 0);
+	for (int could = 0; could < 2; could++) {
+		s_could = could;
+		s_near = s_over = 0;
+		finger(0, 100, h - 5, true);
+		CHECK(s_near == 1 && s_over == 0);
+		CHECK_EQ(layer_push(&s_a), 0);
+		finger(20, 100, h - 5, false);
+		CHECK(s_near == 1 && s_over == could);
+		/* Not that one's */
+		finger(0, 100, h - 5, true);
+		finger(20, 100, h - 5, false);
+		CHECK(s_near == 1 && s_over == could);
+		layer_remove(&s_a);
+		finger(0, 100, 100, true);
+		finger(20, 100, 100, false);
+		CHECK(s_near == 1 && s_over == could);
+	}
+	layer_remove(&low);
+}
+
 void test_layer(void)
 {
 	s_page[0] = page();
@@ -416,6 +459,7 @@ void test_layer(void)
 	CHECK_EQ(layer_init(), -1);
 
 	check_stack();
+	check_near();
 	check_dark();
 	check_used();
 	check_watched();

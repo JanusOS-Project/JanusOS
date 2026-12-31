@@ -55,7 +55,8 @@ static const struct gui_blur_look ground_look = { .radius = 22, .light = 128, .c
 
 enum phase {
 	CLOSED,
-	/* The side key is down, and its press may come: the steps before the last go on, unseen */
+	/* The side key is down, and its press may come, or a finger is at the lower edge of the
+	 * watch face and may go up: the steps before the last go on, unseen */
 	AHEAD,
 	/* Pressed for, and not in sight yet: the layer is there, the steps go on */
 	PREPARING,
@@ -108,6 +109,9 @@ static bool slides;
 static const char *app;
 /* What was on top as the key went down */
 static const struct layer *over;
+/* It is a finger, not the key, that the center is AHEAD for; one that has begun to go up, and waits
+ * for it; and one that has it, on its way up */
+static bool finger, wanted, held;
 static uint32_t asked;
 /* Bands drawn of one picture, and pictures that are done. What never stops changing is not waited
  * for */
@@ -408,6 +412,7 @@ static struct tr_run *move(bool up, unsigned int flags)
 	struct tr_run *r;
 
 	enter(MOVING);
+	held = up && flags & TR_DRAG;
 	r = tr_sheet(screen, layer_screen(), up, RADIUS, flags, moved, up ? &phase : NULL);
 	/* It may be over by now */
 	run = phase == MOVING ? r : NULL;
@@ -445,10 +450,11 @@ static bool moving(void)
 	return launcher_animating() || tr_busy();
 }
 
-/* Whether the center is on its way down, by itself or let go of */
+/* Whether the center is on its way down, by itself or let go of. Under a finger that draws it up
+ * the pages' screen is loaded, too, until that lets go */
 static bool goes(void)
 {
-	return phase == MOVING && lv_screen_active() != screen;
+	return phase == MOVING && lv_screen_active() != screen && !(held && gesture_down());
 }
 
 /* It does not open, or what it is at cannot go on */
@@ -630,12 +636,26 @@ static int slide(unsigned int to, unsigned int flags);
 static void advance(void *unused)
 {
 	(void)unused;
-	if (phase == AHEAD) {
-		/* All is ready: while the key is still held, what moves on the pages goes on */
-		if (step == STEP_UNDER)
-			gui_motion_hold(false);
-		else
+	if (phase == AHEAD && finger && (moving() || layer_top() != over)) {
+		/* That is where the finger, or the crown, went instead */
+		ready(false);
+	} else if (phase == AHEAD) {
+		if (step != STEP_UNDER) {
 			prepare();
+			return;
+		}
+		if (wanted && draws(layer_screen(), NULL)) {
+			go_on();
+			return;
+		}
+		if (wanted) {
+			wanted = false;
+			gesture_retry();
+		}
+		/* All is ready: while the key is still held, or the finger there, what moves on the
+		 * pages goes on */
+		if (phase == AHEAD && !wanted)
+			gui_motion_hold(false);
 	} else if (phase == PREPARING && layer_top() != &layer) {
 		/* What came over the center is for the user to answer first */
 		give_up();
@@ -672,18 +692,28 @@ static void advance(void *unused)
 	}
 }
 
+/* The steps before the last begin, unseen. What moves is not what the ground will be of */
+static void begin_ahead(bool by_finger)
+{
+	if (phase != CLOSED || others_build() || moving())
+		return;
+	finger = by_finger;
+	wanted = false;
+	over = layer_top();
+	begin(AHEAD);
+	step = STEP_BUILD;
+	built[0].failed = false;
+	go_on();
+}
+
 /* The key is down, or up without a press that opened the center */
 static void ready(bool down)
 {
 	if (down) {
-		/* What moves is not what the ground will be of, nor what a finger is about to */
-		if (phase != CLOSED || others_build() || moving() || gui_pressed())
-			return;
-		over = layer_top();
-		begin(AHEAD);
-		step = STEP_BUILD;
-		built[0].failed = false;
-		go_on();
+		/* It has what a finger had begun. Else that is about to move something */
+		finger = false;
+		if (!gui_pressed())
+			begin_ahead(false);
 	} else if (phase == AHEAD) {
 		gui_cancel(&step);
 		enter(CLOSED);
@@ -692,13 +722,61 @@ static void ready(bool down)
 	}
 }
 
+/* A finger is at the lower edge of the watch face, or that is over */
+static void near(bool down)
+{
+	if (down) {
+		begin_ahead(true);
+		return;
+	}
+	wanted = false;
+	if (finger)
+		ready(false);
+	finger = false;
+}
+
+/* It goes up, and the center with it, as soon as that is ready */
+static struct tr_run *rise(const struct gesture *g)
+{
+	struct tr_run *r;
+
+	if (phase == CLOSED && g->again)
+		/* It could not be made ready */
+		return GESTURE_TAKEN;
+	if (phase == CLOSED && !g->trial && moving()) {
+		launcher_settle();
+		(void)pm_settle();
+		tr_finish_all();
+	}
+	begin_ahead(true);
+	if (phase != AHEAD)
+		return NULL;
+	if (step != STEP_UNDER || draws(layer_screen(), NULL)) {
+		/* What moves on the face holds still for its picture */
+		enter(AHEAD);
+		wanted = true;
+		go_on();
+		return GESTURE_LATER;
+	}
+	if (layer_push(&layer)) {
+		ready(false);
+		return NULL;
+	}
+	gui_cancel(&step);
+	LOG_INF("control center follows the finger");
+	r = move(true, TR_DRAG);
+	return r ? r : GESTURE_TAKEN;
+}
+
 static bool open(void)
 {
 	if (phase != CLOSED && phase != AHEAD)
 		return true;
 	if (phase == AHEAD && (moving() || layer_top() != over))
 		ready(false);
-	/* What moves is where it was going, and a finger that is down is the page's */
+	/* What moves is where it was going, and a finger that is down is the page's: what has been
+	 * made ready for it is the key's */
+	finger = false;
 	gesture_cancel_contact();
 	launcher_settle();
 	(void)pm_settle();
@@ -802,6 +880,11 @@ static bool input(const struct layer *l, const struct wm_input *ev)
 		}
 		tr_settle(run);
 		return layer_top() != &layer && layer_input(ev);
+	}
+	if (ev->kind == WM_INPUT_SIDE_PRESS && phase == MOVING && held && gesture_down()) {
+		/* The key opens it, as ever: it goes on by itself */
+		(void)move(true, 0);
+		return true;
 	}
 	if (wm_input_press(ev)) {
 		begin_close();
@@ -921,8 +1004,10 @@ static void screen_changed(const struct dc_topic *topic, const void *payload, vo
 void control_start(void)
 {
 	static const struct wm_side_ops ops = { open, ready };
+	static const struct nav_rise_ops from_below = { near, rise };
 
 	wm_side_register(&ops);
+	nav_rise_register(&from_below);
 	if (!dc_subscribe(&dc_system_screen, gui_dc_exec(), screen_changed, NULL))
 		LOG_WRN("control: cannot follow the screen");
 }

@@ -240,6 +240,29 @@ struct nav_menu_ops {
  */
 void nav_menu_register(const struct nav_menu_ops *ops);
 
+struct gesture;
+struct tr_run;
+
+/** What a finger draws up over the watch face from the lower edge of the screen. */
+struct nav_rise_ops {
+	/**
+	 * A finger is down there, with the face in the middle, @p down: what the drag would bring
+	 * up can be made ready, unseen. Then false, once, as that is over, whatever came of it.
+	 */
+	void (*ready)(bool down);
+	/** The drag, as for struct layer_rule's begin. It may come without a ready before it. */
+	struct tr_run *(*begin)(const struct gesture *g);
+};
+
+/**
+ * @brief Set what a drag up from the lower edge of the watch face brings.
+ *
+ * Nothing does on any other page of the strip, nor with anything over it.
+ *
+ * @param ops What it does, kept for good.
+ */
+void nav_rise_register(const struct nav_rise_ops *ops);
+
 /**
  * @brief Open the menu from the root.
  *

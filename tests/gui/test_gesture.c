@@ -46,8 +46,10 @@ static struct {
 	/* Have one for a finger that has moved a little only; and how often it was asked for it */
 	bool trial;
 	int trials;
-	/* A drag from the left edge can be taken: the widget there waits */
+	/* A drag from the left edge can be taken: the widget there waits. How many presses there
+	 * were for that, and how many of them it was told are over */
 	bool edge;
+	int near, gone;
 } s_begin;
 
 static struct {
@@ -88,8 +90,16 @@ static struct tr_run *begin(const struct gesture *g)
 		s_begin.hold = *g;
 		return s_begin.take_hold ? GESTURE_TAKEN : NULL;
 	}
-	if (g->dir == GESTURE_PRESS)
-		return s_begin.edge && g->edge == GESTURE_EDGE_LEFT ? GESTURE_TAKEN : NULL;
+	if (g->dir == GESTURE_PRESS) {
+		if (!s_begin.edge || g->edge != GESTURE_EDGE_LEFT)
+			return NULL;
+		s_begin.near++;
+		return GESTURE_TAKEN;
+	}
+	if (g->dir == GESTURE_GONE) {
+		s_begin.gone++;
+		return NULL;
+	}
 	if (g->trial) {
 		s_begin.trials++;
 		if (!s_begin.trial)
@@ -975,6 +985,81 @@ static void check_edge(void)
 	lv_indev_set_mode(s_indev, LV_INDEV_MODE_EVENT);
 }
 
+/* A press at the edge that a drag may begin at is over once, for whoever may take that: as the
+ * finger lets go, whatever it has done, as its hold is taken, or as the press is ended. A drag let
+ * go of that still waits for its page is over after that */
+static void check_gone(void)
+{
+	s_begin.edge = true;
+	s_begin.near = s_begin.gone = 0;
+	/* A tap, a finger that rests, one that goes along the edge, and one that is not there */
+	feed(0, 10, 90, true);
+	CHECK(s_begin.near == 1 && s_begin.gone == 0);
+	feed(20, 10, 90, false);
+	CHECK_EQ(s_begin.gone, 1);
+	feed(0, 10, 90, true);
+	feed(HOLD + 20, 10, 90, true);
+	CHECK_EQ(s_begin.gone, 1);
+	feed(20, 10, 90, false);
+	CHECK_EQ(s_begin.gone, 2);
+	feed(0, 10, 90, true);
+	feed(20, 10, 150, true);
+	CHECK_EQ(s_begin.gone, 2);
+	feed(20, 10, 150, false);
+	CHECK_EQ(s_begin.gone, 3);
+	feed(0, EDGE, 90, true);
+	feed(20, EDGE, 90, false);
+	CHECK(s_begin.near == 3 && s_begin.gone == 3);
+	/* The hold is taken, and the press ended: not again as the finger lets go */
+	s_begin.take_hold = true;
+	feed(0, 10, 90, true);
+	feed(HOLD, 10, 90, true);
+	CHECK_EQ(s_begin.gone, 4);
+	feed(20, 10, 90, false);
+	CHECK_EQ(s_begin.gone, 4);
+	s_begin.take_hold = false;
+	feed(0, 10, 90, true);
+	gesture_cancel_contact();
+	CHECK_EQ(s_begin.gone, 5);
+	feed(20, 10, 90, false);
+	CHECK_EQ(s_begin.gone, 5);
+	/* Drags that are taken: one with its page, let go of, and one without, that gets it later,
+	 * too late, or never, as the next finger is there */
+	s_begin.take = true;
+	for (int i = 0; i < 4; i++) {
+		int before = s_begin.gone;
+
+		s_begin.later = i ? 100 : 0;
+		feed(0, 10, 90, true);
+		for (int x = 40; x <= 200; x += 40)
+			feed(16, x, 90, true);
+		CHECK_EQ(s_begin.gone, before);
+		feed(16, 200, 90, false);
+		CHECK_EQ(s_begin.gone, before + !i);
+		s_begin.later = 0;
+		if (i == 2)
+			osal_sleep_ms(600);
+		if (i == 3) {
+			feed(0, 100, 90, true);
+			CHECK_EQ(s_begin.gone, before + 1);
+			feed(16, 100, 90, false);
+		}
+		gesture_retry();
+		CHECK_EQ(s_begin.gone, before + 1);
+		CHECK_EQ(tr_busy(), i < 2);
+		tr_finish_all();
+	}
+	/* One that is to go back has no use for it any more */
+	s_begin.later = 100;
+	feed(0, 10, 90, true);
+	feed(16, 40, 90, true);
+	feed(400, 40, 90, true);
+	feed(16, 40, 90, false);
+	CHECK_EQ(s_begin.gone, s_begin.near);
+	s_begin.later = 0;
+	s_begin.edge = s_begin.take = false;
+}
+
 /* A page's slide or a list's motion, to its end */
 static void rest(void)
 {
@@ -1450,6 +1535,7 @@ void test_gesture(void)
 	check_trial();
 	check_followed();
 	check_edge();
+	check_gone();
 	check_wobble();
 	check_target();
 	check_kept();

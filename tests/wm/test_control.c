@@ -938,6 +938,23 @@ static void little_memory(void)
 	CHECK(!sheet_moves());
 	gone("root", __LINE__);
 	CHECK_EQ(test_log_hits, 2);
+	/* A finger from below sees nothing move, and has it come, or not, as it lets go */
+	for (int far = 1; far >= 0; far--) {
+		finger(0, 205, PANEL_H - 5, true);
+		go(400);
+		for (int i = 1; i <= 8; i++) {
+			finger(0, 205, PANEL_H - 5 - i * (far ? 40 : 15), true);
+			go(60);
+			CHECK(lv_screen_active() == layer_screen() && !control_shown());
+		}
+		finger(0, 205, PANEL_H - 5 - 8 * (far ? 40 : 15), false);
+		go(20);
+		CHECK_EQ(control_shown(), far != 0);
+		CHECK_EQ(test_log_hits, far ? 3 : 5);
+		if (far)
+			CHECK(!sheet_moves());
+		gone("root", __LINE__);
+	}
 	test_log_watch(NULL);
 	osal_free(more);
 	while (n)
@@ -957,16 +974,30 @@ enum at {
 	PAGE,
 	PAGE_GOING,
 	LIT,
+	/* A finger at the lower edge of the face: there, and with the center drawn up */
+	NEAR,
+	DRAWN,
 	STATES,
 };
 
 static const char *const at_names[STATES] = {
-	"pressed",     "coming", "there",      "going",	     "pulled",
-	"page coming", "page",	 "page going", "flashlight",
+	"pressed", "coming",	 "there",      "going", "pulled",   "page coming",
+	"page",	   "page going", "flashlight", "near",	"drawn up",
 };
 
 static void get_to(enum at at)
 {
+	if (at == NEAR || at == DRAWN) {
+		finger(0, 200, PANEL_H - 5, true);
+		go(300);
+		for (int y = PANEL_H - 5; at == DRAWN && y > PANEL_H - 160; y -= 20) {
+			finger(0, 200, y, true);
+			go(16);
+		}
+		on_top(at == DRAWN ? "control" : "root", __LINE__);
+		CHECK_EQ(tr_busy(), at == DRAWN);
+		return;
+	}
 	CHECK(side());
 	if (at == PRESSED) {
 		go(1);
@@ -1031,6 +1062,7 @@ static void asked(void)
 		get_to(at);
 		publish_pairing(DC_PAIRING_ASKING);
 		go(20);
+		/* It waits for the finger, that has drawn the center all the way up here */
 		finger(0, 0, 0, false);
 		comes("phone", __LINE__);
 		CHECK_EQ(wm_display_brightness(40), 40);
@@ -1042,7 +1074,7 @@ static void asked(void)
 		publish_pairing(DC_PAIRING_IDLE);
 		go(900);
 		/* Right after the press either can be there first */
-		if (at == GOING)
+		if (at == GOING || at == NEAR)
 			on_top("root", __LINE__);
 		else if (at != PRESSED)
 			CHECK(control_shown());
@@ -1240,6 +1272,310 @@ static void ways_out(void)
 	CHECK(side());
 	gone("root", __LINE__);
 	darkens();
+}
+
+/* ---------------------------------------------------------------- a finger from below */
+
+#define EDGE CONFIG_JANUS_GESTURE_EDGE_PX
+/* Columns with something of the center in them, and frames */
+#define COLUMNS 3
+#define SHOTS	8
+
+/* What is on the screen now, in a few columns */
+static void columns(uint16_t out[COLUMNS][PANEL_H])
+{
+	static const int32_t at[COLUMNS] = { 60, 120, 290 };
+	lv_draw_buf_t *shot = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+
+	CHECK(shot != NULL);
+	for (int i = 0; shot && i < COLUMNS; i++)
+		for (int32_t y = 0; y < PANEL_H; y++)
+			out[i][y] = *(uint16_t *)lv_draw_buf_goto_xy(shot, at[i], y);
+	if (shot)
+		lv_draw_buf_destroy(shot);
+}
+
+/* How much of the center is there, in px from below, -1 if what is there is not its picture */
+static int32_t drawn_up(uint16_t shot[COLUMNS][PANEL_H], uint16_t center[COLUMNS][PANEL_H])
+{
+	for (int32_t top = 0; top < PANEL_H; top++) {
+		bool same = true;
+
+		for (int i = 0; i < COLUMNS && same; i++)
+			same = !memcmp(&shot[i][top], center[i], (PANEL_H - top) * 2);
+		if (same)
+			return PANEL_H - top;
+	}
+	return -1;
+}
+
+/* Up from below, slowly or not, for so many px; whether any of the center showed */
+static bool up_from(int32_t y, int32_t px, uint32_t ms)
+{
+	bool any = false;
+
+	finger(0, 205, y, true);
+	for (int i = 1; i <= 8; i++) {
+		go(ms);
+		finger(0, 205, y - px * i / 8, true);
+		any |= !strcmp(top(), "control");
+	}
+	go(ms);
+	finger(0, 205, y - px, false);
+	any |= !strcmp(top(), "control");
+	return any;
+}
+
+/* Nothing of the center comes with a finger from below, and what is there stays */
+static void not_there(const char *name, unsigned int line)
+{
+	on_top(name, line);
+	CHECK(!up_from(PANEL_H - 8, 260, 16));
+	go(900);
+	on_top(name, line);
+	CHECK(lv_screen_active() == layer_screen() || !strcmp(name, "control"));
+}
+
+static unsigned int s_hit;
+
+static void on_hit(lv_event_t *e)
+{
+	(void)e;
+	s_hit++;
+}
+
+/* The center follows a finger that goes up from the lowest px of the watch face, from the first
+ * move on, and goes on or back as that lets go. Nowhere else, and for nothing else there */
+static void from_below(void)
+{
+	static const int32_t moved_by[SHOTS] = { 4, 12, 60, 150, 300, 440, 200, 260 };
+	static uint16_t shots[SHOTS][COLUMNS][PANEL_H], center[COLUMNS][PANEL_H];
+	struct osal_heap_stats heap;
+	lv_obj_t *button;
+	size_t used, along[2];
+	lv_area_t at;
+
+	go(2000);
+	/* Made ready as the finger is there, unseen */
+	finger(0, 205, PANEL_H - 6, true);
+	go(300);
+	on_top("root", __LINE__);
+	CHECK(lv_screen_active() == layer_screen() && !tr_busy());
+	for (int i = 0; i < SHOTS; i++) {
+		finger(0, 205, PANEL_H - 6 - moved_by[i], true);
+		on_top("control", __LINE__);
+		CHECK(tr_busy() && !control_shown());
+		columns(shots[i]);
+		go(16);
+	}
+	finger(0, 205, PANEL_H - 6 - 300, true);
+	go(20);
+	finger(0, 205, PANEL_H - 6 - 330, false);
+	CHECK(lv_screen_active() != layer_screen());
+	opened(__LINE__);
+	columns(center);
+	for (int i = 0; i < SHOTS; i++)
+		CHECK_EQ(drawn_up(shots[i], center), moved_by[i]);
+	CHECK(side());
+	gone("root", __LINE__);
+	go(2000);
+	CHECK_EQ(osal_heap_stats(&heap), 0);
+	used = heap.used;
+
+	/* A flick, short and with nothing ready for it, and one that goes far */
+	for (int i = 0; i < 3; i++) {
+		static const int32_t px[] = { 70, 300, 480 };
+
+		(void)up_from(PANEL_H - 1, px[i], 8);
+		opened(__LINE__);
+		/* As with the key it is there with its buttons, and closes as ever */
+		CHECK(find("light") != NULL);
+		if (i)
+			swipe(200, 100, 0, 300, 8, 16, false);
+		else
+			CHECK(crown());
+		gone("root", __LINE__);
+		go(1200);
+	}
+	/* Given back: let go of early, and thrown down again */
+	CHECK(up_from(PANEL_H - EDGE, 120, 60));
+	gone("root", __LINE__);
+	swipe(205, PANEL_H - 5, 0, -300, 8, 40, true);
+	go(20);
+	swipe(205, PANEL_H - 305, 0, 200, 4, 16, false);
+	gone("root", __LINE__);
+	/* And taken again before it is back, or down from an opened one */
+	for (int i = 0; i < 2; i++) {
+		if (i) {
+			CHECK(crown());
+			go(60);
+		} else {
+			(void)up_from(PANEL_H - 5, 120, 60);
+			go(60);
+		}
+		CHECK(tr_busy());
+		(void)up_from(PANEL_H - 5, 300, 20);
+		opened(__LINE__);
+	}
+	CHECK(side());
+	gone("root", __LINE__);
+	go(2000);
+	CHECK_EQ(osal_heap_stats(&heap), 0);
+	CHECK(heap.used <= used + 4096);
+
+	/* The keys while the finger has it: the side key has it go on, the crown has it go. The
+	 * finger is nobody's then */
+	get_to(DRAWN);
+	CHECK(side());
+	go(300);
+	finger(0, 200, PANEL_H - 100, true);
+	finger(16, 200, PANEL_H - 5, true);
+	finger(16, 200, PANEL_H - 5, false);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	get_to(DRAWN);
+	CHECK(crown());
+	go(16);
+	finger(0, 200, 100, true);
+	finger(16, 200, 100, false);
+	gone("root", __LINE__);
+	/* And before it has moved: the press is the key's as ever, and is as quick */
+	get_to(NEAR);
+	CHECK(side());
+	finger(16, 200, PANEL_H - 5, false);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+
+	/* From one px higher it is nobody's; and along the edge the strip's */
+	CHECK(!up_from(PANEL_H - EDGE - 1, 300, 16));
+	go(600);
+	on_top("root", __LINE__);
+	for (int i = 0; i < 2; i++) {
+		swipe(360, i ? PANEL_H - 6 : 250, -100, 0, 6, 16, true);
+		go(400);
+		CHECK(tr_busy());
+		CHECK_EQ(osal_heap_stats(&heap), 0);
+		along[i] = heap.used;
+		finger(0, 260, i ? PANEL_H - 6 : 250, false);
+		go(900);
+		CHECK_EQ(root_index(), 0);
+	}
+	/* What was made ready of the center does not take the room of what moves instead */
+	CHECK(along[1] < along[0] + 64 * 1024);
+	swipe(360, PANEL_H - 6, -300, 0, 6, 16, false);
+	go(900);
+	CHECK_EQ(root_index(), 1);
+	/* On an application's page it is not there */
+	not_there("root", __LINE__);
+	CHECK_EQ(root_index(), 1);
+	swipe(50, PANEL_H - 6, 300, 0, 6, 16, false);
+	go(900);
+	CHECK_EQ(root_index(), 0);
+
+	/* A tap at the edge is the face's, and so is a finger that stays. The center follows one
+	 * that wobbles, which is a tap all the same. Nothing is left of it */
+	button = lv_button_create(root_host(0));
+	lv_obj_set_size(button, 120, 24);
+	lv_obj_align(button, LV_ALIGN_BOTTOM_MID, 0, 0);
+	lv_obj_add_event_cb(button, on_hit, LV_EVENT_CLICKED, NULL);
+	lv_obj_update_layout(button);
+	lv_obj_get_coords(button, &at);
+	go(2000);
+	CHECK_EQ(osal_heap_stats(&heap), 0);
+	used = heap.used;
+	for (int i = 0; i < 4; i++) {
+		static const uint32_t down[] = { 10, 60, 250, 120 };
+
+		finger(0, 205, at.y1 + 12, true);
+		go(down[i]);
+		if (i >= 2) {
+			finger(0, 205, at.y1 + (i == 3 ? 7 : 12), true);
+			go(20);
+		}
+		CHECK_EQ(lv_obj_has_state(button, LV_STATE_PRESSED), i == 2);
+		CHECK_EQ(tr_busy(), i == 3);
+		finger(0, 205, at.y1 + (i == 3 ? 7 : 12), false);
+		go(400);
+		CHECK_EQ(s_hit, i + 1);
+		gone("root", __LINE__);
+	}
+	go(2000);
+	CHECK_EQ(osal_heap_stats(&heap), 0);
+	CHECK(heap.used <= used + 4096);
+	lv_obj_delete(button);
+
+	/* What moves on the face holds still for the pictures alone */
+	s_turns.obj = lv_obj_create(layer_screen());
+	lv_obj_remove_style_all(s_turns.obj);
+	lv_obj_set_size(s_turns.obj, 200, 200);
+	lv_obj_set_style_bg_opa(s_turns.obj, LV_OPA_COVER, 0);
+	CHECK(gui_motion_run(&s_turns.motion, on_frame, NULL));
+	turns_on(__LINE__);
+	finger(0, 205, PANEL_H - 6, true);
+	go(8);
+	CHECK(!gui_motion_busy());
+	go(300);
+	turns_on(__LINE__);
+	CHECK(up_from(PANEL_H - 6, 300, 16));
+	opened(__LINE__);
+	turns_on(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	turns_on(__LINE__);
+	/* A finger that goes at once and is given back before anything was ready */
+	finger(0, 205, PANEL_H - 6, true);
+	finger(4, 205, PANEL_H - 40, true);
+	finger(4, 205, PANEL_H - 40, true);
+	CHECK(!gui_motion_busy());
+	finger(150, 205, PANEL_H - 40, false);
+	go(20);
+	turns_on(__LINE__);
+	gone("root", __LINE__);
+	gui_motion_stop(&s_turns.motion);
+	lv_obj_delete(s_turns.obj);
+	go(100);
+
+	/* Not over anything else: the menu, an application launched from it, Settings with a page
+	 * open, the faces to choose from, an alert, the power menu, the center */
+	CHECK(crown());
+	go(1500);
+	not_there("launcher", __LINE__);
+	home();
+	CHECK(crown());
+	go(1500);
+	touch(205 + 88, 247);
+	go(1500);
+	not_there("launched", __LINE__);
+	CHECK(crown());
+	go(1200);
+	home();
+	CHECK_EQ(picker_open(), 0);
+	go(1500);
+	not_there("picker", __LINE__);
+	closes("picker", "root", __LINE__);
+	publish_sat();
+	comes("alert", __LINE__);
+	not_there("alert", __LINE__);
+	closes("alert", "root", __LINE__);
+	CHECK_EQ(wm_power_open(), 0);
+	comes("power", __LINE__);
+	not_there("power", __LINE__);
+	CHECK(crown());
+	go(900);
+	on_top("root", __LINE__);
+	open_center();
+	(void)up_from(PANEL_H - 8, 200, 16);
+	go(1200);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	/* From the top there is nothing for a finger on the face, as before */
+	swipe(205, 5, 0, 300, 8, 16, false);
+	go(600);
+	on_top("root", __LINE__);
+	CHECK_EQ(root_index(), 0);
 }
 
 /* An application from its icon in the menu, or over what is open */
@@ -2016,7 +2352,25 @@ static void no_room(void)
 	says("title", "\xe4\xba\xae\xe5\xba\xa6", __LINE__);
 	CHECK(side());
 	gone("root", __LINE__);
+	/* The center itself, for a finger from below: it stays away, and comes for the next one */
+	CHECK(gui_preload_hold(0));
 	publish_locale("en", false);
+	go(1000);
+	/* Nor in what the old pages have left */
+	CHECK(gui_preload_hold(0));
+	test_log_watch("no page control");
+	CHECK(!up_from(PANEL_H - 5, 300, 60));
+	go(900);
+	on_top("root", __LINE__);
+	CHECK(test_log_hits >= 1 && test_log_hits <= 2);
+	test_log_watch(NULL);
+	CHECK(!gui_motion_busy());
+	CHECK(gui_preload_hold(SIZE_MAX));
+	go(1000);
+	(void)up_from(PANEL_H - 5, 300, 16);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
 	go(3000);
 }
 
@@ -2061,16 +2415,22 @@ void test_control(void)
 	gone("root", __LINE__);
 	go(4000);
 
-	/* With as much of LVGL's memory left as on a watch that has just started */
-	test_picker();
-	keys();
-	questions();
-	asked();
-	asked_early();
-	readies();
-	stands_still();
-	little_memory();
+	/* Two builds share the work (testcase.yaml), about half of the time each: how the center
+	 * comes, and what it does and how it goes */
+	if (TEST_CONTROL == 1) {
+		/* With as much of LVGL's memory left as on a watch that has just started */
+		test_picker();
+		keys();
+		questions();
+		asked();
+		asked_early();
+		readies();
+		stands_still();
+		little_memory();
+		return;
+	}
 	ways_out();
+	from_below();
 	ways_back();
 	buttons();
 	brightness();

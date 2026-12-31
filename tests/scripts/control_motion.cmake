@@ -22,7 +22,9 @@ set(first_goes 100)
 # screen is darkened in a frame, by the CPU here and by the graphics chip on the watch, as it copies
 set(gap 30)
 set(gap_goes 36)
-set(motions 7)
+# Under a finger that draws it up from below, after 200 ms there, from its first point on
+set(first_drawn 60)
+set(motions 8)
 
 execute_process(COMMAND ${BRIDGE} --shift 4 --script ${SCRIPT} --flash ${FLASH} ${FIRMWARE}
                 OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 80)
@@ -69,7 +71,10 @@ foreach(line IN LISTS lines)
         endif()
         continue()
     endif()
-    if(name MATCHES "goes$")
+    if(name STREQUAL "finger")
+        at_most("the first frame, in ms," "${first_ms}" ${first_drawn})
+        at_most("the time between frames, in ms," "${gap_ms}" ${gap})
+    elseif(name MATCHES "goes$")
         at_most("the first frame, in ms," "${first_ms}" ${first_goes})
         at_most("the time between frames, in ms," "${gap_ms}" ${gap_goes})
     else()

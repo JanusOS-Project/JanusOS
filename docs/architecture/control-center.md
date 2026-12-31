@@ -1,7 +1,8 @@
 # The side key and the control center
 
 A press of the side key opens the control center over whatever is on the screen: a few
-large buttons for what is wanted now and then and quickly. Another press closes it.
+large buttons for what is wanted now and then and quickly. Another press closes it. On the watch
+face a [finger that goes up from the lower edge](#a-finger-from-below) brings it, too.
 
 ## The side key
 
@@ -90,6 +91,27 @@ the button back with a notice; the phone, which is asked over the air, has 5 s. 
 a button is on its way at a time. A tap meanwhile turns the button again, and what is wanted by
 then is asked for once the first is answered.
 
+### A finger from below
+
+On the watch face a drag up from the lowest 28 px (`JANUS_GESTURE_EDGE_PX`) draws the center up. It
+follows the finger, and goes on or back as that lets go, as a page does ([drags and
+presses](graphics.md#drags-and-presses)).
+
+- **On the watch face only**, with nothing over it. An application of the strip, the launcher,
+  Settings and every panel have the lower edge for themselves. It is a rule of the root's
+  (`struct root_ops`), and navigation gives it to who has registered for it, with the face in the
+  middle (`nav_rise_register()`). Neither knows the center.
+- **Made ready** from the moment the finger is there, unseen, in the
+  [steps](#from-the-press-to-the-first-frame) the key going down begins. A finger that is quicker is
+  asked to wait (`GESTURE_LATER`): the center then starts from below the screen where the finger
+  is by then, and all of the finger's way counts as it lets go. If it has let go already, the center
+  comes by itself, up to half a second later.
+- **A tap there is the face's**, also one that wobbles by the few pixels a trial begins at. What was
+  made ready is given up as the finger lifts, goes along the strip or stays until it is a hold
+  (`GESTURE_GONE`).
+- **The keys while a finger has it**: the side key has it go on by itself, the crown sends it back.
+  The finger is nobody's from then on.
+
 ### Its pages
 
 The choices of Do Not Disturb, the bar of the brightness and the flashlight are pages of the
@@ -173,35 +195,39 @@ of their files. What is left for a press goes in steps of the GUI's:
 These are some 15 million instructions, half of them for the ground: 60 ms on QEMU. On the watch,
 where they are still to be measured, they may take more than the 100 ms. But the press is only
 known as the key comes up, so the steps begin as it goes down, unseen, and a finger keeps it down
-for about 100 ms. If no press follows, as with a
-hold for the power menu, all of it is given up. Nothing is made ready while something moves or a
-finger is on the screen, as the ground would be of something that is not there any more.
+for about 100 ms. A [finger at the lower edge of the watch face](#a-finger-from-below) begins them in
+the same way. If no press or drag follows, as with a hold for the power menu, all of it is given
+up. Nothing is made ready for the key while something moves or a finger is on the screen, as the
+ground would be of something that is not there any more.
 
 What never stops moving on the page, as the flower of Breathe, stands still from the key down until
 the sheet starts, and in the same way before the sheet goes down again
 ([graphics](graphics.md)). With it moving each step would wait for a frame, and find the picture
 out of date. If the key stays down, for the power menu, it goes on as soon as all is ready, about a
-tenth of a second later. What has changed by the press is then the only thing left to draw.
+tenth of a second later. So it does under a finger that has not moved yet. What has changed by the
+press is then the only thing left to draw.
 
 The ground is 396 KB and there only while the center is.
 
 ## Verification
 
-`tests/wm/test_input.c` checks the rule of the key with layers of its own. `janus.wm.control`
+`tests/wm/test_input.c` checks the rule of the key with layers of its own. `janus.wm.control`,
+in two halves that run beside each other (`janus.wm.control.use` has what it does and how it goes),
 starts all of window management and presses the key over each row of the table, with questions that
 come before, during and after the center is made ready; ends the center by every way out and by the
 dark from each state it can be in, after which the pages, the brightness and the memory are as
 before; has it come over something that moves as soon as over a page at rest; goes through each
 button and page with answers of the services that are good, bad, late and missing; and has
 Settings' page come late, fail and never come, over the face and over another application, with
-what was there as it was unless it opens. The blur is checked against a slow reference and by its
-time.
+what was there as it was unless it opens. A finger from below has the center follow it to the pixel,
+over the face alone; taps there still click, with the memory as before; and with too little of that
+it decides as it lets go. The blur is checked against a slow reference and by its time.
 
 `qemu_control_center` goes through the buttons and ways out on the whole firmware, with shots to
 look at in both languages, and `qemu_control_app` over an application: what is under the center draws
 the same frame after it. `qemu_control_quiet` turns Do Not Disturb on and off with its service.
 `qemu_first_start_en` and `_zh` have the center over every page of the
 system and count what is staged for both. `qemu_control_motion` holds the time from the press to the first frame
-and the frames of the sheet beside those of the launcher. On the watch two
+and the frames of the sheet, by the key and under a finger, beside those of the launcher. On the watch two
 [step tables](../development/testing.md#step-tables-on-the-watch) do both over what a day opens: `daily_pages`
 and `daily_speed`.

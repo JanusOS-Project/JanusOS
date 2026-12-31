@@ -133,8 +133,8 @@ void test_launcher_clock(void);
 /* Built with TEST_TURN, the only group: the picture of the page a turn of the crown opens, on a
  * display as slow as the watch's, from wm_start() on */
 void test_launcher_turn(void);
-/* Built with TEST_CONTROL: the side key over all there is, and the control center
- * with its services played by the test, from wm_start() on */
+/* Built with TEST_CONTROL, 1 or 2 for either half of it: the side key over all there is, and the
+ * control center with its services played by the test, from wm_start() on */
 void test_control(void);
 /* The strip's pages in another language, on the strip test_input_layers() leaves */
 void test_language(void);

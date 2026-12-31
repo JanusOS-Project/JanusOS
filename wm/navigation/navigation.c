@@ -145,6 +145,26 @@ static bool stale(struct root_view view)
 	return pm_page_stale(view.handle);
 }
 
+static const struct nav_rise_ops *s_rise;
+
+void nav_rise_register(const struct nav_rise_ops *ops)
+{
+	s_rise = ops;
+}
+
+static bool near(const struct root_entry *place, bool down)
+{
+	if (!s_rise || (down && place->sys != &face_page))
+		return false;
+	s_rise->ready(down);
+	return true;
+}
+
+static struct tr_run *rise(const struct root_entry *place, const struct gesture *g)
+{
+	return s_rise && place->sys == &face_page ? s_rise->begin(g) : NULL;
+}
+
 static void on_language(lv_observer_t *observer, lv_subject_t *subject)
 {
 	(void)observer;
@@ -161,8 +181,8 @@ static void hold_hint(bool active)
 
 int nav_start(const struct root_entry *strip, size_t count, size_t center)
 {
-	static const struct root_ops ops = { build,   drop,	     activate, hold, blocked,
-					     advance, nav_menu_open, turn,     stale };
+	static const struct root_ops ops = { build,	    drop, activate, hold, blocked, advance,
+					     nav_menu_open, turn, stale,    near, rise };
 	lv_subject_t *changes = gui_language_changes();
 
 	if (!strip || center >= count)

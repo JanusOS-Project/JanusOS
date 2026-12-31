@@ -54,6 +54,12 @@ then answers `GESTURE_LATER` and calls `gesture_retry` when the page is in its
 cell: the swipe counts, late by the rest of the build
 ([drags and presses](graphics.md#drags-and-presses)).
 
+A drag up from the lower edge is the provider's (`near` and `rise` of `struct root_ops`), which
+says for the place in the middle whether it has a use for it. Navigation has one on the
+watch face, for the [control center](control-center.md#a-finger-from-below). On any other
+page the press is LVGL's, without the wait for a drag from an edge. A layer hears of a finger near
+an edge that one of its rules is for (`struct layer`'s `near`), and that it is over.
+
 ## The strip in another language
 
 The pages in the root's three cells stay built while the strip stands
