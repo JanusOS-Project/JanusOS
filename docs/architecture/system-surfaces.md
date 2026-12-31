@@ -238,11 +238,11 @@ with 12 or 24 hours as set.
 
 [`date.xml`](../../assets/system/preferences/date.xml) and
 [`time.xml`](../../assets/system/preferences/time.xml) each put what they
-set on the screen without a scroll: a hint in 18 px, then a row of fields
-80 px high, then Cancel and Set, 64 px high. A field is a `Picker` with a
+set on the screen without a scroll: a hint, then a row of fields
+116 px high, then Cancel and Set, 64 px high. A field is a `Picker` with a
 [caption](input.md#captions-and-neighbouring-options): the value in
 `numeralMedium` over what it is, or between its two neighbours in
-`numeralSmall` while the crown turns it, with a 3 px border in 0x30d158.
+`numeral` while the crown turns it, with a 3 px border in 0x30d158.
 The day is that field when the page for the date opens, the hour on the
 other. All five wrap.
 

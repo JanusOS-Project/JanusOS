@@ -14,7 +14,6 @@
     backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
   <Resources>
     <Font id="chevron" family="material-symbols" size="48"/>
-    <Font id="hint" textStyle="footnote" size="18"/>
     <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"/>
     <Style id="muted" textColor="0x8e8e93"/>
     <Style id="field" background="0x181818" borderWidth="3" borderColor="0x181818"
@@ -28,22 +27,22 @@
     <Label id="title" text="@settings.date" textStyle="title"/>
   </Row>
   <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
-  <Label id="hint" text="@settings.hint" y="80" width="100%" font="hint" textAlign="center"
-      style="muted"/>
-  <Stack x="22" y="180" width="366" height="80" direction="row" gap="10" style="bare"
+  <Label id="hint" text="@settings.hint" y="80" width="100%" textStyle="footnote"
+      textAlign="center" style="muted"/>
+  <Stack x="22" y="162" width="366" height="116" direction="row" gap="10" style="bare"
       scrollable="false">
-    <Picker id="year" style="field" width="148" height="80" min="2000" max="2099" wrap="true"
+    <Picker id="year" style="field" width="148" height="116" min="2000" max="2099" wrap="true"
         crown="true" bind="edit.year" onChange="setYear" caption="@settings.year"
-        captionTextStyle="caption" captionTextColor="0x8e8e93" optionTextStyle="numeralSmall"
-        optionTextColor="0x555555"/>
-    <Picker id="month" style="field" width="99" height="80" min="1" max="12" format="%02d"
+        captionTextStyle="footnote" captionTextColor="0x8e8e93" optionTextStyle="numeral"
+        optionTextColor="0x8e8e93"/>
+    <Picker id="month" style="field" width="99" height="116" min="1" max="12" format="%02d"
         wrap="true" crown="true" bind="edit.month" onChange="setMonth"
-        caption="@settings.month" captionTextStyle="caption" captionTextColor="0x8e8e93"
-        optionTextStyle="numeralSmall" optionTextColor="0x555555"/>
-    <Picker id="day" style="field" width="99" height="80" min="1" max="31"
+        caption="@settings.month" captionTextStyle="footnote" captionTextColor="0x8e8e93"
+        optionTextStyle="numeral" optionTextColor="0x8e8e93"/>
+    <Picker id="day" style="field" width="99" height="116" min="1" max="31"
         maxBind="edit.max_day" format="%02d" wrap="true" crown="true" crownDefault="true"
-        bind="edit.day" onChange="setDay" caption="@settings.day" captionTextStyle="caption"
-        captionTextColor="0x8e8e93" optionTextStyle="numeralSmall" optionTextColor="0x555555"/>
+        bind="edit.day" onChange="setDay" caption="@settings.day" captionTextStyle="footnote"
+        captionTextColor="0x8e8e93" optionTextStyle="numeral" optionTextColor="0x8e8e93"/>
   </Stack>
   <Stack x="40" y="358" width="330" height="64" direction="row" gap="12" style="bare"
       scrollable="false">

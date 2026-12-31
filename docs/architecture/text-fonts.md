@@ -187,8 +187,8 @@ setting for one language; letter spacing is `letterSpacing`.
 | `button` | 600 | 25 | | Buttons |
 | `footnote` | 400 | 19 | | Secondary notes |
 | `caption` | 400 | 16 | | Hints, compact labels |
-| `numeral` | 600 | 26 | `tnum` | Status clock, inline numbers |
-| `numeralSmall` | 400 | 18 | `tnum` | Values beside the one in an editable field |
+| `numeral` | 600 | 26 | `tnum` | Status clock, inline numbers, values beside the one in an editable field |
+| `numeralSmall` | 400 | 18 | `tnum` | Small numbers of an application; no system page has any |
 | `numeralMedium` | 600 | 36 | `tnum` | Editable fields, readouts |
 | `numeralLarge` | 600 | 52 | `tnum` | Large readouts |
 
