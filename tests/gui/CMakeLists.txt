@@ -29,6 +29,8 @@ target_sources(app PRIVATE
 	test_bind.c
 	test_text.c
 	test_ticks.c
+	test_jpeg.c
+	test_elements.c
 	test_wheel.c
 	test_wrap.c
 	test_fonts.c
@@ -161,6 +163,8 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	test/xml/focused.xml
 	test/xml/pressed.xml
 	test/xml/press_size.xml
+	# Fade, Marquee and Picture (test_elements.c)
+	test/xml/elements.xml
 	# The crown targets of a page (test_crown.c)
 	test/xml/crown_scroll.xml
 	test/xml/crown_step.xml

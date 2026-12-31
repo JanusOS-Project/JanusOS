@@ -13,6 +13,11 @@
 lv_display_t *gui_display(void);
 
 void snapshot_init(void);
+/* Elements of pages: a picture that code makes (gui/picture.h), something that comes and goes, and
+ * a line of text that runs (widgets/). Each 0, or -1 */
+int picture_init(void);
+int fade_init(void);
+int marquee_init(void);
 /* The Breath element of pages (widgets/flower.c). 0, or -1 */
 int flower_init(void);
 /* Follow what disp is to draw again, for the picture of a list that scrolls (gui/scroll.h) */

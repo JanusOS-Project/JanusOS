@@ -224,6 +224,8 @@ static void runner(void *arg)
 	run("a picture made soft", test_blur);
 	run("follow", test_follow);
 	run("ticks", test_ticks);
+	run("jpeg", test_jpeg);
+	run("what comes and goes, runs through, and is a picture", test_elements);
 	run("honeycomb", test_honeycomb);
 	run("breath: time", test_breath);
 	run("breath: picture", test_breath_picture);

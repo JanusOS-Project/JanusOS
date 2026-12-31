@@ -107,6 +107,8 @@ void test_rgb565(void);
 void test_blur(void);
 void test_follow(void);
 void test_ticks(void);
+void test_jpeg(void);
+void test_elements(void);
 void test_wheel(void);
 /* When the pulses asked for since the last call were asked for, in ms: how many, which the spy of
  * test_crown.c takes in the haptics service's place */

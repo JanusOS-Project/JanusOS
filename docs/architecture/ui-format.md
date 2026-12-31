@@ -120,6 +120,7 @@ fails the page with the line of its declaration. See
 | `Repeat` | Repeat its one child for each item of a `source` file. See [repeated rows](#repeated-rows). |
 | `Complication`, `Ring`, `Bar` | Render what a [watch face slot](../guides/creating-a-watchface.md#what-a-slot-shows) shows, and its amount as an arc or a line. |
 | `Gauge`, `Slider`, `Bars` | Show a value as a part of a whole, [let it be set](#values-as-shapes), or show a series of values. |
+| `Fade`, `Marquee`, `Picture` | [Show what comes and goes, a long line, or a picture that code makes](#what-moves-by-itself). |
 
 A `Use` target must already be registered in the same directory. It
 cannot have application-local subjects. The consumer holds that exact
@@ -205,6 +206,24 @@ only what changed. The reader reports these at the line of the element:
 A subject that is not there or of another kind, such as a series for a `Gauge` or a number for `Bars`,
 fails the page as it is built, and the log names the line, the subject and the reason. So does a
 series that a label, a template or a `When` names.
+
+### What moves by itself
+
+Three registered widgets ([gui/widgets/](../../gui/widgets/)) move when what they are bound to changes.
+At rest none has a timer or draws a frame, and in the dark or on a hidden page each is at its
+end at once.
+
+| Element | Attributes |
+| --- | --- |
+| [`Fade`](../../gui/widgets/fade.c) | `bind`, an integer: all it holds is seen while that is not 0. It comes in 120 ms and goes in 300 ms, keeps its place, and starts unseen |
+| [`Marquee`](../../gui/widgets/marquee.c) | `bind`, a text. One that fits stands at the left. A longer one waits for `wait` ms, 2,000 by default, runs through to the left at `speed` px a second, 40 by default, with itself 48 px behind, and waits again |
+| [`Picture`](../../gui/widgets/picture.c) | `name`, a picture that code gives with [`gui_picture_set()`](../../gui/include/gui/picture.h), drawn in the middle of the element; nothing without one. `scaleBind`, an integer: its size in percent, reached by a spring |
+
+A `Marquee` has the font and the color of the element. Another text starts at its beginning, and so
+does one that was out of sight. In the picture of a page at rest it stands where it is.
+
+The pictures have names for all pages, four in all, and are the owner's: it keeps the pixels until
+it has given another picture, or none, under that name.
 
 ## Repeated rows
 
