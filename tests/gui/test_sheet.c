@@ -4,7 +4,8 @@
  *
  * gui tests: the sheet, a screen that comes up over another one on a spring and goes down again.
  * Each frame is read back from the screen that is loaded: a column tells where the edge is, and
- * every pixel is one of the two pictures' at its place.
+ * every pixel is one of the two pictures' at its place, the lower one's as dark as the sheet's
+ * place says.
  */
 #include "harness.h"
 
@@ -21,6 +22,8 @@
 #define SHORTEST_MS 300
 #define LONGEST_MS  480
 #define FRAME_MS    CONFIG_LV_DEF_REFR_PERIOD
+/* The screen under the sheet is black with so much of it free, and has its light from half on */
+#define DARK 24
 
 static struct {
 	int n;
@@ -78,28 +81,60 @@ static lv_obj_t *screen(uint32_t color)
 	return s;
 }
 
-/* Where the sheet's top is on the screen now, SIDE when it is out of sight. The pixels of the frame
- * are the pictures', a corner's by its round edge apart */
+/* The light left of the screen under a sheet, in the 32nds that a blend counts in */
+static int32_t light(int32_t top)
+{
+	int32_t opacity = LV_CLAMP(0, top - DARK, SIDE / 2 - DARK) * 255 / (SIDE / 2 - DARK);
+
+	return (opacity + 4) / 8;
+}
+
+static uint16_t darker(uint16_t px, int32_t left)
+{
+	return (uint16_t)(((px >> 11) * left / 32) << 11 | ((px >> 5 & 63) * left / 32) << 5 |
+			  (px & 31) * left / 32);
+}
+
+static uint16_t at(const lv_draw_buf_t *of, int32_t x, int32_t y)
+{
+	return *(const uint16_t *)lv_draw_buf_goto_xy(of, x, y);
+}
+
+/* Where the sheet's top is on the screen now, SIDE when it is out of sight, -1 if it is in no place
+ * with the screen under it as dark as that says. The pixels of the frame are the pictures', a
+ * corner's by its round edge apart */
 static int32_t edge(const lv_draw_buf_t *sheet, const lv_draw_buf_t *under)
 {
 	lv_draw_buf_t *shot = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
-	int32_t top = 0;
+	const int32_t x = SIDE - RADIUS - 1;
+	uint16_t dark[SIDE];
+	int32_t top = -1, y = 0;
 	int bad = 0;
 
 	CHECK(shot != NULL);
 	if (!shot)
 		return -1;
 	/* The last column of the middle tells them apart */
-	while (top < SIDE &&
-	       *(uint16_t *)lv_draw_buf_goto_xy(shot, SIDE - RADIUS - 1, top) ==
-		       *(uint16_t *)lv_draw_buf_goto_xy(under, SIDE - RADIUS - 1, top))
+	while (y < SIDE && top < SIDE) {
 		top++;
-	for (int32_t y = 0; y < SIDE; y++) {
+		for (y = 0; y < SIDE; y++)
+			if (at(shot, x, y) !=
+			    (y < top ? darker(at(under, x, y), light(top)) : at(sheet, x, y - top)))
+				break;
+	}
+	CHECK_EQ(y, SIDE);
+	if (y < SIDE) {
+		lv_draw_buf_destroy(shot);
+		return -1;
+	}
+	for (y = 0; y < SIDE; y++) {
 		const uint16_t *row = lv_draw_buf_goto_xy(shot, 0, y), *want;
 		int32_t round = 0;
 
 		if (y < top) {
-			want = lv_draw_buf_goto_xy(under, 0, y);
+			for (int32_t i = 0; i < SIDE; i++)
+				dark[i] = darker(at(under, i, y), light(top));
+			want = dark;
 		} else {
 			want = lv_draw_buf_goto_xy(sheet, 0, y - top);
 			/* The lower corners come into sight at last, behind the panel's own */
@@ -109,7 +144,7 @@ static int32_t edge(const lv_draw_buf_t *sheet, const lv_draw_buf_t *under)
 		bad += memcmp(row + round, want + round, (SIDE - 2 * round) * 2) != 0;
 		/* Outside a corner's circle the other screen is seen */
 		if (y == top && top)
-			bad += row[0] != *(uint16_t *)lv_draw_buf_goto_xy(under, 0, y);
+			bad += row[0] != darker(at(under, 0, y), light(top));
 	}
 	CHECK_EQ(bad, 0);
 	lv_draw_buf_destroy(shot);
@@ -151,11 +186,15 @@ static void check_way(bool up)
 		CHECK_EQ(s_done.n, n);
 		s_top = SIDE;
 		run_for(5);
-		/* Only what is below the edge is drawn again */
+		/* All of it is drawn again as the screen below gets darker or lighter, else only
+		 * what is below the edge */
 		if (tr_busy()) {
-			int32_t drawn = s_top;
+			int32_t drawn = s_top, now = top_now();
 
-			CHECK(drawn >= LV_MIN(top, top_now()));
+			if (light(now) != light(top))
+				CHECK_EQ(drawn, 0);
+			else
+				CHECK(drawn >= LV_MIN(top, now));
 		}
 		last = top;
 	}
@@ -192,6 +231,38 @@ static void check_turned(void)
 	CHECK_EQ(s_done.n, n + 1);
 	CHECK(s_done.completed && s_done.user == &s);
 	CHECK(lv_screen_active() == s.under);
+}
+
+/* The screen under it is black with 24 px of it free, has half its light half-way from there and
+ * all of it with half of the screen free: by the place alone, whichever way the finger goes */
+static void check_dark(void)
+{
+	static const struct {
+		int32_t top, light;
+	} want[] = { { 0, 0 },	 { 12, 0 },   { 24, 0 },   { 36, 4 },	{ 48, 8 },   { 72, 16 },
+		     { 96, 24 }, { 120, 32 }, { 180, 32 }, { 239, 32 }, { 120, 32 }, { 72, 16 },
+		     { 24, 0 },	 { 96, 24 },  { 48, 8 },   { 0, 0 } };
+	const int32_t x = SIDE - RADIUS - 1;
+	struct tr_run *r;
+
+	CHECK(lv_screen_active() == s.sheet);
+	r = tr_sheet(s.sheet, s.under, false, RADIUS, TR_DRAG, on_done, &s);
+	CHECK(r != NULL);
+	for (unsigned i = 0; r && i < sizeof(want) / sizeof(want[0]); i++) {
+		lv_draw_buf_t *shot;
+
+		tr_drag(r, (want[i].top * TR_ONE + SIDE / 2) / SIDE);
+		shot = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+		CHECK(shot != NULL);
+		for (int32_t y = 0; shot && y < want[i].top; y += 7)
+			CHECK_EQ(at(shot, x, y), darker(at(s.under_px, x, y), want[i].light));
+		if (shot)
+			lv_draw_buf_destroy(shot);
+		CHECK_EQ(top_now(), want[i].top);
+	}
+	tr_fling(r, false, 0);
+	run_for(LONGEST_MS);
+	CHECK(!tr_busy() && lv_screen_active() == s.sheet);
 }
 
 /* Under a finger it is where the finger has it. Let go, it goes on or back from there */
@@ -459,6 +530,7 @@ void test_sheet(void)
 		check_turned();
 		tr_sheet(s.sheet, s.under, true, RADIUS, 0, NULL, NULL);
 		tr_finish_all();
+		check_dark();
 		check_drag();
 		tr_sheet(s.sheet, s.under, true, RADIUS, 0, NULL, NULL);
 		tr_finish_all();

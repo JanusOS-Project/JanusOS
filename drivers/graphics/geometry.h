@@ -63,9 +63,12 @@ static inline int epic_validate(const struct blit_job *j)
 		return -EINVAL;
 	if (!j->src)
 		return j->bg || j->mask || j->angle || j->x || j->y || j->scale_x || j->scale_y ||
-				       j->format ?
+				       j->format || j->plain ?
 			       -EINVAL :
 			       0;
+	/* One color, and one background. Nobody needs a mask over a plain one */
+	if (j->plain && (j->bg || j->mask || j->format == BLIT_FMT_A8))
+		return -EINVAL;
 	bpp = pixel_size(j->format);
 	w = j->src_w ? j->src_w : j->w;
 	h = j->src_h ? j->src_h : j->h;

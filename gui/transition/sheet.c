@@ -5,9 +5,11 @@
  * The sheet: a screen that comes up from below over another one, and goes down again, on a spring.
  *
  * A view in front of the screen that is loaded draws the pictures of both in one pass, as a slide
- * does (slide.c), and only what is below the sheet's edge changes from frame to frame. The screen
- * a motion leads to is loaded as soon as that is known, with the view in front of it: a press then
- * finds it, long before the pictures are where they go.
+ * does (slide.c). The screen a motion leads to is loaded as soon as that is known, with the view in
+ * front of it: a press then finds it, long before the pictures are where they go.
+ *
+ * The screen below gets dark as the sheet covers it, by the sheet's place alone: the same up and
+ * down, on the spring and under a finger.
  */
 #include "compositor/still.h"
 #include "osal/log.h"
@@ -26,14 +28,26 @@ LOG_MODULE_DECLARE(gui, CONFIG_JANUS_GUI_LOG_LEVEL);
 /* A longer time without a frame is not made up for */
 #define LONGEST_MS 250
 
+/* The screen below is black until so much of it is free, and has all its light with half of it */
+#define DARK_PX	  24
+#define LIGHT_PCT 50
+
 /* The sheet's place is kept in 65536ths of a pixel */
 #define PX(y)	 (((y) + 0x8000) >> 16)
 #define FROM(px) ((int32_t)(px) << 16)
 
+/* How much of the screen below shows, with the sheet's top at y */
+static lv_opa_t light(const struct tr_run *r, int32_t y)
+{
+	int32_t all = LV_MAX(DARK_PX + 1, r->w * LIGHT_PCT / 100);
+
+	return (lv_opa_t)(LV_CLAMP(0, y - DARK_PX, all - DARK_PX) * LV_OPA_COVER / (all - DARK_PX));
+}
+
 static void draw(lv_event_t *e)
 {
 	const struct tr_run *r = lv_event_get_user_data(e);
-	struct gui_transform at = { .opacity = LV_OPA_COVER };
+	struct gui_transform at = { .opacity = light(r, PX(r->y)) };
 	struct gui_scene scene = { 0 };
 	bool ok;
 
@@ -43,6 +57,7 @@ static void draw(lv_event_t *e)
 	lv_obj_get_coords(r->view, &at.bounds);
 	ok = gui_scene_snapshot(&scene, 0, r->snap[OUT]) && gui_scene_move(&scene, 0, &at);
 	lv_area_move(&at.bounds, 0, PX(r->y));
+	at.opacity = LV_OPA_COVER;
 	/* In its place it is all of the screen */
 	at.radius = PX(r->y) ? r->radius[0] : 0;
 	ok = ok && gui_scene_snapshot(&scene, 1, r->snap[IN]) && gui_scene_move(&scene, 1, &at);
@@ -69,7 +84,9 @@ static void place(struct tr_run *r, int32_t y)
 	if (!r->view || now == before)
 		return;
 	lv_obj_get_coords(r->view, &changed);
-	changed.y1 += LV_MIN(now, before);
+	/* The screen below changes above the sheet, too, while it gets darker or lighter */
+	if (light(r, now) == light(r, before))
+		changed.y1 += LV_MIN(now, before);
 	gui_still_quiet(true);
 	lv_obj_invalidate_area(r->view, &changed);
 	gui_still_quiet(false);

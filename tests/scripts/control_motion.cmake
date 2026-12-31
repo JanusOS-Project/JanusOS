@@ -18,8 +18,9 @@ set(opens 140)
 # it is drawn before, a second hand or a minute: the budget of docs/architecture/performance.md
 set(first 20)
 set(first_goes 100)
-# From a frame to the next, coming and going, which may skip one scan of the panel
-set(gap 26)
+# From a frame to the next, coming and going, which may skip one scan of the panel. Coming, half of the
+# screen is darkened in a frame, by the CPU here and by the graphics chip on the watch, as it copies
+set(gap 30)
 set(gap_goes 36)
 set(motions 7)
 

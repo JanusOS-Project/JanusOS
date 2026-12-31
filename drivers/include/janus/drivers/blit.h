@@ -44,7 +44,7 @@ struct blit_job {
 	const void *src; /**< Foreground, NULL for a solid fill. */
 	uint16_t w, h; /**< Output extent. */
 	uint16_t stride, src_stride; /**< Destination and source pitches. */
-	uint16_t color; /**< RGB565 for fills and A8 sources. */
+	uint16_t color; /**< RGB565 for fills, A8 sources and a plain background. */
 	uint8_t alpha; /**< Global opacity from zero to 255. */
 	enum blit_format format; /**< Foreground encoding. */
 	uint16_t src_w, src_h; /**< Zero selects the corresponding output extent. */
@@ -55,6 +55,7 @@ struct blit_job {
 	struct blit_clip clip; /**< Output bounds. */
 	const uint16_t *bg; /**< Optional separate RGB565 background. */
 	uint16_t bg_stride; /**< Background pitch. */
+	bool plain; /**< The background is the color alone: the output is written, not read. */
 	const uint8_t *mask; /**< Optional A8 coverage over the entire destination. */
 	uint16_t mask_stride; /**< Mask pitch. */
 };

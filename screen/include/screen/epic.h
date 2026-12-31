@@ -57,6 +57,23 @@ int epic_band_copy(uint16_t *to, unsigned to_stride, const uint16_t *from, unsig
 		   unsigned width, unsigned height);
 
 /**
+ * @brief Start to copy as epic_band_copy() does, and darken the pixels on the way.
+ *
+ * The engine mixes them with black, and reads and writes no more than for a copy.
+ * A channel may differ in its last bit from what the CPU makes of it.
+ * @param to First pixel to write.
+ * @param to_stride Pixels from one row of it to the next.
+ * @param from First pixel to read.
+ * @param from_stride Pixels from one row of it to the next.
+ * @param width Pixels a row.
+ * @param height Rows.
+ * @param light How much is left of each pixel's light, in 32nds, 31 at most.
+ * @return Zero, or a negative errno if nothing was started.
+ */
+int epic_band_dim(uint16_t *to, unsigned to_stride, const uint16_t *from, unsigned from_stride,
+		  unsigned width, unsigned height, unsigned light);
+
+/**
  * @brief Wait for the copy started last.
  * @return Zero, or a negative errno if any of it may be missing.
  */

@@ -167,6 +167,24 @@ int main(void)
 	j.mask = (const uint8_t *)j.dst + 3;
 	CHECK(&j, -EINVAL);
 	j.mask = NULL;
+	/* A plain background is all of it, and takes the color */
+	j.plain = true;
+	CHECK(&j, -EINVAL);
+	j.bg = NULL;
+	CHECK(&j, 0);
+	j.alpha = 8;
+	CHECK(&j, 0);
+	j.format = BLIT_FMT_RGB565;
+	CHECK(&j, 0);
+	j.mask = (const uint8_t *)&pixels[320];
+	CHECK(&j, -EINVAL);
+	j.mask = NULL;
+	j.format = BLIT_FMT_A8;
+	CHECK(&j, -EINVAL);
+	j = (struct blit_job){ .dst = pixels, .w = 8, .h = 8, .stride = 12, .plain = true };
+	CHECK(&j, -EINVAL);
+	j.plain = false;
+	CHECK(&j, 0);
 	j.dst = (uint16_t *)(UINTPTR_MAX - 15);
 	CHECK(&j, -EINVAL);
 	printf("%d failure(s)\n", failures);

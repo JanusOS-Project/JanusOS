@@ -114,7 +114,8 @@ choice made.
 ### Coming and going
 
 The center comes up from below on a spring and goes down again, as a [sheet](graphics.md#a-sheet)
-on pictures of both screens. The side key, a press of the crown, and a finger that pulls the
+on pictures of both screens. What is under it gets dark as the sheet covers it, by the sheet's place
+and so the same both ways. The side key, a press of the crown, and a finger that pulls the
 center down close it; the finger only while the buttons are at their beginning, as it scrolls them
 otherwise. The center follows the finger, and goes down or springs back as a page does.
 

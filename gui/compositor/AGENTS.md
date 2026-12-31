@@ -14,6 +14,8 @@ Live drawing callbacks borrow data that must remain valid during rendering.
   anything but opaque, unturned RGB565 pictures to the draw by planes, never draw part of it.
 - Compose into a band only while it is not being copied, and keep it until its copy has
   succeeded. Never have the CPU write the layer while a copy is under way.
+- Have a device darken (`gui_bands.dim`) only a band with one picture alone over a black ground, and
+  have the CPU darken it again from the band if that copy fails.
 - Thaw a plane only where its picture is what the painter would draw. Otherwise make it live.
 - Keep the picture of a scrolling list (`scroll.c`) equal to what LVGL would draw: every
   change comes through the display's invalidated areas, but for those told while LVGL draws,

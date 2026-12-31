@@ -9,6 +9,8 @@ The GUI thread owns each draw unit and its current task.
   destination and any background valid until the matching collection.
 - Lend the private bands' memory out only with no transfer in flight (`epic_bands_open()`), and
   only for a buffer that shares no cache line with other data.
+- Darken a composed band over the canvas' own color (`blit_job.plain`), never over the output: it is
+  written once, and may be written again.
 - Reserve whole cache lines for direct writes. Retry only uncommitted rows.
   Unsupported tasks must still be drawable in software.
 

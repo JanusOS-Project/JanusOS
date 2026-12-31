@@ -451,7 +451,7 @@ static void paint_places(void *user, uint16_t *to, unsigned stride, const lv_are
 
 static void check_rows(void)
 {
-	static const struct gui_bands with = { band_open, band_copy, band_wait };
+	static const struct gui_bands with = { band_open, band_copy, band_wait, NULL };
 	static uint16_t pixels[CANVAS * CANVAS], first = 10000, second = 20000;
 	lv_obj_t *canvas = lv_canvas_create(lv_screen_active());
 	lv_area_t clip = { 5, 7, 54, 51 }, a = { -10, 0, 30, 40 }, b = { 20, 30, 80, 80 };

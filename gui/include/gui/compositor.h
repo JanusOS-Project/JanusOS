@@ -312,6 +312,11 @@ struct gui_bands {
 	/** Wait for the copy started last.
 	 * @return Zero, or a negative errno if any of it may be missing. */
 	int (*wait)(void);
+	/** Start to copy as copy() does, darkened: so many 32nds of the light of each pixel, 1 to
+	 * 31, but for a last bit. For a band with one picture that fades to or from black alone in
+	 * it. NULL: the CPU darkens it. */
+	int (*dim)(uint16_t *to, unsigned to_stride, const uint16_t *from, unsigned from_stride,
+		   unsigned width, unsigned height, unsigned light);
 };
 /**
  * @brief Have scenes and pictures that are worked out drawn in bands from now on.

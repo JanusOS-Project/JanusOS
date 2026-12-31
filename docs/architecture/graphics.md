@@ -176,7 +176,8 @@ belongs once it is let go.
   the last frame takes longer than a scan.
 - Draw a scene on a plain ground with `gui_scene_compose`. Without one draw
   it with `gui_scene_draw`. Do not fade a ground in or out over the whole
-  screen.
+  screen. A picture may fade to black where the pass has a device that
+  [darkens as it copies](#one-pass-over-a-scene), as the screen under a sheet does.
 
 ### Drags and presses
 
@@ -228,8 +229,11 @@ place.
 
 `tr_sheet` has one screen of LVGL's come up over another and go down again, on a spring that ends
 as it arrives. It moves pictures as a slide does: the stills of both screens, of which the
-one below stays where it is. Only the rows the sheet has moved over are drawn again, in
-the same pass. Its upper corners are round on the way, as the panel's are, and square once they
+one below stays where it is and gets dark. That goes by the sheet's place alone, so it is the same up
+and down, on the spring and under a finger: black while 24 px or less of it are free, all its light
+with half of the screen free, and in between by the pixel. All of the screen is drawn again when
+that takes one of its 32 steps, else only the rows the sheet has moved over, in the same pass. Its
+upper corners are round on the way, as the panel's are, and square once they
 are behind those. The screen it leads to is loaded at once and takes the input from then on; under a
 finger, as that lets go. A sheet that is asked for while it is on its way turns
 round from where it is, with the speed it has. Without memory for the pictures the screen changes
@@ -427,6 +431,14 @@ next, so the layer is written once. The CPU copies a band whose transfer
 failed, which is still whole. Without such memory the pass is composed in the
 layer.
 
+In each band, and in 32 rows at a time without them, the pass begins with the last picture that is on all of
+it: what that hides is not read. A picture that fades over a black ground may be such a
+one, too. If it is alone in the band the CPU copies it as it is, and the device darkens it
+on the way to the layer (`gui_bands.dim`), with nothing more to read or to write. With another picture on
+it, as at the sheet's edge, without such a device or after a failed copy the CPU does.
+Both leave as many 32nds of the light; the device may round the last bit of a channel
+another way.
+
 A picture that is worked out pixel by pixel, such as the [flower](breathing.md#drawn-in-one-pass)
 of `Breath`, goes the same way with `gui_rows_draw`: its painter is asked for a band of rows at a
 time and writes each pixel once. It hides what is below it, and it is a task among the others
@@ -434,7 +446,9 @@ too.
 
 The firmware composes in the EPIC scratch memory and has EPIC copy
 (`epic_bands_open`): two bands of 39 rows on a 410 pixel wide screen. The draw
-unit's own transfer is finished first.
+unit's own transfer is finished first. EPIC darkens a band (`epic_band_dim`) by mixing it
+with the color of its canvas, as it fills with a translucent color, and reads nothing
+of the frame buffer for it.
 
 ### Lists on a picture
 
@@ -560,7 +574,8 @@ every 17.5 ms. The frame buffers are in PSRAM, whose bandwidth bounds whatever
 touches all of the screen: a fill takes about 3 ms, a blend by the CPU 7 ms and
 a copy by EPIC 11 ms, or 8 ms from SRAM. The launcher's grid takes 10 ms in
 bands, 13 ms while the panel is written at the same time, and more than a scan
-one icon after another. Compare input dispatch,
+one icon after another. A blend of all of it on top of that would not fit, which is why EPIC
+[darkens a band](#one-pass-over-a-scene) that it copies anyway. Compare input dispatch,
 resource readiness, layout, capture, drawing and the previous display transfer.
 Separate cold opens from warm returns. Record missed intervals and peak memory
 alongside average throughput. Accelerating an image cannot remove time spent

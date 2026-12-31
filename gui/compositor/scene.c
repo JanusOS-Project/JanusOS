@@ -297,7 +297,6 @@ void gui_scene_compose(const struct gui_scene *s, lv_layer_t *layer, lv_color_t 
 
 	if (m && list(s, &layer->_clip_area, m) && !simple(m)) {
 		m->ground = ground;
-		m->covered = covered(s, 0, &layer->_clip_area);
 		mosaic_draw(layer);
 		ui_trace_end(UI_COMPOSE, stamp, lv_area_get_size(&layer->_clip_area));
 		return;

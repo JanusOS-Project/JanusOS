@@ -275,6 +275,7 @@ static const struct gui_bands bands = {
 	.open = epic_bands_open,
 	.copy = epic_band_copy,
 	.wait = epic_band_wait,
+	.dim = epic_band_dim,
 };
 #endif
 

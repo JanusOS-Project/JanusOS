@@ -1837,7 +1837,10 @@ for EPIC and EZIP runtime symbols.
    half turn use software in automatic mode. Exercise a dropped completion
    and a failure on the second band without repeating an earlier blend.
    `draw_test: bands` reports the copies of composed bands, lost ones among
-   them, and must say `wrong 0`.
+   them, and must say `wrong 0`. `draw_test: dimmed` compares bands that EPIC
+   darkens with what the CPU makes of them, in all 31 steps: `wrong 0`, one
+   step of a channel apart at most. The two times at its end, of a darkened band and
+   of a copy, should be about the same.
 3. Check both logs and export three tables.
 
 ```sh

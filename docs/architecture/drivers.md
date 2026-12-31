@@ -154,7 +154,9 @@ A canvas targets the first clipped output pixel. A base layer supplies
 the original background and a video layer blends RGB565, ARGB8888 or
 colored A8 pixels. An optional destination-space A8 mask modulates the
 video layer. For a translucent fill, the engine samples the previous
-destination over a solid color with complementary coverage.
+destination over a solid color with complementary coverage. In the same way it lays an
+RGB565 or ARGB8888 foreground over a `plain` background, the job's color, and leaves the
+destination unread.
 
 [Transform setup](../../drivers/graphics/transform.c) places rotated
 input and pivot in a positive coordinate space. Each sampling axis
