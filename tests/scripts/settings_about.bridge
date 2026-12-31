@@ -6,8 +6,8 @@
 # its list, then past its end, from where it comes back; the screen dark and on again, and the language changed,
 # with About as it was; back by the chevron, then by a swipe from the left edge; and from About
 # once more to the launcher by a crown press. The shots of both pages, in both languages, are drawn
-# with the GUI's clock held, the same frame each run: About's once its scroll indicator, shown as
-# the page opens and as its list moves, has faded out, and one while the crown's turn shows it.
+# with the GUI's clock held, the same frame each run: once the scroll indicator, shown as a page
+# opens and as its list moves, has faded out, and one while the crown's turn shows it.
 # Commands go one at a time: the board takes one per turn.
 
 wait 550
@@ -29,6 +29,8 @@ until 3000 pm: depth 0
 x tree
 # The storage service took the one request to measure
 x dc list
+# The indicator the page opened with, gone
+wait 1000
 x clock hold
 until 3000 clock held
 x clock redraw

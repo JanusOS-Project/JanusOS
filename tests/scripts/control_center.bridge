@@ -71,20 +71,33 @@ wait 300
 x wm
 until 3000 layers: root
 
-# What the buttons do. The phone rings, is not near, and has an app too old for it
+# What the buttons do, and how Do Not Disturb looks on and before its time. The phone rings, is not
+# near, and has an app too old for it
 x echo control buttons
 until 3000 control buttons
 x phone away
 x side press
 until 3000 control center opens
 wait 600
-p 118 136
+p 292 136
+wait 60
+r
+wait 400
+x dc get settings/haptics
+until 3000 settings/haptics: on=0
+p 292 136
+wait 60
+r
+wait 400
+x dc get settings/haptics
+until 3000 settings/haptics: on=1
+p 118 250
 wait 60
 r
 wait 600
 x dc get power/saver
 until 3000 power/saver: on=1
-p 118 250
+p 118 364
 wait 60
 r
 until 3000 notice: @control.no_phone
@@ -92,7 +105,7 @@ wait 100
 shot control_no_phone_en.png
 x phone old
 wait 200
-p 118 250
+p 118 364
 wait 60
 r
 until 3000 notice: @control.old_app
@@ -100,12 +113,17 @@ wait 100
 shot control_old_phone_en.png
 x phone ok
 wait 1500
-p 118 250
+p 118 364
 wait 60
 r
 wait 400
+x dc set quiet/now on=1 look=2 day=1 minute=1350
+wait 300
 shot control_on_en.png
-p 118 136
+x dc set quiet/now on=0 look=1 day=1 minute=1320
+wait 300
+shot control_later_en.png
+p 118 250
 wait 60
 r
 wait 600
@@ -134,7 +152,7 @@ until 3000 pm: depth
 # The bar of the brightness: two detents down, and back with the crown
 x echo control brightness
 until 3000 control brightness
-p 292 250
+p 292 364
 wait 60
 r
 wait 900
@@ -156,7 +174,7 @@ until 3000 layers: root control
 # The flashlight, which goes back to the buttons with either key
 x echo control light
 until 3000 control light
-p 292 136
+p 292 250
 wait 60
 r
 wait 900
@@ -212,7 +230,10 @@ until 3000 control settings
 x side press
 until 3000 control center opens
 wait 600
-p 118 364
+x crown 4
+wait 900
+shot control_end_en.png
+p 118 420
 wait 60
 r
 until 4000 control center closed
@@ -304,7 +325,9 @@ until 3000 breathe/session:
 x side press
 until 3000 control center opens
 wait 600
-p 118 364
+x crown 4
+wait 900
+p 118 420
 wait 60
 r
 until 4000 wm: breathe: left
@@ -334,7 +357,7 @@ wait 600
 shot control_home_zh.png
 x phone away
 wait 100
-p 118 250
+p 118 364
 wait 60
 r
 until 3000 notice: @control.no_phone
@@ -342,7 +365,7 @@ wait 100
 shot control_no_phone_zh.png
 x phone old
 wait 200
-p 118 250
+p 118 364
 wait 60
 r
 until 3000 notice: @control.old_app
@@ -350,14 +373,14 @@ wait 100
 shot control_old_phone_zh.png
 x phone ok
 wait 1500
-p 292 250
+p 292 364
 wait 60
 r
 wait 900
 shot control_brightness_zh.png
 x crown press
 wait 700
-p 292 136
+p 292 250
 wait 60
 r
 wait 900

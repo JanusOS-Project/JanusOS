@@ -30,7 +30,8 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
         phone_panels phone_music alerts control_center control_motion night targets sim_keys
-        sim_page steps breathe breathe_among staging_full)
+        sim_page steps breathe breathe_among staging_full
+        settings_daily settings_quiet control_quiet)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -325,6 +326,60 @@ set_tests_properties(qemu_settings_language_phone PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|refused|no memory|does not build|did not come|failed|no glyph|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
+# The root to its end, where the rows for each day are, and their pages: a value changed on each, in
+# its setting as well, and the page in both languages. While vibration is off a turn of the list
+# starts no pulse, which FAIL_REGULAR_EXPRESSION sees between two of the script's lines
+foreach(shot root_end_en root_end_zh display_en display_zh timeout_en vibration_en vibration_zh
+        sit_en sit_zh interval_en daytime_en)
+    string(REPLACE "@" ${shot} shot_${shot} "${about_shot}")
+endforeach()
+set(row "lv_label .46,[0-9]+ [0-9]+x[0-9]+. ")
+set(check_daily "daily 1 root\n.*crown turn 7 28: launched taken\n.*svc_haptics: play edge\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*${row}.Display & Brightness.\n.*${row}.Vibration.\n.*${row}.Do Not Disturb.\n.*${row}.Reminder to Get Up.\n.*${shot_root_end_en}")
+string(APPEND check_daily "daily 2 display\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Display.\n.*${row}.Brightness.\n.*. .60%.\n.*${row}.Screen Off.\n.*. .Default.\n.*${shot_display_en}crown turn 2 8: app taken\n.*settings/display: brightness=70 raise_to_wake=1 [^\n]*timeout_s=0\n.*settings/display: brightness=70 raise_to_wake=0 [^\n]*timeout_s=0\n.*pm: depth 2\n.*settings/display: brightness=70 raise_to_wake=0 [^\n]*timeout_s=30\n.*${shot_timeout_en}")
+string(APPEND check_daily "pm: close S:system/preferences/timeout.xml\n.*. .70%.\n.*. .30 s.\n.*${shot_display_zh}pm: depth 0\n.*${shot_root_end_zh}")
+string(APPEND check_daily "daily 3 vibration\n.*pm: depth 1\n.*settings/haptics: on=0\n.*${shot_vibration_zh}daily 3 still\n.*crown turn -2 -8: launched taken\n.*crown turn 3 12: launched taken\n.*daily 3 on again\n.*settings/haptics: on=1\n.*${shot_vibration_en}pm: depth 0\n.*")
+string(APPEND check_daily "daily 4 sit\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Get Up.\n.*${row}.After.\n.*. .60 min.\n.*${row}.From.\n.*. .9:00 AM.\n.*${row}.To.\n.*. .9:00 PM.\n.*${shot_sit_en}settings/sit: on=1 interval_min=60 from_min=540 to_min=1260\n.*settings/sit: on=0 interval_min=60 from_min=540 to_min=1260\n.*pm: depth 2\n.*settings/sit: on=0 interval_min=90 from_min=540 to_min=1260\n.*${shot_interval_en}")
+string(APPEND check_daily "pm: depth 2\n.*crown turn -1 -4: app taken\n.*preferences/daytime: hour=20 minute=0 end=1 same=0\n.*${shot_daytime_en}pm: close S:system/preferences/daytime.xml\n.*pm: depth 1\n.*settings/sit: on=0 interval_min=90 from_min=540 to_min=1200\n.*. .90 min.\n.*. .8:00 PM.\n.*${shot_sit_zh}daily done")
+add_test(NAME qemu_settings_daily
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_daily.bridge
+                 --flash ${settings_daily_flash} ${fw})
+set_tests_properties(qemu_settings_daily PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_daily}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|refused|no memory|does not build|did not come|failed|no glyph|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|daily 3 still\n.*svc_haptics: play .*daily 3 on again")
+
+# Do Not Disturb by its page, with the service: an hour from 21:30 and off again; the period, whose
+# night takes the next hour over; its end on its beginning, which the page refuses, and an hour on;
+# off before the night, which comes at 22:00 by itself; off in it, for this night alone; and until
+# the period ends, which gives it back. What the service says is read after each, and the row
+foreach(shot quiet_en quiet_for_en quiet_on_en quiet_period_en daytime_same_en daytime_same_zh
+        quiet_on_zh quiet_later_zh quiet_period_zh)
+    string(REPLACE "@" ${shot} shot_${shot} "${about_shot}")
+endforeach()
+# off, later and on, each with its day (1 today, 2 tomorrow) and minute
+set(quiet_off "quiet/now: on=0 look=0 day=0 minute=0\n.*")
+set(quiet_later "quiet/now: on=0 look=1 day=@ minute=1320\n.*")
+string(REPLACE "@" 1 quiet_later_today "${quiet_later}")
+string(REPLACE "@" 2 quiet_later_tomorrow "${quiet_later}")
+set(quiet_to_eleven "quiet/now: on=1 look=2 day=1 minute=1380\n.*")
+set(check_quiet "quiet 1 page\n.*pm: depth 1\n.*${quiet_off}lv_label .54,30 [0-9]+x[0-9]+. .Do Not Disturb.\n.*${row}.Do Not Disturb.\n.*${row}.Off.\n.*${row}.Every Day.\n.*. .22:00.\n.*. .7:00.\n.*${shot_quiet_en}")
+string(APPEND check_quiet "quiet 2 hour\n.*pm: depth 2\n.*${row}.For 1 Hour.\n.*${row}.Until 22:30.\n.*${row}.Until Morning.\n.*${row}.Until 9:00 tomorrow.\n.*${row}.Always On.\n.*${row}.Until you turn it off.\n.*${shot_quiet_for_en}pm: close S:system/preferences/quiet_for.xml\n.*quiet/now: on=1 look=2 day=1 minute=1350\n.*${shot_quiet_on_en}${quiet_off}")
+string(APPEND check_quiet "quiet 3 daily\n.*settings/quiet: automatic=1 from_min=1320 to_min=420\n.*${quiet_later_today}pm: depth 2\n.*${row}.For 1 Hour.\n.*${row}.Until 7:00 tomorrow.\n.*${row}.Until the Period Ends.\n.*${row}.Until 7:00 tomorrow.\n.*${shot_quiet_period_en}pm: close S:system/preferences/quiet_for.xml\n.*quiet/now: on=1 look=2 day=2 minute=420\n.*")
+string(APPEND check_quiet "quiet 4 same\n.*crown turn -14 -56: app taken\n.*preferences/daytime: hour=22 minute=0 end=1 same=0\n.*preferences/daytime: hour=22 minute=0 end=1 same=1\n.*${shot_daytime_same_en}${shot_daytime_same_zh}crown turn 1 4: app taken\n.*preferences/daytime: hour=23 minute=0 end=1 same=0\n.*pm: close S:system/preferences/daytime.xml\n.*settings/quiet: automatic=1 from_min=1320 to_min=1380\n.*${quiet_to_eleven}${row}.到下午11:00.\n.*. .下午10:00.\n.*. .下午11:00.\n.*${shot_quiet_on_zh}")
+string(APPEND check_quiet "quiet 5 night\n.*${quiet_later_today}time/set: status=0\n.*${quiet_to_eleven}${quiet_later_tomorrow}${shot_quiet_later_zh}")
+string(APPEND check_quiet "quiet 6 period\n.*pm: depth 2\n.*${shot_quiet_period_zh}.*${quiet_to_eleven}quiet done")
+add_test(NAME qemu_settings_quiet
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_quiet.bridge
+                 --flash ${settings_quiet_flash} ${fw})
+set_tests_properties(qemu_settings_quiet PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_quiet}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|refused|no memory|does not build|did not come|failed|no glyph|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
 # What a phone brings to the screen, its topics set by hand (docs/architecture/system-surfaces.md)
 set(ask_seen "phone panel pairing\n.*")
 set(ask_gone "phone panel pairing closed\n.*")
@@ -465,7 +520,7 @@ set(check_control "control face\n.*side press: root taken\n.*${center_opens}.*${
 string(APPEND check_control ".*control crown\n.*${center_opens}.*crown press: control taken\n.*${center_closed}")
 string(APPEND check_control ".*control pull\n.*${center_opens}.*${center_closed}.*layers: root\n")
 string(APPEND check_control ".*control dark\n.*${center_opens}.*${center_closed}.*layers: root\n")
-string(APPEND check_control ".*control buttons\n.*power/saver: on=1 .*notice: @control.no_phone\n.*notice: @control.old_app\n.*power/saver: on=0 ")
+string(APPEND check_control ".*control buttons\n.*settings/haptics: on=0\n.*svc_haptics: play alert\n.*settings/haptics: on=1\n.*power/saver: on=1 .*notice: @control.no_phone\n.*notice: @control.old_app\n.*power/saver: on=0 ")
 string(APPEND check_control ".*control question\n.*phone panel pairing\n.*side press: phone ignored\n.*layers: root control phone\n.*crown press: phone taken\n.*${control_layers}")
 string(APPEND check_control ".*control brightness\n.*layers: root control control_brightness\n.*settings/display: brightness=[^\n]*\n.*crown press: control_brightness taken\n.*${control_layers}")
 string(APPEND check_control ".*control light\n.*layers: root control control_light\n.*side press: control_light taken\n.*${control_layers}.*${center_closed}")
@@ -487,6 +542,25 @@ add_test(NAME qemu_control_center_steps
          COMMAND ${CMAKE_COMMAND} -E compare_files control_steps_before.png control_steps_after.png
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(qemu_control_center_steps PROPERTIES FIXTURES_REQUIRED control_center_frames)
+
+# Do Not Disturb from the center, with its service: an hour by one of three ways, which holds a
+# reminder back and nothing that asks or warns, and off by a tap; then with a period, which the button
+# waits for, by one of two
+set(check_control_quiet "quiet 1 hour\n.*${center_opens}.*quiet/now: on=0 look=0 day=0 minute=0\n.*layers: root control control_quiet\n.*.For 1 Hour.\n.*.Until 22:30.\n.*.Until Morning.\n.*.Until 9:00 tomorrow.\n.*.Always On.\n.*.Until you turn it off.\n.*${control_layers}.*quiet/now: on=1 look=2 day=1 minute=1350\n.*.Until 22:30.\n.*${center_closed}")
+string(APPEND check_control_quiet ".*quiet 2 held\n.*alert_sat not shown: Do Not Disturb\n.*alert_goal not shown: Do Not Disturb\n")
+string(APPEND check_control_quiet ".*quiet 2 asked\n.*play alert\n.*phone panel pairing\n.*battery panel 2 .*battery panel 3 .*power: menu open\n.*crown press: power taken\n")
+# Nothing is felt between the question and the search but what the search gives
+string(APPEND check_control_quiet ".*quiet 2 still\n.*phone panel pairing\n.*quiet 2 search\n.*play search\n.*phone panel locate\n.*phone panel locate closed\n")
+string(APPEND check_control_quiet ".*quiet 3 off\n.*${center_opens}.*${control_layers}.*quiet/now: on=0 look=0 day=0 minute=0\n")
+string(APPEND check_control_quiet ".*quiet 4 period\n.*quiet/now: on=0 look=1 day=1 minute=1320\n.*.At 22:00.\n.*.1 小时.\n.*.到明天上午7:00.\n.*.到自动时段结束.\n.*.到明天上午7:00.\n.*${control_layers}.*quiet/now: on=1 look=2 day=2 minute=420\n.*.到上午7:00.\n.*quiet/now: on=0 look=1 day=1 minute=1320\n.*${center_closed}.*quiet done")
+add_test(NAME qemu_control_quiet
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/control_quiet.bridge
+                 --flash ${control_quiet_flash} ${fw})
+set_tests_properties(qemu_control_quiet PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_control_quiet}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|given up|alert_sat shown|alert_goal shown|quiet 2 still\n([^\n]*\n)*[^\n]*play [^\n]*\n([^\n]*\n)*quiet 2 search|does not build|did not come|no glyph|<err> gui:|<err> wm:|<wrn> wm: control|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
 # The sheet comes soon after the key, and moves as well as the launcher does
 add_test(NAME qemu_control_motion
@@ -761,7 +835,7 @@ set_tests_properties(qemu_targets PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 120
     PASS_REGULAR_EXPRESSION
-        "page root\n.*target: about [^\n]*\n.*targets: 4, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page about\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 0\n.*page datetime\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page language\n.*targets: 3, 0 bad\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*panel sat\n.*targets: 1, 0 bad\n.*panel goal\n.*targets: 1, 0 bad\n.*bridge done"
+        "page root\n.*target: about [^\n]*\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page about\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 0\n.*page datetime\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page language\n.*targets: 3, 0 bad\n.*page end\n.*targets: 4, 0 bad\n.*page display\n.*pm: depth 1\n.*target: level [^\n]*\n.*targets: 4, 0 bad\n.*page timeout\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page vibration\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*page quiet\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page quiet_for\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*page daytime\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page sit\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page interval\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*pm: depth 0\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*panel sat\n.*targets: 1, 0 bad\n.*panel goal\n.*targets: 1, 0 bad\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|, bad\n")
 

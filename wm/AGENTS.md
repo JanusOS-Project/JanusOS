@@ -31,6 +31,8 @@ launcher and overlays on the GUI thread.
   question. Close only what tells something, or what the user has opened, with either key
   (`wm_input_press()`). What becomes of a press that a layer leaves is a rule of `wm/layer/input.c`.
 - Take back what `wm_display_override()` has changed on every way out, the dark among them.
+- Put a time of the day or a moment with its day into words with `wm/text/moment.h`, never with a
+  format of your own: it has the language, the order of its words and the 12-hour clock.
 - Leave telling the power diary what is in front to `wm/usage/`, which looks once a turn of the
   GUI loop.
 

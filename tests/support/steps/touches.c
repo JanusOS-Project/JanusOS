@@ -258,10 +258,10 @@ static bool corner(int *x, int *y)
 	  .panel = WS_DARK,    \
 	  .settle_ms = DARK_MS }
 
-/* Settings' root in front */
+/* Settings' root in front, its list where a drag has left it */
 #define ROOT(what_, event_)                                                              \
 	.what = (what_), .event = (event_), .layer = "launched", .front = "preferences", \
-	.label = "title", .text = "Settings"
+	.target = "list", .any_value = true, .label = "title", .text = "Settings"
 
 /* A page of Settings in front */
 #define PAGE(what_, event_, title_)                                                             \

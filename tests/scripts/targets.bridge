@@ -177,6 +177,140 @@ wait 60
 r
 wait 1000
 
+# The root to the end of its list, and the pages of the rows there
+x echo page end
+until 3000 page end
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2600
+x targets
+until 9000 targets:
+
+x echo page display
+until 3000 page display
+p 205 130
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+
+x echo page timeout
+until 3000 page timeout
+p 205 396
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+p 3 3
+wait 60
+r
+wait 1000
+
+x echo page vibration
+until 3000 page vibration
+p 205 224
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+
+x echo page quiet
+until 3000 page quiet
+p 205 318
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+
+x echo page quiet_for
+until 3000 page quiet_for
+p 205 132
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+
+x echo page daytime
+until 3000 page daytime
+p 205 362
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+p 3 3
+wait 60
+r
+wait 1000
+
+x echo page sit
+until 3000 page sit
+p 205 412
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+
+x echo page interval
+until 3000 page interval
+p 205 270
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+p 3 3
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
+x crown -7
+until 3000 crown turn -7 -28: launched taken
+wait 2600
+
 x echo page phone
 until 3000 page phone
 x dc set phone/link state=3 name=Pixel

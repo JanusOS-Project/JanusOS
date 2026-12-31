@@ -281,6 +281,7 @@ static void runner(void *arg)
 		run("system notice", test_notice);
 		stage_fixtures(11, 12, true);
 		check_fixtures(11, 12, false);
+		run("moments", test_moment);
 		run("date limits", test_datemath);
 		run("steps by hour and day", test_buckets);
 		/* Settings' root; the pages over it are staged as they open */
@@ -291,6 +292,7 @@ static void runner(void *arg)
 		run("settings", test_settings);
 		run("phone", test_phone);
 		run("alerts", test_alert);
+		run("preferences", test_preferences);
 		stage_fixtures(12, 13, true);
 		check_fixtures(12, 13, false);
 		stage_fixtures(13, 14, false);

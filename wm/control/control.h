@@ -36,7 +36,7 @@ struct control_page {
 	bool lit;
 };
 
-extern const struct control_page control_home, control_light, control_brightness;
+extern const struct control_page control_home, control_quiet, control_light, control_brightness;
 
 /* Have a page slide in over the buttons. Nothing while another motion or page is there. */
 void control_go(const struct control_page *page);
@@ -55,5 +55,8 @@ bool control_shown(void);
  * by a few px: that is over then.
  */
 bool control_takes(void);
+
+/* Turn Do Not Disturb on that way, an enum dc_quiet_choice, or off: its button shows it at once. */
+void control_quiet_set(unsigned choice);
 
 #endif /* JANUS_WM_CONTROL_H */

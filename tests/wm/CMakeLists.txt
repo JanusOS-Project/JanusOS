@@ -37,9 +37,11 @@ target_sources(app PRIVATE
 	test_surface.c
 	test_close.c
 	test_notice.c
+	test_moment.c
 	test_datemath.c
 	test_datetime.c
 	test_settings.c
+	test_preferences.c
 	test_phone.c
 	test_alert.c
 	test_still.c

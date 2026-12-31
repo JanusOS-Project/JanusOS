@@ -17,9 +17,11 @@
 
 #include "control/control.h"
 #include "datacenter/datacenter.h"
+#include "datacenter/topics/haptics.h"
 #include "datacenter/topics/health.h"
 #include "datacenter/topics/phone.h"
 #include "datacenter/topics/power.h"
+#include "datacenter/topics/quiet.h"
 #include "datacenter/topics/settings.h"
 #include "datacenter/topics/system.h"
 #include "datacenter/topics/time.h"
@@ -53,12 +55,15 @@ static const struct root_entry s_strip[] = {
 static dc_exec_t s_ex;
 static struct {
 	/* How many of each came, and the last one's value and call */
-	unsigned int saver, find, display, replies, stops;
-	int save, seconds, brightness, accept;
+	unsigned int quiet, haptics, saver, find, display, replies, stops;
+	int choice, vibrate, save, seconds, brightness, accept;
 	dc_call_t call;
 	/* Answered at once with this, or not before the test does */
 	bool waits;
 	int status;
+	/* What quiet/choices answers */
+	int choices_rc;
+	struct dc_quiet_choices choices;
 } s_svc;
 
 static void kick(void *user)
@@ -66,11 +71,27 @@ static void kick(void *user)
 	(void)user;
 }
 
+static void publish_haptics(bool on)
+{
+	const struct dc_settings_haptics h = { .on = on };
+
+	CHECK_EQ(dc_publish(&dc_settings_haptics, &h, sizeof(h)), DC_OK);
+}
+
 static void publish_saver(bool on, bool available)
 {
 	const struct dc_power_saver s = { .on = on, .available = available };
 
 	CHECK_EQ(dc_publish(&dc_power_saver, &s, sizeof(s)), DC_OK);
+}
+
+static void publish_quiet(uint8_t look, uint8_t day, uint16_t minute)
+{
+	const struct dc_quiet_now q = {
+		.on = look == DC_QUIET_ON, .look = look, .day = day, .minute = minute
+	};
+
+	CHECK_EQ(dc_publish(&dc_quiet_now, &q, sizeof(q)), DC_OK);
 }
 
 static void publish_ring(uint8_t ring)
@@ -151,6 +172,31 @@ static void answer(dc_call_t call)
 		dc_reply(call, s_svc.status, NULL);
 }
 
+static void on_quiet(dc_call_t call, const void *args, void *user)
+{
+	(void)user;
+	s_svc.quiet++;
+	s_svc.choice = ((const struct dc_quiet_set *)args)->choice;
+	if (!s_svc.waits && s_svc.status == DC_OK)
+		publish_quiet(s_svc.choice == DC_QUIET_SET_OFF ? DC_QUIET_OFF : DC_QUIET_ON,
+			      s_svc.choice == DC_QUIET_SET_HOUR ? DC_QUIET_TODAY : DC_QUIET_NEVER,
+			      11 * 60 + 5);
+	answer(call);
+}
+
+static void on_haptics(dc_call_t call, const void *args, void *user)
+{
+	const struct dc_settings_haptics_set *set = args;
+
+	(void)user;
+	s_svc.haptics++;
+	CHECK_EQ(set->mask, 1u << DC_HAPTICS_ON);
+	s_svc.vibrate = set->v.on;
+	if (!s_svc.waits && s_svc.status == DC_OK)
+		publish_haptics(set->v.on);
+	answer(call);
+}
+
 static void on_saver(dc_call_t call, const void *args, void *user)
 {
 	const struct dc_power_saver_set *set = args;
@@ -206,6 +252,28 @@ static void on_display(dc_call_t call, const void *args, void *user)
 	if (!s_svc.waits && s_svc.status == DC_OK)
 		publish_brightness(set->v.brightness);
 	answer(call);
+}
+
+static unsigned int s_felt;
+
+static void on_play(dc_call_t call, const void *args, void *user)
+{
+	(void)args;
+	(void)user;
+	s_felt++;
+	dc_reply(call, DC_OK, NULL);
+}
+
+static int give_choices(const void *key, void *buf, size_t size, size_t *len, void *user)
+{
+	(void)key;
+	(void)user;
+	if (s_svc.choices_rc != DC_OK)
+		return s_svc.choices_rc;
+	CHECK_EQ(size, sizeof(s_svc.choices));
+	memcpy(buf, &s_svc.choices, sizeof(s_svc.choices));
+	*len = sizeof(s_svc.choices);
+	return DC_OK;
 }
 
 /* The gui's loop and window management's for so long, and the services */
@@ -488,18 +556,24 @@ static void keys(void)
 }
 
 /* What waits for an answer, over the face and over the open center: a press of the side key neither
- * answers it nor loses it, and the crown answers as ever */
+ * answers it nor loses it, and the crown answers as ever. Do Not Disturb holds back none of it, but
+ * a reminder (docs/architecture/quiet.md) */
 static void questions(void)
 {
+	publish_quiet(DC_QUIET_ON, DC_QUIET_NEVER, 0);
+	publish_sat();
+	go(1500);
+	on_top("root", __LINE__);
 	for (int over = 0; over < 2; over++) {
 		const char *under = over ? "control" : "root";
-		unsigned int n = s_svc.replies;
+		unsigned int n = s_svc.replies, felt = s_felt;
 
 		if (over)
 			open_center();
 		/* A number to compare: asked, on its way after a yes, and just done */
 		publish_pairing(DC_PAIRING_ASKING);
 		comes("phone", __LINE__);
+		CHECK_EQ(s_felt, felt + 1);
 		stays("phone", __LINE__);
 		tap(lv_layer_top(), "allow");
 		go(20);
@@ -525,8 +599,10 @@ static void questions(void)
 
 		/* The search for the watch */
 		n = s_svc.stops;
+		felt = s_felt;
 		publish_locate(true);
 		comes("phone", __LINE__);
+		CHECK(s_felt > felt);
 		stays("phone", __LINE__);
 		CHECK(crown());
 		go(20);
@@ -565,6 +641,7 @@ static void questions(void)
 			gone("root", __LINE__);
 		}
 	}
+	publish_quiet(DC_QUIET_OFF, DC_QUIET_NEVER, 0);
 }
 
 /* From the press to the sheet's start, in ms */
@@ -973,8 +1050,6 @@ static void darkens(void)
 
 static void ways_out(void)
 {
-	int32_t more;
-
 	/* The side key: before there is anything to see, on its way up, and at rest */
 	get_to(PRESSED);
 	CHECK(side());
@@ -1008,11 +1083,8 @@ static void ways_out(void)
 	swipe(200, 100, 0, 40, 8, 40, false);
 	go(700);
 	opened(__LINE__);
-	/* There are more buttons than fit: one of them is further down. The finger that goes up
-	 * moves them, and one that goes down moves them back, and not the center */
-	more = lv_obj_get_y(find("settings"));
-	lv_obj_set_y(find("settings"), 514);
-	go(20);
+	/* There are more buttons than fit. The finger that goes up moves them, and one that goes
+	 * down moves them back, and not the center */
 	swipe(200, 300, 0, -120, 8, 16, false);
 	go(1500);
 	opened(__LINE__);
@@ -1029,16 +1101,6 @@ static void ways_out(void)
 	gone("root", __LINE__);
 	/* It begins at its beginning the next time */
 	open_center();
-	CHECK_EQ(lv_obj_get_scroll_y(find("list")), 0);
-	lv_obj_set_y(find("settings"), more);
-	go(20);
-	/* As many as there are fit: they go back to their place, and the crown moves nothing */
-	swipe(200, 300, 0, -120, 8, 16, false);
-	go(1500);
-	opened(__LINE__);
-	CHECK_EQ(lv_obj_get_scroll_y(find("list")), 0);
-	CHECK(turn(8));
-	go(1500);
 	CHECK_EQ(lv_obj_get_scroll_y(find("list")), 0);
 
 	/* From a page: the crown and a finger from the edge lead to the buttons, the side key
@@ -1157,11 +1219,14 @@ static void ways_back(void)
 	touch_in("about");
 	go(900);
 	CHECK_EQ(pm_depth(), 1);
-	list = lv_obj_find_by_name(layer_screen(), "list");
+	/* The page under it has a list of that name too: this one by a line of its own */
+	list = lv_obj_find_by_name(layer_screen(), "unmeasured");
+	for (int i = 0; list && i < 3; i++)
+		list = lv_obj_get_parent(list);
 	CHECK(turn(2));
 	go(900);
 	CHECK(list && lv_obj_get_scroll_y(list) > 40);
-	comes_back("list", __LINE__);
+	comes_back("unmeasured", __LINE__);
 	CHECK(crown());
 	go(1200);
 	on_top("launcher", __LINE__);
@@ -1197,11 +1262,12 @@ static void ways_back(void)
 
 enum look {
 	OFF,
+	LATER,
 	ON,
 	DIM,
 };
 
-/* How a button looks: filled, translucent, or that with a faint icon */
+/* How a button looks: filled, light gray, translucent, or that with a faint icon */
 static void looks(const char *name, enum look want, unsigned int line)
 {
 	lv_obj_t *b = find(name);
@@ -1211,7 +1277,10 @@ static void looks(const char *name, enum look want, unsigned int line)
 	if (!b)
 		return;
 	opa = lv_obj_get_style_bg_opa(b, 0);
-	is = opa == LV_OPA_COVER ? ON : lv_obj_get_style_text_opa(b, 0) < LV_OPA_50 ? DIM : OFF;
+	is = opa == LV_OPA_COVER			 ? ON :
+	     opa > LV_OPA_50				 ? LATER :
+	     lv_obj_get_style_text_opa(b, 0) < LV_OPA_50 ? DIM :
+							   OFF;
 	if (is != want) {
 		printf("  FAIL %s:%u: %s looks %d, not %d\n", __FILE__, line, name, is, want);
 		test_failures++;
@@ -1366,9 +1435,112 @@ static void phone(void)
 	s_svc.status = DC_OK;
 }
 
+static void quiets(void)
+{
+	/* Off, later, on: with the time, which has the watch's clock format */
+	publish_quiet(DC_QUIET_OFF, DC_QUIET_NEVER, 0);
+	go(10);
+	looks("quiet", OFF, __LINE__);
+	says("quiet_when", NULL, __LINE__);
+	publish_quiet(DC_QUIET_LATER, DC_QUIET_TODAY, 22 * 60);
+	go(10);
+	looks("quiet", LATER, __LINE__);
+	says("quiet_when", "At 22:00", __LINE__);
+	publish_quiet(DC_QUIET_ON, DC_QUIET_TOMORROW, 7 * 60 + 5);
+	go(10);
+	looks("quiet", ON, __LINE__);
+	says("quiet_when", "Until 7:05", __LINE__);
+	publish_locale("en", true);
+	publish_quiet(DC_QUIET_LATER, DC_QUIET_TODAY, 22 * 60);
+	go(10);
+	says("quiet_when", "At 10:00 PM", __LINE__);
+	publish_locale("en", false);
+	go(10);
+	says("quiet_when", "At 22:00", __LINE__);
+	publish_quiet(DC_QUIET_ON, DC_QUIET_NEVER, 0);
+	go(10);
+	says("quiet_when", "Always On", __LINE__);
+
+	/* A tap turns it off at once, without a question. Refused, it is on again */
+	s_svc.status = DC_EINVAL;
+	touch_on("quiet");
+	CHECK(s_svc.quiet == 1 && s_svc.choice == DC_QUIET_SET_OFF);
+	go(10);
+	looks("quiet", ON, __LINE__);
+	noticed("Couldn't change that", __LINE__);
+	s_svc.status = DC_OK;
+	touch_on("quiet");
+	go(10);
+	looks("quiet", OFF, __LINE__);
+	opened(__LINE__);
+
+	/* No answer to what there is to choose from: no page */
+	s_svc.choices_rc = DC_ENODATA;
+	touch_on("quiet");
+	noticed("Couldn't change that", __LINE__);
+	opened(__LINE__);
+	s_svc.choices_rc = DC_OK;
+
+	/* The ways, with their ends. That which needs a clock is there, and is not to be had */
+	s_svc.choices = (struct dc_quiet_choices){
+		.count = 3,
+		.list = { { DC_QUIET_SET_HOUR, 1, { 0, 11 * 60 + 5, DC_QUIET_TODAY } },
+			  { DC_QUIET_SET_MORNING, 0, { 0, 9 * 60, DC_QUIET_NEVER } },
+			  { DC_QUIET_SET_ON, 1, { 0, 0, DC_QUIET_NEVER } } },
+	};
+	touch_on("quiet");
+	go(900);
+	on_top("control_quiet", __LINE__);
+	says("name0", "For 1 Hour", __LINE__);
+	says("until0", "Until 11:05 today", __LINE__);
+	says("name1", "Until Morning", __LINE__);
+	says("until1", "Set the time first", __LINE__);
+	says("name2", "Always On", __LINE__);
+	says("until2", "Until you turn it off", __LINE__);
+	CHECK(lv_obj_get_style_opa(find("way1"), 0) < LV_OPA_COVER);
+	CHECK_EQ(lv_obj_get_style_opa(find("way0"), 0), LV_OPA_COVER);
+	touch_on("way1");
+	go(700);
+	on_top("control_quiet", __LINE__);
+	CHECK_EQ(s_svc.quiet, 2);
+	/* The next minute, the clock set by now, has other ends and one way less */
+	s_svc.choices.list[0].end.minute++;
+	s_svc.choices.list[1].can = 1;
+	s_svc.choices.list[1].end.day = DC_QUIET_TOMORROW;
+	s_svc.choices.count = 2;
+	publish_time(10, 6);
+	go(20);
+	says("until0", "Until 11:06 today", __LINE__);
+	says("until1", "Until 9:00 tomorrow", __LINE__);
+	says("name2", NULL, __LINE__);
+	/* One is chosen: on, and back */
+	s_svc.waits = true;
+	touch_on("way0");
+	go(700);
+	opened(__LINE__);
+	CHECK(s_svc.quiet == 3 && s_svc.choice == DC_QUIET_SET_HOUR);
+	looks("quiet", ON, __LINE__);
+	says("quiet_when", NULL, __LINE__);
+	publish_quiet(DC_QUIET_ON, DC_QUIET_TODAY, 11 * 60 + 6);
+	reply(DC_OK);
+	says("quiet_when", "Until 11:06", __LINE__);
+	/* The services do not know a third at once */
+	s_svc.waits = false;
+	touch_on("quiet");
+	go(10);
+	looks("quiet", OFF, __LINE__);
+}
+
 static void buttons(void)
 {
+	unsigned int felt;
+
 	open_center();
+	felt = s_felt;
+	switches("vibration", &s_svc.haptics, publish_haptics, "Couldn't change that");
+	CHECK_EQ(s_svc.vibrate, 1);
+	/* On is felt, each time it was turned on */
+	CHECK_EQ(s_felt, felt + 2);
 	switches("saver", &s_svc.saver, saver_is, "Not while charging");
 	/* On the charger there is nothing to save, and a tap says why */
 	publish_saver(false, false);
@@ -1383,6 +1555,7 @@ static void buttons(void)
 	go(20);
 	says("level", "41%", __LINE__);
 	phone();
+	quiets();
 	CHECK(side());
 	gone("root", __LINE__);
 }
@@ -1453,12 +1626,16 @@ static void brightness(void)
 static void settings(void)
 {
 	open_center();
+	turn(20);
+	go(1200);
 	touch_on("settings");
 	go(1200);
 	gone("launched", __LINE__);
 	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") != NULL);
 	/* It is there already */
 	open_center();
+	turn(20);
+	go(1200);
 	touch_on("settings");
 	go(1200);
 	gone("launched", __LINE__);
@@ -1468,6 +1645,8 @@ static void settings(void)
 	on_top("launcher", __LINE__);
 	/* From the open menu, and the screen goes dark on the way there */
 	open_center();
+	turn(20);
+	go(1200);
 	touch_on("settings");
 	publish_screen(DC_SCREEN_OFF);
 	go(30);
@@ -1488,7 +1667,9 @@ static void language(void)
 {
 	publish_locale("zh", false);
 	go(3000);
+	publish_quiet(DC_QUIET_LATER, DC_QUIET_TODAY, 22 * 60);
 	open_center();
+	says("quiet_when", "22:00 \xe5\xbc\x80\xe5\xa7\x8b", __LINE__);
 	touch_on("brightness");
 	go(900);
 	says("title", "\xe4\xba\xae\xe5\xba\xa6", __LINE__);
@@ -1539,6 +1720,13 @@ void test_control(void)
 	lv_display_set_resolution(disp, PANEL_W, PANEL_H);
 	s_ex = dc_exec_create(kick, NULL);
 	CHECK(s_ex != NULL);
+	CHECK_EQ(dc_command_handle(&dc_quiet_set, s_ex, on_quiet, NULL), DC_OK);
+	CHECK_EQ(dc_command_handle(&dc_settings_haptics_set, s_ex, on_haptics, NULL), DC_OK);
+	CHECK_EQ(dc_command_handle(&dc_haptics_play, s_ex, on_play, NULL), DC_OK);
+	CHECK_EQ(dc_query_provide(&dc_quiet_choices, give_choices, NULL), DC_OK);
+	s_svc.choices = (struct dc_quiet_choices){
+		.count = 1, .list = { { DC_QUIET_SET_ON, 1, { 0, 0, DC_QUIET_NEVER } } }
+	};
 	CHECK_EQ(dc_command_handle(&dc_power_saver_set, s_ex, on_saver, NULL), DC_OK);
 	CHECK_EQ(dc_command_handle(&dc_phone_find, s_ex, on_find, NULL), DC_OK);
 	CHECK_EQ(dc_command_handle(&dc_settings_display_set, s_ex, on_display, NULL), DC_OK);
@@ -1549,6 +1737,7 @@ void test_control(void)
 	publish_time(10, 5);
 	publish_battery(86, DC_BATTERY_OK);
 	publish_brightness(50);
+	publish_haptics(true);
 	publish_saver(false, true);
 	publish_ring(DC_FEATURE_UNPAIRED);
 	for (int i = 0, rc = WM_STARTING; i < 1000 && rc == WM_STARTING; i++) {

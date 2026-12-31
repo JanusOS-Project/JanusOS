@@ -11,7 +11,8 @@
  * minute:02}": {name[:format][|filter[:arg]]...}, where a name is a subject, bind's
  * "<topic>.<field>" or one of a page's own, the format "02" pads with zeros and "2" with
  * spaces, and "{{", "}}" are literal braces. A template names 8 subjects at most. In XML it is
- * the text of a Label. The filters, applied left to right:
+ * the text of a Label. An argument of a filter has 23 bytes at most, and the rest is cut off. The
+ * filters, applied left to right:
  *
  *   weekday        0 to 6 as the entry weekday.<n>, Sunday first
  *   month          1 to 12 as the entry month.<n>
@@ -20,9 +21,15 @@
  *   hour           the same on the 12 hour clock, as it is on the 24 hour clock
  *   ampm           "AM" or "PM" on the 12 hour clock (entries time.am, time.pm), nothing on
  *                  the 24 hour clock
+ *   clock          a local minute of the day, 0 to 1439, as a clock shows it, "22:00" or
+ *                  "10:00 PM": the entry time.clock, in which {n} is the minute
  *   ago            a time in seconds since the epoch as how long ago it was, by time/clock.epoch:
  *                  the entry ago.now, then ago.minutes, ago.hours or ago.days in their plural
  *   div:D:N        divided by D, N decimals, rounded
+ *   span:KEY       a length in seconds in the largest unit that leaves nothing over, "90 s" or
+ *                  "2 min" (entries span.*); of 0 the entry KEY
+ *   floor:D        how many whole D are in it, D above 0
+ *   mod:D          what is left after those, 0 to D - 1
  *   bytes          a size in KiB in the largest unit of which there is at least one, 1024 of
  *                  each in the next: "1023 KB", "12.4 MB", "16 MB", "1.5 GB". KB are whole; MB
  *                  and GB have one decimal, rounded, left out when it is 0. The units are the

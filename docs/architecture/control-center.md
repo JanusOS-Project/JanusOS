@@ -63,15 +63,18 @@ of the pages is drawn under it, hidden or told of it. The screen is 410×494.
   [made once](#the-blurred-ground) as the center opens and is not updated.
 - **Top line**: the battery on the left, the clock on the right as in Settings. It scrolls with the
   buttons.
-- **Buttons**: two in a row, capsules of 160×100 px with an icon and no word. A button that is on
-  is filled with its color; one that is off is a translucent light gray, and one that can do
-  nothing now has a faint icon. Under a finger a button gets smaller, and springs back as it is let
-  go (`pressedScale`).
-- They are a list as every other: with more of them than fit it scrolls with the crown and the
-  finger. The five there are now fit.
+- **Buttons**: two in a row, capsules of 160×100 px with an icon. Do Not Disturb has the time
+  under its icon while there is one to tell; the others have no word. A button that is on is
+  filled with its color; one that is off is a translucent light gray, and one that can do nothing
+  now has a faint icon. Under a finger a button gets smaller, and springs back as it is let go
+  (`pressedScale`).
+- They are a list as every other: what does not fit, the last of the seven, comes with the crown
+  and the finger.
 
 | Button | On, color | A tap |
 | --- | --- | --- |
+| Do Not Disturb | [`quiet/now.look`](quiet.md#what-a-control-shows): filled violet with the time it ends, light gray with the time it will turn on, or off | Turns it off, or opens the choices |
+| Vibration | `settings/haptics.on`, red | Switches it. On is felt |
 | Power saving | `power/saver`, yellow. Faint while it is not to be had, as on the charger | Switches it, or says why not |
 | Flashlight | | A white screen at full brightness. Any press or a tap ends it, and the brightness is what it was |
 | Find phone | While it rings, green. Faint unless [`phone/features.ring`](phone-features.md#the-topic) is ready | Rings it for 10 s (`phone/find`), or ends that. On a faint one a notice says why it cannot |
@@ -89,10 +92,14 @@ then is asked for once the first is answered.
 
 ### Its pages
 
-The bar of the brightness and the flashlight are pages of the center: boxes on its screen, each with
-the ground behind it, that slide over the buttons as the pages of an application do. They go back
-with the crown, a finger from the edge or the title.
+The choices of Do Not Disturb, the bar of the brightness and the flashlight are pages of the
+center: boxes on its screen, each with the ground behind it, that slide over the buttons as the
+pages of an application do. They go back with the crown, a finger from the edge, the title or a
+choice made.
 
+- **Choices** are those of `quiet/choices`, asked for as the page opens and again with each minute. A
+  choice that cannot be made is dim, says why and takes no tap. Without an answer the page does
+  not open, and a notice says so.
 - **Brightness** is a [`Slider`](ui-format.md#values-as-shapes) from 5 to 100 percent, 5 for each
   detent, on `settings/display`. One value is on its way to the settings at a time, and then the
   newest.
@@ -183,6 +190,7 @@ late and missing. The blur is checked against a slow reference and by its time.
 
 `qemu_control_center` goes through the buttons and ways out on the whole firmware, with shots to
 look at in both languages, and `qemu_control_app` over an application: what is under the center draws
-the same frame after it. `qemu_first_start_en` and `_zh` have the center over every page of the
+the same frame after it. `qemu_control_quiet` turns Do Not Disturb on and off with its service.
+`qemu_first_start_en` and `_zh` have the center over every page of the
 system and count what is staged for both. `qemu_control_motion` holds the time from the press to the first frame
 and the frames of the sheet beside those of the launcher.

@@ -1,0 +1,68 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Settings' Display & Brightness page (docs/architecture/system-surfaces.md): the brightness, which
+  a finger on the bar and the crown move, whether a raised wrist wakes the screen, and after how
+  long it goes dark by itself, which has a page. All of it is settings/display. There is no list,
+  as it all fits, so the crown is the bar's.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Font id="more" family="material-symbols" size="42"/>
+    <Font id="dim" family="material-symbols" size="26"/>
+    <Font id="bright" family="material-symbols" size="36"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="0xffffff"/>
+    <Style id="card" background="0x181818" backgroundOpacity="255" borderWidth="0" radius="22"
+        textColor="0xffffff" paddingX="24" paddingTop="14"/>
+    <Style id="row" background="0x181818" pressedBackground="0x282828" backgroundOpacity="255"
+        radius="22" paddingX="24"/>
+    <Style id="value" textStyle="body" textColor="0x8e8e93"/>
+    <Style id="muted" textColor="0x8e8e93"/>
+    <!-- chevron_right, its drawing about 13 px wide in the middle of a square glyph -->
+    <Style id="open" font="more" textColor="0x8e8e93" textAlign="center"/>
+  </Resources>
+  <Row id="back" close="true" x="22" y="23" width="content" height="56" main="start" gap="10"
+      textColor="0x30d158">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="@settings.display_title" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <Section id="list" y="84" paddingX="22" gap="10">
+    <Stack id="brightness" width="100%" height="124" direction="column" gap="0" style="card"
+        scrollable="false">
+      <Stack width="100%" height="40" direction="row" main="spaceBetween" cross="center"
+          style="bare" scrollable="false">
+        <Label text="@settings.brightness" textStyle="headline"/>
+        <Label id="brightness_value" text="{settings/display.brightness}%" style="value"/>
+      </Stack>
+      <!-- light_mode, small and large; and the bar, 12 px high in the middle of all the room there
+           is for a finger -->
+      <Stack width="100%" height="70" direction="row" gap="14" cross="center" style="bare"
+          scrollable="false">
+        <Label text="&#xE518;" font="dim" style="muted"/>
+        <Slider id="level" width="228" height="70" paddingY="29" min="5" max="100" step="5" color="0xffffff"
+            trackColor="0x3a3a3c" crown="true" crownDefault="true"
+            bind="settings/display.brightness" onChange="brightness"/>
+        <Label text="&#xE518;" font="bright" style="muted"/>
+      </Stack>
+    </Stack>
+    <Row id="raise" height="84" style="row" onTap="raise">
+      <Label text="@settings.raise" textStyle="headline"/>
+      <Switch id="raise_switch" width="72" height="44" clickable="false" bind="switches.raise"/>
+    </Row>
+    <Label id="note" text="@settings.raise_note" width="100%" paddingX="24" textStyle="footnote"
+        textColor="0x8e8e93"/>
+    <Row id="timeout" page="timeout" height="84" style="row">
+      <Label text="@settings.timeout" textStyle="headline"/>
+      <Row width="content" gap="12">
+        <Label id="timeout_value" text="{settings/display.timeout_s|span:settings.timeout.0}"
+            style="value"/>
+        <Label text="&#xE5CC;" width="16" style="open"/>
+      </Row>
+    </Row>
+  </Section>
+</Page>

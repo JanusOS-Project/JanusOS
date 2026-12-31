@@ -42,10 +42,14 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}
                       system/power.xml system/battery.xml system/notice.xml
                       system/pairing.xml system/locate.xml system/need.xml
                       system/alert_sat.xml system/alert_goal.xml
-                      system/control/home.xml system/control/light.xml
-                      system/control/brightness.xml
+                      system/control/home.xml system/control/quiet.xml
+                      system/control/light.xml system/control/brightness.xml
                       system/preferences/root.xml system/preferences/about.xml
                       system/preferences/datetime.xml system/preferences/date.xml
                       system/preferences/time.xml system/preferences/language.xml
                       system/preferences/phone.xml system/preferences/forget.xml
+                      system/preferences/display.xml system/preferences/timeout.xml
+                      system/preferences/vibration.xml system/preferences/quiet.xml
+                      system/preferences/quiet_for.xml system/preferences/sit.xml
+                      system/preferences/interval.xml system/preferences/daytime.xml
                       system/steps/root.xml system/breathe/root.xml)

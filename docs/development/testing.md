@@ -337,6 +337,7 @@ which they do not compile. The others expect the firmware's own launcher.
 | `settings_about` | Settings' [About page](../architecture/system-surfaces.md#watch-test) against the watch's topics, its scroll indicator after a detent and gone 1.5 s later, its list past its end by the crown and back at it, and the root by the chevron |
 | `settings_datetime` | Settings' [pages for a new date and a new time](../architecture/system-surfaces.md#watch-test) on the watch's clock, each of their five fields chosen by a tap and turned by the crown, the day kept within its month, and the edit dropped by Cancel, the chevron, an edge swipe and a crown press |
 | `settings_language` | Chinese chosen on Settings' [Language page](../architecture/system-surfaces.md#watch-test) and English again, the page, the root under it, the launcher and the face following in place, `hello0` on the strip in the language's fonts, no missing glyph, and the language found set again |
+| `settings_quiet` | Settings' [Do Not Disturb page](../architecture/system-surfaces.md#watch-test) at the end of the root's list: an hour chosen and turned off, the period on and off, and an end of it turned and dropped, each against the quiet service and the setting |
 | `settings_time_set` | [Set](#a-table-that-sets-the-clock) on those two pages: an hour on and then a day, each read back from the RTC, and the clock put right; without a correction, a reading of the RTC alone |
 | `touches` | [Touches as fingers and sleepers make them](../architecture/system-surfaces.md#watch-test): a contact that stays on the face, which must not keep the panel lit nor open anything after it, and taps that roll, last, or land beside a row of Settings, in the corner of the screen or under a title |
 | `launcher_preview` | The [launcher's preview](../architecture/window-management.md): the crown opens the launcher and turns into the face, slowly and quickly, after a rest and while the launcher still opens, and each time the face's picture shows before the face is entered; the same into Settings |
@@ -857,6 +858,29 @@ languages, with the phone's language as `settings_language_phone_*.png` and with
 a chosen one as `settings_language_chosen_*.png`. With a real phone the same is
 `qemu_link_whole_language`'s ([a phone for QEMU](#a-phone-for-qemu)).
 
+`qemu_settings_daily` turns the root to its end, where the rows for what is
+used from day to day are, and changes something on each page but Do Not
+Disturb: the brightness by two detents of the crown, raise to wake by its row,
+the time-out by a choice; the motor off, after which a turn of the root's list
+must ask for no pulse, and on again; the reminder to get up, its interval, and
+an end of its period on the page for a time of the day. Each change is read
+back from its `settings/` topic. The pages are saved as `settings_root_end_*.png`,
+`settings_display_*.png`, `settings_timeout_en.png`, `settings_vibration_*.png`,
+`settings_sit_*.png`, `settings_interval_en.png` and `settings_daytime_en.png`.
+
+`qemu_settings_quiet` is the Do Not Disturb page with the quiet service, from
+21:30 on: an hour, turned off again; the period from 22:00 to 7:00, whose night
+takes the next hour over; its end turned to its beginning, which the page
+refuses in its own words, and one hour further; Do Not Disturb off before the
+night, which begins by itself as the clock goes over 22:00, off in it, and
+until the period ends. `quiet/now` is read after each. The page is saved in
+each of these states as `settings_quiet_*.png` and the refused end as
+`settings_daytime_same_*.png`, in English with 24 hours and in Chinese with 12
+or 24. What the rules do minute by minute is `tests/quiet`'s
+([Do Not Disturb](../architecture/quiet.md#verification)); a setting that is
+not known, not set, replied to late or not at all, every choice and every text
+in both languages are the `wm` suite's.
+
 `qemu_phone_panels` has the pretended phone ask whether it may connect, `x phone ask
 NUMBER SECONDS`, and takes the question through each way it ends: a tap on either
 button, the crown, the time, and the phone that goes, over the watch face and over the
@@ -914,6 +938,10 @@ tests' applications `qemu_control_app` does so with `hello0`, by the key, the cr
 with what the application has counted: one that starts over begins at 0. `x side down` and `x side
 up` are the same press with time in between, as a finger has it. That the key leaves a question alone
 is in `qemu_phone_panels`, `qemu_battery` and `qemu_power_menu`, for each.
+
+`qemu_control_quiet` turns Do Not Disturb on
+and off there with the service itself, without a period and with one, reads `quiet/now` after each
+tap, and has a reminder held back.
 
 `qemu_control_motion` runs as `qemu_page_motion` does, with `--shift 4`, and holds the time from such
 a press to the sheet against a limit, and the frames of the sheet against the launcher's in the same

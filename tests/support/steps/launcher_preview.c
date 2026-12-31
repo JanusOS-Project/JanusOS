@@ -156,22 +156,25 @@ PACE(at_once, "root", 45, 24)
 PACE(settings_slow, "launched", 1500, 70)
 PACE(settings_steady, "launched", 1500, 40)
 
-#define TURNS_IN(what_, layer_, action_) \
-	{ .what = (what_),               \
-	  .event = WS_ACTION,            \
-	  .action = (action_),           \
-	  .scripted = true,              \
-	  .layer = (layer_),             \
-	  .settle_ms = 40000,            \
+/* What is left of a turn that enters a page goes to the page, whose list may be anywhere then */
+#define TURNS_IN(what_, layer_, target_, action_) \
+	{ .what = (what_),                        \
+	  .event = WS_ACTION,                     \
+	  .action = (action_),                    \
+	  .scripted = true,                       \
+	  .layer = (layer_),                      \
+	  .target = (target_),                    \
+	  .any_value = true,                      \
+	  .settle_ms = 40000,                     \
 	  .check = shown }
 
 static const struct ws_step s_steps[] = {
-	TURNS_IN("a turn with pauses", "root", slowest),
-	TURNS_IN("a slow turn", "root", slow),
-	TURNS_IN("a steady turn", "root", steady),
-	TURNS_IN("a quick turn", "root", quick),
-	TURNS_IN("a turn soon after the press", "root", soon),
-	TURNS_IN("a turn as the launcher opens", "root", at_once),
+	TURNS_IN("a turn with pauses", "root", NULL, slowest),
+	TURNS_IN("a slow turn", "root", NULL, slow),
+	TURNS_IN("a steady turn", "root", NULL, steady),
+	TURNS_IN("a quick turn", "root", NULL, quick),
+	TURNS_IN("a turn soon after the press", "root", NULL, soon),
+	TURNS_IN("a turn as the launcher opens", "root", NULL, at_once),
 	{ .what = "the launcher",
 	  .event = WS_PRESS,
 	  .taker = "root",
@@ -181,9 +184,10 @@ static const struct ws_step s_steps[] = {
 	  .event = WS_TAP,
 	  .at = settings_cell,
 	  .layer = "launched",
-	  .front = "preferences" },
-	TURNS_IN("a slow turn into Settings", "launched", settings_slow),
-	TURNS_IN("a steady turn into Settings", "launched", settings_steady),
+	  .front = "preferences",
+	  .target = "list" },
+	TURNS_IN("a slow turn into Settings", "launched", "list", settings_slow),
+	TURNS_IN("a steady turn into Settings", "launched", "list", settings_steady),
 };
 
 const struct ws_test ws_table = {

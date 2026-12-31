@@ -112,6 +112,7 @@ static bool settings_cell(int *x, int *y)
 		  .at = settings_cell,                                               \
 		  .layer = "launched",                                               \
 		  .front = "preferences",                                            \
+		  .target = "list",                                                  \
 		  .label = "title",                                                  \
 		  .text = (title_),                                                  \
 		  .check = text_drawn },                                             \

@@ -1,0 +1,245 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Settings' Do Not Disturb page over a night, with the quiet service itself: an hour chosen at 21:30
+# and turned off by a tap; the period turned on, an hour that the night takes over; its end moved
+# to its beginning, which the page refuses, and an hour later; the night turned off, its beginning by
+# itself, and until the period ends. quiet/now is asked after each. In English with 24 hours and
+# in Chinese with 12. The shots are drawn with the GUI's clock held, the same frame each run.
+# Commands go one at a time: the board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+x crown press
+until 3000 crown press: root taken
+wait 500
+x dc call settings/locale_set language=en hour12=0
+until 3000 settings/locale_set: status=0
+x dc call settings/quiet_set automatic=0 from_min=1320 to_min=420
+until 3000 settings/quiet_set: status=0
+x dc call time/set_local year=2026 month=12 day=17 hour=21 minute=30
+until 3000 time/set_local: status=0
+p 271 209
+wait 60
+r
+wait 1000
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2600
+
+# Off, without a period
+x echo quiet 1 page
+until 3000 quiet 1 page
+p 205 318
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get quiet/now
+until 3000 quiet/now: on=
+x tree
+wait 100
+# The indicator the page opened with, gone
+wait 1000
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_quiet_en.png
+x clock run
+until 3000 clock running
+
+# The three choices, and an hour of them; then off by a tap
+x echo quiet 2 hour
+until 3000 quiet 2 hour
+p 205 132
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_quiet_for_en.png
+x clock run
+until 3000 clock running
+p 205 132
+wait 60
+r
+until 3000 pm: close S:system/preferences/quiet_for.xml
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get quiet/now
+until 3000 quiet/now: on=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_quiet_on_en.png
+x clock run
+until 3000 clock running
+p 205 132
+wait 60
+r
+wait 600
+x dc get quiet/now
+until 3000 quiet/now: on=
+
+# Every day from 22:00 to 7:00: two choices, and the night takes the hour over
+x echo quiet 3 daily
+until 3000 quiet 3 daily
+p 120 268
+wait 60
+r
+wait 600
+x dc get settings/quiet
+until 3000 settings/quiet: automatic=
+x dc get quiet/now
+until 3000 quiet/now: on=
+p 205 132
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_quiet_period_en.png
+x clock run
+until 3000 clock running
+p 205 132
+wait 60
+r
+until 3000 pm: close S:system/preferences/quiet_for.xml
+wait 1000
+x dc get quiet/now
+until 3000 quiet/now: on=
+
+# The end moved to the beginning, which cannot be; and to 23:00, in Chinese with 12 hours
+x echo quiet 4 same
+until 3000 quiet 4 same
+p 205 456
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown -14
+until 3000 crown turn -14 -56: app taken
+wait 2500
+x dc get preferences/daytime
+until 3000 preferences/daytime: hour=
+p 290 390
+wait 60
+r
+wait 600
+x dc get preferences/daytime
+until 3000 preferences/daytime: hour=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_daytime_same_en.png
+x clock run
+until 3000 clock running
+x dc call settings/locale_set language=zh hour12=1
+until 3000 settings/locale_set: status=0
+wait 800
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_daytime_same_zh.png
+x clock run
+until 3000 clock running
+x crown 1
+until 3000 crown turn 1 4: app taken
+wait 1200
+x dc get preferences/daytime
+until 3000 preferences/daytime: hour=
+p 290 390
+wait 60
+r
+until 3000 pm: close S:system/preferences/daytime.xml
+wait 1000
+x dc get settings/quiet
+until 3000 settings/quiet: automatic=
+x dc get quiet/now
+until 3000 quiet/now: on=
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_quiet_on_zh.png
+x clock run
+until 3000 clock running
+
+# Off before the night, which comes all the same at 22:00, five seconds after 21:59:55; off in it,
+# and it is skipped
+x echo quiet 5 night
+until 3000 quiet 5 night
+p 205 132
+wait 60
+r
+wait 600
+x dc get quiet/now
+until 3000 quiet/now: on=
+x dc watch quiet/now
+until 3000 quiet/now: on=
+x dc call time/set 1797544795
+until 3000 time/set: status=0
+until 9000 quiet/now: on=1
+x dc call settings/locale_set language=zh hour12=0
+until 3000 settings/locale_set: status=0
+p 205 132
+wait 60
+r
+wait 800
+x dc get quiet/now
+until 3000 quiet/now: on=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_quiet_later_zh.png
+x clock run
+until 3000 clock running
+
+# Until the period ends, which gives the night back
+x echo quiet 6 period
+until 3000 quiet 6 period
+p 205 132
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_quiet_period_zh.png
+x clock run
+until 3000 clock running
+p 205 238
+wait 60
+r
+until 3000 pm: close S:system/preferences/quiet_for.xml
+wait 1000
+x dc get quiet/now
+until 3000 quiet/now: on=
+x echo quiet done
+until 3000 quiet done

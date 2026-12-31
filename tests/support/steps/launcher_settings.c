@@ -59,6 +59,7 @@ static bool settings_icon(int *x, int *y)
 	  .at = settings_icon,    \
 	  .layer = "launched",    \
 	  .front = "preferences", \
+	  .target = "list",       \
 	  .label = "title",       \
 	  .text = "Settings" }
 

@@ -7,16 +7,22 @@
  * button shows what is so, and a notice says when that is not what was asked for.
  */
 #include "control.h"
+#include "../text/moment.h"
 
 #include "../overlay/notice.h"
 #include "datacenter/datacenter.h"
+#include "datacenter/topics/haptics.h"
 #include "datacenter/topics/phone.h"
 #include "datacenter/topics/power.h"
+#include "datacenter/topics/quiet.h"
 #include "datacenter/topics/settings.h"
 #include "gui/gui.h"
 #include "gui/still.h"
+#include "gui/text.h"
 #include "osal/log.h"
 #include "osal/time.h"
+
+#include <string.h>
 
 LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 
@@ -26,15 +32,19 @@ LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 /* How long the phone rings */
 #define RING_S 10
 
-/* How a button looks. DIM is one that can do nothing now */
+/* How a button looks. LATER is Do Not Disturb's that turns on by itself, DIM one that can do
+ * nothing now */
 enum look {
 	UNKNOWN,
 	OFF,
+	LATER,
 	ON,
 	DIM,
 };
 
 enum name {
+	QUIET,
+	VIBRATION,
 	SAVER,
 	LIGHT,
 	FIND,
@@ -56,12 +66,16 @@ static struct button {
 	lv_obj_t *obj;
 	enum look look;
 } buttons[BUTTONS] = {
-	[SAVER] = { "saver", 0xffd60a, INK },	    [LIGHT] = { "light", 0xfff3c4, INK },
-	[FIND] = { "find", 0x30d158, 0xffffff },    [BRIGHTNESS] = { "brightness", 0xffffff, INK },
+	[QUIET] = { "quiet", 0x5e5ce6, 0xffffff },
+	[VIBRATION] = { "vibration", 0xff375f, 0xffffff },
+	[SAVER] = { "saver", 0xffd60a, INK },
+	[LIGHT] = { "light", 0xfff3c4, INK },
+	[FIND] = { "find", 0x30d158, 0xffffff },
+	[BRIGHTNESS] = { "brightness", 0xffffff, INK },
 	[SETTINGS] = { "settings", 0xffffff, INK },
 };
 
-static lv_obj_t *view, *cell, *level;
+static lv_obj_t *view, *icon, *small_icon, *when, *cell, *level;
 /* Between show() and hide() */
 static bool visible;
 /* Until when the phone rings, by osal_time_ms(), while it does, and what tells that it is over */
@@ -85,6 +99,10 @@ static void paint(struct button *b, enum look look)
 		color = b->color;
 		ink = b->ink;
 		opa = LV_OPA_COVER;
+	} else if (look == LATER) {
+		color = 0xebebf5;
+		ink = INK;
+		opa = LV_OPA_COVER * 72 / 100;
 	}
 	gui_still_changed(b->obj);
 	lv_obj_set_style_bg_color(b->obj, lv_color_hex(color), 0);
@@ -101,10 +119,60 @@ static void set_hidden(lv_obj_t *obj, bool hidden)
 	lv_obj_set_hidden(obj, hidden);
 }
 
+/* The time below the icon, or none */
+static void caption(const char *text)
+{
+	set_hidden(icon, text != NULL);
+	set_hidden(small_icon, text == NULL);
+	set_hidden(when, text == NULL);
+	if (text && strcmp(lv_label_get_text(when), text))
+		(void)gui_text_set(when, text);
+}
+
+static void show_quiet(void)
+{
+	struct button *b = &buttons[QUIET];
+	struct dc_quiet_now now = { .look = DC_QUIET_OFF };
+	char text[MOMENT_TEXT_MAX];
+	const char *family;
+
+	if (dc_read(&dc_quiet_now, &now, sizeof(now)) != DC_OK)
+		now = (struct dc_quiet_now){ .look = DC_QUIET_OFF };
+	/* What was asked for has no time before the service has worked it out */
+	if (b->wanted >= 0 && (b->wanted != DC_QUIET_SET_OFF) != (now.look == DC_QUIET_ON)) {
+		paint(b, b->wanted != DC_QUIET_SET_OFF ? ON : OFF);
+		caption(NULL);
+		return;
+	}
+	if (now.look == DC_QUIET_OFF) {
+		paint(b, OFF);
+		caption(NULL);
+		return;
+	}
+	if (now.look == DC_QUIET_LATER && now.day == DC_QUIET_NEVER) {
+		paint(b, LATER);
+		caption(NULL);
+		return;
+	}
+	family = now.look == DC_QUIET_ON ? "control.on" : "control.later";
+	moment_text(family, now.day == DC_QUIET_NEVER ? DC_QUIET_NEVER : DC_QUIET_TODAY, now.minute,
+		    text, sizeof(text));
+	paint(b, now.look == DC_QUIET_ON ? ON : LATER);
+	caption(text);
+}
+
 /* A switch that a service has: what is asked for is shown until it has answered */
 static bool on_of(const struct button *b, bool is)
 {
 	return b->wanted >= 0 ? b->wanted : is;
+}
+
+static bool vibrates(void)
+{
+	struct dc_settings_haptics haptics = { 0 };
+
+	(void)dc_read(&dc_settings_haptics, &haptics, sizeof(haptics));
+	return haptics.on;
 }
 
 static struct dc_power_saver saver_now(void)
@@ -196,6 +264,8 @@ static void refresh(void)
 
 	if (!view)
 		return;
+	show_quiet();
+	paint(&buttons[VIBRATION], on_of(&buttons[VIBRATION], vibrates()) ? ON : OFF);
 	paint(&buttons[SAVER], saves ? ON : saver.available ? OFF : DIM);
 	paint(&buttons[LIGHT], OFF);
 	paint(&buttons[FIND], !can_ring() ? DIM : calls ? ON : OFF);
@@ -207,6 +277,14 @@ static void refresh(void)
 /* ---------------------------------------------------------------- what they ask for */
 
 static void ask(struct button *b);
+
+static void feel(void)
+{
+	struct dc_haptics_play play = { .pattern = "alert", .at_ms = osal_time_ms() };
+
+	/* Nobody waits for the reply: without a motor the button has turned all the same */
+	(void)dc_call(&dc_haptics_play, &play, sizeof(play), NULL, NULL, NULL, DC_NO_TIMEOUT, NULL);
+}
 
 /* What an answer means beyond the look of the button */
 static void answered(struct button *b, int status)
@@ -225,6 +303,8 @@ static void answered(struct button *b, int status)
 			notice_show("@control.failed");
 		return;
 	}
+	if (b == &buttons[VIBRATION] && on)
+		feel();
 	if (b == &buttons[FIND]) {
 		rings = on;
 		rings_until = osal_time_ms() + RING_S * 1000;
@@ -255,6 +335,19 @@ static int send(struct button *b)
 	dc_exec_t gui = gui_dc_exec();
 
 	switch (b - buttons) {
+	case QUIET: {
+		const struct dc_quiet_set set = { .choice = (uint8_t)b->sent };
+
+		return dc_call(&dc_quiet_set, &set, sizeof(set), gui, replied, b, REPLY_MS,
+			       &b->call);
+	}
+	case VIBRATION: {
+		const struct dc_settings_haptics_set set = { .mask = 1u << DC_HAPTICS_ON,
+							     .v.on = (uint8_t)b->sent };
+
+		return dc_call(&dc_settings_haptics_set, &set, sizeof(set), gui, replied, b,
+			       REPLY_MS, &b->call);
+	}
 	case SAVER: {
 		const struct dc_power_saver_set set = { .mask = 1u << DC_SAVER_ON,
 							.v.on = (uint8_t)b->sent };
@@ -291,6 +384,11 @@ static void want(struct button *b, int value)
 		ask(b);
 }
 
+void control_quiet_set(unsigned choice)
+{
+	want(&buttons[QUIET], (int)choice);
+}
+
 static void tapped(lv_event_t *e)
 {
 	struct button *b = lv_event_get_user_data(e);
@@ -298,6 +396,12 @@ static void tapped(lv_event_t *e)
 	if (!control_takes())
 		return;
 	switch (b - buttons) {
+	case QUIET:
+		if (b->look == ON)
+			want(b, DC_QUIET_SET_OFF);
+		else
+			control_go(&control_quiet);
+		break;
 	case SAVER:
 		if (b->look == DIM)
 			notice_show("@control.charging");
@@ -309,6 +413,9 @@ static void tapped(lv_event_t *e)
 			notice_show(no_ring());
 		else
 			want(b, b->look != ON);
+		break;
+	case VIBRATION:
+		want(b, b->look != ON);
 		break;
 	case LIGHT:
 		control_go(&control_light);
@@ -338,9 +445,8 @@ static void changed(const struct dc_topic *topic, const void *payload, void *use
 static void follow(void)
 {
 	static const struct dc_topic *const topics[] = {
-		&dc_power_saver,
-		&dc_phone_features,
-		&dc_power_battery,
+		&dc_quiet_now,	    &dc_settings_haptics, &dc_power_saver,
+		&dc_phone_features, &dc_power_battery,	  &dc_settings_locale,
 	};
 	static bool follows;
 
@@ -361,9 +467,13 @@ static void gone(lv_event_t *e)
 static int built(lv_obj_t *root)
 {
 	view = NULL;
+	icon = lv_obj_find_by_name(root, "quiet_icon");
+	small_icon = lv_obj_find_by_name(root, "quiet_small");
+	when = lv_obj_find_by_name(root, "quiet_when");
 	cell = lv_obj_find_by_name(root, "cell");
 	level = lv_obj_find_by_name(root, "level");
-	if (!cell || !level || !lv_obj_add_event_cb(root, gone, LV_EVENT_DELETE, NULL))
+	if (!icon || !small_icon || !when || !cell || !level ||
+	    !lv_obj_add_event_cb(root, gone, LV_EVENT_DELETE, NULL))
 		return -1;
 	for (int i = 0; i < BUTTONS; i++) {
 		struct button *b = &buttons[i];

@@ -34,6 +34,12 @@ month.12 = Dec
 time.am = AM
 time.pm = PM
 time.hm = {time/clock.hour|hour}:{time/clock.minute:02}
+# A minute of the day, {n}, for the clock filter
+time.clock = {n|floor:60|hour}:{n:02|mod:60} {n|floor:60|ampm}
+# A length of time for the span filter, in the largest unit that leaves nothing over
+span.s = {n} s
+span.min = {n} min
+span.h = {n} h
 time.date = {time/clock.month|month} {time/clock.day}
 time.weekday_date = {time/clock.weekday|weekday} {time/clock.month|month} {time/clock.day}
 ago.now = now
@@ -61,6 +67,11 @@ slot.battery = Battery
 slot.battery.value = {power/battery.percent}
 
 # Control center
+control.quiet = Do Not Disturb
+# On its button: until when it is on, and when it turns itself on
+control.on.never = Always On
+control.on.today = Until {n|clock}
+control.later.today = At {n|clock}
 control.brightness = Brightness
 control.light_hint = Tap to turn off
 control.no_phone = Phone not connected
@@ -96,6 +107,23 @@ unit.gb = GB
 num.decimal = .
 num.group = ,
 
+# Do Not Disturb: until when it is on, and when it turns itself on (wm/text/moment.h)
+quiet.until.never = Until you turn it off
+quiet.until.morning = Until {n|clock} today
+quiet.until.today = Until {n|clock}
+quiet.until.tomorrow = Until {n|clock} tomorrow
+quiet.until.after = Until {n|clock} in 2 days
+quiet.from.never = Off
+quiet.from.today = Turns on at {n|clock}
+quiet.from.tomorrow = Turns on tomorrow at {n|clock}
+quiet.from.after = Turns on in 2 days at {n|clock}
+# The ways to turn it on, over a line that says until when that is
+quiet.for.hour = For 1 Hour
+quiet.for.morning = Until Morning
+quiet.for.good = Always On
+quiet.for.period = Until the Period Ends
+quiet.no_clock = Set the time first
+
 # Settings
 settings.title = Settings
 settings.about = About
@@ -120,6 +148,39 @@ settings.phone = Phone
 settings.language = Language
 settings.language_phone = Same as Phone
 settings.language_failed = Couldn't change language
+settings.display = Display & Brightness
+settings.display_title = Display
+settings.brightness = Brightness
+settings.raise = Raise to Wake
+settings.raise_note = Lift your wrist to see the time.
+settings.timeout = Screen Off
+# How long the screen stays on, by the seconds; .0 is the watch's own time
+settings.timeout.0 = Default
+settings.timeout.15 = 15 s
+settings.timeout.30 = 30 s
+settings.timeout.60 = 1 min
+settings.timeout.120 = 2 min
+settings.timeout.300 = 5 min
+settings.vibration = Vibration
+settings.vibration_note = While off, reminders only light up the screen.
+settings.quiet = Do Not Disturb
+settings.quiet_note = While on, reminders don't light up the screen or vibrate.
+settings.daily = Every Day
+# The two ends of a period of the day
+settings.end.0 = From
+settings.end.1 = To
+settings.period_same = From and To can't be the same
+settings.sit = Reminder to Get Up
+settings.sit_title = Get Up
+settings.sit_switch = Remind Me
+settings.sit_note = Tells you to walk a bit when you have not for a while. Off by default.
+settings.interval = After
+settings.interval_value = {settings/sit.interval_min} min
+settings.interval.30 = 30 min
+settings.interval.45 = 45 min
+settings.interval.60 = 60 min
+settings.interval.90 = 90 min
+settings.interval.120 = 120 min
 settings.name = Name
 settings.version = JanusOS Version
 settings.model = Model

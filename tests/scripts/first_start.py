@@ -54,15 +54,22 @@ SURFACES = {'steps': (227, 285), 'breathe': (139, 285)}
 # there, and lines for the script before the tap. Without a phone Date & Time has the pages to set
 # them by hand, and with one Phone has the page to forget it
 ALONE = 'x dc set phone/link state=1 name=\nwait 300\n'
+# The rows further down, with the list at its end
+END = 'x crown 7\nwait 2600\n'
 PAIRED = 'x dc set phone/link state=3 name=Pixel\nwait 300\n'
 ROWS = (('about', (205, 126), (), ALONE),
         ('datetime', (205, 220), (('date', (205, 126), (), ''), ('time', (205, 220), (), '')), ''),
         ('language', (205, 314), (), ''),
-        ('phone', (205, 408), (('forget', (205, 400), (), 'x crown 4\nwait 1500\n'),), PAIRED))
+        ('phone', (205, 408), (('forget', (205, 400), (), 'x crown 4\nwait 1500\n'),), PAIRED),
+        ('display', (205, 130), (('timeout', (205, 396), (), ''),), END),
+        ('vibration', (205, 224), (), ''),
+        ('quiet', (205, 318), (('quiet_for', (205, 132), (), ''), ('daytime', (205, 386), (), '')),
+         ''),
+        ('sit', (205, 412), (('interval', (205, 274), (), ''), ('daytime', (205, 370), (), '')), ''))
 BACK = (60, 51)
 # The control center, a directory of assets/system too, comes over any of them by the side key: its
 # pages over the buttons, and where a finger taps for each
-CENTER = {'brightness': (292, 250), 'light': (292, 136)}
+CENTER = {'quiet': (118, 136), 'brightness': (292, 364), 'light': (292, 250)}
 
 READY = 'until 60000 boot: /user ready\n'
 SAVED = (r'settings/display: brightness=30 ', r'settings/locale: language="?%s"? ')
@@ -92,7 +99,9 @@ def tap(at):
 
 def shows(name, depth):
     """What "wm" says with that step's page, or the menu, on top."""
-    name, _, over = name.partition('_')
+    # A page's own name may have a "_" too
+    name, over = next(((name[:-len(end) - 1], end) for end in ('center', *CENTER)
+                       if name.endswith('_' + end)), (name, ''))
     front = name if name in SURFACES else 'preferences'
     over = ''.join([' power' if name == 'power' else '' if name in ('root', front) else ' app',
                     ' control' if over else '',

@@ -505,6 +505,7 @@ static const struct ws_step s_steps[] = {
 	  .at = settings_cell,
 	  .layer = "launched",
 	  .front = "preferences",
+	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
 	{ LIST("tap date & time", WS_TAP), .id = "datetime" },

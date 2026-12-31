@@ -257,6 +257,7 @@ static const struct ws_step s_steps[] = {
 	  .at = settings_cell,
 	  .layer = "launched",
 	  .front = "preferences",
+	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
 	/* 3: Date & Time, by its row */

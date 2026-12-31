@@ -228,7 +228,7 @@ with nothing left to release is final and `gui_preload_error()` reports
 "staging budget exceeded".
 
 So the budget has to hold what the live pages share and one private copy
-besides: 942 KB of 1,280 KiB (1,311 KB) in Chinese with the system's pages, a slide's
+besides: 1,011 KB of 1,280 KiB (1,311 KB) in Chinese with the system's pages, a slide's
 neighbours and the control center, as the language changes. `qemu_first_start_zh`
 says how much it is. A new character in the packs takes 1.9 KB of that, its
 outlines in three weights and twice.

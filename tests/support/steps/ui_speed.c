@@ -94,9 +94,10 @@ static int back_and_on(void)
 }
 
 /* Settings' root in front */
-#define ROOT(what_, within_, check_)                                                   \
-	.what = (what_), .event = WS_TAP, .layer = "launched", .front = "preferences", \
-	.label = "title", .text = "Settings", .respond_ms = (within_), .check = (check_)
+#define ROOT(what_, within_, check_)                                                     \
+	.what = (what_), .event = WS_TAP, .layer = "launched", .front = "preferences",   \
+	.target = "list", .label = "title", .text = "Settings", .respond_ms = (within_), \
+	.check = (check_)
 
 /* A page of Settings in front, its target_ the crown's */
 #define PAGE(what_, event_, title_, target_)                                                    \

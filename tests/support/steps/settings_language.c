@@ -335,10 +335,10 @@ static bool settings_cell(int *x, int *y)
 	  .view = (view_),                          \
 	  .check = (check_) }
 
-/* A tap that leaves Settings' root in front, which has no crown target */
+/* A tap that leaves Settings' root in front, its list the crown's target */
 #define ROOT(what_, title_, check_)                                                    \
 	.what = (what_), .event = WS_TAP, .layer = "launched", .front = "preferences", \
-	.label = "title", .text = (title_), .check = (check_)
+	.target = "list", .label = "title", .text = (title_), .check = (check_)
 
 /* A tap on the object id_ that leaves the Language page in front, its list the crown's target */
 #define PAGE(what_, id_, title_, check_)                                                       \

@@ -39,14 +39,16 @@ chain of conditions in [icons.c](../../wm/launcher/icons.c).
   logic is a window-management controller on the GUI thread. Navigation,
   the page manager, the launcher and the input layers treat both the same.
 - Settings as the first system surface, with the pages of the approved
-  design: the root list, About, Date & Time, and Language; and, since a
-  phone can be paired with, Phone.
+  design: the root list, About, Date & Time, and Language; since a
+  phone can be paired with, Phone; and the switches and times of what the
+  watch does by itself: Display & Brightness, Vibration, Do Not Disturb and
+  the reminder to get up.
 - The generic page mechanisms the surface needs, usable by any later
   system surface or application: closing a page from a control, rows
   repeated from a data source, string `When`, and a short system notice.
 
 Not in scope: launcher rearrangement by the user, image icons, settings
-that applications can read, a vibration switch, and settings search.
+that applications can read, and settings search.
 
 ## Destinations
 
@@ -168,20 +170,29 @@ page but the root. The screen is 410×494.
 
 | Page | Content | Stage |
 | --- | --- | --- |
-| `root` | Rows About, Date & Time, Language and Phone; each opens its page and comes with it | About, P15, P16, Phone |
+| `root` | Rows About, Date & Time, Language, Phone, Display & Brightness, Vibration, Do Not Disturb and Reminder to Get Up; each opens its page and comes with it | About, P15, P16, Phone, Daily |
 | `about` | Name, JanusOS Version, Model, Serial Number, Storage as a label over a value, bound to their topics; one `Scroll` crown target | About |
 | `datetime` | [Who sets the clock](#who-sets-the-clock): the switch Set Automatically with a phone, and rows for the date and the time while they are set by hand | Automatic time |
 | `date`, `time` | Year, month and day, or hour and minute, as range `Picker`s; Cancel and Set | P15 editing, P17 writing |
 | `language` | With a phone a row for its language, Same as Phone; one row per installed language in its own name; [one check mark](#language-selection) | P16, Language of the phone |
 | `phone` | The phone and whether it is connected; Ring Phone while it can ring; a line if its app is too old for something; Unpair Phone, which opens `forget` | Phone |
 | `forget` | What unpairing means; Unpair and Cancel | Phone |
+| `display` | The brightness, a `Slider` the crown turns; the switch Raise to Wake; Screen Off, which opens `timeout` | Daily |
+| `timeout` | 15 s, 30 s, 1, 2 and 5 min, a check mark on the one set | Daily |
+| `vibration` | The switch and what it means | Daily |
+| `quiet` | [Do Not Disturb](#do-not-disturb): on or off and until when; the switch Every Day, and rows From and To | Daily |
+| `quiet_for` | The ways to turn it on, each with when it would then end | Daily |
+| `sit` | The switch of the [reminder to get up](alerts.md#the-reminder-to-get-up), which is off until it is turned on, after how long, and rows From and To | Daily |
+| `interval` | 30, 45, 60, 90 and 120 min, a check mark on the one set | Daily |
+| `daytime` | [A time of the day](#a-time-of-the-day): hour and minute; Cancel and Set | Daily |
 
 [`root.xml`](../../assets/system/preferences/root.xml) is a title bar over
 one column of rows. A row is a `Row` in the page's `row` style, 366×84 px,
 with a `headline` title and a chevron. A page adds its row by repeating
 the four lines of the About row with its own `id`, `page` and title. The
-root has no scroll: four rows fit above the panel's rounded corners. A
-fifth needs one.
+rows are in a `Scroll`, a crown target, as four fit above the panel's
+rounded corners and there are more. It ends with the 40 px of room that
+About has.
 
 A page over the root starts with the title bar of
 [`about.xml`](../../assets/system/preferences/about.xml): one `Row` with
@@ -249,6 +260,27 @@ table, and a `Picker` whose limit goes up keeps the value it shows.
 `max_day` therefore comes before `day` in the table: from a February to
 the 31st of a month, the limit has to allow the day before it comes.
 
+`preferences/switches`, a state topic, has a `DC_BOOL` for each `Switch` that is
+one field of a setting: `raise`, `vibration`, `daily` and `sit`.
+
+`preferences/daytime`, a state topic:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `hour`, `minute` | `DC_S32` | Values shown by the pickers |
+| `end` | `DC_BOOL` | 1 for the end of a period, 0 for its beginning: the page's title |
+| `same` | `DC_BOOL` | 1 once Set was tapped on the time that the other one has |
+
+`preferences/quiet`, a state topic:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `on` | `DC_BOOL` | Whether Do Not Disturb is on, or will be once the service has replied |
+| `period` | `DC_BOOL` | 1 with the choice "until the period ends", in the place of two others |
+| `clock` | `DC_BOOL` | 0 while until the morning cannot be chosen, as nobody has set the clock |
+| `state` | `DC_STR` | Until when it is on, or when it will be |
+| `hour`, `morning`, `ends` | `DC_STR` | When each choice would end |
+
 `preferences/ui`, the event topic. The controller subscribes on `enter`
 and unsubscribes on `leave`.
 
@@ -261,6 +293,13 @@ and unsubscribes on `leave`.
 | `phoneLanguage` | | Send `settings/locale_set` with `automatic` 1, unless it is so, already asked for or no phone is known |
 | `ringPhone` | | Send `phone/find` for 10 s, unless one waits for its reply. A notice says whether it rings |
 | `forgetPhone` | | Send `phone/forget`, unless one waits. A success closes the page |
+| `raise`, `vibration`, `daily`, `sit` | | Change that [field of a setting](#one-field-of-a-setting), a switch, to the other value |
+| `brightness`, `timeout`, `interval` | New value, in decimal | Change that field to the value, unless it is so or already asked for |
+| `daytime` | `quietFrom`, `quietTo`, `sitFrom` or `sitTo` | The press on a row. The [time of the day](#a-time-of-the-day) that the page is for, which the tap then opens |
+| `daytimeHour`, `daytimeMinute` | New value, in decimal | As `setHour` and `setMinute`, for that page |
+| `daytimeSet` | | A clean edit: close the page. A dirty one: send it to the setting it is from, unless one still waits or the period would have no length |
+| `quietChoices` | | The press on the row that opens `quiet_for`: ask the quiet service for its choices again |
+| `quietSet` | `off`, `hour`, `morning`, `good` or `period` | Send `quiet/set`, in the place of one that waits |
 
 ### Who sets the clock
 
@@ -415,6 +454,64 @@ stay in the Chinese family's design until the page is next opened. The
 home pages on the strip are not opened again, so the root
 [builds them again](window-management.md#the-strip-in-another-language)
 once Settings and the launcher have left it on top.
+
+### One field of a setting
+
+[change.c](../../wm/settings/change.c) changes a field of a setting from an event of a
+page. A table has a line for each: the event, the state, the set command and the
+field's name, by which the topic's own field table has its type and its bit in
+the mask. A new switch is a line there, one in `preferences/switches` and its row.
+
+- A switch goes the other way with the tap, before the service has replied, and
+  back on an error or without a reply in 2 s, with the notice
+  `settings.automatic_failed`.
+- A choice from a list, and the brightness, are bound to the setting itself: a
+  mark is on what is so. A value that a phone has set and the list has not leaves
+  it without a mark; the row that opens it shows the value all the same. A
+  screen time-out of 0 is the firmware's own and shows as Default.
+- The bar for the brightness is 12 px high, but its `Slider` is 70 px high with
+  the rest as padding: 12 px and the reach of a finger beside it are less than a
+  [target](graphics.md#targets) needs. The crown moves it by 5 % a detent.
+- A newer change of a field takes the place of one that waits. Changes of
+  different fields do not know of each other.
+- The surface leaves while one waits: it is made all the same, and nothing is
+  said of it.
+
+### A time of the day
+
+A period has two ends, and there are two periods: Do Not Disturb and the
+reminder to get up. All four have one page, [`daytime.xml`](../../assets/system/preferences/daytime.xml),
+which looks and turns as the page for the time does. The row that opens it says
+which one it is for with `onPress`, as a control has either a `page` or an `onTap`: the
+press comes before the tap that opens the page. One that turns into a scroll opens
+nothing and changes nothing. One that comes while the page still slides away ends
+that slide first, and with it the edit before.
+
+[daytime.c](../../wm/settings/daytime.c) has one edit for the page. Until a `Picker`
+changes it, the edit follows the setting, as a phone can change that too.
+
+The settings service refuses a period that begins when it ends. The page says
+so before that: Set on the time that the other end has sends nothing, and the
+line over the `Picker`s reads "From and To can't be the same" in red until one is
+turned. If a phone moves the other end there while the change is on its way, the
+service's refusal is told in the same words. Any other failure keeps the page and
+its edit, with the notice `settings.automatic_failed`. A success closes the page
+without a notice, as the row under it has the new time.
+
+### Do Not Disturb
+
+[quiet.c](../../wm/settings/quiet.c) puts into words what the
+[quiet service](quiet.md) says. It has no rule of its own: whether it is on,
+until when, which choices there are and what each comes to are the service's.
+The texts are made again with each `quiet/now`, each minute, and in another
+language or with another clock, by the helper that everything in window management
+uses for a moment, [`wm/text/moment.h`](../../wm/text/moment.h).
+
+The first row of the page is there twice, of which one shows. While it is on, a
+tap turns it off at once. While it is off, a tap opens the choices, and
+their page closes as soon as it is on, whoever turned it on. Without a clock the
+row Until Morning is there, does nothing and says that the time has to be set
+first.
 
 ## New page mechanisms
 
@@ -628,6 +725,7 @@ shares with the battery panel:
 | Automatic time | The switch, a page each for the date and the time | The `qemu_settings_automatic` test and `qemu_link_whole_automatic` with a phone; screenshots in both languages; the `settings_datetime` and `settings_time_set` tables pass on the watch |
 | Language of the phone | The first row of the Language page | The `qemu_settings_language_phone` test and `qemu_link_whole_language` with a phone; screenshots in both languages |
 | Phone | The Phone page, the page to unpair, the phone panels | The `qemu_phone_panels` test and screenshots in both languages, `qemu_link_page_panel` with a web page; pairing with a real phone on the watch |
+| Daily | Display & Brightness, Vibration, Do Not Disturb and the reminder to get up, with the pages under them; the root's `Scroll` | The `qemu_settings_daily` and `qemu_settings_quiet` tests; screenshots in both languages; the `settings_quiet` table passes on the watch |
 | P17 | Set sends `time/set_local`, reply handling, notices | Month ends, leap years, Cancel and a failed write pass in QEMU; the `settings_time_set` table passes on the watch |
 
 ## Verification
@@ -677,6 +775,14 @@ shares with the battery panel:
   value changed while it waits, an error, no reply in time and a late one,
   each way out while it waits with another page open as the reply comes, and a
   reply while a finger drags the page.
+- Switches, choices, times of the day and Do Not Disturb: every page before a
+  setting is known; a switch with the tap, refused, without a reply and with a
+  late one, tapped twice and left; the mark of each choice and none; each of the
+  four ends of a period from its row, unchanged, turned by the crown, equal to the
+  other end before and after it was sent, refused, late, dropped and closed while
+  it waits; the words of each look and day; the choices with a period, without
+  one and without a clock, each taken; and every page in both languages with
+  both clocks, nothing running into anything else.
 - Phone: the page by each state, a name that looks like a template, one
   command at a time, replies in time, refused and after the page has gone.
   Ring Phone and the line about the app by each value of `phone/features`.
@@ -689,8 +795,10 @@ shares with the battery panel:
   been off, its scroll indicator after a crown turn, the switch of Date &
   Time by a tap and from elsewhere, crown editing of a date and a time and
   Cancel, the clock after Set over the end of a year, on a clamped day and in
-  summer time, language switching without a phone and with one, and a failed write
-  injected through the simulator.
+  summer time, language switching without a phone and with one, a failed write
+  injected through the simulator, each page of the root's lower rows with its
+  setting after a change, no pulse while vibration is off, and Do Not Disturb
+  through an hour, a night and a time that cannot be.
 
 ### Watch test
 
@@ -785,6 +893,22 @@ run sets English first and at the end the language it found. Build it with
 the row answers the finger at once, that the texts change together and
 without a blank or half-drawn frame, and that Chinese and Latin letters
 are whole and sit on one line in each row.
+
+The table `settings_quiet` opens Settings by the same tap and turns its root
+to the end, where the last pulse is an `edge`, for the Do Not Disturb page.
+The volatile user volume begins without a period: the page is off with
+nothing to come. A tap on that row opens the ways to turn it on, whose hour
+must end when the quiet service says; a tap on it closes them, and the row
+says until when; a tap on that row turns it off. The switch for every day goes on
+and off again, each time with the setting. The beginning of the period is turned
+by one detent on its page and dropped by Cancel, and must be 22:00 still. The
+chevron returns to the root at its end, and three crown presses to the face.
+Every sentence with a moment in it is compared with the one that
+`moment_text()` makes of the service's value. Nothing is left on. Build it with
+`-DJANUS_TEST_RAM_STEPS=settings_quiet`. A person watching judges that the
+switches follow the finger at once, that the row of the state is easily read
+on its ground, and that the root's list stands out past the bottom edge, so that it
+is seen to go on.
 
 The table `page_close` closes `hello3`'s second page on the watch. Its
 back button, `close="true"`, returns to the home page at depth 0 without

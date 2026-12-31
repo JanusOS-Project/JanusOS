@@ -172,4 +172,6 @@ of the code has to fail a test.
 `tests/services/test_quiet.c` has the service around them: what is published and when, nothing
 twice, what is stored and what a restart makes of it, over midnight too. `tests/services` has the
 defaults of a watch with nothing stored, a key that nobody has a field for, and what the motor does
-with vibration off. `tests/wm/test_alert.c` holds back the alerts.
+with vibration off. `janus.wm.control` brings each panel that is not held back while Do Not Disturb is
+on, and `tests/wm/test_alert.c` holds back the alerts. `tests/wm/test_preferences.c` has the page
+in Settings.

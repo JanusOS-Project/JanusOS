@@ -1,0 +1,36 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The ways to turn Do Not Disturb on (docs/architecture/control-center.md), as many as there can be:
+  wm/control/quiet.c says what each is and until when it would be on, and hides the rest.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" backgroundOpacity="0" borderWidth="0"
+    padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Style id="way" background="0xffffff" backgroundOpacity="38" borderWidth="0" padding="0"
+        radius="22" textColor="0xffffff"/>
+    <Style id="until" textStyle="body" textColor="0xc8c8cc"/>
+  </Resources>
+  <Row id="back" x="22" y="23" width="content" height="56" main="start" gap="10" clickable="true">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="@control.quiet" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <Container id="way0" x="22" y="84" width="366" height="96" scrollable="false" clickable="true"
+      style="way">
+    <Label id="name0" text="" x="24" y="15" textStyle="headline"/>
+    <Label id="until0" text="" x="24" y="50" style="until"/>
+  </Container>
+  <Container id="way1" x="22" y="190" width="366" height="96" scrollable="false" clickable="true"
+      style="way">
+    <Label id="name1" text="" x="24" y="15" textStyle="headline"/>
+    <Label id="until1" text="" x="24" y="50" style="until"/>
+  </Container>
+  <Container id="way2" x="22" y="296" width="366" height="96" scrollable="false" clickable="true"
+      style="way">
+    <Label id="name2" text="" x="24" y="15" textStyle="headline"/>
+    <Label id="until2" text="" x="24" y="50" style="until"/>
+  </Container>
+</Page>

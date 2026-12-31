@@ -10,6 +10,7 @@
 #include "bind/bind.h"
 #include "loader/loader.h"
 #include "text/text.h"
+#include "text/unicode.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -74,7 +75,7 @@ static int parse_filter(struct tpl_filter *f, char *s, unsigned int *deps, char 
 	}
 	if (arg || nargs != f->def->nargs)
 		return fail(err, esize, "wrong number of arguments for", s);
-	*deps |= f->def->deps;
+	*deps |= f->def->deps & ~TPL_JOINS;
 	return 0;
 }
 
@@ -263,6 +264,19 @@ static void render_ref(const struct tpl_seg *seg, int64_t n, char *out, size_t s
 	strncat(out, v.s, size - strlen(out) - 1);
 }
 
+/* Take back the space at the end of buf if it is between two ideographs, the second of them the
+ * first character of value */
+static void join(char *buf, size_t *len, const char *value)
+{
+	size_t at = 0, before = *len >= 4 ? *len - 4 : 0;
+
+	if (*len < 4 || buf[*len - 1] != ' ' ||
+	    lb_class(utf8_next(value, strlen(value), &at)) != LB_ID ||
+	    lb_class(utf8_next(buf, *len - 1, &before)) != LB_ID || before != *len - 1)
+		return;
+	buf[--*len] = '\0';
+}
+
 size_t tpl_render(const struct tpl *t, int64_t n, char *buf, size_t size, int depth)
 {
 	char part[192];
@@ -272,11 +286,15 @@ size_t tpl_render(const struct tpl *t, int64_t n, char *buf, size_t size, int de
 		return 0;
 	buf[0] = '\0';
 	for (size_t i = 0; i < t->n; i++) {
-		if (t->seg[i].text) {
-			append(buf, size, &len, t->seg[i].text);
+		const struct tpl_seg *seg = &t->seg[i];
+
+		if (seg->text) {
+			append(buf, size, &len, seg->text);
 			continue;
 		}
-		render_ref(&t->seg[i], n, part, sizeof(part), depth);
+		render_ref(seg, n, part, sizeof(part), depth);
+		if (seg->nfilters && seg->f[seg->nfilters - 1].def->deps & TPL_JOINS)
+			join(buf, &len, part);
 		append(buf, size, &len, part);
 	}
 	return len;

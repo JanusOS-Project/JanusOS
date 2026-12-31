@@ -1,0 +1,61 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Settings' page for a time of the day that a period begins or ends at
+  (docs/architecture/system-surfaces.md): preferences/daytime, a Picker for the hour and one for the
+  minute, as the page for a new time has them (time.xml). Which time it is says the row that opens it,
+  by its press. The line over the Pickers says so in red if both ends of the period would be the same,
+  and Set then does nothing.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Font id="colon" textStyle="numeralMedium" size="40"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"/>
+    <Style id="muted" textColor="0x8e8e93"/>
+    <Style id="field" background="0x181818" borderWidth="3" borderColor="0x181818"
+        focusedBackground="0x0f2414" focusedBorderColor="0x30d158" radius="20" padding="0"
+        textStyle="numeralMedium" textColor="0xffffff"/>
+    <Style id="pill" backgroundOpacity="255" radius="32"/>
+  </Resources>
+  <Row id="back" close="true" x="22" y="23" width="content" height="56" main="start" gap="10"
+      textColor="0x30d158">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="{daytime.end|enum:settings.end}" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <Label id="hint" text="@settings.hint" y="80" width="100%" textStyle="footnote"
+      textAlign="center" style="muted">
+    <When bind="daytime.same" equals="1" hidden="true"/>
+  </Label>
+  <Label id="same" text="@settings.period_same" y="77" width="100%" textStyle="body"
+      textAlign="center" textColor="0xff453a">
+    <When bind="daytime.same" equals="0" hidden="true"/>
+  </Label>
+  <Stack x="22" y="162" width="366" height="116" direction="row" main="spaceBetween"
+      cross="center" gap="0" style="bare" scrollable="false">
+    <Picker id="hour" style="field" width="167" height="116" min="0" max="23" format="%02d"
+        wrap="true" crown="true" crownDefault="true" bind="daytime.hour" onChange="daytimeHour"
+        caption="@settings.hour" captionTextStyle="footnote" captionTextColor="0x8e8e93"
+        optionTextStyle="numeral" optionTextColor="0x8e8e93"/>
+    <Label text=":" font="colon" textColor="0xffffff" paddingBottom="20"/>
+    <Picker id="minute" style="field" width="167" height="116" min="0" max="59" format="%02d"
+        wrap="true" crown="true" bind="daytime.minute"
+        onChange="daytimeMinute"
+        caption="@settings.minute" captionTextStyle="footnote" captionTextColor="0x8e8e93"
+        optionTextStyle="numeral" optionTextColor="0x8e8e93"/>
+  </Stack>
+  <Stack x="40" y="358" width="330" height="64" direction="row" gap="12" style="bare"
+      scrollable="false">
+    <Row id="cancel" width="159" height="64" background="0x2c2c2e" pressedBackground="0x3a3a3c"
+        style="pill" main="center" close="true">
+      <Label text="@battery.cancel" textStyle="button" textColor="0xffffff"/>
+    </Row>
+    <Row id="set" width="159" height="64" background="0x30d158" pressedBackground="0x248a3d"
+        style="pill" main="center" onTap="daytimeSet">
+      <Label text="@settings.set" textStyle="button" textColor="0x000000"/>
+    </Row>
+  </Stack>
+</Page>

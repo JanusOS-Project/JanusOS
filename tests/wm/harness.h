@@ -165,6 +165,9 @@ void test_open(const char *text, const char *name, size_t depth);
 /* The system notice, over the surface's page "under" (test_notice.c) */
 void test_notice(void);
 
+/* A time of day and a moment with its day as text (test_moment.c) */
+void test_moment(void);
+
 /* The days of a month, and a day within them (wm/settings/datemath.c) */
 void test_datemath(void);
 /* Settings' Date & Time page over its root, staged by the runner (test_datetime.c) */
@@ -182,6 +185,9 @@ void test_alert(void);
  * (test_breathe.c) */
 #define TEST_BREATHE_ROOT "S:system/breathe/root.xml"
 void test_breathe(void);
+/* Settings' pages with switches, choices, times of the day and Do Not Disturb, the same way
+ * (test_preferences.c) */
+void test_preferences(void);
 /* The pictures of Settings' pages at rest, ready for the slide back (test_still.c) */
 void test_still_pages(void);
 /* Quarters of an hour of steps as hours and days (wm/steps/buckets.c) */

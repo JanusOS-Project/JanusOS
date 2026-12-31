@@ -161,6 +161,75 @@ static void f_div(struct tval *v, const struct tpl_filter *f, int depth)
 	v->str = true;
 }
 
+/* Whole parts of D below v, and what is left: of a minute of the day its hour and its minute */
+static int64_t floor_by(int64_t v, const struct tpl_filter *f, int64_t *left)
+{
+	int64_t d = strtoll(f->arg[0], NULL, 10);
+	int64_t q;
+
+	if (d <= 0) {
+		*left = 0;
+		return 0;
+	}
+	q = v / d - (v % d < 0);
+	*left = v - q * d;
+	return q;
+}
+
+static void f_floor(struct tval *v, const struct tpl_filter *f, int depth)
+{
+	int64_t left;
+
+	LV_UNUSED(depth);
+	v->i = floor_by(v->i, f, &left);
+}
+
+static void f_mod(struct tval *v, const struct tpl_filter *f, int depth)
+{
+	LV_UNUSED(depth);
+	(void)floor_by(v->i, f, &v->i);
+}
+
+/*
+ * A local minute of the day as a clock shows it, "22:00" or "10:00 PM". Where the AM goes is the
+ * language's to say, in the entry time.clock; the space beside it goes with it on the 24 hour
+ * clock. An entry for Chinese has a space before the time, for its figures, and is without that
+ * where the time begins with a word
+ */
+static void f_clock(struct tval *v, const struct tpl_filter *f, int depth)
+{
+	size_t n;
+
+	LV_UNUSED(f);
+	tpl_render_string(gui_tr("time.clock"), v->i, v->s, sizeof(v->s), depth);
+	n = strlen(v->s);
+	while (n > 0 && v->s[n - 1] == ' ')
+		v->s[--n] = '\0';
+	v->str = true;
+}
+
+/*
+ * "span:KEY": a length in seconds in the largest unit that leaves nothing over, "90 s" and "2 min".
+ * None at all is what the entry KEY says of it
+ */
+static void f_span(struct tval *v, const struct tpl_filter *f, int depth)
+{
+	const char *key = "span.s";
+	int64_t n = v->i;
+
+	if (n == 0) {
+		key = f->arg[0];
+	} else if (n % 3600 == 0) {
+		key = "span.h";
+		n /= 3600;
+	} else if (n % 60 == 0) {
+		key = "span.min";
+		n /= 60;
+	}
+	tpl_render_string(gui_tr(key), n, v->s, sizeof(v->s), depth);
+	v->str = true;
+}
+
 /*
  * A size in KiB in the largest unit of which there is at least one: whole KB, and MB or GB to one
  * decimal, rounded, a decimal of 0 left out. Each unit is worked out from the KiB, so nothing is
@@ -226,7 +295,11 @@ static const struct text_filter s_filters[] = {
 	{ "hour", 0, TPL_DEP_HOUR12, f_hour },
 	{ "ampm", 0, TPL_DEP_HOUR12, f_ampm },
 	{ "ago", 0, TPL_DEP_NOW, f_ago },
+	{ "clock", 0, TPL_DEP_HOUR12 | TPL_JOINS, f_clock },
 	{ "div", 2, 0, f_div },
+	{ "floor", 1, 0, f_floor },
+	{ "mod", 1, 0, f_mod },
+	{ "span", 1, 0, f_span },
 	{ "bytes", 0, 0, f_bytes },
 	{ "group", 0, 0, f_group },
 	{ "plural", 1, 0, f_plural },

@@ -75,8 +75,8 @@ enum step {
 	STEP_UNDER,
 };
 
-static const struct control_page *const pages[] = { &control_home, &control_brightness,
-						    &control_light };
+static const struct control_page *const pages[] = { &control_home, &control_quiet,
+						    &control_brightness, &control_light };
 
 #define PAGES DC_ARRAY_SIZE(pages)
 

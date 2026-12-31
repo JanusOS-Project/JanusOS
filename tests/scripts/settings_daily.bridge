@@ -1,0 +1,282 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Settings' root, longer than the screen, to its end by the crown; and the pages it has there but
+# for Do Not Disturb (settings_quiet.bridge): the brightness by the crown, the wrist and the
+# time-out, the motor turned off, so that a detent is not felt, and on again, and the reminder to get
+# up with its interval and an end of its period. Each change is in its setting as well. The shots
+# are drawn with the GUI's clock held, the same frame each run. Commands go one at a time: the
+# board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+x crown press
+until 3000 crown press: root taken
+wait 500
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
+until 3000 time/set_local: status=0
+p 271 209
+wait 60
+r
+wait 1000
+
+# The root to its end
+x echo daily 1 root
+until 3000 daily 1 root
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2600
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_root_end_en.png
+x clock run
+until 3000 clock running
+
+# Display & Brightness: two detents of the crown, the switch, and half a minute
+x echo daily 2 display
+until 3000 daily 2 display
+x dc call settings/display_set brightness=60 raise_to_wake=1 timeout_s=0
+until 3000 settings/display_set: status=0
+p 205 130
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_display_en.png
+x clock run
+until 3000 clock running
+x crown 2
+until 3000 crown turn 2 8: app taken
+wait 1500
+x dc get settings/display
+until 3000 settings/display: brightness=
+p 120 260
+wait 60
+r
+wait 600
+x dc get settings/display
+until 3000 settings/display: brightness=
+p 205 396
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+p 205 220
+wait 60
+r
+wait 600
+x dc get settings/display
+until 3000 settings/display: brightness=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_timeout_en.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+x dc call settings/locale_set language=zh hour12=0
+until 3000 settings/locale_set: status=0
+wait 800
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_display_zh.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_root_end_zh.png
+x clock run
+until 3000 clock running
+
+# Vibration, in Chinese: off, and a detent of the list under it is not felt; and on again
+x echo daily 3 vibration
+until 3000 daily 3 vibration
+p 205 224
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+p 120 126
+wait 60
+r
+wait 600
+x dc get settings/haptics
+until 3000 settings/haptics: on=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_vibration_zh.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+wait 1000
+x echo daily 3 still
+until 3000 daily 3 still
+x crown -2
+until 3000 crown turn -2 -8: launched taken
+wait 1000
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 1000
+x echo daily 3 on again
+until 3000 daily 3 on again
+x dc call settings/locale_set language=en hour12=1
+until 3000 settings/locale_set: status=0
+wait 800
+p 205 224
+wait 60
+r
+wait 1000
+p 330 126
+wait 60
+r
+wait 600
+x dc get settings/haptics
+until 3000 settings/haptics: on=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_vibration_en.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
+
+# The reminder to get up, off at first: on and off, after 90 min, and to 8:00 PM instead of 9:00 PM
+x echo daily 4 sit
+until 3000 daily 4 sit
+p 205 412
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x tree
+wait 100
+# The indicator the page opened with, gone
+wait 1000
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_sit_en.png
+x clock run
+until 3000 clock running
+p 120 126
+wait 60
+r
+wait 600
+x dc get settings/sit
+until 3000 settings/sit: on=
+p 120 126
+wait 60
+r
+wait 600
+x dc get settings/sit
+until 3000 settings/sit: on=
+p 205 270
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+p 205 408
+wait 60
+r
+wait 600
+x dc get settings/sit
+until 3000 settings/sit: on=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_interval_en.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+wait 1000
+x crown 5
+until 3000 crown turn 5 20: app taken
+wait 2000
+p 205 408
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x crown -1
+until 3000 crown turn -1 -4: app taken
+wait 1200
+x dc get preferences/daytime
+until 3000 preferences/daytime: hour=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_daytime_en.png
+x clock run
+until 3000 clock running
+p 290 390
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x dc get settings/sit
+until 3000 settings/sit: on=
+x tree
+wait 100
+x dc call settings/locale_set language=zh hour12=1
+until 3000 settings/locale_set: status=0
+wait 800
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_sit_zh.png
+x clock run
+until 3000 clock running
+x echo daily done
+until 3000 daily done

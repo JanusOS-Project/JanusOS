@@ -7,20 +7,24 @@
  * S:system/preferences/, the directory named after the destination. Values are the pages' to
  * bind to their topics; what a page changes comes here as an event on preferences/ui, and goes to
  * its service as a command, which nobody waits for any more once Settings has left, or into the
- * edit of a new date or time (datetime.c), or to who sets the clock (automatic.c), or to whose the
- * language is (language.c), or to the phone (phone.c).
+ * edit of a new date or time (datetime.c) or of a time of the day (daytime.c), or to who sets the
+ * clock (automatic.c), or to whose the language is (language.c), or to the phone (phone.c), or to
+ * Do Not Disturb (quiet.c), or changes one field of a setting (change.c).
  */
 
 #include "settings.h"
 
 #include "automatic.h"
+#include "change.h"
 #include "datacenter/datacenter.h"
 #include "datacenter/topics/system.h"
 #include "datetime.h"
+#include "daytime.h"
 #include "gui/gui.h"
 #include "language.h"
 #include "osal/log.h"
 #include "phone.h"
+#include "quiet.h"
 #include "runtime/app.h"
 
 #include <string.h>
@@ -45,7 +49,7 @@ static void on_event(const struct dc_topic *topic, const void *data, void *user)
 		phone_event(event->callback);
 	else if (!strcmp(event->callback, "automatic"))
 		automatic_toggle();
-	else
+	else if (!change_event(event) && !daytime_event(event) && !quiet_page_event(event))
 		datetime_event(event);
 }
 
@@ -63,6 +67,23 @@ static void refresh_storage(void)
 		LOG_WRN("settings: %s not sent: %d", dc_system_storage_refresh.name, rc);
 }
 
+/* The parts that hear of something while Settings is in front, in the order they begin in */
+static const struct {
+	int (*enter)(void);
+	void (*leave)(void);
+} parts[] = {
+	{ datetime_enter, datetime_leave }, { automatic_enter, automatic_leave },
+	{ language_enter, language_leave }, { change_enter, change_leave },
+	{ daytime_enter, daytime_leave },   { quiet_page_enter, quiet_page_leave },
+};
+
+/* The first n of them, the last one first */
+static void parts_leave(size_t n)
+{
+	while (n > 0)
+		parts[--n].leave();
+}
+
 static int enter(void)
 {
 	events = dc_subscribe(&preferences_ui, gui_dc_exec(), on_event, NULL);
@@ -70,19 +91,16 @@ static int enter(void)
 		LOG_ERR("settings: no memory for %s", preferences_ui.name);
 		return -1;
 	}
-	if (datetime_enter() == 0) {
-		if (automatic_enter() == 0) {
-			if (language_enter() == 0) {
-				refresh_storage();
-				return 0;
-			}
-			automatic_leave();
-		}
-		datetime_leave();
+	for (size_t i = 0; i < DC_ARRAY_SIZE(parts); i++) {
+		if (parts[i].enter() == 0)
+			continue;
+		parts_leave(i);
+		dc_unsubscribe(events);
+		events = NULL;
+		return -1;
 	}
-	dc_unsubscribe(events);
-	events = NULL;
-	return -1;
+	refresh_storage();
+	return 0;
 }
 
 static void leave(void)
@@ -90,15 +108,15 @@ static void leave(void)
 	dc_unsubscribe(events);
 	events = NULL;
 	phone_leave();
-	language_leave();
-	automatic_leave();
-	datetime_leave();
+	parts_leave(DC_ARRAY_SIZE(parts));
 }
 
 static void page_closed(const char *page)
 {
 	if (!strcmp(page, "date") || !strcmp(page, "time"))
 		datetime_closed();
+	else if (!strcmp(page, "daytime"))
+		daytime_closed();
 	else
 		phone_closed(page);
 }
@@ -109,8 +127,9 @@ static const struct apps_system controller = {
 	.page_closed = page_closed,
 };
 
-static const struct dc_topic *const topics[] = { &preferences_edit, &preferences_clock,
-						 &preferences_language };
+static const struct dc_topic *const topics[] = { &preferences_edit,	&preferences_clock,
+						 &preferences_language, &preferences_switches,
+						 &preferences_daytime,	&preferences_quiet };
 
 static const struct apps_page pages[] = {
 	{ "root", "S:system/preferences/root.xml" },
@@ -121,6 +140,14 @@ static const struct apps_page pages[] = {
 	{ "language", "S:system/preferences/language.xml" },
 	{ "phone", "S:system/preferences/phone.xml" },
 	{ "forget", "S:system/preferences/forget.xml" },
+	{ "display", "S:system/preferences/display.xml" },
+	{ "timeout", "S:system/preferences/timeout.xml" },
+	{ "vibration", "S:system/preferences/vibration.xml" },
+	{ "quiet", "S:system/preferences/quiet.xml" },
+	{ "quiet_for", "S:system/preferences/quiet_for.xml" },
+	{ "sit", "S:system/preferences/sit.xml" },
+	{ "interval", "S:system/preferences/interval.xml" },
+	{ "daytime", "S:system/preferences/daytime.xml" },
 };
 
 /* A launcher destination only, never a place of the root's strip */
