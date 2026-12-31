@@ -947,7 +947,7 @@ set(settings_page "layers: root launcher launched app\n.*foreground: preferences
 set(check_full "staging full\n.*staging: used=${budget} peak=${budget} budget=${budget} .*stats.used=${budget} .OK.\n.*mem: heap at [^\n]* bytes used, [1-5][0-9][0-9][0-9][0-9][0-9][0-9] at most\n")
 string(APPEND check_full ".*staging language\n.*settings/locale_set: status=0\n.*control center closed\n.*control: no page control\n.*control center given up\n.*${settings_page}")
 string(APPEND check_full ".*cannot open page time: staging budget exceeded\n.*crown press: app taken\n.*cannot open page root: staging budget exceeded\n.*layers: root launcher\n.*foreground: none\n")
-string(APPEND check_full ".*staging room\n.*layers: root launcher\n.*layers: root launcher launched\n.*foreground: steps\n.*${settings_page}.*stats.used=[0-9]+ .OK.\n.*staging done")
+string(APPEND check_full ".*staging room\n.*layers: root launcher\n.*layers: root launcher launched\n.*foreground: steps\n.*control center opens after [0-9]+ ms\n.*${settings_page}.*stats.used=[0-9]+ .OK.\n.*staging done")
 add_test(NAME qemu_staging_full
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/staging_full.bridge
                  --flash ${staging_full_flash} ${fw})

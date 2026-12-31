@@ -133,7 +133,7 @@ otherwise. The center follows the finger, and goes down or springs back as a pag
 | --- | --- |
 | Memory for the ground | The center is black behind its buttons |
 | Memory for a picture of a screen | It changes without a motion |
-| A file of the center's | The key does nothing, and the log says which page. A page over the buttons does not open, with a notice. Each is tried again after a change of the files or the language |
+| A file of the center's, or room to stage it | The key does nothing, and the log says which page. A page over the buttons does not open, with a notice. Each is tried again when it is asked for, and after a change of the files or the language |
 | A topic that nobody has published | Its button shows off, or faint; without a battery there is no level |
 
 ## The blurred ground

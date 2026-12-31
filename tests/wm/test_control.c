@@ -9,7 +9,8 @@
  *
  * First which layer takes the side key, one after the other, and that a question stays one,
  * whenever it comes; then every way out of the center from everything it can be at, after which the
- * pages are as they were and no picture is left; and then its buttons and pages.
+ * pages are as they were and no picture is left; and then its buttons and pages, also without room
+ * for them.
  */
 #include "harness.h"
 #include "settings_pages.h"
@@ -25,6 +26,7 @@
 #include "gui/compositor.h"
 #include "gui/gui.h"
 #include "gui/motion.h"
+#include "gui/preload.h"
 #include "gui/transition.h"
 #include "overlay/battery.h"
 #include "overlay/notice.h"
@@ -1507,6 +1509,29 @@ static void language(void)
 	gone("root", __LINE__);
 }
 
+/* No room to stage a page over the buttons anew, as the language has changed: it does not open.
+ * It does when it is asked for again and there is room. The same for the center itself is in
+ * tests/scripts/staging_full.bridge */
+static void no_room(void)
+{
+	open_center();
+	publish_locale("zh", false);
+	go(100);
+	CHECK(gui_preload_hold(0));
+	touch_on("brightness");
+	go(900);
+	opened(__LINE__);
+	CHECK(gui_preload_hold(SIZE_MAX));
+	touch_on("brightness");
+	go(900);
+	on_top("control_brightness", __LINE__);
+	says("title", "\xe4\xba\xae\xe5\xba\xa6", __LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	publish_locale("en", false);
+	go(3000);
+}
+
 void test_control(void)
 {
 	lv_display_t *disp = lv_display_get_default();
@@ -1552,4 +1577,5 @@ void test_control(void)
 	brightness();
 	settings();
 	language();
+	no_room();
 }

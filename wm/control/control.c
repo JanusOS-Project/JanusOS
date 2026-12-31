@@ -84,7 +84,7 @@ static const struct control_page *const pages[] = { &control_home, &control_brig
 static struct built {
 	lv_obj_t *box;
 	/* Of which files, and in which language. One that could not be built is not tried again
-	 * before either has changed */
+	 * before either has changed, or a press asks for it: what it lacked may be there by then */
 	unsigned int revision, language;
 	bool failed;
 	/* Between show() and hide() */
@@ -617,6 +617,7 @@ static void ready(bool down)
 		over = layer_top();
 		begin(AHEAD);
 		step = STEP_BUILD;
+		built[0].failed = false;
 		go_on();
 	} else if (phase == AHEAD) {
 		gui_cancel(&step);
@@ -648,6 +649,7 @@ static bool open(void)
 	} else {
 		begin(PREPARING);
 		step = STEP_BUILD;
+		built[0].failed = false;
 	}
 	advance(NULL);
 	return true;
@@ -794,6 +796,7 @@ void control_go(const struct control_page *to)
 	if (i == PAGES || !control_shown() || page)
 		return;
 	coming = i;
+	built[i].failed = false;
 	begin(OPEN);
 	go_on();
 }

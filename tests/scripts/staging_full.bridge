@@ -91,9 +91,15 @@ wait 1500
 shot staging_room_steps.png
 x wm
 until 3000 pm: depth
+x side press
+until 5000 control center opens
+wait 800
 x dc call settings/locale_set language=zh
 until 3000 settings/locale_set: status=0
 wait 3000
+x side press
+until 3000 control center closed
+wait 1000
 x crown press
 until 3000 crown press: launched taken
 wait 1000
