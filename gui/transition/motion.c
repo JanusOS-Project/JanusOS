@@ -31,6 +31,11 @@ unsigned int motion_count(void)
 	return running;
 }
 
+bool motion_held(void)
+{
+	return held;
+}
+
 /* Cubic Hermite, destination velocity zero. Evaluate against elapsed
  * time so a missed refresh never adds an extra frame to the tail. */
 static void apply(void *var, int32_t t)

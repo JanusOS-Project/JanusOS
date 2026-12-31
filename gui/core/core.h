@@ -29,6 +29,9 @@ void still_init(lv_display_t *disp);
 /* How many motions are under way, each an animation of LVGL's (gui/motion.h) */
 unsigned int motion_count(void);
 
+/* Whether they stand still, by gui_motion_hold(). What has an animation of its own does, too */
+bool motion_held(void);
+
 /* Whether the screen is off, or shows the time alone: nothing of the pages is seen */
 bool gui_dark(void);
 

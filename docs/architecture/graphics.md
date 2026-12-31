@@ -153,7 +153,8 @@ moves so slowly that a late frame shows nowhere its owner says so with `gui_moti
 `gui_motion_busy` leaves it out.
 What is about to cover a page needs pictures of it, and would have to draw them again after each
 frame of a motion on it. `gui_motion_hold` has all motions stand still for the tens of milliseconds
-until then; the clock goes on, so that each is where it belongs once it is let go.
+until then, and a line of text that runs with them; the clock goes on, so that each is where it
+belongs once it is let go.
 
 - Advance `gui_capture_step` in row bands. On interruption cancel the capture
   job and discard completions that no longer match the view. A page that has a

@@ -10,7 +10,7 @@
  * following behind, and waits again: for the ms of wait, 2000 unless the page says otherwise, and
  * by speed px a second, 40 unless it does. It has the font and the color of the element. It runs
  * only while it is in sight: whatever hides it stops it, and drawing it starts it from its
- * beginning.
+ * beginning. While the motions are held (gui/motion.h) it stands, as something draws the page then.
  */
 #include "core/core.h"
 #include "gui/still.h"
@@ -50,6 +50,8 @@ static void step(void *var, int32_t gone)
 {
 	struct marquee *m = var;
 
+	if (motion_held())
+		return;
 	if (lv_obj_is_visible(m->obj)) {
 		move(m, -gone);
 		return;

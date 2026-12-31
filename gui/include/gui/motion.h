@@ -103,8 +103,9 @@ void gui_motion_calm(struct gui_motion *m, bool calm);
  *
  * What is made ready to come over a page has to draw it, and would draw it again after each frame
  * of a motion on it. None gets a frame meanwhile but the last one, if its time is over, and none
- * counts in gui_motion_busy(). The clock goes on: let go, each is where it would have been. So this
- * is for some tens of ms, and whoever asks for it lets go whatever comes of it.
+ * counts in gui_motion_busy(). The text of a Marquee stands with them. The clock goes on: let go,
+ * each is where it would have been. So this is for some tens of ms, and whoever asks for it lets go
+ * whatever comes of it.
  *
  * @param hold Whether they are to stand still.
  */

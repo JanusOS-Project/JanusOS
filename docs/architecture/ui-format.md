@@ -220,7 +220,8 @@ end at once.
 | [`Picture`](../../gui/widgets/picture.c) | `name`, a picture that code gives with [`gui_picture_set()`](../../gui/include/gui/picture.h), drawn in the middle of the element; nothing without one. `scaleBind`, an integer: its size in percent, reached by a spring |
 
 A `Marquee` has the font and the color of the element. Another text starts at its beginning, and so
-does one that was out of sight. In the picture of a page at rest it stands where it is.
+does one that was out of sight. In the picture of a page at rest it stands where it is, and so it
+does while [the motions are held](graphics.md) for something that is to cover the page.
 
 The pictures have names for all pages, four in all, and are the owner's: it keeps the pixels until
 it has given another picture, or none, under that name.

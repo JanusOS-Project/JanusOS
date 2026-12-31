@@ -188,6 +188,15 @@ static void check_marquee(unsigned int before)
 	says(5, "WWWWWW");
 	run_for(100);
 	CHECK(gone() > was && gone() < was + SPEED / 5);
+	/* Held with the motions it stands, for something to draw it, and is then where it would
+	 * have been */
+	gui_motion_hold(true);
+	was = gone();
+	run_for(100);
+	CHECK_EQ(gone(), was);
+	gui_motion_hold(false);
+	run_for(50);
+	CHECK(gone() >= was + SPEED / 10);
 	from = osal_time_ms();
 	while (gone() && osal_time_ms() - from < 5000)
 		run_for(4);
