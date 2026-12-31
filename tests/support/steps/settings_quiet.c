@@ -24,10 +24,10 @@
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 
-/* The middle of Settings' cell, where a finger taps it */
-static bool settings_cell(int *x, int *y)
+/* The middle of Settings' icon, where a finger taps it */
+static bool settings_icon(int *x, int *y)
 {
-	return ws_launcher_cell(WS_SETTINGS_CELL, x, y);
+	return ws_launcher_icon(WS_SETTINGS, x, y);
 }
 
 /* The part of the page on top of that name; the runner calls the checks with the page at rest */
@@ -144,7 +144,7 @@ static bool still_ten(char *note, size_t size)
 
 static const struct ws_step s_steps[] = {
 	PRESS("1 face crown press", "root", "launcher"),
-	{ ROOT("2 tap settings", WS_TAP), .at = settings_cell },
+	{ ROOT("2 tap settings", WS_TAP), .at = settings_icon },
 	/* 3: past the end of the list, felt last, from where it comes back */
 	{ ROOT("3 settings turn +40", WS_TURN), .contacts = WS_DETENTS(40), .taker = "launched",
 	  .from_end = true, .pulse = "edge", .several = true },
@@ -164,11 +164,10 @@ static const struct ws_step s_steps[] = {
 	{ PAGE("12 hour +1", WS_TURN, 2, "hour", "From", still_ten), .contacts = WS_DETENTS(1),
 	  .taker = "app", .value = 23, .pulse = "detent" },
 	QUIET("13 tap cancel", "cancel", still_ten),
-	/* 14 to 17: the chevron, the root where it was left, and the crown back to the face */
+	/* 14 to 16: the chevron, the root where it was left, and the crown back to the face */
 	{ ROOT("14 tap back", WS_TAP), .id = "back", .from_end = true },
 	PRESS("15 settings crown press", "launched", "launcher"),
-	PRESS("16 launcher crown press", "launcher", "launcher"),
-	PRESS("17 launcher crown press", "launcher", "root"),
+	PRESS("16 launcher crown press", "launcher", "root"),
 };
 
 const struct ws_test ws_table = {

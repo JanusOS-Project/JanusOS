@@ -5,15 +5,15 @@
  * The watch test of Settings' Language page, docs/architecture/system-surfaces.md, "Watch test",
  * for the development RAM image of the HK10 Pro Max+ only
  * (-DJANUS_TEST_RAM_STEPS=settings_language), as steps of the watch step runner (watch_steps.h):
- * from the face in English, Settings opened from the launcher, Language by its row, and Chinese
- * by its own; then Settings' root by the chevron and the launcher and the face by the crown, all
- * in Chinese; and the same way back to English, as tests/scripts/settings_language.bridge does on
- * QEMU. The image has no companion and knows no phone, so the page has no row for a phone's
- * language. The open page and the root under it must change in place, each label as high as a line
- * of the font it has, and no font may lack a code point the text asks for. After each change the
- * strip is swiped to hello0 and back: its page, which was built before the change, must have the
- * fonts of the language in use, and the face those it declares. The run sets English first and at
- * the end the language it found.
+ * from the face in English, Settings opened from the launcher, Language by its row, and Chinese by
+ * its own; then Settings' root by the chevron and the launcher and the face by the crown, all in
+ * Chinese; and the same way back to English, as tests/scripts/settings_language.bridge does on
+ * QEMU. The image starts without the phones the watch is paired with, so the page has no row for a
+ * phone's language. The open page and the root under it must change in place, each label as high as
+ * a line of the font it has, and no font may lack a code point the text asks for. After each change
+ * the strip is swiped to hello0 and back: its page, which was built before the change, must have
+ * the fonts of the language in use, and the face those it declares. The run sets English first and
+ * at the end the language it found.
  */
 #include "../watch_steps.h"
 

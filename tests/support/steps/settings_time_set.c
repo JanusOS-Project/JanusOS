@@ -5,7 +5,7 @@
  * The watch test of Set on Settings' pages for a new time and a new date, docs/architecture/
  * system-surfaces.md, "Watch test", for the development RAM image of the HK10 Pro Max+ only
  * (-DJANUS_TEST_RAM_STEPS=settings_time_set), as steps of the watch step runner (watch_steps.h).
- * That image has no companion and so knows no phone, which alone would set the clock instead.
+ * That image starts without the phones the watch is paired with, which would set the clock instead.
  * It is the one table that sets the watch's clock, which RAM cannot keep from it, and it puts the
  * clock right as the run ends, however that ends. The image cannot ask the host for the time, so
  * it is configured with how far the watch's clock is off, JANUS_TEST_RTC_CORRECTION, the host's

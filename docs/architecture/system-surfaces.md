@@ -836,8 +836,8 @@ track can just be seen, that its thumb follows without lag and presses against a
 end, and that it fades without a flicker.
 
 The table `settings_datetime` opens Settings by the same tap and Date &
-Time by its row. Its image has no companion and so knows no phone, whatever
-the watch's own firmware does: the page has its rows for the date and the
+Time by its row. Its image starts [without the phones](../development/ram-image.md#what-is-lost-at-a-restart)
+the watch is paired with, so the page has its rows for the date and the
 time. A tap opens the page for the time, whose two fields must show the
 watch's clock, with the hour chosen. The table then publishes on
 `preferences/ui` what the five `Picker`s would, so that the edit is
@@ -886,8 +886,8 @@ tests, whose page was built before the
 change: its title must have Noto Sans SC first, the family of a text
 style in Chinese, and the face after an edge swipe back Instrument Sans,
 which it declares. Then the same way goes back to English, where `hello0`
-must have Instrument Sans first. Its image has no companion and so knows no
-phone: the page has the languages alone. The launcher draws a gear
+must have Instrument Sans first. Its image starts without the phones the watch
+is paired with, too: the page has the languages alone. The launcher draws a gear
 for Settings and no text, so the table checks the title it has for it. The
 run sets English first and at the end the language it found. Build it with
 `-DJANUS_TEST_RAM_STEPS=settings_language -DCONFIG_JANUS_TEST_APPS=y`. A person watching judges that
