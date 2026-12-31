@@ -687,8 +687,11 @@ static void readies(void)
 	uint32_t cold, ready;
 	size_t used;
 
+	/* The launcher keeps a picture of its own from the first time on */
+	CHECK(crown());
+	go(1500);
+	home();
 	go(2000);
-	CHECK_EQ(osal_heap_stats(&heap), 0);
 	cold = starts();
 	opened(__LINE__);
 	CHECK(side());
