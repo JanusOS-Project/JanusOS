@@ -345,8 +345,9 @@ releases it on probe failure. The panel can release its reference without
 disabling motion detection. The sensor driver checks both identity registers before accessing
 configuration.
 
-A power-off switches LDO3 off, so after it the chip starts together with the
-driver. Two things then stand before the first read:
+A power-off switches LDO3 off, so after it the bus comes up together with the
+driver. A restart leaves LDO3 on and can cut a read off in the middle. Two
+things then stand before the first read:
 
 - The chip needs time. The driver waits 5 ms after `regulator_enable()`. The
   data sheet gives no time. 5 ms is what Zephyr gives the LIS2DH, whose
@@ -357,13 +358,23 @@ driver. Two things then stand before the first read:
 - The bus has to be freed. Its lines are low while LDO3 is off. The controller
   takes that for a bus in use and goes on so when the lines are up. Waiting
   does not help: every transfer fails until `i2c_recover_bus()`, which the
-  driver calls after the wait. It takes 0.1 ms.
+  driver calls after the wait. It takes less than 0.2 ms.
+
+The recovery also ends a read that a restart cut off. The chip keeps its place
+in the byte and may hold SDA, [also without
+LDO3](../hardware/hk10promax.md#a-read-that-is-cut-off). The board gives I2C2
+`scl-gpios` and `sda-gpios`, and with them the bus driver moves the lines by
+hand ([patch 0082](../../zephyr/patches/zephyr/0082-drivers-i2c-sf32lb-recover-the-bus-by-GPIO.patch)):
+no clock while SDA is up, else one at a time until it is, nine at most, then a
+START and a STOP. The touch panel's and the charger's buses have no such pins
+and keep the controller's own reset of the bus, ten clocks and no STOP.
 
 A first read that still ends in `-EIO`, `-EBUSY` or `-ETIMEDOUT` gets one more
 recovery, another 5 ms and one more read. A warning says so: an ordinary start
-has none. A chip that does not acknowledge costs some 11 ms. One that keeps the
-bus taken costs at most 190 ms: two waits, 60 ms for each read and 30 ms for
-each recovery, which are the bus driver's limits.
+has none. A chip that does not acknowledge costs some 11 ms. Lines that stay
+down end the start with `-EBUSY` after the first wait. A bus that hangs after
+its recovery costs at most 130 ms: two waits and 60 ms for each read, which is
+the bus driver's limit.
 The log tells `does not answer` from `answers with ID`, which is another chip.
 In JanusOS this is not on the way to the first picture, and is
 [tried again](services.md#motion-sampling). JBM has no use for the sensor. It

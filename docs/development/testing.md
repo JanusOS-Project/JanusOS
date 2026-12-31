@@ -461,6 +461,15 @@ that a channel is read right after it, and that conversions which never
 end hold the reader up for a bounded time. On a watch, check that the
 first conversion after a pause agrees with the later ones.
 
+The `tests/i2c_sf32lb` fixture runs the Zephyr I2C driver on a bus that
+is there edge by edge, with a chip that keeps its place in a byte as the
+Max+'s accelerometer does. It cuts a read in each of the nine places of
+a byte and in each acknowledge, and checks that the recovery gives the
+clocks the chip needs and no other, ends with a STOP, takes a bounded time
+on lines that stay down, and leaves the controller able to read. A second
+controller without the pins keeps the unit's own bus reset. Whether the
+real chip and pins do the same only a board can say.
+
 The `tests/power_policy` fixture compiles the decision rules against
 `janus_power` without Zephyr or SoC include directories. A separate file
 exercises Zephyr latency requests and CPUFreq with synthetic state IDs.

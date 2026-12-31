@@ -71,5 +71,22 @@ the external bus busy. Any device whose supply is switched off with its bus
 needs the same: the supply, its time, `i2c_recover_bus()`, then the first
 transfer. The [driver](../architecture/drivers.md#wrist-accelerometer) does so.
 
+### A read that is cut off
+
+A restart resets I2C2 and not the chip. Measured on a Max+ board, with reads of
+the ID (`0x11`) that the controller's reset cut off every 3 µs:
+
+- The chip keeps its place in the byte. Where that is a 0 it holds SDA down.
+- It keeps it, and its registers, over 2 s without LDO3. Switching LDO3 off
+  does not free the bus.
+- A NACK does not end a read. The chip leaves the first bit after it up and
+  goes on with the next byte. Only a START or a STOP ends it.
+- The controller's bus reset (`I2C_CR_RSTREQ`) shows nine clocks in `I2C_BMR`
+  and moves the chip on by ten, without a STOP. So the chip is one bit further
+  after each reset. After two of them it still held SDA in 4 of 44 cuts, and in
+  2 of these SDA had been up before.
+- One clock at a time until SDA is up, then a START and a STOP while SCL stays
+  up, freed it after 0 to 4 clocks each time. A byte of zeros can take nine.
+
 Review [SoC integration](sf32lb52x.md), [storage](../architecture/storage.md)
 and the [porting guide](../guides/porting-a-board.md) before adding a variant.

@@ -162,7 +162,7 @@ static int start(void)
 }
 
 /* Reach a sensor that was not there when the system started, or that the board leaves to us
- * (zephyr,deferred-init). A bus that hangs keeps the CPU for as long, up to 190 ms at each try, so
+ * (zephyr,deferred-init). A bus that hangs keeps the CPU for as long, up to 130 ms at each try, so
  * the tries are made below the GUI. Between them the driver has the supply off and nothing keeps
  * the watch awake. */
 static bool bring_up(void)
