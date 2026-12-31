@@ -732,6 +732,25 @@ static void stands_still(void)
 	CHECK(side());
 	gone("root", __LINE__);
 	turns_on(__LINE__);
+	/* It does so from the key down on, while all is made ready: with it moving each step waits
+	 * for a frame, and the press finds half of it. For as long as the key is held after that it
+	 * goes on */
+	wm_side_key(true);
+	go(8);
+	CHECK(!gui_motion_busy());
+	go(300);
+	turns_on(__LINE__);
+	CHECK(side());
+	wm_side_key(false);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+	/* A key that comes up without a press */
+	wm_side_key(true);
+	go(8);
+	CHECK(!gui_motion_busy());
+	wm_side_key(false);
+	turns_on(__LINE__);
 	/* Closed before it has come */
 	CHECK(side());
 	CHECK(!gui_motion_busy());

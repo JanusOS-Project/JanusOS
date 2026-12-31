@@ -406,6 +406,35 @@ static void check_shared(const struct page *a, const struct page *b)
 	still_changed_all();
 	SHOWS(a->box);
 	SHOWS(b->box);
+
+	/* So is a page in sight, though LVGL tells of each change there. But as long as nothing has
+	 * changed, as while a scroll indicator waits to fade, there is nothing to draw */
+	still_unsettle();
+	run_for(SETTLED_MS);
+	lv_anim_init(&anim);
+	lv_anim_set_var(&anim, a->key);
+	lv_anim_set_exec_cb(&anim, move_key);
+	lv_anim_set_values(&anim, 0x20, 0xd0);
+	lv_anim_set_duration(&anim, 200);
+	lv_anim_set_delay(&anim, 100);
+	lv_anim_set_early_apply(&anim, false);
+	CHECK(lv_anim_start(&anim) != NULL);
+	run_for(20);
+	ui_trace_reset();
+	first = capture(a->box, &steps);
+	CHECK_EQ(steps, 1);
+	CHECK_EQ(drawings(), 0);
+	check_shows(first, a->box, __LINE__);
+	gui_surface_put(first);
+	run_for(150);
+	first = capture(a->box, &steps);
+	CHECK(steps > 1);
+	check_shows(first, a->box, __LINE__);
+	gui_surface_put(first);
+	lv_anim_delete(a->key, move_key);
+	still_changed_all();
+	SHOWS(a->box);
+	SHOWS(b->box);
 }
 
 /* A text that gets longer in the middle of a page which lays nothing out moves nothing else */

@@ -171,10 +171,11 @@ for about 100 ms. If no press follows, as with a
 hold for the power menu, all of it is given up. Nothing is made ready while something moves or a
 finger is on the screen, as the ground would be of something that is not there any more.
 
-What never stops moving on the page, as the flower of Breathe, stands still from the press until
+What never stops moving on the page, as the flower of Breathe, stands still from the key down until
 the sheet starts, and in the same way before the sheet goes down again
 ([graphics](graphics.md)). With it moving each step would wait for a frame, and find the picture
-out of date.
+out of date. If the key stays down, for the power menu, it goes on as soon as all is ready, about a
+tenth of a second later. What has changed by the press is then the only thing left to draw.
 
 The ground is 396 KB and there only while the center is.
 

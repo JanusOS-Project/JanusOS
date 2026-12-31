@@ -10,6 +10,8 @@ motions and the layers; each page is a file of its own behind `struct control_pa
   the only two ends.
 - Leave the build of a page to whoever else has a panel to build (`others_build()`): there is one
   tree at a time, and a question that comes meanwhile goes first. Leave the flashlight for one, too.
+- Hold the motions of the pages whenever pictures of them are drawn, from the key down on
+  (`enter()`), and let them go on as soon as nothing is left to draw: a key may stay down.
 - Draw the two stills of a motion one after the other, never in turns until both are done: with
   little memory each takes the other's place.
 - Keep one page from knowing another. A page asks for something in `show()` and gives it back in

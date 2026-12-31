@@ -119,12 +119,12 @@ static bool goes(void);
 static void dark(void);
 static void ready(bool down);
 
-/* From a press to the first frame of the sheet nothing on the pages' screen moves: each frame of it
- * would have to be drawn into the pictures as well */
+/* From the key down to the first frame of the sheet nothing on the pages' screen moves: each frame
+ * of it would have to be drawn into the pictures as well, and each step would wait for one */
 static void enter(enum phase to)
 {
 	phase = to;
-	gui_motion_hold(to == PREPARING || to == LEAVING);
+	gui_motion_hold(to == AHEAD || to == PREPARING || to == LEAVING);
 }
 
 /* ---------------------------------------------------------------- pages */
@@ -571,7 +571,10 @@ static void advance(void *unused)
 {
 	(void)unused;
 	if (phase == AHEAD) {
-		if (step != STEP_UNDER)
+		/* All is ready: while the key is still held, what moves on the pages goes on */
+		if (step == STEP_UNDER)
+			gui_motion_hold(false);
+		else
 			prepare();
 	} else if (phase == PREPARING && layer_top() != &layer) {
 		/* What came over the center is for the user to answer first */

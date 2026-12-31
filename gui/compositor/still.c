@@ -679,14 +679,18 @@ gui_surface_t still_take(lv_obj_t *page)
 int still_share(lv_obj_t *page, unsigned int rows, gui_surface_t *out)
 {
 	struct still *s = find(page);
+	bool moving = moves(page);
 	int rc;
 
-	/* What moves by itself is drawn as it is now, for whoever asks */
-	if (!s || !s->picture || s->lent || moves(page))
+	if (!s || !s->picture || s->lent || (moving && !in_sight(s)))
 		return -1;
 	see_again(s);
 	/* A layout that is due may yet move something of a page in sight */
 	gui_layout(page);
+	/* What moves by itself is drawn as it is now, for whoever asks: the still may never be up
+	 * to date again. While it is, as before a scroll bar fades, there is nothing to draw */
+	if (moving && s->count)
+		return -1;
 	rc = s->count ? advance(s, rows, false) : 1;
 	if (rc <= 0)
 		return rc;
