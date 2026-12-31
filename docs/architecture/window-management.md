@@ -98,8 +98,10 @@ sequenceDiagram
 This diagram groups work by owner. A destination is an application or a
 [system surface](system-surfaces.md), and the sequence is the same for both:
 a surface's admission is ready at once, and activating it calls its
-controller. A refused activation fails the commit, and the launcher cancels
-the token as for a reversed gesture. Prediction can stop at resource preparation.
+controller. One that has to say what is in its page does so before the page is
+requested ([`prepare`](system-surfaces.md#app-manager)). A refused activation
+fails the commit, and the launcher cancels the token as for a reversed gesture.
+Prediction can stop at resource preparation.
 A token of zero is invalid. A completion for an older generation cannot commit
 a new launch. Check the token again after callbacks that can change navigation.
 

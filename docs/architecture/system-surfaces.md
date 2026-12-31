@@ -60,6 +60,8 @@ that applications can read, and settings search.
 ```c
 /** The controller of a system surface, called on the GUI thread. */
 struct apps_system {
+	/** Optional: a launch is about to build the surface's page, long before enter. */
+	void (*prepare)(void);
 	/** The surface becomes the foreground. Returns 0, or -1 to refuse. */
 	int (*enter)(void);
 	/** The surface stops being the foreground; pending edits are dropped. */
@@ -107,6 +109,17 @@ A system surface has an app manager row but never a runtime handle:
 
 The surface's pages, like an application's, belong to the page manager
 and follow the same cache and return rules.
+
+A launch shows the page before the surface is in front: it is built from the
+press on, its picture opens out of the icon, and `enter` comes at the end of
+that motion. A surface that works out what its page shows sets `prepare`.
+Navigation calls it right before the page is built, also when the page comes
+later because [the phone was not there](phone-features.md#a-destination). It
+publishes the topics the page binds and nothing else: no subscription, no
+timer, no command, as a finger that goes on gives the launch up without a word.
+`enter` publishes them once more, since nothing is followed in between. A
+surface whose topics are right while it is not in front, or whose first page
+binds none of them, leaves it out, as Breathe and Settings do.
 
 ### Navigation, pages and input
 

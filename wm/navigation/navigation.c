@@ -249,6 +249,14 @@ int nav_menu_launch(const char *name)
 	return s_menu_ops && s_menu_ops->launch ? s_menu_ops->launch(name) : -1;
 }
 
+/* The app's own page is built next, for a launch: a surface says what is to be in it. The pictures
+ * of the launch are of that page, and it is entered only at their end */
+static void tell(const struct apps_desc *app)
+{
+	if (app->system && app->system->prepare)
+		app->system->prepare();
+}
+
 static nav_token_t reserve(const char *name, bool async)
 {
 	const struct apps_desc *d = apps_lookup(name);
@@ -259,6 +267,8 @@ static nav_token_t reserve(const char *name, bool async)
 	if (nav_busy() || !r.target || !home || pm_depth() || tr_for(root_host(root_index())))
 		return 0;
 	r.waits = instead != NULL;
+	if (!r.waits)
+		tell(d);
 	r.page = r.waits ? NULL : pm_acquire(d, home->path);
 	/* A page of the language before stays the strip's: the launch builds its own */
 	if (pm_page_stale(r.page)) {
@@ -511,6 +521,8 @@ void nav_follow(void)
 	}
 	if (!s_launch.changing) {
 		s_launch.changing = true;
+		if (s_launch.waits)
+			tell(app);
 		if (pm_swap_request(s_launch.page, s_launch.waits ? NULL : NEED_XML) ||
 		    gui_defer(build_content, &s_launch))
 			give_up();

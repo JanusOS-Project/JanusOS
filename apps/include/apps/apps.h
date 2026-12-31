@@ -39,6 +39,14 @@ struct apps_page {
  * (docs/architecture/system-surfaces.md).
  */
 struct apps_system {
+	/**
+	 * A launch is about to build the surface's page, and shows it from then on, before enter:
+	 * whatever the page binds is to be up to date when this returns. It publishes that and
+	 * nothing else. It subscribes to nothing and starts nothing, as the launch may be given up,
+	 * without a call of leave, and it may come again. NULL if what the page shows first is
+	 * right without it.
+	 */
+	void (*prepare)(void);
 	/** The surface becomes the foreground. Returns 0, or -1 to refuse. */
 	int (*enter)(void);
 	/** The surface stops being the foreground; pending edits are dropped. */

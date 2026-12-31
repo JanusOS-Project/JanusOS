@@ -4,11 +4,12 @@
  *
  * wm tests: a system surface (docs/architecture/system-surfaces.md), the tests' own, in the
  * catalog main.c registers after the hello apps, so the launcher shows it in cell 7. Its
- * controller counts its enters and leaves, notes the pages it is told have closed, and enters or
- * refuses as test_surface_answer says. It goes through navigation as an application does, then
- * through the launcher, a tap on its cell opening it, each left with pages open over its root, and
- * last through the app manager alone, which never reclaims it. The actions its other pages publish
- * on its topic tsurface/ui are for test_close.c and test_notice.c.
+ * controller counts its enters and leaves, notes that its page is about to be built and the pages
+ * it is told have closed, and enters or refuses as test_surface_answer says. It goes through
+ * navigation as an application does, then through the launcher, a tap on its cell opening it, each
+ * left with pages open over its root, and last through the app manager alone, which never reclaims
+ * it. The actions its other pages publish on its topic tsurface/ui are for test_close.c and
+ * test_notice.c.
  */
 #include "harness.h"
 
@@ -45,6 +46,11 @@ bool test_surface_told(const char *calls)
 	return same;
 }
 
+static void prepare(void)
+{
+	note("prepare");
+}
+
 static int enter(void)
 {
 	test_surface_enters++;
@@ -65,9 +71,9 @@ static void page_closed(const char *page)
 	note(call);
 }
 
-static const struct apps_system controller = { .enter = enter,
-					       .leave = leave,
-					       .page_closed = page_closed };
+static const struct apps_system controller = {
+	.prepare = prepare, .enter = enter, .leave = leave, .page_closed = page_closed
+};
 
 static const struct apps_page pages[] = {
 	{ "root", TEST_SURFACE_ROOT },
@@ -128,7 +134,9 @@ static void through_navigation(const struct am_app *s, int enters, int leaves)
 	CHECK(token != 0);
 	if (!token)
 		return;
-	/* Nothing to reserve: ready as soon as its page is, and not entered before the commit */
+	/* Nothing to reserve: ready as soon as its page is, and not entered before the commit. But
+	 * it has been told, once, that its page is about to be seen */
+	CHECK(test_surface_told("prepare"));
 	CHECK_EQ(nav_continue(token), 1);
 	counted(enters, leaves, __LINE__);
 	CHECK_EQ(nav_commit(token), -1);
@@ -149,6 +157,7 @@ static void through_navigation(const struct am_app *s, int enters, int leaves)
 	if (!token)
 		return;
 	CHECK_EQ(nav_commit(token), 0);
+	CHECK(test_surface_told("prepare"));
 	counted(++enters, leaves, __LINE__);
 	CHECK(on_top("launched"));
 	CHECK(am_foreground() == s);
@@ -222,6 +231,8 @@ static void through_launcher(const struct am_app *s, int enters, int leaves)
 	CHECK(on_top("launched"));
 	CHECK(am_foreground() == s);
 	open = launcher_viewport();
+	/* Told once for each launch, the refused one too, and not for the pages over its own */
+	CHECK(test_surface_told("prepare prepare"));
 	/* Left with two pages open: leave first, then each page, the top one first */
 	test_open("tsurface", "open", 1);
 	test_open("detail", "deeper", 2);
@@ -252,8 +263,8 @@ static void through_app_manager(const struct am_app *s, const struct am_app *h0,
 	CHECK_EQ(am_activate(NULL), 0);
 	am_stats(&before);
 	CHECK_EQ(before.registered, apps_catalog()->count);
-	/* With Settings left out, tsurface and needsys */
-	CHECK_EQ(before.system, 2);
+	/* With Settings and Breathe left out: tsurface, needsys and Steps */
+	CHECK_EQ(before.system, 3);
 	am_hint(s);
 	CHECK_EQ(am_state(s), AM_REGISTERED);
 	CHECK_EQ(am_prepare(s), 1);
@@ -333,7 +344,9 @@ void test_surface(void)
 	settle();
 	CHECK(on_top("root"));
 	test_surface_enters = test_surface_leaves = 0;
-	CHECK(test_surface_told(""));
+	/* The launcher's tests have had a finger on its icon, and it was never entered for that */
+	CHECK(strstr(s_told, "leave") == NULL);
+	s_told[0] = '\0';
 	through_navigation(s, 0, 0);
 	through_launcher(s, 2, 1);
 	through_app_manager(s, h0, 4, 2);

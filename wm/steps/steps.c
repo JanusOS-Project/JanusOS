@@ -4,9 +4,9 @@
  *
  * Steps, a system surface without application code (docs/architecture/steps.md). The page binds the
  * count and the goal to health/steps itself. What it needs to have made of something is here, on
- * the GUI thread, between enter and leave: whether the goal is reached and whether anything counts
- * at all, and the hours and the days out of health/history (buckets.c), as series on topics of its
- * own.
+ * the GUI thread, before a launch builds the page and between enter and leave: whether the goal is
+ * reached and whether anything counts at all, and the hours and the days out of health/history
+ * (buckets.c), as series on topics of its own.
  */
 
 #include "steps.h"
@@ -235,11 +235,19 @@ static void leave(void)
 	clock_sub = steps_sub = NULL;
 }
 
-/* All is there before the page is drawn, not a turn later */
-static int enter(void)
+/* All is there before the page is built, not a turn later */
+static void prepare(void)
 {
 	struct dc_time_clock now = { 0 };
 
+	dc_read(&dc_health_steps, &steps, sizeof(steps));
+	show_today();
+	dc_read(&dc_time_clock, &now, sizeof(now));
+	look(&now);
+}
+
+static int enter(void)
+{
 	clock_sub = dc_subscribe(&dc_time_clock, gui_dc_exec(), on_clock, NULL);
 	steps_sub = dc_subscribe(&dc_health_steps, gui_dc_exec(), on_steps, NULL);
 	if (!clock_sub || !steps_sub) {
@@ -247,14 +255,16 @@ static int enter(void)
 		leave();
 		return -1;
 	}
-	dc_read(&dc_health_steps, &steps, sizeof(steps));
-	show_today();
-	dc_read(&dc_time_clock, &now, sizeof(now));
-	look(&now);
+	/* Once more: nothing was followed since the launch began */
+	prepare();
 	return 0;
 }
 
-static const struct apps_system controller = { .enter = enter, .leave = leave };
+static const struct apps_system controller = {
+	.prepare = prepare,
+	.enter = enter,
+	.leave = leave,
+};
 
 static const struct dc_topic *const topics[] = { &steps_today, &steps_hours, &steps_days };
 

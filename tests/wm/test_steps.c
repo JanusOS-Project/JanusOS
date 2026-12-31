@@ -6,7 +6,7 @@
  * built by the page manager, with the test in the place of the health service, which answers
  * health/history a few buckets at a time. What the topics of the surface say of a history, what
  * the page makes of them in each state, language and clock, when the history is asked for and when
- * not, and how its three parts move under the crown and a finger.
+ * not, what a launch shows first, and how its three parts move under the crown and a finger.
  */
 #include "harness.h"
 #include "settings_pages.h"
@@ -18,6 +18,7 @@
 #include "gui/gui.h"
 #include "steps/steps.h"
 #include "wm/input.h"
+#include "wm/navigation.h"
 #include "wm/page_manager.h"
 
 #include <string.h>
@@ -417,6 +418,45 @@ static void states(lv_obj_t *page)
 	there(page, "mean", true, __LINE__);
 }
 
+/*
+ * A launch from the launcher: the page is built from the press on, and the pictures of the launch
+ * are of it, long before the surface is entered. What it shows is today's by then, not that of the
+ * visit before, and nothing is followed for it yet.
+ */
+static void launched(void)
+{
+	unsigned int before = followers();
+	nav_token_t token;
+	lv_obj_t *page;
+	int rc = 0;
+
+	s_history.count = 0;
+	walked(MIDNIGHT + 2 * DAY + 9 * HOUR, 12345);
+	time_is(MIDNIGHT + 2 * DAY + 10 * HOUR, ZONE);
+	steps_are(12345, 12000, 0);
+	token = nav_predict(steps_desc.name);
+	CHECK(token != 0);
+	CHECK_EQ(followers(), before);
+	for (int i = 0; token && rc == 0 && i < 400; i++) {
+		run_for(5);
+		rc = nav_continue(token);
+	}
+	CHECK_EQ(rc, 1);
+	page = nav_host(token);
+	if (page) {
+		says(page, "count", "12,345", __LINE__);
+		there(page, "reached", true, __LINE__);
+		there(page, "goal", false, __LINE__);
+		says(page, "most", "Most from 9:00 to 10:00 ", __LINE__);
+		says(page, "mean", "12,345 a day on average", __LINE__);
+		says(page, "day6", "Fri", __LINE__);
+	}
+	/* The finger went on: it was never entered, and there is nothing to leave */
+	nav_cancel(token);
+	run_for(50);
+	CHECK_EQ(followers(), before);
+}
+
 static int32_t place(lv_obj_t *page)
 {
 	return lv_obj_get_scroll_y(part(page, "pages"));
@@ -507,6 +547,7 @@ void test_steps(void)
 	locale("en", 0);
 	topics();
 	long_history();
+	launched();
 
 	follow = followers();
 	for (int round = 0; round < 4; round++) {

@@ -21,11 +21,12 @@ The ring fills as the page opens, and closes with a mark once the goal is reache
 "Goal Reached" take the place of the goal. The [alert](alerts.md#the-step-goal) says so once wherever
 the user is.
 
-The surface asks for the history as it comes to the front and with each new quarter of an hour
-while it is there, and puts it into its own topics as a [series](datacenter.md#series). Days and
-hours are local ones, by the offset in each bucket, so that a journey does not move what was walked.
-A day of which the watch has no buckets is a bar of 0. Before the clock was ever set there is no
-history: the two other parts say so.
+The surface asks for the history before a launch builds its page, so that the ring, the hours and
+the days are right [from the first frame on](system-surfaces.md#app-manager), as it comes to the
+front and with each new quarter of an hour while it is there, and puts it into its own topics as a
+[series](datacenter.md#series). Days and hours are local ones, by the offset in each bucket, so that
+a journey does not move what was walked. A day of which the watch has no buckets is a bar of 0.
+Before the clock was ever set there is no history: the two other parts say so.
 
 Without steps the ring is empty and the count is 0. Above the goal the ring stays full and the
 count goes on. A watch that cannot count, as with an accelerometer that does not work, has a dash in

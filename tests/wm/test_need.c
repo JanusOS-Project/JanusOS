@@ -65,7 +65,12 @@ static void app_run(void *arg)
 	} while (rc >= 0 || rc == RTM_ETIMEOUT);
 }
 
-static int s_enters, s_leaves, s_answer;
+static int s_prepares, s_enters, s_leaves, s_answer;
+
+static void prepare(void)
+{
+	s_prepares++;
+}
 
 static int enter(void)
 {
@@ -78,7 +83,7 @@ static void leave(void)
 	s_leaves++;
 }
 
-static const struct apps_system controller = { .enter = enter, .leave = leave };
+static const struct apps_system controller = { .prepare = prepare, .enter = enter, .leave = leave };
 
 static const struct apps_page surface_pages[] = {
 	{ "root", "S:system/needsys/root.xml" },
@@ -338,7 +343,7 @@ static void back(const struct am_app *before, unsigned int line)
 static bool binds_phone(const char *path)
 {
 	static const char *const free_to_all[] = { "phone/link", "phone/features" };
-	static char text[8192];
+	static char text[16384];
 	uint32_t n = 0;
 	lv_fs_file_t file;
 	bool found = false;
@@ -643,11 +648,16 @@ static void changes_back(void)
 	unsigned int n = starts(), backs = s_backs;
 
 	offers(DC_FEATURE_UNPAIRED);
+	s_prepares = 0;
 	if (!open(&test_need_surface))
 		return;
 	for (int i = 0; i < 3; i++) {
+		/* It has nothing to say while its page is not wanted, and says it before the page
+		 * is built */
+		CHECK_EQ(s_prepares, i);
 		offers(DC_FEATURE_READY);
 		nav_follow();
+		CHECK_EQ(s_prepares, i + 1);
 		run_for(5 * i);
 		offers(DC_FEATURE_UNPAIRED);
 		turn(120);
