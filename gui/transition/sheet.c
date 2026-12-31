@@ -10,7 +10,11 @@
  * finds it, long before the pictures are where they go.
  */
 #include "compositor/still.h"
+#include "osal/log.h"
+#include "osal/mem.h"
 #include "transition/run.h"
+
+LOG_MODULE_DECLARE(gui, CONFIG_JANUS_GUI_LOG_LEVEL);
 
 /* The spring: how long about one swing takes, and how much it is damped, 100 for no swing at all.
  * It gets to the end in 0.4 s, with a little speed left */
@@ -187,6 +191,16 @@ static void go(struct tr_run *r, bool complete)
 		end(r);
 }
 
+/* It goes to its end at once, which looks like a slow watch and is a lack of memory: say so */
+static void no_motion(const char *without)
+{
+	struct osal_heap_stats heap = { 0 };
+
+	(void)osal_heap_stats(&heap);
+	LOG_WRN("sheet: no motion without %s, %u bytes free, %u in pictures", without,
+		(unsigned int)(heap.size - heap.used), (unsigned int)gui_surface_bytes());
+}
+
 static bool pictures(struct tr_run *r)
 {
 	lv_area_t at;
@@ -196,12 +210,16 @@ static bool pictures(struct tr_run *r)
 		if (!r->snap[i])
 			r->snap[i] = gui_capture(r->obj[i], LV_COLOR_FORMAT_RGB565);
 	}
-	if (!r->snap[IN] || !r->snap[OUT])
+	if (!r->snap[IN] || !r->snap[OUT]) {
+		no_motion(r->snap[IN] ? "the picture under it" : "its picture");
 		return false;
+	}
 	lv_obj_get_coords(lv_screen_active(), &at);
 	gui_still_quiet(true);
 	r->view = tr_view(lv_screen_active(), &at, draw, r);
 	gui_still_quiet(false);
+	if (!r->view)
+		no_motion("a view");
 	for (int i = 0; i < 2 && r->view; i++)
 		gui_still_cover(r->obj[i], true);
 	return r->view != NULL;

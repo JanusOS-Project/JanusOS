@@ -29,6 +29,7 @@
 #include "gui/gui.h"
 #include "gui/motion.h"
 #include "gui/preload.h"
+#include "gui/still.h"
 #include "gui/transition.h"
 #include "overlay/battery.h"
 #include "overlay/notice.h"
@@ -853,6 +854,71 @@ static void readies(void)
 	on_top("root", __LINE__);
 	CHECK_EQ(osal_heap_stats(&heap), 0);
 	CHECK(heap.used <= used + 4096);
+}
+
+/* Whether the center has come, or gone, with a motion */
+static bool sheet_moves(void)
+{
+	bool up = lv_screen_active() == layer_screen(), moved = false;
+
+	CHECK(side());
+	for (int i = 0;
+	     i < 300 && (up ? !control_shown() : lv_screen_active() != layer_screen() || tr_busy());
+	     i++) {
+		go(5);
+		moved |= tr_busy();
+	}
+	return moved;
+}
+
+/* The heap with room for the ground and the two pictures of a motion, and little else: what each
+ * time leaves is good for the next */
+static void little_memory(void)
+{
+	enum {
+		PICTURE = PANEL_W * PANEL_H * 2,
+		/* What a page's text and images take meanwhile */
+		BESIDES = 48 * 1024,
+	};
+	void *held[32], *room, *more;
+	unsigned int n = 0, others;
+
+	/* The pictures of the pages go, for the hole to be in one piece. Any others, such as the
+	 * launcher's, make way for those of a motion: they are room as well */
+	gui_still_pages(NULL, 0);
+	others = gui_surface_bytes() / PICTURE;
+	CHECK(others < 2);
+	room = osal_malloc((3 - others) * PICTURE + BESIDES);
+	CHECK(room != NULL);
+	for (size_t size = 2 * PICTURE; size >= BESIDES; size /= 2) {
+		while (n < DC_ARRAY_SIZE(held) && (held[n] = osal_malloc(size)) != NULL)
+			n++;
+	}
+	CHECK(n < DC_ARRAY_SIZE(held));
+	osal_free(room);
+	for (int i = 0; i < 4; i++) {
+		if (!sheet_moves() || !sheet_moves()) {
+			printf("  FAIL %s:%d: without a motion, time %d\n", __FILE__, __LINE__, i);
+			test_failures++;
+		}
+		gone("root", __LINE__);
+		go(1000);
+	}
+	/* With less it comes and goes without one, and says so */
+	gui_still_pages(NULL, 0);
+	more = osal_malloc(PICTURE);
+	CHECK(more != NULL);
+	test_log_watch("sheet: no motion");
+	CHECK(!sheet_moves());
+	opened(__LINE__);
+	CHECK_EQ(test_log_hits, 1);
+	CHECK(!sheet_moves());
+	gone("root", __LINE__);
+	CHECK_EQ(test_log_hits, 2);
+	test_log_watch(NULL);
+	osal_free(more);
+	while (n)
+		osal_free(held[--n]);
 }
 
 /* ---------------------------------------------------------------- the ways out */
@@ -1760,6 +1826,7 @@ void test_control(void)
 	asked_early();
 	readies();
 	stands_still();
+	little_memory();
 	ways_out();
 	ways_back();
 	buttons();
