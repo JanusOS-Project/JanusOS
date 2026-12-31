@@ -1020,8 +1020,8 @@ static int cmd_nand(const char *args)
 	if (n < 1) {
 		sim_nand_stats(dev, &st);
 		sim_echo("nand: pages written %u, blocks worn out %u, marked bad %u, odd pages %u; "
-			 "since the start %u writes, %u erases, %u rules broken; ",
-			 st.written, st.worn, st.marked, st.odd, st.writes, st.erases,
+			 "since the start %u reads, %u writes, %u erases, %u rules broken; ",
+			 st.written, st.worn, st.marked, st.odd, st.reads, st.writes, st.erases,
 			 st.broken_rules);
 		if (st.cut_in)
 			sim_echo("the power goes in %u, then the board %s; ", st.cut_in,
