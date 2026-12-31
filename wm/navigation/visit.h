@@ -13,7 +13,8 @@
 #include <stdbool.h>
 
 /* navigation.c: nav_commit() with a layer of the caller's in place of the launched app's, whose
- * events launch_input() takes as it does those of that one */
+ * events launch_input() takes as it does those of that one. What is seen stays as it is: the caller
+ * shows the destination and hides the page it covers, which leaving it shows again */
 int launch_commit(nav_token_t token, const struct layer *layer);
 bool launch_input(const struct layer *layer, const struct wm_input *ev);
 /* The destination of the launch that is open, NULL without one */

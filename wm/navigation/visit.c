@@ -128,15 +128,14 @@ static void slide_in(void)
 	}
 }
 
-/* The destination runs and has its layer, but what is seen is still the root's page */
+/* The destination runs and has its layer, but what is seen is still the root's page. Neither is
+ * touched: LVGL would draw the whole screen again, and the page's still would be drawn anew */
 static bool start(void)
 {
 	if (launch_commit(s_visit.token, &visited) != 0)
 		return false;
 	s_visit.started = true;
 	s_visit.origin = &visited;
-	lv_obj_set_hidden(below(), false);
-	lv_obj_set_hidden(nav_host(s_visit.token), true);
 	return true;
 }
 

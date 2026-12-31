@@ -75,12 +75,28 @@ static void visiting(int enters, unsigned int line)
 	}
 }
 
+/* How often LVGL is told to draw something again as the destination starts, of which nothing is to
+ * be seen before the slide */
+static unsigned int s_told;
+
+static void told(lv_event_t *e)
+{
+	(void)e;
+	s_told += nav_busy() && !tr_busy() && test_surface_enters > test_surface_leaves;
+}
+
 /* Until its slide has begun. It has been started by then */
 static void until_slide(int enters)
 {
+	lv_display_t *display = lv_display_get_default();
+
+	s_told = 0;
+	lv_display_add_event_cb(display, told, LV_EVENT_INVALIDATE_AREA, NULL);
 	for (int i = 0; i < 400 && !tr_busy(); i++)
 		run_for(5);
+	lv_display_remove_event_cb_with_user_data(display, told, NULL);
 	CHECK(tr_busy());
+	CHECK_EQ(s_told, 0);
 	CHECK_EQ(test_surface_enters, enters);
 }
 

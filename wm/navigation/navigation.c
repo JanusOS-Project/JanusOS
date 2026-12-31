@@ -407,6 +407,9 @@ int nav_commit(nav_token_t token)
 {
 	if (launch_commit(token, &launched))
 		return -1;
+	if (s_launch.covered)
+		lv_obj_set_hidden(s_launch.covered, true);
+	pm_page_show(s_launch.page);
 	launched_alone();
 	return 0;
 }
@@ -426,14 +429,11 @@ int launch_commit(nav_token_t token, const struct layer *layer)
 	}
 	s_launch.layer = layer;
 	base = root_host(root_index());
-	if (base && base != nav_host(token) && !lv_obj_is_hidden(base)) {
+	if (base && base != nav_host(token) && !lv_obj_is_hidden(base))
 		s_launch.covered = base;
-		lv_obj_set_hidden(base, true);
-	}
 	s_launch.committed = true;
 	if (s_launch.waits)
 		need_show(pm_page_host(s_launch.page), app);
-	pm_page_show(s_launch.page);
 	return 0;
 }
 
