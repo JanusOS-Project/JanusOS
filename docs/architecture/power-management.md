@@ -156,6 +156,22 @@ second sampling window or periodic calibration wake. The crystal path
 skips this correction. A failure leaves the wake timer independent of
 calendar accuracy.
 
+The PMU, too, counts with the LRC10 here, and with it how long the 48 MHz
+crystal settles before it is said to be ready. While the main core sleeps
+deeply nobody else keeps the crystal running, and the radio core waits that
+long at each event of a connection. The number is in a PMUC register that
+keeps an earlier firmware's value until the power is gone. SiFli's 63 cycles
+are 2 ms of the 32 kHz clock of its firmware and more than 6 ms of the LRC10,
+later than the event. Every connection then ended 4 s after the screen went
+dark, on a watch that had run the vendor's firmware and not on a board that
+had been without power. The clock driver writes 20 cycles, 2 ms
+([patch 0083](../../zephyr/patches/zephyr/0083-drivers-clock_control-sf32lb_rcc-time-the-crystal-by-the-clock.patch)).
+On a board links were held with 1 to 31 cycles, 31 being the value after a loss
+of power, and lost with 40, 48, 56 and 63, whatever else of the PMU's setup was
+the vendor's.
+On a board without a display the port never allows deep sleep, so
+this cannot be seen there without a change to it.
+
 When the RTC restores a fraction of a second, its calendar can advance
 before the ten-bit fraction reaches zero. During initialization and
 while the shift is pending, the driver returns `-EBUSY` so the [time
