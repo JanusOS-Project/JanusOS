@@ -30,6 +30,8 @@
 
 /* Longer than it takes to find that all is calm, and to draw three pages after it */
 #define SETTLED_MS 700
+/* Longer than one that is made ready for a motion is kept for it (compositor/still.c) */
+#define KEPT_MS 1100
 
 struct page {
 	lv_obj_t *box, *first, *second, *key;
@@ -818,6 +820,22 @@ static void check_room(const struct page *a, const struct page *b)
 	run_for(SETTLED_MS);
 	CHECK_EQ((gui_surface_bytes() + 2 * one - bytes) / one, 1);
 	SHOWS(a->box);
+	/* Two that are made ready for a motion wait for it, however often anyone looks: given up
+	 * they would be drawn again, each in the other's place */
+	run_for(KEPT_MS);
+	CHECK(gui_still_step(b->box, 1000) == 1);
+	gui_still_trim();
+	CHECK(gui_still_step(a->box, 1000) == 1);
+	run_for(KEPT_MS / 2);
+	gui_still_trim();
+	ui_trace_reset();
+	CHECK(gui_still_step(a->box, 1000) == 1);
+	CHECK(gui_still_step(b->box, 1000) == 1);
+	CHECK_EQ(drawings(), 0);
+	/* None comes: they go as the others do */
+	run_for(KEPT_MS);
+	gui_still_trim();
+	CHECK((gui_surface_bytes() + 2 * one - bytes) / one < 2);
 	osal_free(block);
 	gui_surface_put(gui_surface_take(spare));
 }

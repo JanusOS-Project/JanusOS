@@ -393,7 +393,8 @@ of pages needed less. The one of a page being opened is needed now and displaces
 other. Those a slide moves are the slide's until it ends. A still is drawn ahead only
 where three times its size stays free in the heap, as much as the launcher's standby
 asks for, and is given up when that is no longer so (`gui_still_trim`), as after an app
-has started.
+has started. One that is made ready for a motion, step by step, stays for a second all the same:
+given up, it would be drawn again before the motion, and the two of a sheet or a slide in turns.
 
 At 410 by 494 px a still takes 396 KiB. A nested page at rest holds two of them, 791 KiB, the
 strip up to three. LVGL has no such facility: its snapshots are one of a kind, drawn whole.
