@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Do Not Disturb's rules, by a table and against a second implementation.
+
+tests:
+  janus.quiet:
+    platform_allow: mps2/an521/cpu0/janus
+    integration_platforms:
+      - mps2/an521/cpu0/janus
+    timeout: 300
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+        - "^0 failure\\(s\\)$"

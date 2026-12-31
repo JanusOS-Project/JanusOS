@@ -63,6 +63,8 @@ extern uint32_t be_fail_writes;
 extern uint32_t be_load_delay_ms;
 /* Loads of "power" find "saver/on" = 1 first, as if it was kept */
 extern bool be_seed_saver_on;
+/* The next load of "quiet" finds a state that is on for good, as if it was kept */
+extern bool be_seed_quiet_on;
 
 /* Whether the calling thread is named name */
 bool on_thread(const char *name);
@@ -106,6 +108,13 @@ void test_time_set_dst(void);
 void test_time_set_local(void);
 void test_time_zone_change(void);
 void test_time_uptime_wrap(void);
+void test_quiet_early(void);
+void test_quiet_no_clock(void);
+void test_quiet_set(void);
+void test_quiet_minutes(void);
+void test_quiet_clock(void);
+void test_quiet_period(void);
+void test_quiet_stored(void);
 void test_power_watch(void);
 void test_health_watch(void);
 void test_health_boot(void);
@@ -191,6 +200,7 @@ void test_settings_locale(void);
 void test_settings_locale_automatic(void);
 void test_settings_device(void);
 void test_settings_sit(void);
+void test_settings_periods(void);
 void test_device_boot(void);
 void test_device_serial(void);
 void test_trial_boot(void);
@@ -221,6 +231,7 @@ void test_haptics_invalid(void);
 void test_haptics_battery(void);
 void test_haptics_screen(void);
 void test_haptics_switch(void);
+void test_haptics_setting(void);
 void test_haptics_running(void);
 void test_haptics_switch_order(void);
 void test_haptics_expiry(void);

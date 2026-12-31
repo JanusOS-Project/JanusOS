@@ -3,7 +3,7 @@
 [Service startup](../../services/core/start.c) creates storage, a system work
 queue and a data center executor. It then publishes the device's
 [identity](device-info.md) and starts time, settings, power, the power
-profile, haptics, health, reboot handling, and with their options the phone
+profile, haptics, Do Not Disturb, health, reboot handling, and with their options the phone
 service, the [companion](companion.md) and the web link.
 The confirmation service coordinates trial boot with startup and storage.
 Services can outlive every visible page.
@@ -13,7 +13,8 @@ Services can outlive every visible page.
 | Time | [time](../../services/time/) | Translate the clock source into published time |
 | Settings | [settings](../../services/settings/) | Publish initial values and serialize changes |
 | Power | [power](../../services/power/) | Interpret samples, charge state and alerts |
-| Haptics | [haptics](../../services/haptics/) | Apply the [pulse and suppression rules](input.md#haptics-service) to system requests |
+| Haptics | [haptics](../../services/haptics/) | Apply the [pulse and suppression rules](input.md#haptics-service) to system requests. `settings/haptics` turns off all of it but the search for the watch |
+| Do Not Disturb | [quiet](../../services/quiet/) | Say whether anything may [disturb the user](quiet.md) now. The rules are pure C, with a second implementation against them in the tests |
 | Health | [health](../../services/health/) | Convert sensor readings to topic payloads. Keep the [steps of the last days](#activity-history) |
 | Persistence | [storage](../../services/storage/) | Queue work, isolate the settings backend and measure `/user` on its own thread |
 | Boot confirmation | [confirm](../../services/confirm/) | Coordinate UI readiness and the boot record |

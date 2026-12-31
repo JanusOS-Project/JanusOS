@@ -4,6 +4,8 @@ Own motor timing and eligibility on the system work queue. Follow the
 [command contract](../../docs/architecture/input.md#haptics-service).
 Keep target selection, detent counting and edge detection with the input
 consumer. Keep Zephyr device access in `zephyr/` and wiring in devicetree.
+Whether the motor may run is `settings/haptics`, which the settings service keeps:
+store nothing here.
 
 - Keep the time of a [score](../../docs/architecture/breathing.md#the-rhythm) in `score.c`, which
   knows no clock, motor or kernel: given the score, the number of the next pulse and the time now,

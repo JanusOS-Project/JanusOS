@@ -279,7 +279,8 @@ static void next_wave(lv_timer_t *timer)
 {
 	lv_obj_t *ring = lv_timer_get_user_data(timer);
 
-	panel_vibrate();
+	/* To be felt with vibration off too: whoever looks for the watch has asked for it */
+	panel_vibrate("search");
 	gui_motion_set(&wave, 0, 0);
 	gui_motion_to(&wave, 1000, WAVE_MS - 200, wave_step, ring);
 }
@@ -317,7 +318,7 @@ static int build_pairing(void)
 	    !lv_obj_add_event_cb(yes, allow_clicked, LV_EVENT_CLICKED, NULL) ||
 	    !lv_obj_add_event_cb(no, dismiss_clicked, LV_EVENT_CLICKED, NULL))
 		return -1;
-	panel_vibrate();
+	panel_vibrate("alert");
 	return 0;
 }
 

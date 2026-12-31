@@ -270,6 +270,9 @@ int services_start(bool user_later)
 	/* After the profile, with no boot hold: it reads screen and battery at each request */
 	if (haptics_start() != 0)
 		return -1;
+	/* Before health, whose alerts ask it whether they may come */
+	if (quiet_start() != 0)
+		return -1;
 #ifdef CONFIG_JANUS_RECORD
 	/* Before health, whose samples it is told */
 	if (record_service_start() != 0)

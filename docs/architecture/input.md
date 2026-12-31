@@ -719,7 +719,8 @@ The initial values need confirmation on the watch.
 | --- | --- | --- |
 | `detent` | 20 ms on | At most one request per turn that meets the movement threshold. |
 | `edge` | 40 ms on | Once for a whole detent blocked at a non-cyclic boundary. |
-| `alert` | 300 ms on | Something to be noticed without looking, such as a phone that looks for the watch. Whoever asks repeats it. Never for input. |
+| `alert` | 300 ms on | Something to be noticed without looking, such as a reminder. Never for input. |
+| `search` | 300 ms on | A phone that looks for the watch, which asks for it again and again. The only one that is felt with `settings/haptics` off, as its wearer has asked for it. |
 
 The [command](../../datacenter/include/datacenter/topics/haptics.h) `haptics/play` carries
 a NUL-terminated `pattern` in eight bytes and the sender's 32-bit
@@ -752,13 +753,14 @@ The system work queue serializes requests, state notifications and the
 two delayed work items. Only code running on that queue calls the private
 `haptics_set_enabled()` switch. A disable cuts the pulse before the
 call returns, even if another callback enables feedback in the same
-executor run. The switch starts enabled and has no persisted setting or
-UI. At dispatch, require
+executor run. The service calls it with each `settings/haptics`, the state of the switch
+[Vibration](system-surfaces.md#one-field-of-a-setting) in Settings, which the settings
+service keeps over a restart; it is on until that is known. At dispatch, require
 `system/screen` to be `DC_SCREEN_ON` and the latest `power/battery` level
 to be normal or low. This leaves critical thresholds and hysteresis with
 the power service. Missing state prevents playback. Disabling feedback or
 receiving an off or critical state cuts a pulse short and cancels its
-stop. Restoring eligibility leaves the motor idle, unless a score plays.
+stop; `search` runs on when only feedback is disabled. Restoring eligibility leaves the motor idle, unless a score plays.
 
 `haptics/score` plays a rhythm: the pulses of a round, each with its offset and its length, how
 many rounds, and the uptime at which the first one begins, which may lie ahead or in the past. The
@@ -1026,7 +1028,7 @@ option stepping for `Picker`.
   mark; the picture of a list through the rests of a slow turn; and pages deleted
   in each of these states. `test_follow.c` and `test_wheel.c` check the follower and
   the options of a `Picker`.
-- `tests/services/test_haptics.c` (implemented): `detent`, `edge` and `alert` playback
+- `tests/services/test_haptics.c` (implemented): `detent`, `edge`, `alert` and `search` playback
   via `haptics/play`, minimum-interval drop (not queued), blank-display
   suppression, `DC_BATTERY_CRITICAL` suppression, service-held disable switch
   and command schema. Check the application boundary separately in

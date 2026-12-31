@@ -40,7 +40,7 @@ struct stg_item {
 };
 
 /* Room for this many items; table.c checks it has no more */
-#define STG_ITEM_MAX 8
+#define STG_ITEM_MAX 12
 
 extern const struct stg_item stg_items[];
 extern const size_t stg_item_count;

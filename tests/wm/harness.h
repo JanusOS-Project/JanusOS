@@ -112,6 +112,8 @@ void test_input_press(void);
 void test_launcher_haptics(void);
 /* The alerts asked for since its handler of haptics/play is there, which stays for good */
 extern unsigned int test_alerts;
+/* And how often the search for the watch was to be felt, which the user's switch does not stop */
+extern unsigned int test_searches;
 /* It keeps so many plays of all groups together: before one that turns the crown much */
 void test_plays_forget(void);
 /* How many it has */

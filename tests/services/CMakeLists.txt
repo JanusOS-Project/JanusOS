@@ -48,6 +48,7 @@ target_sources(app PRIVATE
     test_trial.c
     test_haptics.c
     test_score.c
+    test_quiet.c
     test_device.c
     ../common/exit.c
     # The fake sensor health reads, as in the simulator's firmware

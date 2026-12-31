@@ -574,8 +574,10 @@ shares with the battery panel:
 - The question shows the seconds that are left, and a ring for them, which are
   orange for the last ten. The topic says until when. At 0 the panel waits for
   the topic to say that the question is over.
-- Each panel comes with the haptics pattern `alert`, the search's again with
-  every wave. Nothing else runs the motor for them.
+- The question comes with the haptics pattern `alert`. The search has its own,
+  `search`, with every wave, which is felt with vibration off too. Nothing else
+  runs the motor for them, and [Do Not Disturb](quiet.md#what-it-holds-back)
+  holds back neither.
 - A question is before a search, and a search goes on after it. The battery
   panel gives way to both, and a warning of its own waits. So do
   [alerts](alerts.md#while-an-alert-waits). The power menu

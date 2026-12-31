@@ -867,6 +867,14 @@ void test_settings_languages(void)
 
 #define KEEP 5000000u
 
+static void set_quiet(jcp_QuietSettings *q, uint32_t from, uint32_t to)
+{
+	q->has_from_min = from != KEEP;
+	q->from_min = from != KEEP ? from : 0;
+	q->has_to_min = to != KEEP;
+	q->to_min = to != KEEP ? to : 0;
+}
+
 static void set_sit(jcp_SitSettings *s, uint32_t from, uint32_t to)
 {
 	s->has_from_min = from != KEEP;
@@ -884,6 +892,8 @@ void test_settings(void)
 	struct dc_settings_device device;
 	struct dc_settings_health health;
 	struct dc_settings_time time;
+	struct dc_settings_quiet quiet;
+	struct dc_settings_haptics haptics;
 	struct dc_settings_sit sit;
 	char zone[sizeof(time.zone)];
 
@@ -894,11 +904,11 @@ void test_settings(void)
 	      now.display.has_timeout_s && now.locale.has_language && now.locale.has_hour12 &&
 	      now.device.has_name && now.goals.has_steps && now.time.has_automatic &&
 	      now.time.automatic && now.locale.has_automatic && now.locale.automatic);
-	/* The reminder to get up is off until somebody turns it on. What this watch does not have,
-	 * the phone does not hear of */
+	/* Do Not Disturb and the reminder to get up are off until somebody turns them on */
+	CHECK(now.quiet.has_automatic && !now.quiet.automatic && now.quiet.from_min == 1320 &&
+	      now.quiet.to_min == 420 && now.haptics.has_on && now.haptics.on);
 	CHECK(now.sit.has_on && !now.sit.on && now.sit.interval_min == 60 &&
 	      now.sit.from_min == 540 && now.sit.to_min == 1260);
-	CHECK(!now.has_quiet && !now.has_haptics);
 
 	/* All at once */
 	all.has_display = true;
@@ -924,6 +934,12 @@ void test_settings(void)
 	all.has_time = true;
 	all.time.has_automatic = true;
 	all.time.automatic = false;
+	all.has_quiet = true;
+	set_quiet(&all.quiet, 0, 1439);
+	all.quiet.has_automatic = true;
+	all.quiet.automatic = true;
+	all.has_haptics = true;
+	all.haptics.has_on = true;
 	all.has_sit = true;
 	set_sit(&all.sit, 1439, 0);
 	all.sit.has_on = true;
@@ -949,15 +965,23 @@ void test_settings(void)
 	CHECK_EQ(dc_read(&dc_settings_time, &time, sizeof(time)), DC_OK);
 	CHECK_EQ(time.automatic, 0);
 	CHECK_STR(time.zone, zone);
+	CHECK_EQ(dc_read(&dc_settings_quiet, &quiet, sizeof(quiet)), DC_OK);
+	CHECK(quiet.automatic == 1 && quiet.from_min == 0 && quiet.to_min == 1439);
+	CHECK_EQ(dc_read(&dc_settings_haptics, &haptics, sizeof(haptics)), DC_OK);
+	CHECK_EQ(haptics.on, 0);
 	CHECK_EQ(dc_read(&dc_settings_sit, &sit, sizeof(sit)), DC_OK);
 	CHECK(sit.on == 1 && sit.interval_min == 240 && sit.from_min == 1439 && sit.to_min == 0);
 
-	/* One moment of the period, the other one staying */
+	/* One moment of a period, the other one staying */
 	response = (jcp_Settings)jcp_Settings_init_zero;
+	response.has_quiet = true;
+	response.quiet.has_to_min = true;
+	response.quiet.to_min = 420;
 	response.has_sit = true;
 	response.sit.has_to_min = true;
 	response.sit.to_min = 420;
 	CHECK_EQ(set_settings(&response, &response), OK);
+	all.quiet.to_min = 420;
 	all.sit.to_min = 420;
 	CHECK(same_settings(&response, &all));
 
@@ -1031,21 +1055,23 @@ void test_settings_refused(void)
 		CHECK_EQ(set_settings(&bad, &bad), INVALID);
 	}
 	/* A period from a moment until the same one, also with one of the two as it was */
-	for (int i = 0; i < 7; i++) {
+	for (int i = 0; i < 14; i++) {
+		const bool quiet = i < 7;
+		const uint32_t from = quiet ? before.quiet.from_min : before.sit.from_min;
+		const uint32_t to = quiet ? before.quiet.to_min : before.sit.to_min;
 		/* KEEP leaves the watch's own */
 		const uint32_t periods[][2] = {
-			{ 600, 600 },
-			{ 1440, 600 },
-			{ 600, 1440 },
-			{ 70000, KEEP },
-			{ KEEP, UINT32_MAX },
-			{ before.sit.to_min, KEEP },
-			{ KEEP, before.sit.from_min },
+			{ 600, 600 },	      { 1440, 600 }, { 600, 1440 },  { 70000, KEEP },
+			{ KEEP, UINT32_MAX }, { to, KEEP },  { KEEP, from },
 		};
 
 		bad = good;
-		bad.has_sit = true;
-		set_sit(&bad.sit, periods[i][0], periods[i][1]);
+		bad.has_quiet = quiet;
+		bad.has_sit = !quiet;
+		if (quiet)
+			set_quiet(&bad.quiet, periods[i][0], periods[i][1]);
+		else
+			set_sit(&bad.sit, periods[i - 7][0], periods[i - 7][1]);
 		CHECK_EQ(set_settings(&bad, &bad), INVALID);
 	}
 	for (uint32_t i = 0; i < 3; i++) {

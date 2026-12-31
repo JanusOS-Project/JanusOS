@@ -11,6 +11,7 @@
 
 #include "battery.h"
 #include "datacenter/topics/health.h"
+#include "datacenter/topics/quiet.h"
 #include "datacenter/topics/system.h"
 #include "gui/gui.h"
 #include "gui/motion.h"
@@ -184,7 +185,7 @@ static int tell(void)
 	last[current].waiting = false;
 	lv_timer_reset(timer);
 	wm_display_used();
-	panel_vibrate();
+	panel_vibrate("alert");
 	LOG_INF("%s shown", kinds[current].name);
 	return 0;
 }
@@ -233,16 +234,25 @@ static bool another(void)
 	return layer_modal() || power_preparing() || phone_panel_active() || battery_active();
 }
 
+/* Do Not Disturb. Without the service that tells of it there is none */
+static bool quiet(void)
+{
+	struct dc_quiet_now now;
+
+	return dc_read(&dc_quiet_now, &now, sizeof(now)) == DC_OK && now.on;
+}
+
 /* Give up what may not be shown any more. Returns the first that waits, or NONE */
 static size_t sift(bool lit)
 {
 	uint32_t now = osal_time_ms();
+	bool silent = quiet();
 	size_t first = NONE;
 
 	for (size_t i = 0; i < DC_ARRAY_SIZE(kinds); i++) {
 		if (!last[i].waiting)
 			continue;
-		if (now - last[i].at > WAIT_MS) {
+		if (silent || now - last[i].at > WAIT_MS) {
 			last[i].waiting = false;
 			LOG_INF("%s given up", kinds[i].name);
 			continue;
@@ -325,6 +335,10 @@ static void came(const struct dc_topic *topic, const void *event, void *user)
 {
 	size_t i = (size_t)((const struct kind *)user - kinds);
 
+	if (quiet()) {
+		LOG_INF("%s not shown: Do Not Disturb", kinds[i].name);
+		return;
+	}
 	memcpy(&last[i].event, event, topic->size);
 	if (i == current && view) {
 		if (tell())

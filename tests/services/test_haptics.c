@@ -12,7 +12,8 @@
  * or stop fail as the driver would (a failed stop has dropped the driver's time limit and left
  * the output on), and can make a start take time. The service's calls to schedule its two
  * delayed work items are counted the same way: each is a time the watch wakes. dc_reply() is
- * wrapped too, to count the replies; only the haptics commands are called while these groups run.
+ * wrapped too, to count the replies; only the haptics commands are called while these groups run,
+ * and settings/haptics_set in one of them.
  *
  * No other group publishes system/screen. power/battery is published here by hand with only
  * its level changed, which power's next sample would put back, so the groups check it is still
@@ -26,10 +27,12 @@
 #include "core/svc.h"
 #include "haptics/haptics.h"
 #include "haptics/haptics_hw.h"
+#include "storage/storage.h"
 
 #include "datacenter/fields.h"
 #include "datacenter/topics/haptics.h"
 #include "datacenter/topics/power.h"
+#include "datacenter/topics/settings.h"
 #include "datacenter/topics/system.h"
 
 #include <zephyr/devicetree.h>
@@ -802,6 +805,64 @@ static void restore(void)
 	enabled(true);
 }
 
+static void setting(uint8_t on)
+{
+	struct dc_settings_haptics_set a = { .mask = 1u << DC_HAPTICS_ON, .v = { .on = on } };
+
+	CHECK_EQ(test_call(&dc_settings_haptics_set, &a, sizeof(a)), DC_OK);
+	system_flush();
+}
+
+/* settings/haptics is the switch: off cuts a pulse at once, and nothing starts until it is on but
+ * the search for the watch, which runs to its end whatever happens to the switch and the battery */
+void test_haptics_setting(void)
+{
+	struct dc_settings_haptics s;
+	uint32_t starts, t;
+
+	settle();
+	CHECK_EQ(dc_read(&dc_settings_haptics, &s, sizeof(s)), DC_OK);
+	CHECK_EQ(s.on, 1);
+	t = osal_time_ms();
+	CHECK_EQ(play("alert"), DC_OK);
+	starts = hw.starts;
+	sleep_until(t + INTO_MS);
+	CHECK_EQ(motor(), 1);
+	setting(0);
+	CHECK_EQ(motor(), 0);
+	settle();
+	CHECK_EQ(play("alert"), DC_EBUSY);
+	CHECK_EQ(play("detent"), DC_EBUSY);
+	CHECK_EQ(play("edge"), DC_EBUSY);
+	CHECK_EQ(hw.starts, starts);
+	pulse("search", ALERT_MS);
+	settle();
+	t = osal_time_ms();
+	CHECK_EQ(play("search"), DC_OK);
+	sleep_until(t + INTO_MS);
+	battery_level(DC_BATTERY_LOW);
+	CHECK_EQ(motor(), 1);
+	setting(1);
+	setting(0);
+	CHECK_EQ(motor(), 1);
+	sleep_until(t + ALERT_MS + 1);
+	CHECK_EQ(motor(), 0);
+	CHECK_EQ(hw.stop_at, t + ALERT_MS);
+	/* The other two reasons not to start hold for it too */
+	settle();
+	battery_level(DC_BATTERY_CRITICAL);
+	CHECK_EQ(play("search"), DC_EBUSY);
+	battery_level(DC_BATTERY_OK);
+	screen(DC_SCREEN_OFF);
+	CHECK_EQ(play("search"), DC_EBUSY);
+	screen(DC_SCREEN_ON);
+	CHECK_EQ(motor(), 0);
+	setting(1);
+	CHECK_EQ(motor(), 0);
+	pulse("edge", EDGE_MS);
+	CHECK_EQ(sto_kv_flush(), STO_OK);
+}
+
 /*
  * While the motor runs, a request is dropped even when its stamp and the interval allow it:
  * the system work queue is held from inside the pulse until an interval after its start, so a
@@ -1518,14 +1579,20 @@ void test_haptics_score_battery(void)
 
 static void vibration(bool on)
 {
-	switch_queue(on);
+	struct dc_settings_haptics_set a = { .mask = 1u << DC_HAPTICS_ON, .v = { .on = on } };
+	struct dc_settings_haptics v;
+
+	CHECK_EQ(dc_call(&dc_settings_haptics_set, &a, sizeof(a), s_ex, on_done, NULL, 1000, NULL),
+		 DC_OK);
+	CHECK_EQ(osal_sem_wait(s_done, 1000), OSAL_OK);
+	CHECK_EQ(s_status, DC_OK);
 	system_flush();
-	CHECK_EQ(s_switch_pending, 0);
-	CHECK_EQ(s_disabled, !on);
+	CHECK_EQ(dc_read(&dc_settings_haptics, &v, sizeof(v)), DC_OK);
+	CHECK_EQ(v.on, on);
 }
 
-/* The switch of all feedback: silent at once and not over, and on again in time. A score that comes
- * meanwhile is taken, and one that ends meanwhile is over */
+/* settings/haptics, the wearer's switch: silent at once and not over, and on again in time. A
+ * score that comes meanwhile is taken, and one that ends meanwhile is over */
 void test_haptics_score_silenced(void)
 {
 	uint32_t t, beats;

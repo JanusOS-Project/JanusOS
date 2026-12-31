@@ -14,6 +14,8 @@
 #include "wm/launcher.h"
 #include "wm/layer.h"
 
+#include <string.h>
+
 bool panel_lit(void)
 {
 	struct dc_system_screen screen;
@@ -30,9 +32,10 @@ bool panel_occupied(void)
 	       gui_frame_busy() || gui_pressed();
 }
 
-void panel_vibrate(void)
+void panel_vibrate(const char *pattern)
 {
-	struct dc_haptics_play play = { .pattern = "alert", .at_ms = osal_time_ms() };
+	struct dc_haptics_play play = { .at_ms = osal_time_ms() };
 
+	strncpy(play.pattern, pattern, sizeof(play.pattern) - 1);
 	(void)dc_call(&dc_haptics_play, &play, sizeof(play), NULL, NULL, NULL, DC_NO_TIMEOUT, NULL);
 }

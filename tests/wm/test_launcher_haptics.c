@@ -99,6 +99,7 @@ int __wrap_dc_call(const struct dc_topic *c, const void *args, size_t size, dc_e
 }
 
 unsigned int test_alerts;
+unsigned int test_searches;
 int test_alert_status = DC_OK;
 
 void test_plays_forget(void)
@@ -121,6 +122,11 @@ static void on_play(dc_call_t call, const void *args, void *user)
 	if (!strncmp(a->pattern, "alert", sizeof(a->pattern))) {
 		test_alerts++;
 		dc_reply(call, test_alert_status, NULL);
+		return;
+	}
+	if (!strncmp(a->pattern, "search", sizeof(a->pattern))) {
+		test_searches++;
+		dc_reply(call, DC_OK, NULL);
 		return;
 	}
 	i = s_play.count++;

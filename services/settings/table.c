@@ -53,6 +53,16 @@ static const struct dc_settings_health health_defaults = {
 	.step_goal = CONFIG_JANUS_HEALTH_STEP_GOAL,
 };
 
+static const struct dc_settings_quiet quiet_defaults = {
+	.automatic = 0,
+	.from_min = 22 * 60,
+	.to_min = 7 * 60,
+};
+
+static const struct dc_settings_haptics haptics_defaults = {
+	.on = 1,
+};
+
 /* Nobody is told to get up who has not asked for it */
 static const struct dc_settings_sit sit_defaults = {
 	.on = 0,
@@ -225,6 +235,21 @@ static uint32_t check_period(uint16_t from_min, uint16_t to_min, uint32_t both)
 	return from_min < DC_DAY_MIN && to_min < DC_DAY_MIN && from_min != to_min ? 0 : both;
 }
 
+static uint32_t check_quiet(const void *value)
+{
+	const struct dc_settings_quiet *q = value;
+
+	return (q->automatic > 1 ? BIT(DC_QUIET_AUTOMATIC) : 0) |
+	       check_period(q->from_min, q->to_min, BIT(DC_QUIET_FROM_MIN) | BIT(DC_QUIET_TO_MIN));
+}
+
+static uint32_t check_haptics(const void *value)
+{
+	const struct dc_settings_haptics *h = value;
+
+	return h->on > 1 ? BIT(DC_HAPTICS_ON) : 0;
+}
+
 static uint32_t check_sit(const void *value)
 {
 	const struct dc_settings_sit *s = value;
@@ -246,6 +271,9 @@ const struct stg_item stg_items[] = {
 	{ &dc_settings_locale, &dc_settings_locale_set, "locale", &locale_defaults, check_locale },
 	{ &dc_settings_device, &dc_settings_device_set, "device", &device_defaults, check_device },
 	{ &dc_settings_health, &dc_settings_health_set, "health", &health_defaults, check_health },
+	{ &dc_settings_quiet, &dc_settings_quiet_set, "quiet", &quiet_defaults, check_quiet },
+	{ &dc_settings_haptics, &dc_settings_haptics_set, "haptics", &haptics_defaults,
+	  check_haptics },
 	{ &dc_settings_sit, &dc_settings_sit_set, "sit", &sit_defaults, check_sit },
 };
 
@@ -258,6 +286,8 @@ _Static_assert(sizeof(struct dc_settings_time) <= sizeof(union stg_value), "time
 _Static_assert(sizeof(struct dc_settings_locale) <= sizeof(union stg_value), "locale");
 _Static_assert(sizeof(struct dc_settings_device) <= sizeof(union stg_value), "device");
 _Static_assert(sizeof(struct dc_settings_health) <= sizeof(union stg_value), "health");
+_Static_assert(sizeof(struct dc_settings_quiet) <= sizeof(union stg_value), "quiet");
+_Static_assert(sizeof(struct dc_settings_haptics) <= sizeof(union stg_value), "haptics");
 _Static_assert(sizeof(struct dc_settings_sit) <= sizeof(union stg_value), "sit");
 _Static_assert(CONFIG_JANUS_HEALTH_STEP_GOAL >= DC_STEP_GOAL_MIN &&
 		       CONFIG_JANUS_HEALTH_STEP_GOAL <= DC_STEP_GOAL_MAX,

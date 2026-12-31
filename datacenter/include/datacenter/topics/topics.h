@@ -25,6 +25,7 @@
 #include "datacenter/topics/input.h"
 #include "datacenter/topics/system.h"
 #include "datacenter/topics/haptics.h"
+#include "datacenter/topics/quiet.h"
 #include "datacenter/topics/settings.h"
 #include "datacenter/topics/face.h"
 

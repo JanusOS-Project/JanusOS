@@ -21,7 +21,7 @@
 #define SESSIONS_MAX 2
 
 /* The topics a session may hear of, feature/watch.c */
-#define WATCH_TOPICS 11
+#define WATCH_TOPICS 13
 
 /* What became of host_ask() */
 typedef void (*host_answer_fn)(const struct companion_answer *answer, void *user);

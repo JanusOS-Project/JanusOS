@@ -46,6 +46,16 @@ static void to_tree(jcp_Settings *t, const struct feature_settings *f)
 	t->has_time = true;
 	t->time.has_automatic = f->has & FEATURE_AUTO_TIME;
 	t->time.automatic = f->auto_time;
+	t->has_quiet = true;
+	t->quiet.has_automatic = f->has & FEATURE_QUIET_AUTOMATIC;
+	t->quiet.automatic = f->quiet_automatic;
+	t->quiet.has_from_min = f->has & FEATURE_QUIET_FROM;
+	t->quiet.from_min = f->quiet_from_min;
+	t->quiet.has_to_min = f->has & FEATURE_QUIET_TO;
+	t->quiet.to_min = f->quiet_to_min;
+	t->has_haptics = true;
+	t->haptics.has_on = f->has & FEATURE_HAPTICS;
+	t->haptics.on = f->haptics;
 	t->has_sit = true;
 	t->sit.has_on = f->has & FEATURE_SIT;
 	t->sit.on = f->sit;
@@ -70,7 +80,10 @@ static void from_tree(struct feature_settings *f, const jcp_Settings *t)
 		 (t->device.has_name ? FEATURE_NAME : 0u) |
 		 (t->goals.has_steps ? FEATURE_STEP_GOAL : 0u) |
 		 (t->time.has_automatic ? FEATURE_AUTO_TIME : 0u) |
-		 (t->sit.has_on ? FEATURE_SIT : 0u) |
+		 (t->quiet.has_automatic ? FEATURE_QUIET_AUTOMATIC : 0u) |
+		 (t->quiet.has_from_min ? FEATURE_QUIET_FROM : 0u) |
+		 (t->quiet.has_to_min ? FEATURE_QUIET_TO : 0u) |
+		 (t->haptics.has_on ? FEATURE_HAPTICS : 0u) | (t->sit.has_on ? FEATURE_SIT : 0u) |
 		 (t->sit.has_interval_min ? FEATURE_SIT_INTERVAL : 0u) |
 		 (t->sit.has_from_min ? FEATURE_SIT_FROM : 0u) |
 		 (t->sit.has_to_min ? FEATURE_SIT_TO : 0u);
@@ -83,6 +96,10 @@ static void from_tree(struct feature_settings *f, const jcp_Settings *t)
 	memcpy(f->name, t->device.name, sizeof(f->name));
 	f->step_goal = t->goals.steps;
 	f->auto_time = t->time.automatic;
+	f->quiet_automatic = t->quiet.automatic;
+	f->quiet_from_min = t->quiet.from_min;
+	f->quiet_to_min = t->quiet.to_min;
+	f->haptics = t->haptics.on;
 	f->sit = t->sit.on;
 	f->sit_interval_min = t->sit.interval_min;
 	f->sit_from_min = t->sit.from_min;

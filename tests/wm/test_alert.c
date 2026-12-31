@@ -3,11 +3,11 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * wm tests: the gate for alerts (wm/overlay/alert.c), with the test in the place of the services:
- * it publishes health/sat, health/goal and system/screen. An alert lights the screen, comes with
- * one pulse and its text in the language in use, and goes in each of the ways there are, leaving
- * what was under it and nothing of its own. It waits a minute at most for another panel, here a
- * pairing's, and gives way to one. Two kinds come one after the other, and of one kind the newest
- * counts.
+ * it publishes health/sat, health/goal, quiet/now and system/screen. An alert lights the screen,
+ * comes with one pulse and its text in the language in use, and goes in each of the ways there are,
+ * leaving what was under it and nothing of its own. It is gone with Do Not Disturb, waits a minute
+ * at most for another panel, here a pairing's, and gives way to one. Two kinds come one after the
+ * other, and of one kind the newest counts.
  */
 #include "harness.h"
 #include "settings_pages.h"
@@ -15,6 +15,7 @@
 #include "datacenter/datacenter.h"
 #include "datacenter/topics/health.h"
 #include "datacenter/topics/phone.h"
+#include "datacenter/topics/quiet.h"
 #include "datacenter/topics/system.h"
 #include "gui/gui.h"
 #include "overlay/alert.h"
@@ -50,6 +51,14 @@ static void screen(uint8_t state)
 	const struct dc_system_screen s = { .state = state };
 
 	CHECK_EQ(dc_publish(&dc_system_screen, &s, sizeof(s)), DC_OK);
+	turn(5);
+}
+
+static void quiet(bool on)
+{
+	const struct dc_quiet_now q = { .on = on };
+
+	CHECK_EQ(dc_publish(&dc_quiet_now, &q, sizeof(q)), DC_OK);
 	turn(5);
 }
 
@@ -190,6 +199,52 @@ static void ends(void)
 	CHECK(layer_top() == under);
 	none(__LINE__);
 	CHECK_EQ(test_alerts, alerts + 5);
+}
+
+static void do_not_disturb(void)
+{
+	unsigned int alerts = test_alerts;
+
+	/* All the alerts before this one came with nobody publishing it */
+	quiet(true);
+	sat(60);
+	goal(10000);
+	none(__LINE__);
+	/* Nor in the dark, which stays dark */
+	(void)wm_display_next(true, false, 0, 0);
+	screen(DC_SCREEN_OFF);
+	(void)wm_display_next(true, false, 0, 0);
+	sat(60);
+	CHECK_EQ(wm_display_next(true, false, 0, 0), DISPLAY_KEEP);
+	screen(DC_SCREEN_ON);
+	/* What it held back does not come later */
+	quiet(false);
+	none(__LINE__);
+	/* Turned on while an alert waits, and off again before there is room */
+	pairing(true);
+	sat(60);
+	quiet(true);
+	quiet(false);
+	pairing(false);
+	none(__LINE__);
+	/* And in the last moment, while its page is on its way */
+	CHECK_EQ(dc_publish(&dc_health_sat, &(struct dc_health_sat){ 60 },
+			    sizeof(struct dc_health_sat)),
+		 DC_OK);
+	gui_step();
+	CHECK(alert_active() && !on_top());
+	quiet(true);
+	none(__LINE__);
+	quiet(false);
+	CHECK_EQ(test_alerts, alerts + 1);
+	sat(60);
+	CHECK(alert("1 hour without a walk", __LINE__) != NULL);
+	/* One that is shown stays, and takes nothing new */
+	quiet(true);
+	sat(120);
+	CHECK(alert("1 hour without a walk", __LINE__) != NULL);
+	key(WM_INPUT_CROWN_PRESS, 0);
+	quiet(false);
 }
 
 static void in_the_way(void)
@@ -376,7 +431,9 @@ static void language(void)
 void test_alert(void)
 {
 	lv_mem_monitor_t before, after;
+	struct dc_quiet_now q;
 
+	CHECK_EQ(dc_read(&dc_quiet_now, &q, sizeof(q)), DC_ENODATA);
 	screen(DC_SCREEN_ON);
 	alert_start();
 	none(__LINE__);
@@ -389,6 +446,7 @@ void test_alert(void)
 	CHECK(on_top());
 	key(WM_INPUT_CROWN_PRESS, 0);
 	test_alert_status = DC_OK;
+	do_not_disturb();
 	in_the_way();
 	dark();
 	several();

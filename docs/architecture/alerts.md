@@ -9,6 +9,7 @@ use the same way.
 ```mermaid
 flowchart LR
     S["services/health<br/>decides that there is something to say"] -->|event| A["wm/overlay/alert<br/>decides whether to say it now"]
+    Q[quiet/now] --> A
     A --> D[Lights the screen, shows the page]
     A -->|haptics/play alert| H[services/haptics]
 ```
@@ -20,14 +21,16 @@ from another.
 
 The overlay is the one gate. In this order it
 
-1. waits while another panel holds the screen, such as a pairing, the power menu or the
+1. reads `quiet/now`: while [Do Not Disturb](quiet.md) is on, the event is gone;
+2. waits while another panel holds the screen, such as a pairing, the power menu or the
    [flashlight](control-center.md#its-pages), for at most 60 s, and gives up then;
-2. lights the screen if it is dark, shows the page and vibrates.
+3. lights the screen if it is dark, shows the page and vibrates.
 
 A newer alert of the same kind replaces the one shown or waiting. One of another kind
 comes after the first has gone. An alert goes with a tap on its button, a swipe down, a
 press of the crown or [the side key](control-center.md#the-side-key), when the screen goes dark, and
-by itself after 10 s. What was under it is as it was. Without a motor the page shows all the same.
+by itself after 10 s. What was under it is as it was. With vibration off, or without a motor, the
+page shows all the same.
 
 ### While an alert waits
 
@@ -38,6 +41,9 @@ by itself after 10 s. What was under it is as it was. Without a motor the page s
   is no timer while the watch sleeps: after 60 s it is given up when the screen is next on.
 - Whoever darkens the screen while an alert waits wants no light. It is over then, and so
   is one that was lit for and had not come yet.
+- Do Not Disturb is read again until the page is there. Turned on meanwhile, it ends an
+  alert that waits, and one that is shown stays. As long as nobody publishes `quiet/now`
+  nothing is quiet.
 - The [phone's panels](system-surfaces.md#phone-panels) and the power menu do not wait for an
   alert. One that is shown is over with them, one that is not waits on. The battery's
   warning, which waits as long as it has to, comes before an alert that waits, and after one
@@ -78,8 +84,8 @@ that it is off again after a way back. A phone turns the reminder on and chooses
 
 The rules are a pure module, `services/health/sit.c`, that is given each minute what
 happened in it. It needs no timer of its own: it looks at each `time/clock`. A reminder that
-the overlay gives up is not repeated later. The count goes on, so that the next one comes
-after the next interval.
+Do Not Disturb holds back, or the overlay gives up, is not repeated later. The count goes on, so
+that the next one comes after the next interval.
 
 What it is told comes from what is measured anyway, by `services/health/sitting.c`:
 
@@ -122,8 +128,9 @@ but its settings.
 A goal that is raised after it was reached is not told of again on that day. A clock that is
 set, or a journey, moves steps from one day to another without a step, and tells nobody.
 
-There is no switch for it. It comes while its wearer walks, as only a step brings it, and at night
-only to somebody who has walked the whole goal since midnight.
+There is no switch for it but Do Not Disturb. It comes while its wearer walks, as only a step brings
+it, and at night only to somebody who has walked the whole goal since midnight. The day counts as
+told when Do Not Disturb holds it back, too.
 
 ## Verification
 
@@ -131,5 +138,5 @@ The rules of the reminder are tested by table with made-up minutes: exactly a mi
 walking, 59 s of it, a table, a period's first and last minute, over midnight, a switch
 turned off and on, and a changed interval. `tests/services` runs the service over them with a
 made-up movement, first with a switch that nobody has touched, and the goal over a restart. The
-overlay's tests in `tests/wm` run each line of the first section with a fake event: a panel in
-the way, a dark screen, two alerts. `qemu_alerts` shows the pages in both languages.
+overlay's tests in `tests/wm` run each line of the first section with a fake event: Do Not Disturb,
+a panel in the way, a dark screen, two alerts. `qemu_alerts` shows the pages in both languages.

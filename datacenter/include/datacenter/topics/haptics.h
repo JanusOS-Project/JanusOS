@@ -26,7 +26,8 @@ struct dc_haptics_play {
 	/**
 	 * The pattern, NUL-terminated within the array: "detent" for one selected step, "edge"
 	 * for reaching the end of a non-cyclic range, "alert", longer, for something that has to
-	 * be noticed. Any other name is refused.
+	 * be noticed, "search", as long, for a phone that looks for the watch: the only one that
+	 * "settings/haptics" does not silence. Any other name is refused.
 	 */
 	char pattern[8];
 	/** The sender's osal_time_ms() when it asked, modulo 2^32. Zero is a valid time. */
@@ -41,7 +42,7 @@ struct dc_haptics_play {
  * - #DC_EINVAL: the pattern is unknown or not terminated.
  * - #DC_EBUSY: dropped, never queued: the request is a minimum interval old or more, came
  *   within an interval of the last pulse's start, the motor runs, or feedback is suppressed
- *   (screen not on, battery critical or unknown, feedback disabled).
+ *   (screen not on, battery critical or unknown, feedback disabled but for "search").
  * - #DC_ENOENT: no motor, or it failed to start or to stop earlier in this boot.
  *
  * The request is checked against its own @c at_ms, so a caller may omit the callback, or
@@ -80,8 +81,8 @@ struct dc_haptics_score {
  * Command "haptics/score": a rhythm that the haptics service plays by itself, so that it goes on
  * while the screen is off and its sender sleeps. A new one replaces the one that plays. Arguments:
  * struct dc_haptics_score; no result. A pulse that is due while the battery forbids it, while
- * another one runs, or more than 40 ms ago is left out, and the score goes on. Feedback switched
- * off silences it and does not end it.
+ * another one runs, or more than 40 ms ago is left out, and the score goes on. The switch
+ * "settings/haptics" silences it and does not end it.
  *
  * - #DC_OK: it plays, or it is over already, or it was ended.
  * - #DC_EINVAL: a number is out of range or the pulses are not in order.

@@ -12,6 +12,7 @@
  */
 #include "harness.h"
 
+#include "quiet/rules.h"
 #include "services/services.h"
 #include "storage/kv_backend.h"
 
@@ -34,6 +35,7 @@ struct be_stats be;
 uint32_t be_fail_writes;
 uint32_t be_load_delay_ms;
 bool be_seed_saver_on;
+bool be_seed_quiet_on;
 
 static const struct dc_field val_fields[] = {
 	DC_FIELD(struct test_val, v, DC_S32),
@@ -113,6 +115,12 @@ int __wrap_sto_be_load(const char *prefix, sto_kv_item_fn item, void *user)
 
 		be_seed_saver_on = false;
 		item("saver/on", &on, sizeof(on), user);
+	}
+	if (be_seed_quiet_on && strcmp(prefix, "quiet") == 0) {
+		static const struct quiet_state good = { .manual = QUIET_MANUAL_GOOD };
+
+		be_seed_quiet_on = false;
+		item("state", &good, sizeof(good), user);
 	}
 	return __real_sto_be_load(prefix, item, user);
 }
@@ -214,6 +222,7 @@ static void runner(void *arg)
 #endif
 #else
 	/* First: the settings service loads once storage's thread runs, which this one is above */
+	run("quiet: early", test_quiet_early);
 	run("settings: boot", test_settings_boot);
 	/* First: what power loads and saves at boot is over before storage is counted */
 	run("power: boot", test_power_boot);
@@ -225,6 +234,8 @@ static void runner(void *arg)
 	run("power: levels", test_power_levels);
 	run("power: saver", test_power_saver);
 #endif
+	/* Before time's, which set the clock */
+	run("quiet: no clock", test_quiet_no_clock);
 	run("time: civil", test_time_civil);
 	run("time: days", test_time_days);
 	run("time: zones", test_time_zones);
@@ -271,6 +282,12 @@ static void runner(void *arg)
 	run("settings: automatic language", test_settings_locale_automatic);
 	run("settings: device name", test_settings_device);
 	run("settings: the reminder to get up", test_settings_sit);
+	run("settings: periods of the day", test_settings_periods);
+	run("quiet: set", test_quiet_set);
+	run("quiet: minutes", test_quiet_minutes);
+	run("quiet: clock and zone", test_quiet_clock);
+	run("quiet: period", test_quiet_period);
+	run("quiet: stored", test_quiet_stored);
 	run("system: device at boot", test_device_boot);
 	run("system: device ID", test_device_serial);
 	/* After time's: one of them publishes a clock of its own */
@@ -313,6 +330,7 @@ static void runner(void *arg)
 	run("haptics: battery", test_haptics_battery);
 	run("haptics: screen", test_haptics_screen);
 	run("haptics: switch", test_haptics_switch);
+	run("haptics: setting", test_haptics_setting);
 	run("haptics: running", test_haptics_running);
 	run("haptics: switch order", test_haptics_switch_order);
 	run("haptics: expiry", test_haptics_expiry);
@@ -416,6 +434,8 @@ int main(void)
 	}
 	/* Power's boot: a kept saver, and maybe the charger */
 	be_seed_saver_on = true;
+	/* Do Not Disturb's: it was left on */
+	be_seed_quiet_on = true;
 #ifdef TEST_BOOT_CHARGING
 	(void)adc_emul_const_raw_value_set(SIM_VBAT_ADC, SIM_VBAT_CHANNEL, sim_vbat_mv(86, true));
 	emul_eta4662_input(SIM_CHARGER, true, EMUL_ETA4662_CHARGING);

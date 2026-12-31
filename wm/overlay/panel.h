@@ -17,7 +17,8 @@ bool panel_lit(void);
 /* Whether another panel, a finger or something that moves is in the way at this moment */
 bool panel_occupied(void);
 
-/* One pulse for something to look at. Nobody hears whether there was one: there is the screen */
-void panel_vibrate(void);
+/* One pulse for something to look at, a pattern of haptics/play. Nobody hears whether there was
+ * one: there is the screen */
+void panel_vibrate(const char *pattern);
 
 #endif

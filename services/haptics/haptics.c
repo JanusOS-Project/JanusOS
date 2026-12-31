@@ -7,9 +7,10 @@
  * motor (haptics_hw.h) and score.h knows which pulse of a score is next; the timing and
  * suppression rules are here.
  *
- * Requests, screen and battery notifications and the two delayed work items all run on the system
- * work queue, one at a time, so the state below needs no lock. A dropped request is answered at
- * once and never kept: it can neither extend a pulse nor start one later. Nothing sleeps here.
+ * Requests, screen, battery and settings notifications and the two delayed work items all run on
+ * the system work queue, one at a time, so the state below needs no lock. A dropped request is
+ * answered at once and never kept: it can neither extend a pulse nor start one later. Nothing
+ * sleeps here.
  */
 #include "haptics/haptics.h"
 #include "haptics/haptics_hw.h"
@@ -20,6 +21,7 @@
 #include "datacenter/datacenter.h"
 #include "datacenter/topics/haptics.h"
 #include "datacenter/topics/power.h"
+#include "datacenter/topics/settings.h"
 #include "datacenter/topics/system.h"
 #include "osal/osal.h"
 #include "osal/log.h"
@@ -45,12 +47,15 @@ _Static_assert(CONFIG_JANUS_HAPTICS_EDGE_MS <= INTERVAL_MS,
 struct pattern {
 	const char *name;
 	uint32_t on_ms;
+	/* Whatever the switch says: somebody looks for the watch */
+	bool always;
 };
 
 static const struct pattern s_patterns[] = {
-	{ "detent", CONFIG_JANUS_HAPTICS_DETENT_MS },
-	{ "edge", CONFIG_JANUS_HAPTICS_EDGE_MS },
-	{ "alert", CONFIG_JANUS_HAPTICS_ALERT_MS },
+	{ "detent", CONFIG_JANUS_HAPTICS_DETENT_MS, false },
+	{ "edge", CONFIG_JANUS_HAPTICS_EDGE_MS, false },
+	{ "alert", CONFIG_JANUS_HAPTICS_ALERT_MS, false },
+	{ "search", CONFIG_JANUS_HAPTICS_ALERT_MS, true },
 };
 
 /*
@@ -60,14 +65,15 @@ static const struct pattern s_patterns[] = {
  * other. Only the system work queue schedules, cancels and runs it.
  */
 static osal_work_t s_stop;
-/* The motor was started and not stopped since, by the score or by haptics/play */
-static bool s_running, s_by_score;
+/* The motor was started and not stopped since, by the score or by haptics/play, and by a pattern
+ * that the switch does not stop */
+static bool s_running, s_by_score, s_always;
 /* A start has succeeded and is not expired yet, the last one at s_last_ms */
 static bool s_started;
 static uint32_t s_last_ms;
 /* Stopping failed twice: the motor may run, and nothing starts it again until a restart */
 static bool s_fault;
-/* Feedback allowed, as the switch last set it */
+/* Feedback allowed, as the switch last set it; on until the settings are there */
 static bool s_enabled = true;
 
 /*
@@ -104,15 +110,17 @@ static const struct pattern *find(const struct dc_haptics_play *a)
 }
 
 /*
- * Whether a pulse may play now: allowed by the switch, the battery normal or low, and the screen
- * on unless it is a score's, from the latest published states. A state never published forbids it.
+ * Whether a pulse may play now: allowed by the switch or always, the battery normal or low, and the
+ * screen on unless it is a score's, from the latest published states. A state never published
+ * forbids it.
  */
-static bool allowed(bool by_score)
+static bool allowed(bool by_score, bool always)
 {
 	struct dc_system_screen screen;
 	struct dc_power_battery battery;
 
-	return s_enabled && dc_read(&dc_power_battery, &battery, sizeof(battery)) == DC_OK &&
+	return (s_enabled || always) &&
+	       dc_read(&dc_power_battery, &battery, sizeof(battery)) == DC_OK &&
 	       (battery.level == DC_BATTERY_OK || battery.level == DC_BATTERY_LOW) &&
 	       (by_score || (dc_read(&dc_system_screen, &screen, sizeof(screen)) == DC_OK &&
 			     screen.state == DC_SCREEN_ON));
@@ -186,8 +194,8 @@ static void cut(void)
 	expire();
 }
 
-/* Run the motor for on_ms from now: 0, or its error, and then no interval is charged */
-static int start(uint32_t on_ms, bool by_score, const char *name)
+/* Run the motor for that pulse from now: 0, or its error, and then no interval is charged */
+static int start(const struct pattern *p, bool by_score)
 {
 	int rc = haptics_hw_start();
 
@@ -202,12 +210,13 @@ static int start(uint32_t on_ms, bool by_score, const char *name)
 	s_started = true;
 	s_last_ms = osal_time_ms();
 	s_by_score = by_score;
+	s_always = p->always;
 #ifdef CONFIG_JANUS_USAGE
 	usage_set(USAGE_MOTOR, 1);
 #endif
 	/* A pending expiry, if any, becomes this pulse's end */
-	osal_work_schedule(s_stop, on_ms);
-	haptics_hw_started(name);
+	osal_work_schedule(s_stop, p->on_ms);
+	haptics_hw_started(p->name);
 	return 0;
 }
 
@@ -228,7 +237,7 @@ static void beat(void)
 {
 	struct score_pulse p;
 
-	while (s_playing && allowed(true)) {
+	while (s_playing && allowed(true, false)) {
 		if (s_fault || !score_next(&s_score, s_next, osal_time_ms(), &p)) {
 			finish();
 			break;
@@ -243,7 +252,7 @@ static void beat(void)
 		if (s_by_score)
 			cut();
 		if (!s_running)
-			(void)start(p.on_ms, true, "score");
+			(void)start(&(struct pattern){ "score", p.on_ms, false }, true);
 	}
 	osal_work_cancel(s_beat);
 }
@@ -260,7 +269,7 @@ static void on_state(const struct dc_topic *t, const void *data, void *user)
 	(void)t;
 	(void)data;
 	(void)user;
-	if (!allowed(s_by_score))
+	if (!allowed(s_by_score, s_always))
 		cut();
 	beat();
 }
@@ -269,9 +278,19 @@ static void on_state(const struct dc_topic *t, const void *data, void *user)
 void haptics_set_enabled(bool on)
 {
 	s_enabled = on;
-	if (!on)
+	if (!on && !s_always)
 		cut();
 	beat();
+}
+
+/* settings/haptics, the switch the wearer has */
+static void on_settings(const struct dc_topic *t, const void *data, void *user)
+{
+	const struct dc_settings_haptics *h = data;
+
+	(void)t;
+	(void)user;
+	haptics_set_enabled(h->on);
 }
 
 /*
@@ -285,11 +304,11 @@ static int play(const struct dc_haptics_play *a)
 	if (p == NULL)
 		return DC_EINVAL;
 	if (!haptics_in_time(osal_time_ms(), a->at_ms, s_started, s_last_ms, INTERVAL_MS) ||
-	    s_running || !allowed(false))
+	    s_running || !allowed(false, p->always))
 		return DC_EBUSY;
 	if (s_fault || !haptics_hw_ready())
 		return DC_ENOENT;
-	return start(p->on_ms, false, p->name) == 0 ? DC_OK : DC_ENOENT;
+	return start(p, false) == 0 ? DC_OK : DC_ENOENT;
 }
 
 /*
@@ -337,6 +356,7 @@ int haptics_start(void)
 	}
 	if (dc_subscribe(&dc_system_screen, ex, on_state, NULL) == NULL ||
 	    dc_subscribe(&dc_power_battery, ex, on_state, NULL) == NULL ||
+	    dc_subscribe(&dc_settings_haptics, ex, on_settings, NULL) == NULL ||
 	    dc_command_handle(&dc_haptics_play, ex, on_play, NULL) != DC_OK ||
 	    dc_command_handle(&dc_haptics_score, ex, on_score, NULL) != DC_OK) {
 		LOG_ERR("cannot handle %s and %s", dc_haptics_play.name, dc_haptics_score.name);

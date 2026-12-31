@@ -31,6 +31,8 @@ int power_profile_start(void);
  * absent or unready motor leaves the command answering DC_ENOENT.
  */
 int haptics_start(void);
+/* quiet/now, quiet/choices and quiet/set, once settings, clock and storage have said what is */
+int quiet_start(void);
 int health_start(void);
 #ifdef CONFIG_JANUS_HEALTH_HISTORY_SAVE
 /* Store the steps counted since the last store, in at most wait_ms: for svc_stopping() */
