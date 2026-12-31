@@ -378,6 +378,13 @@ frame counts as shown once it is drawn, so that a speed has neither the transfer
 to a panel nor the wait for its scan in it. `early_light` alone needs the panel,
 whose power it follows.
 
+An image from RAM has its files there, and 1.8 MB less in its heap than an installed
+one. The tests' images get 0.5 MB of that back from LVGL's pool
+([watch_test.conf](../../tests/support/watch_test.conf)). What lacks is room for the
+[pictures drawn ahead](../architecture/graphics.md#pages-at-rest) of a motion, so a
+speed is that of a watch with a large application open: a first motion may come some
+tens of milliseconds later than on an installed image, never sooner.
+
 The runner, [watch_steps.c](../../tests/support/watch_steps.c), sends
 each step's event through the watch's crown, buttons and touch panel, or
 runs the table's action on the gui thread, and judges each window as
