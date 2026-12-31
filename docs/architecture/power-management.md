@@ -243,6 +243,11 @@ that release. New input reclaims the lock in the receive callback. The
 worker cannot undo this with an older snapshot. With this option disabled
 the constraint lasts until disconnect.
 
+A client that remembers the slow parameters, as Linux does, may connect with
+them. Zephyr holds a request of the first five seconds back and reports
+nothing if it finds nothing to change then. The worker therefore counts
+parameters that are in force already as confirmed.
+
 With `CONFIG_JANUS_COMPANION` the same rules hold for a phone. A write to its
 service counts as traffic, and so does a packet to it while the connection is fast.
 A packet to it on a slow connection goes out as it is. One that is not out yet
