@@ -48,6 +48,10 @@ extern void (*frame_hook)(void);
 /* Called with each part of a frame as it is flushed, RGB565, unless NULL */
 extern void (*flush_hook)(const lv_area_t *area, const uint8_t *px);
 
+/* Asked before each step of building a page, by its file, unless NULL: 1 to take the step, or what
+ * is to come of it instead, 0 for not yet or -1 (test_language.c) */
+extern int (*page_step_hook)(const char *path);
+
 /*
  * The runner's log lines with test_log_match in them, counted in test_log_hits from the last
  * test_log_watch(), which sets the match (NULL for none) and starts the count at 0 (main.c)

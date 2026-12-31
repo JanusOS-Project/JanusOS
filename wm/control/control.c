@@ -46,8 +46,9 @@ LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 #define BAND_ROWS 96
 /* The corners of the center on its way, those of the panel, behind which they go */
 #define RADIUS 64
-/* An application that is to be opened behind the center is waited for so long */
-#define LAUNCH_MS 600
+/* An application that is to be opened behind the center is waited for so long at most. In a
+ * language with many characters its page has taken the watch 1.5 s */
+#define LAUNCH_MS 3000
 
 /* The ground: soft, half as light, with stronger colours */
 static const struct gui_blur_look ground_look = { .radius = 22, .light = 128, .colour = 346 };
@@ -63,7 +64,7 @@ enum phase {
 	OPEN,
 	/* To go down as soon as what is under it has its picture */
 	LEAVING,
-	/* As that, once an application is open there. The layer is gone already */
+	/* As that, once an application whose page is there is open. The layer is gone already */
 	LAUNCHING,
 };
 
@@ -103,6 +104,7 @@ static struct tr_run *run;
 /* The page over the buttons, or 0, and one that is to come or has just been left while it slides */
 static unsigned int page, coming;
 static bool slides;
+/* An application that is to be opened: its page is built while the center is OPEN */
 static const char *app;
 /* What was on top as the key went down */
 static const struct layer *over;
@@ -305,7 +307,7 @@ static struct layer page_layer = { .rules = page_rules,
 
 bool control_shown(void)
 {
-	return phase == OPEN && !slides && !coming;
+	return phase == OPEN && !slides && !coming && !app;
 }
 
 bool control_takes(void)
@@ -349,6 +351,16 @@ static void drop_ground(void)
 	osal_free(pixels);
 }
 
+/* No application is waited for any more */
+static void forget_app(void)
+{
+	if (!app)
+		return;
+	app = NULL;
+	nav_ahead_end();
+	control_lit(false, false);
+}
+
 /* Nothing of the center is to be seen any more, and the pages' screen is loaded */
 static void closed(void)
 {
@@ -357,7 +369,8 @@ static void closed(void)
 	gui_cancel(&step);
 	enter(CLOSED);
 	run = NULL;
-	app = NULL;
+	forget_app();
+	control_lit(false, false);
 	slides = false;
 	coming = 0;
 	for (unsigned int i = 0; i < PAGES; i++) {
@@ -385,6 +398,8 @@ static void moved(void *user, bool completed)
 		return;
 	}
 	enter(OPEN);
+	/* It may have been turned back on its way down to an application */
+	control_lit(false, false);
 	expect();
 }
 
@@ -543,26 +558,71 @@ static void leave(void)
 	(void)move(false, 0);
 }
 
+static bool late(void)
+{
+	return osal_time_ms() - asked >= LAUNCH_MS;
+}
+
+/* It does not open, and all is as it was before the tap */
+static void refuse_app(void)
+{
+	LOG_WRN("control: %s does not open: %u ms", app, (unsigned)(osal_time_ms() - asked));
+	forget_app();
+	notice_show("@control.failed");
+}
+
 static void launch(void)
 {
 	int rc = nav_menu_launch(app);
 
-	if (rc == 0 && osal_time_ms() - asked < LAUNCH_MS) {
+	if (rc == 0 && !late()) {
 		go_on();
 		return;
 	}
-	if (rc <= 0) {
-		LOG_WRN("control: %s is not open yet", app);
+	if (rc == 0)
 		(void)nav_menu_launch(NULL);
-	}
 	/* The sheet has its layer again, on top of what has been opened */
-	app = NULL;
 	if (layer_push(&layer)) {
 		dark();
 		return;
 	}
+	if (rc <= 0) {
+		enter(OPEN);
+		refuse_app();
+		expect();
+		return;
+	}
+	LOG_INF("control: %s opens after %u ms", app, (unsigned)(osal_time_ms() - asked));
+	forget_app();
+	control_lit(true, false);
 	begin(LEAVING);
 	go_on();
+}
+
+/* The page of the application is built first, so that nothing under the center is touched for one
+ * that does not come */
+static void make_app(void)
+{
+	int rc;
+
+	/* What came over the center is for the user to answer first */
+	if (layer_top() != &layer) {
+		forget_app();
+		return;
+	}
+	rc = others_build() ? 0 : nav_ahead(app);
+	if (rc == 0 && !late()) {
+		go_on();
+		return;
+	}
+	if (rc <= 0) {
+		refuse_app();
+		return;
+	}
+	/* What is under it is to be itself again, to open the application */
+	begin(LAUNCHING);
+	layer_remove(&layer);
+	launch();
 }
 
 static int slide(unsigned int to, unsigned int flags);
@@ -585,6 +645,8 @@ static void advance(void *unused)
 		leave();
 	} else if (phase == LAUNCHING) {
 		launch();
+	} else if (phase == OPEN && app) {
+		make_app();
 	} else if (phase == OPEN && coming) {
 		unsigned int next = coming;
 		int rc;
@@ -668,6 +730,7 @@ static void begin_close(void)
 	case OPEN:
 		tr_finish_all();
 		coming = 0;
+		forget_app();
 		gui_cancel(&step);
 		begin(LEAVING);
 		leave();
@@ -704,11 +767,9 @@ void control_launch(const char *name)
 {
 	if (!control_shown())
 		return;
-	begin(LAUNCHING);
 	app = name;
 	asked = osal_time_ms();
-	/* What is under it is to be itself again, to open the application */
-	layer_remove(&layer);
+	control_lit(true, true);
 	go_on();
 }
 
@@ -719,7 +780,12 @@ static struct tr_run *pull(const struct gesture *g, void *user)
 
 	(void)g;
 	(void)user;
-	if (!control_shown() || page || (list && lv_obj_get_scroll_y(list) > 0))
+	if (page || (list && lv_obj_get_scroll_y(list) > 0))
+		return NULL;
+	/* A way out, also while an application is waited for */
+	if (phase == OPEN)
+		forget_app();
+	if (!control_shown())
 		return NULL;
 	return move(false, TR_DRAG);
 }

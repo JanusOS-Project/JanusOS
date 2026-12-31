@@ -79,7 +79,7 @@ of the pages is drawn under it, hidden or told of it. The screen is 410×494.
 | Flashlight | | A white screen at full brightness. Any press or a tap ends it, and the brightness is what it was |
 | Find phone | While it rings, green. Faint unless [`phone/features.ring`](phone-features.md#the-topic) is ready | Rings it for 10 s (`phone/find`), or ends that. On a faint one a notice says why it cannot |
 | Brightness | | Opens a bar with the crown on it |
-| Settings | | Opens Settings behind the center, which then goes down |
+| Settings | White while it opens | Opens Settings behind the center, which [then goes down](#coming-and-going) |
 
 The order is fixed. Buttons show what the services say, and are followed while the center is
 closed, too, so that it opens as things are.
@@ -130,9 +130,14 @@ otherwise. The center follows the finger, and goes down or springs back as a pag
 - An overlay that comes while the center is made ready has the screen, and the center does not
   open. One that comes over an open center lies over it, and leaves it as it was. A page of the
   center that is not built yet waits for the panel that is being built.
-- Settings is launched from the menu, unseen (`nav_menu_launch()`), so the crown leads from there
-  to the menu as always. If it is not ready within 0.6 s the center goes down without it, and it
-  opens from its icon.
+- A tap on Settings ends in Settings, or nowhere else. Its page is built first (`nav_ahead()`),
+  which may take a second or two in a language with many characters. The center stays for it, the
+  button lit and its icon fading in and out, and nothing under it is touched. Once the page is
+  there Settings is launched from the menu, unseen (`nav_menu_launch()`), so the crown leads from
+  there to the menu as always, and the center goes down.
+- A page that cannot be built, or is not there after 3 s, does not open: a notice says so, and the
+  center stays over what was there. Whatever closes the center ends the wait too, and so does a
+  panel that comes over it.
 
 ### When something is missing
 
@@ -182,12 +187,14 @@ The ground is 396 KB and there only while the center is.
 ## Verification
 
 `tests/wm/test_input.c` checks the rule of the key with layers of its own. `janus.wm.control`
-starts all of window management and presses the key over each row of the table, with questions
-that come before, during and after the center is made ready; ends the center by every way out and
-by the dark from each state it can be in, after which the pages, the brightness and the memory are
-as before; has it come over something that moves as soon as over a page at rest; and goes through
-each button and page with answers of the services that are good, bad,
-late and missing. The blur is checked against a slow reference and by its time.
+starts all of window management and presses the key over each row of the table, with questions that
+come before, during and after the center is made ready; ends the center by every way out and by the
+dark from each state it can be in, after which the pages, the brightness and the memory are as
+before; has it come over something that moves as soon as over a page at rest; goes through each
+button and page with answers of the services that are good, bad, late and missing; and has
+Settings' page come late, fail and never come, over the face and over another application, with
+what was there as it was unless it opens. The blur is checked against a slow reference and by its
+time.
 
 `qemu_control_center` goes through the buttons and ways out on the whole firmware, with shots to
 look at in both languages, and `qemu_control_app` over an application: what is under the center draws

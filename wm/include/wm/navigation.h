@@ -259,15 +259,32 @@ bool nav_menu_back(void);
  *
  * As if it had been opened from its icon: a crown press on it goes back to the menu. The menu is
  * opened for it, and another app that is launched is left. One that is launched already stays as
- * it is, with the pages open over it.
+ * it is, with the pages open over it. A launch that comes to nothing leaves all as it was: the menu
+ * open or closed, and what was launched in front. But that one starts anew, on its own page: have
+ * the page of the other built before with nav_ahead(), so that nothing is left to go wrong.
  *
- * @param name The app's name, the same one until the launch is over; NULL to wait for it no more:
- *             an app that is not ready then opens from its icon in its own time.
+ * @param name The app's name, the same one until the launch is over; NULL to give it up.
  * @retval 1  It is in front.
  * @retval 0  Not yet: call it again in a later turn of the gui.
- * @retval -1 There is no menu or no such app in it, or it cannot be opened. The menu may be open.
+ * @retval -1 There is no menu or no such app in it, or it cannot be opened.
  */
 int nav_menu_launch(const char *name);
+
+/**
+ * @brief Build an app's page ahead, a step at a time, for a launch that then finds it there.
+ *
+ * It takes as long as its files, and the user sees nothing of it: what is on the screen stays, and
+ * so does an app that is launched. One page at a time; for another app the one before goes.
+ *
+ * @param name The app's name.
+ * @retval 1  A launch of it has nothing to wait for. The page is kept until nav_ahead_end().
+ * @retval 0  Not yet: call it again in a later turn of the gui.
+ * @retval -1 There is no such app, or its page cannot be built. Nothing is kept.
+ */
+int nav_ahead(const char *name);
+
+/** @brief Let go of the page of nav_ahead(). A launch that has it keeps it. */
+void nav_ahead_end(void);
 
 /**
  * @brief Have a destination ready, as a finger is on what may ask for it.

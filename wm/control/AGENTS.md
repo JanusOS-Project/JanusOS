@@ -14,6 +14,8 @@ motions and the layers; each page is a file of its own behind `struct control_pa
   (`enter()`), and let them go on as soon as nothing is left to draw: a key may stay down.
 - Draw the two stills of a motion one after the other, never in turns until both are done: with
   little memory each takes the other's place.
+- Have an application's page there (`nav_ahead()`) before anything under the center is touched for
+  it. What does not come leaves all as it was, with a notice, and never another page.
 - Keep one page from knowing another. A page asks for something in `show()` and gives it back in
   `hide()`, which comes once for each, whatever ends it.
 - Show what a service says. A tap shows at once and asks; the answer, an error or silence decides

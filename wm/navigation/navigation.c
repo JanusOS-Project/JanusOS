@@ -47,6 +47,13 @@ struct launch {
 static nav_token_t s_generation;
 static struct launch s_launch;
 
+/* The page that nav_ahead() builds for a launch to come, and has as long as there is one */
+static struct {
+	const struct apps_desc *app;
+	struct pm_page *page;
+	bool ready;
+} s_ahead;
+
 /* A crown press on a launched app returns to where it was opened; a turn is its page's. */
 bool launch_input(const struct layer *layer, const struct wm_input *ev)
 {
@@ -257,6 +264,45 @@ static void tell(const struct apps_desc *app)
 		app->system->prepare();
 }
 
+void nav_ahead_end(void)
+{
+	pm_page_drop(s_ahead.page);
+	s_ahead.page = NULL;
+	s_ahead.app = NULL;
+	s_ahead.ready = false;
+}
+
+int nav_ahead(const char *name)
+{
+	const struct apps_desc *d = apps_lookup(name);
+	const struct apps_page *home = apps_resolve(d, 0);
+	int rc;
+
+	if (s_ahead.page && (s_ahead.app != d || (s_ahead.ready && pm_page_stale(s_ahead.page))))
+		nav_ahead_end();
+	if (!home || !am_find(name))
+		return -1;
+	/* It is there, or a line of the system's is to be there first */
+	if (s_ahead.ready || (s_launch.committed && am_desc(s_launch.target) == d) ||
+	    need_waits(d, false))
+		return 1;
+	if (!s_ahead.page) {
+		tell(d);
+		s_ahead.app = d;
+		s_ahead.page = pm_acquire(d, home->path);
+		s_ahead.ready = s_ahead.page && !pm_page_stale(s_ahead.page);
+		if (s_ahead.ready)
+			return 1;
+		pm_page_drop(s_ahead.page);
+		s_ahead.page = pm_page_request(d, home->name);
+	}
+	rc = s_ahead.page ? pm_page_continue(s_ahead.page) : -1;
+	s_ahead.ready = rc == 1;
+	if (rc < 0)
+		nav_ahead_end();
+	return rc;
+}
+
 static nav_token_t reserve(const char *name, bool async)
 {
 	const struct apps_desc *d = apps_lookup(name);
@@ -267,7 +313,8 @@ static nav_token_t reserve(const char *name, bool async)
 	if (nav_busy() || !r.target || !home || pm_depth() || tr_for(root_host(root_index())))
 		return 0;
 	r.waits = instead != NULL;
-	if (!r.waits)
+	/* That of nav_ahead() has been told, and built since */
+	if (!r.waits && !(s_ahead.ready && s_ahead.app == d))
 		tell(d);
 	r.page = r.waits ? NULL : pm_acquire(d, home->path);
 	/* A page of the language before stays the strip's: the launch builds its own */

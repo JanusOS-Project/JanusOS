@@ -79,8 +79,14 @@ static lv_point_t pan_from, pan_to;
 /* The zoom at both ends of a slide: a press takes the grid back to its resting size on the way */
 static int zoom_from, zoom_to;
 static bool open_after_pan, dial_launch;
-/* The launch is menu_launch()'s, which nobody sees */
-static bool unseen;
+/* The app that menu_launch() launches, which nobody sees, and what it found for one that comes to
+ * nothing: whether the menu was open, with its grid where, and the app that was launched from it */
+static const char *unseen;
+static struct {
+	bool open;
+	lv_point_t place;
+	const char *app;
+} found;
 static unsigned selection;
 static struct gui_scene scene;
 /* The grid is painted as while it moves: its icons may be shrunk from their tiles */
@@ -754,6 +760,8 @@ static void advance(void *unused)
 	}
 	gui_motion_set(&expand, TR_ONE, 0);
 	app_frame(NULL, TR_ONE, true);
+	if (committed)
+		unseen = NULL;
 }
 
 /* To tell what a page that was seen late has waited for */
@@ -772,6 +780,9 @@ static void launch(unsigned index, bool dial)
 		return;
 	selection = index;
 	dial_launch = dial;
+	/* Another one after it is seen again */
+	if (unseen && (!target || strcmp(target->name, unseen)))
+		unseen = NULL;
 	if ((int)index == candidate) {
 		/* Continue the exact capture started on contact. Its final
 		 * callback owns the handoff if the surface is still pending. */
@@ -1293,25 +1304,52 @@ static unsigned slot_of(const char *name)
 	return 0;
 }
 
+static int menu_launch(const char *name);
+
+/* The launch comes to nothing: all is as it was before it */
+static int undo_launch(void)
+{
+	const char *app = found.app;
+
+	unseen = NULL;
+	cancel_hint();
+	launcher_settle();
+	if (!canvas)
+		return -1;
+	if (!found.open) {
+		if (!nav_menu_exit()) {
+			destroy();
+			standby_warm();
+		}
+		return -1;
+	}
+	model.grid.x = found.place.x;
+	model.grid.y = found.place.y;
+	lv_obj_invalidate(canvas);
+	expect_target(false);
+	if (app)
+		(void)menu_launch(app);
+	return -1;
+}
+
 static int menu_launch(const char *name)
 {
 	const struct apps_desc *app;
 	unsigned slot;
 
-	if (unseen && name) {
-		/* Asked before. What became of it: launched, on its way, or given up */
-		if (canvas && opening)
-			return 0;
-		unseen = false;
-		return committed && layer_top() != &menu ? 1 : -1;
-	}
-	unseen = false;
 	if (!name)
-		return 0;
+		return unseen ? undo_launch() : 0;
+	/* Asked before: it is on its way, or has come to nothing. Launched is below */
+	if (unseen && !strcmp(unseen, name))
+		return canvas && opening ? 0 : undo_launch();
+	unseen = NULL;
 	launcher_settle();
 	app = committed ? launcher_target(&model, selection) : NULL;
 	if (app && !strcmp(app->name, name))
 		return 1;
+	found.open = canvas != NULL;
+	found.place = (lv_point_t){ model.grid.x, model.grid.y };
+	found.app = app ? app->name : NULL;
 	if (committed) {
 		gui_motion_set(&expand, 0, 0);
 		lv_obj_set_hidden(canvas, false);
@@ -1323,10 +1361,10 @@ static int menu_launch(const char *name)
 	}
 	slot = canvas && !current && layer_top() == &menu ? slot_of(name) : 0;
 	if (!slot)
-		return -1;
+		return undo_launch();
 	launcher_settle();
 	honey_center(&model.grid, slot);
-	unseen = true;
+	unseen = launcher_target(&model, slot)->name;
 	launch(slot, false);
 	return menu_launch(name);
 }

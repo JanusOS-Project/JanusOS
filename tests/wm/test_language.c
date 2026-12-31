@@ -36,12 +36,17 @@ static const char zh[] = "S:fonts/noto-sans-sc/";
 
 static bool s_fail;
 bool test_texts_wait;
+int (*page_step_hook)(const char *path);
 
 int __real_gui_page_step(lv_obj_t *parent, const struct gui_app_page *p, lv_obj_t **out);
 int __wrap_gui_page_step(lv_obj_t *parent, const struct gui_app_page *p, lv_obj_t **out);
 
 int __wrap_gui_page_step(lv_obj_t *parent, const struct gui_app_page *p, lv_obj_t **out)
 {
+	int rc = page_step_hook ? page_step_hook(p->path) : 1;
+
+	if (rc != 1)
+		return rc;
 	return s_fail ? -1 : __real_gui_page_step(parent, p, out);
 }
 

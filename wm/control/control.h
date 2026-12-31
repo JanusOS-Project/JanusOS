@@ -44,8 +44,17 @@ void control_go(const struct control_page *page);
 /* Have the buttons slide back over the page there is. */
 void control_back(void);
 
-/* Close the center over that application, opened behind it. */
+/*
+ * Open that application behind the center, which then closes over it. The center stays until its
+ * page is there. If that does not come, a notice says so, and all is as it was.
+ */
 void control_launch(const char *app);
+
+/*
+ * Have the button of Settings lit, as what it opens comes, with an icon that breathes while there
+ * is something to wait for; or as it was.
+ */
+void control_lit(bool lit, bool waits);
 
 /* Whether the center is there and at rest, with its buttons or a page. */
 bool control_shown(void);

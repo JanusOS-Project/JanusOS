@@ -1751,6 +1751,224 @@ static void settings(void)
 	home();
 }
 
+/* How Settings' page comes: held back until then, and then, or never, or as one that fails */
+static struct {
+	uint32_t until;
+	bool fails;
+	unsigned int asked;
+} s_page;
+
+static int page_step(const char *path)
+{
+	if (strcmp(path, "S:system/preferences/root.xml"))
+		return 1;
+	s_page.asked++;
+	if (s_page.fails)
+		return -1;
+	return (int32_t)(osal_time_ms() - s_page.until) >= 0;
+}
+
+/* A tap on Settings, whose page takes ms to come, or fails */
+static void ask_settings(uint32_t ms, bool fails)
+{
+	open_center();
+	lv_obj_scroll_to_y(find("list"), 500, LV_ANIM_OFF);
+	go(20);
+	s_page.until = osal_time_ms() + ms;
+	s_page.fails = fails;
+	s_page.asked = 0;
+	page_step_hook = page_step;
+	touch_on("settings");
+}
+
+static lv_opa_t gear(void)
+{
+	lv_obj_t *b = find("settings");
+
+	return b ? lv_obj_get_style_text_opa(lv_obj_get_child(b, -1), 0) : 0;
+}
+
+/* The center waits for ms, at rest and in front, with the button lit and its icon breathing */
+static void works(uint32_t ms, unsigned int line)
+{
+	int before = test_failures, lo = 255, hi = 0;
+
+	for (uint32_t t = 0; t < ms; t += 50) {
+		lv_opa_t opa = gear();
+
+		on_top("control", line);
+		CHECK(lv_screen_active() != layer_screen() && !tr_busy());
+		looks("settings", ON, line);
+		lo = LV_MIN(lo, opa);
+		hi = LV_MAX(hi, opa);
+		go(50);
+		if (test_failures != before)
+			return;
+	}
+	/* A breath takes 1.2 s */
+	CHECK(ms < 1200 ? lo < hi : lo < 100 && hi > 240);
+}
+
+/* What the center lies over: it is the same after a tap that has come to nothing */
+struct under {
+	const char *top;
+	bool menu;
+	lv_obj_t *obj;
+	int32_t y;
+};
+
+/* The center is at rest, as if nobody had tapped, and goes away over what was there before it */
+static void nothing_came(const struct under *was, unsigned int line)
+{
+	int before = test_failures;
+
+	looks("settings", OFF, line);
+	CHECK_EQ(gear(), LV_OPA_COVER);
+	CHECK(side());
+	gone(was->top, line);
+	CHECK_EQ(nav_menu_entered(), was->menu);
+	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") == NULL);
+	CHECK(lv_obj_find_by_name(layer_screen(), "pages") == was->obj);
+	CHECK(!was->obj || lv_obj_get_scroll_y(was->obj) == was->y);
+	if (test_failures != before)
+		printf("  over %s, line %u\n", was->top, line);
+}
+
+/* Over what is there now; all of it, or what goes on under the center alone */
+static void waits_over(const char *name, bool all)
+{
+	struct under was = { .top = name, .menu = nav_menu_entered() };
+
+	was.obj = lv_obj_find_by_name(layer_screen(), "pages");
+	was.y = was.obj ? lv_obj_get_scroll_y(was.obj) : 0;
+	on_top(name, __LINE__);
+
+	/* One that cannot be built is told of at once */
+	ask_settings(0, true);
+	go(300);
+	noticed("Couldn't change that", __LINE__);
+	opened(__LINE__);
+	nothing_came(&was, __LINE__);
+	/* And one that never comes after 3 s */
+	if (all) {
+		ask_settings(60000, false);
+		works(2700, __LINE__);
+		CHECK(s_page.asked > 20);
+		go(500);
+		noticed("Couldn't change that", __LINE__);
+		opened(__LINE__);
+		/* Nobody goes on with it */
+		s_page.asked = 0;
+		go(300);
+		CHECK_EQ(s_page.asked, 0);
+		nothing_came(&was, __LINE__);
+	}
+
+	/* Each way out ends the wait: the page may come, but it does not open */
+	for (int way = 0; way < (all ? 4 : 1); way++) {
+		ask_settings(900, false);
+		works(300, __LINE__);
+		if (way == 0) {
+			CHECK(side());
+		} else if (way == 1) {
+			CHECK(crown());
+		} else if (way == 2) {
+			lv_obj_scroll_to_y(find("list"), 0, LV_ANIM_OFF);
+			swipe(200, 100, 0, 300, 8, 16, false);
+		} else {
+			publish_screen(DC_SCREEN_OFF);
+			go(30);
+			publish_screen(DC_SCREEN_ON);
+		}
+		go(1500);
+		gone(name, __LINE__);
+		CHECK_EQ(nav_menu_entered(), was.menu);
+		CHECK(lv_obj_find_by_name(layer_screen(), "datetime") == NULL);
+		CHECK(lv_obj_find_by_name(layer_screen(), "pages") == was.obj);
+	}
+
+	if (all) {
+		/* A question that comes meanwhile goes first, and the center stays below it */
+		ask_settings(900, false);
+		works(300, __LINE__);
+		publish_pairing(DC_PAIRING_ASKING);
+		comes("phone", __LINE__);
+		go(900);
+		on_top("phone", __LINE__);
+		CHECK(crown());
+		publish_pairing(DC_PAIRING_IDLE);
+		go(300);
+		opened(__LINE__);
+		nothing_came(&was, __LINE__);
+	}
+
+	/* A slow one opens, and nothing else does before it */
+	ask_settings(1600, false);
+	works(1200, __LINE__);
+	CHECK_EQ(nav_menu_entered(), was.menu);
+	gone("launched", __LINE__);
+	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") != NULL);
+	page_step_hook = NULL;
+	CHECK(crown());
+	go(1200);
+	on_top("launcher", __LINE__);
+}
+
+/* Settings' page may take long, or not come at all: the center stays for it, over the face and over
+ * another application, and either ends in Settings or in what was there */
+static void waits(void)
+{
+	home();
+	on_top("root", __LINE__);
+	waits_over("root", true);
+	launch("steps");
+	CHECK(turn(1));
+	go(1200);
+	waits_over("launched", false);
+	home();
+}
+
+/* A launch behind the center that is given up, or comes to nothing once it has begun: what was
+ * there comes back */
+static void undone(void)
+{
+	lv_obj_t *steps;
+
+	page_step_hook = page_step;
+	s_page.fails = false;
+	s_page.until = osal_time_ms() + 60000;
+	CHECK_EQ(nav_menu_launch("preferences"), 0);
+	go(100);
+	CHECK_EQ(nav_menu_launch("preferences"), 0);
+	CHECK(nav_menu_entered());
+	CHECK_EQ(nav_menu_launch(NULL), -1);
+	on_top("root", __LINE__);
+	CHECK(!nav_menu_entered());
+	CHECK_EQ(nav_menu_launch(NULL), 0);
+	s_page.fails = true;
+	CHECK_EQ(nav_menu_launch("preferences"), 0);
+	go(100);
+	CHECK_EQ(nav_menu_launch("preferences"), -1);
+	on_top("root", __LINE__);
+	CHECK(!nav_menu_entered());
+
+	launch("steps");
+	CHECK_EQ(nav_menu_launch("preferences"), 0);
+	go(100);
+	CHECK_EQ(nav_menu_launch("preferences"), -1);
+	go(1000);
+	on_top("launched", __LINE__);
+	steps = lv_obj_find_by_name(layer_screen(), "pages");
+	CHECK(steps && lv_obj_is_visible(steps));
+	page_step_hook = NULL;
+	/* From the menu's own icons a launch is seen again */
+	CHECK(crown());
+	go(1200);
+	on_top("launcher", __LINE__);
+	home();
+	CHECK_EQ(nav_ahead("nobody"), -1);
+}
+
 /* Another language, with the center closed and open: the pages speak it the next time */
 static void language(void)
 {
@@ -1857,6 +2075,8 @@ void test_control(void)
 	buttons();
 	brightness();
 	settings();
+	waits();
+	undone();
 	language();
 	no_room();
 }

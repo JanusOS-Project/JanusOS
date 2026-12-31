@@ -17,6 +17,7 @@
 #include "datacenter/topics/quiet.h"
 #include "datacenter/topics/settings.h"
 #include "gui/gui.h"
+#include "gui/motion.h"
 #include "gui/still.h"
 #include "gui/text.h"
 #include "osal/log.h"
@@ -31,6 +32,8 @@ LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 #define RING_REPLY_MS 5000
 /* How long the phone rings */
 #define RING_S 10
+/* One breath of an icon */
+#define BREATH_MS 1200
 
 /* How a button looks. LATER is Do Not Disturb's that turns on by itself, DIM one that can do
  * nothing now */
@@ -82,6 +85,10 @@ static bool visible;
 static uint32_t rings_until;
 static bool rings;
 static lv_timer_t *silence;
+/* Settings is on its way, and since when that shows */
+static bool opens;
+static struct gui_motion breath;
+static uint32_t breathes_from;
 
 static void refresh(void);
 
@@ -270,8 +277,37 @@ static void refresh(void)
 	paint(&buttons[LIGHT], OFF);
 	paint(&buttons[FIND], !can_ring() ? DIM : calls ? ON : OFF);
 	paint(&buttons[BRIGHTNESS], OFF);
-	paint(&buttons[SETTINGS], OFF);
+	paint(&buttons[SETTINGS], opens ? ON : OFF);
 	show_battery(saves);
+}
+
+/* The icon fades to a third and comes back, for as long as there is something to wait for */
+static void breathe(void *owner, int32_t now, bool final)
+{
+	int32_t at = (int32_t)((uint32_t)now - breathes_from) % BREATH_MS, half = BREATH_MS / 2;
+
+	(void) final;
+	if (at > half)
+		at = BREATH_MS - at;
+	lv_obj_set_style_text_opa(owner, (lv_opa_t)(LV_OPA_COVER - 170 * at / half), 0);
+}
+
+void control_lit(bool lit, bool waits)
+{
+	lv_obj_t *gear = view ? lv_obj_get_child(buttons[SETTINGS].obj, -1) : NULL;
+
+	opens = lit;
+	refresh();
+	if (waits && gear) {
+		breathes_from = lv_tick_get();
+		/* It holds up nothing that waits for the gui to be at rest, as the page does */
+		if (gui_motion_run(&breath, breathe, gear))
+			gui_motion_calm(&breath, true);
+	} else if (breath.active) {
+		gui_motion_stop(&breath);
+		gui_still_changed(gear);
+		lv_obj_set_style_text_opa(gear, LV_OPA_COVER, 0);
+	}
 }
 
 /* ---------------------------------------------------------------- what they ask for */
@@ -461,6 +497,7 @@ static void follow(void)
 static void gone(lv_event_t *e)
 {
 	(void)e;
+	gui_motion_stop(&breath);
 	view = NULL;
 }
 
