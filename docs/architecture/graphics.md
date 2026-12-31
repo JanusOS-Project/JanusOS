@@ -469,7 +469,9 @@ LVGL still scrolls it, and it still takes the finger and the crown.
   up as soon as a slide needs it.
 
 The list needs one plain color behind it, its own or that of what it lies on, and
-has to lie on the display whole. Any other list, one with a floating child, a
+has to lie on the display whole. A widget before it in the page that it covers by a
+single row is behind it, too, such as a title whose line is higher than its letters:
+write that one after the list. Any other list, one with a floating child, a
 layer of its own or partial opacity among them, is drawn as LVGL does it. LVGL
 9.6 has no such mode itself. Its layers and snapshots hold an object as it is
 at one moment and are drawn anew, whole, after each change.

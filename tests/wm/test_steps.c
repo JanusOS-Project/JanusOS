@@ -483,6 +483,33 @@ static void detents(struct pm_page *base, int n, int32_t to, unsigned int line)
 	turned(base, n * WM_CROWN_DETENT, to, line);
 }
 
+/* How often something was drawn */
+static void count_draw(lv_event_t *e)
+{
+	(*(unsigned int *)lv_event_get_user_data(e))++;
+}
+
+/* It moves as a picture (gui/scroll.h), also where two parts are in sight: the ring and the bars
+ * are drawn into it once, a tile at a time, and not with each band of each frame, which takes
+ * longer than the panel shows one */
+static void as_a_picture(struct pm_page *base)
+{
+	lv_obj_t *ring = part(pm_page_host(base), "ring");
+	lv_obj_t *bars = part(pm_page_host(base), "hours_bars");
+	unsigned int rings = 0, charts = 0;
+
+	CHECK(lv_obj_add_event_cb(ring, count_draw, LV_EVENT_DRAW_MAIN, &rings) != NULL);
+	CHECK(lv_obj_add_event_cb(bars, count_draw, LV_EVENT_DRAW_MAIN, &charts) != NULL);
+	/* The ring is out of sight at rest, where LVGL draws all that is in sight again */
+	detents(base, 7, PART, __LINE__);
+	CHECK(rings > 0 && rings <= 4);
+	/* A frame brings a few rows of the chart at a time, and each is drawn once */
+	CHECK(charts > 0 && charts <= 40);
+	detents(base, -7, 0, __LINE__);
+	CHECK(lv_obj_remove_event_cb(ring, count_draw));
+	CHECK(lv_obj_remove_event_cb(bars, count_draw));
+}
+
 /* A finger that goes by dy, and rests before it lets go: the content stays where it was left */
 static void dragged(lv_obj_t *page, int32_t dy)
 {
@@ -522,6 +549,7 @@ static void moves(struct pm_page *base)
 	detents(base, -3, END - 3 * DETENT, __LINE__);
 	detents(base, -20, 0, __LINE__);
 	test_plays_forget();
+	as_a_picture(base);
 
 	dragged(page, -100);
 	dragged(page, -150);

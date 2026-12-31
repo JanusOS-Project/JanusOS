@@ -35,8 +35,6 @@
     <Style id="dash" background="0xffffff" backgroundOpacity="191" borderWidth="0" padding="0"
         radius="0"/>
   </Resources>
-  <Label id="title" text="@steps.title" x="54" y="30" textStyle="title" textColor="#steps"/>
-  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
   <Scroll id="pages" y="72" width="100%" height="422" crown="true" direction="column" gap="0"
       style="bare">
     <Container id="today" width="100%" height="392" scrollable="false" style="bare">
@@ -136,4 +134,8 @@
       </Label>
     </Container>
   </Scroll>
+  <!-- After the Scroll, though they are above it: a line of text is higher than what shows of it,
+       and one that reaches under the Scroll by a row keeps the Scroll from moving as a picture -->
+  <Label id="title" text="@steps.title" x="54" y="30" textStyle="title" textColor="#steps"/>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
 </Page>
