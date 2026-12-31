@@ -73,6 +73,9 @@ LOG_MODULE_DECLARE(main, CONFIG_JANUS_MAIN_LOG_LEVEL);
 BUILD_ASSERT(DT_NODE_HAS_STATUS_OKAY(CROWN), "the steps turn the crown device");
 BUILD_ASSERT(DT_PROP(CROWN, zephyr_axis) == INPUT_REL_WHEEL, "the port counts detents on WHEEL");
 BUILD_ASSERT(DT_PROP_OR(CROWN, phase_axis, -1) == INPUT_REL_DIAL, "and quarters on DIAL");
+BUILD_ASSERT(DT_PROP(DT_ALIAS(crown_key), zephyr_code) == INPUT_KEY_ENTER &&
+		     DT_PROP(DT_ALIAS(down_key), zephyr_code) == INPUT_KEY_1,
+	     "the steps press the two keys by the codes the port knows them by");
 BUILD_ASSERT(DT_HAS_CHOSEN(zephyr_touch), "the steps touch through the chosen touch device");
 BUILD_ASSERT(IS_ENABLED(CONFIG_JANUS_SCREEN_TOUCH), "the panel's points go to LVGL");
 BUILD_ASSERT(IS_ENABLED(CONFIG_HAPTICS_GPIO_ERM), "the pulses are the real motor's");
@@ -81,12 +84,13 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_HAPTICS_GPIO_ERM), "the pulses are the real motor
 #define INTERVAL_MS CONFIG_JANUS_HAPTICS_INTERVAL_MS
 #define DETENT_MS   CONFIG_JANUS_HAPTICS_DETENT_MS
 #define EDGE_MS	    CONFIG_JANUS_HAPTICS_EDGE_MS
+#define ALERT_MS    CONFIG_JANUS_HAPTICS_ALERT_MS
 /* A tick in whole milliseconds, rounded up: a pulse's width is within one of its pattern's */
 #define TICK_MS ((1000 + CONFIG_SYS_CLOCK_TICKS_PER_SEC - 1) / CONFIG_SYS_CLOCK_TICKS_PER_SEC)
 
 /* The run: the first step 5 s after the root, once the watch is ready, which it may take 3 s
  * more to be; a window settles within 3 s unless its step gives it longer, and the whole run
- * within 2 minutes; what the table does at its end has 20 s of its own */
+ * within 2 minutes unless its table does; what the table does at its end has 20 s of its own */
 #define START_MS  5000
 #define READY_MS  3000
 #define SETTLE_MS 3000
@@ -97,9 +101,10 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_HAPTICS_GPIO_ERM), "the pulses are the real motor
 #define QUIET_MS 200
 /* What a settled window waits beyond that and the interval: two frames */
 #define MARGIN_MS 50
-/* How long a press of the crown and a tap are held */
-#define PRESS_MS 65
-#define TAP_MS	 60
+/* How long a press of the crown, one of the side key and a tap are held */
+#define PRESS_MS      65
+#define SIDE_PRESS_MS 100
+#define TAP_MS	      60
 /* A drag: a finger down at a point, a move of (dx, dy) every 16 ms, a contact where it is every
  * 16 ms while it is held, and the lift there. The point is from the middle row for a drag across
  * and from the middle column for one along it */
@@ -284,15 +289,16 @@ struct sample {
 	uint8_t op;
 };
 
-/* The date's table, the longest, takes about 120 samples, three of them for each pulse of its long
- * turns; the rest is room for strays, which count */
-#define TRACE_MAX 256
+/* Three samples for each pulse and one for each event at WM. The table daily_pages takes about 460,
+ * most of them for the rhythm of two sessions of Breathe; the rest is room for strays, which
+ * count */
+#define TRACE_MAX 640
 
 static struct k_spinlock s_lock;
 static struct sample s_trace[TRACE_MAX];
 static unsigned s_count;
 static unsigned s_overflow;
-/* The open window's action uses the crown itself (ws_step::scripted) */
+/* The open window's action uses the crown or the side key itself (ws_step::scripted) */
 static bool s_scripted;
 
 /* What is held: the crown (1), the down key (2), a finger (4) */
@@ -540,6 +546,11 @@ int ws_crown_key(bool down)
 	return input_report_key(PORT_BUTTONS, INPUT_KEY_ENTER, down, true, K_NO_WAIT);
 }
 
+int ws_side_key(bool down)
+{
+	return input_report_key(PORT_BUTTONS, INPUT_KEY_1, down, true, K_NO_WAIT);
+}
+
 /* As the touch driver reports a point: x, y, then the contact, which ends it
  * (tests/support/launcher_replay.c, contact()) */
 int ws_touch(int x, int y, bool down)
@@ -553,14 +564,22 @@ int ws_touch(int x, int y, bool down)
 	return rc ? rc : input_report_key(panel, INPUT_BTN_TOUCH, down, true, K_NO_WAIT);
 }
 
+/* Whether the screen is a layer's own (layer_screen()), as the control center's is */
+static bool own_screen(void)
+{
+	return lv_screen_active() != layer_screen();
+}
+
 /* Whether a launch from the launcher has committed: its destination in front, under the layer
- * of a launched destination or of a page it opened. Navigation is busy from the launch's start
- * until the destination has left again (wm/navigation/navigation.c) */
+ * of a launched destination or of a page it opened, or under one with a screen of its own.
+ * Navigation is busy from the launch's start until the destination has left again
+ * (wm/navigation/navigation.c) */
 static bool launched(void)
 {
 	const char *top = top_name();
 
-	return nav_busy() && am_foreground() && (named(top, "launched") || named(top, "app"));
+	return nav_busy() && am_foreground() &&
+	       (named(top, "launched") || named(top, "app") || own_screen());
 }
 
 /* Nothing that a window waits for goes on: no transition or slide, no launch under way, no page
@@ -598,15 +617,34 @@ static lv_obj_t *launched_host(void)
 	return host;
 }
 
-/* The page shown (watch_steps.h), the root of the tree in its box: the page on top of the page
- * manager's stack, the root's middle cell's with the root on top, or the launched
- * destination's home page with its layer on top; NULL with another layer on top. Called only
- * while still(): pm_settle() then has no slide to finish nor open to abort */
+/* The box of the page on a layer's own screen: the one that is not hidden, as every page but the
+ * one shown is */
+static lv_obj_t *own_host(void)
+{
+	lv_obj_t *screen = lv_screen_active(), *box;
+	uint32_t i, n = lv_obj_get_child_count(screen);
+
+	for (i = 0; i < n; i++) {
+		box = lv_obj_get_child(screen, (int32_t)i);
+		if (!lv_obj_is_hidden(box)) {
+			return box;
+		}
+	}
+	return NULL;
+}
+
+/* The page shown (watch_steps.h), the root of the tree in its box: the one of a layer that has a
+ * screen of its own loaded, the page on top of the page manager's stack, the root's middle cell's
+ * with the root on top, or the launched destination's home page with its layer on top; NULL with
+ * another layer on top. Called only while still(): pm_settle() then has no slide to finish nor open
+ * to abort */
 static lv_obj_t *page_shown(void)
 {
 	lv_obj_t *host = NULL;
 
-	if (pm_depth()) {
+	if (own_screen()) {
+		host = own_host();
+	} else if (pm_depth()) {
 		host = pm_settle();
 	} else if (named(top_name(), "root")) {
 		host = root_host(root_index());
@@ -663,6 +701,7 @@ static unsigned reports(enum ws_event event)
 	case WS_ACTION:
 		return 1;
 	case WS_PRESS:
+	case WS_SIDE_PRESS:
 	case WS_TAP:
 		return 2;
 	default:
@@ -691,6 +730,10 @@ static bool send(const struct ws_step *st, uint32_t now)
 	case WS_PRESS:
 		rc = ws_crown_key(s.sent == 0);
 		s.next = now + PRESS_MS;
+		break;
+	case WS_SIDE_PRESS:
+		rc = ws_side_key(s.sent == 0);
+		s.next = now + SIDE_PRESS_MS;
 		break;
 	case WS_TAP:
 		rc = ws_touch(s.x, s.y, s.sent == 0);
@@ -723,6 +766,8 @@ static bool send(const struct ws_step *st, uint32_t now)
 		/* A key or a finger left down would hold the rest of the watch's run */
 		if (st->event == WS_PRESS) {
 			(void)ws_crown_key(false);
+		} else if (st->event == WS_SIDE_PRESS) {
+			(void)ws_side_key(false);
 		} else if (st->event == WS_TAP || d) {
 			(void)ws_touch(s.x, s.y, false);
 		}
@@ -843,14 +888,18 @@ static void open_window(const struct ws_test *test, size_t i, uint32_t now)
 
 struct focus_walk {
 	lv_obj_t *target;
-	unsigned count; /* objects with LV_STATE_FOCUSED */
+	unsigned count; /* objects with LV_STATE_FOCUSED that are not hidden */
 	bool target_focused;
 };
 
+/* A target that is hidden keeps the state until a turn moves another one (gui/crown.h) */
 static lv_obj_tree_walk_res_t focus_cb(lv_obj_t *obj, void *user)
 {
 	struct focus_walk *f = user;
 
+	if (lv_obj_is_hidden(obj)) {
+		return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+	}
 	if (lv_obj_has_state(obj, LV_STATE_FOCUSED)) {
 		f->count++;
 		f->target_focused |= obj == f->target;
@@ -858,16 +907,20 @@ static lv_obj_tree_walk_res_t focus_cb(lv_obj_t *obj, void *user)
 	return LV_OBJ_TREE_WALK_NEXT;
 }
 
-/* A target's value: a Picker's, the number its selected option shows; a Scroll's, its scroll
- * position along its direction, with the last one it can take in *end */
+/* A target's value: a Picker's, the number its selected option shows; a Slider's; a Scroll's, its
+ * scroll position along its direction, with the last one it can take in *end */
 static int value_of(lv_obj_t *target, int *end)
 {
 	char text[16];
+	int32_t value;
 
 	*end = 0;
 	if (lv_obj_check_type(target, &lv_roller_class)) {
 		lv_roller_get_selected_str(target, text, sizeof(text));
 		return (int)strtol(text, NULL, 10);
+	}
+	if (gui_component_value(target, &value)) {
+		return (int)value;
 	}
 	if (lv_obj_get_style_flex_flow(target, LV_PART_MAIN) == LV_FLEX_FLOW_ROW) {
 		*end = lv_obj_get_scroll_left(target) + lv_obj_get_scroll_right(target);
@@ -1029,18 +1082,55 @@ static void log_speed(const struct ws_test *test)
 		f.interval_max);
 }
 
+/* The event WM must have had of the open window's, or -1 for none */
+static int wm_kind(const struct ws_step *st)
+{
+	/* The port keeps a press that wakes the panel to itself */
+	if (st->panel == WS_LIT_AGAIN) {
+		return -1;
+	}
+	switch (st->event) {
+	case WS_TURN:
+		return WM_INPUT_CROWN_TURN;
+	case WS_PRESS:
+		return WM_INPUT_CROWN_PRESS;
+	case WS_SIDE_PRESS:
+		return WM_INPUT_SIDE_PRESS;
+	default:
+		return -1;
+	}
+}
+
+/* How long a pulse of a pattern is, in ms: that of a rhythm as long as the step says; 0 for a
+ * pattern there is none of */
+static int pulse_ms(const struct ws_step *st, const char *pattern)
+{
+	if (named(pattern, "detent")) {
+		return DETENT_MS;
+	}
+	if (named(pattern, "edge")) {
+		return EDGE_MS;
+	}
+	if (named(pattern, "alert")) {
+		return ALERT_MS;
+	}
+	return named(pattern, "score") ? (int)st->score_ms : 0;
+}
+
 /* Judge the open window, closed at now, once settled or past its time, and log its line */
 static void close_window(const struct ws_test *test, uint32_t now, bool settle)
 {
 	const struct ws_step *st = &test->steps[s.step];
 	unsigned count = trace_count(NULL);
-	unsigned i, k, wms = 0, starts = 0;
+	unsigned i, k, wms = 0, starts = 0, scores = 0;
 	const struct sample *wm = NULL, *start = NULL, *started = NULL, *stop = NULL;
+	const char *last = NULL;
 	const char *layer = top_name(), *app = root_current(), *target_name = NULL;
 	int screen = panel_state();
 	struct focus_walk f = { 0 };
 	lv_obj_t *page = NULL;
 	int value = 0, end = 0, nominal = 0, lo = -1, hi = -1;
+	int kind = wm_kind(st);
 	unsigned depth = pm_depth();
 	char why[96];
 	char extra[160];
@@ -1063,14 +1153,12 @@ static void close_window(const struct ws_test *test, uint32_t now, bool settle)
 		wms++;
 		wm = &s_trace[i];
 	}
-	if ((st->event == WS_TURN || st->event == WS_PRESS) && st->panel != WS_LIT_AGAIN) {
-		if (wms != 1 ||
-		    wm->kind !=
-			    (st->event == WS_TURN ? WM_INPUT_CROWN_TURN : WM_INPUT_CROWN_PRESS) ||
-		    (st->event == WS_TURN &&
-		     (wm->steps != st->contacts / 4 || wm->phases != st->contacts)) ||
-		    (st->event == WS_PRESS && (wm->steps || wm->phases)) || !wm->rc != !st->taker ||
-		    (st->taker && !named(wm->name, st->taker))) {
+	if (kind >= 0) {
+		if (wms != 1 || wm->kind != kind ||
+		    (st->event == WS_TURN ?
+			     wm->steps != st->contacts / 4 || wm->phases != st->contacts :
+			     wm->steps || wm->phases) ||
+		    !wm->rc != !st->taker || (st->taker && !named(wm->name, st->taker))) {
 			s.bad |= BAD_WM;
 		}
 	} else if (wms) {
@@ -1113,10 +1201,6 @@ static void close_window(const struct ws_test *test, uint32_t now, bool settle)
 	 * its start before the next one */
 	for (i = next_op(0, count, OP_START, s.from, now); i < count;
 	     i = next_op(i + 1, count, OP_START, s.from, now)) {
-		/* Another one after it: only a detent, on the way to the last */
-		if (started && !named(started->name, "detent")) {
-			s.bad |= BAD_PULSE;
-		}
 		starts++;
 		start = &s_trace[i];
 		started = stop = NULL;
@@ -1127,10 +1211,7 @@ static void close_window(const struct ws_test *test, uint32_t now, bool settle)
 				stop = &s_trace[k];
 			}
 		}
-		nominal = !started || !started->name	   ? 0 :
-			  !strcmp(started->name, "detent") ? DETENT_MS :
-			  !strcmp(started->name, "edge")   ? EDGE_MS :
-							     0;
+		nominal = pulse_ms(st, started ? started->name : NULL);
 		if (!nominal) {
 			s.bad |= BAD_PULSE;
 		}
@@ -1142,11 +1223,23 @@ static void close_window(const struct ws_test *test, uint32_t now, bool settle)
 		    hi > nominal + TICK_MS) {
 			s.bad |= BAD_WIDTH;
 		}
+		/* Those of a rhythm come by themselves, whatever else does */
+		if (started && named(started->name, "score")) {
+			scores++;
+			continue;
+		}
+		/* Another one after it: only a detent, on the way to the last */
+		if (last && !named(last, "detent")) {
+			s.bad |= BAD_PULSE;
+		}
+		last = started ? started->name : NULL;
 	}
 	s.pulses += starts;
-	if (st->pulse ?
-		    !started || !named(started->name, st->pulse) || (starts > 1 && !st->several) :
-		    starts > 0) {
+	if (st->pulse ? !last || !named(last, st->pulse) || (starts - scores > 1 && !st->several) :
+			starts > scores) {
+		s.bad |= BAD_PULSE;
+	}
+	if (st->score != WS_ANY && scores != st->score) {
 		s.bad |= BAD_PULSE;
 	}
 
@@ -1254,6 +1347,35 @@ static bool ready(int *screen_state, int *level)
 	       !atomic_get(&s_held) && named(top_name(), "root") && still();
 }
 
+#ifdef CONFIG_JANUS_GUI_PROFILE
+/* The performance monitor hears of a frame from the write to the display that ends it
+ * (screen/screen.c, send_update()). Without a display none does: here it is what was drawn last of
+ * a frame, as it is let go */
+static void frame_drawn(lv_event_t *e)
+{
+	if (lv_display_flush_is_last(lv_event_get_current_target(e))) {
+		ui_trace_presented(ui_trace_stamp(true));
+		ui_trace_record(UI_PRESENT, 0, 1);
+	}
+}
+#endif
+
+/* Have the performance monitor told of frames on a board without a display (watch_steps.h) */
+static void frames_without_display(const struct ws_test *test)
+{
+#ifdef CONFIG_JANUS_GUI_PROFILE
+	lv_display_t *disp = lv_display_get_default();
+
+	if (lv_display_get_driver_data(disp)) {
+		return;
+	}
+	lv_display_add_event_cb(disp, frame_drawn, LV_EVENT_FLUSH_FINISH, NULL);
+	LOG_INF("%s: no display: a frame counts as shown once it is drawn", test->name);
+#else
+	ARG_UNUSED(test);
+#endif
+}
+
 void watch_steps_poll(void)
 {
 	const struct ws_test *test = &ws_table;
@@ -1267,6 +1389,7 @@ void watch_steps_poll(void)
 		for (i = 0; i < test->nsteps; i++) {
 			s.views |= test->steps[i].view != 0;
 		}
+		frames_without_display(test);
 		s.began = now;
 		s.at = now + START_MS;
 		s.stage = ST_READY;
@@ -1289,7 +1412,7 @@ void watch_steps_poll(void)
 		open_window(test, 0, now);
 		return;
 	case ST_WINDOW:
-		if (due(now, s.began + TOTAL_MS)) {
+		if (due(now, s.began + (test->total_ms ? test->total_ms : TOTAL_MS))) {
 			close_window(test, now, false);
 			fail(test, "the run overran its time", now - s.began, (int)s.step);
 			finish(test, now);

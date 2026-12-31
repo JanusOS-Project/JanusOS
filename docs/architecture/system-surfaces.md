@@ -726,7 +726,7 @@ shares with the battery panel:
 | Automatic time | The switch, a page each for the date and the time | The `qemu_settings_automatic` test and `qemu_link_whole_automatic` with a phone; screenshots in both languages; the `settings_datetime` and `settings_time_set` tables pass on the watch |
 | Language of the phone | The first row of the Language page | The `qemu_settings_language_phone` test and `qemu_link_whole_language` with a phone; screenshots in both languages |
 | Phone | The Phone page, the page to unpair, the phone panels | The `qemu_phone_panels` test and screenshots in both languages, `qemu_link_page_panel` with a web page; pairing with a real phone on the watch |
-| Daily | Display & Brightness, Vibration, Do Not Disturb and the reminder to get up, with the pages under them; the root's `Scroll` | The `qemu_settings_daily` and `qemu_settings_quiet` tests; screenshots in both languages; the `settings_quiet` table passes on the watch |
+| Daily | Display & Brightness, Vibration, Do Not Disturb and the reminder to get up, with the pages under them; the root's `Scroll` | The `qemu_settings_daily` and `qemu_settings_quiet` tests; screenshots in both languages; the `settings_quiet` and `daily_pages` tables pass on the watch |
 | P17 | Set sends `time/set_local`, reply handling, notices | Month ends, leap years, Cancel and a failed write pass in QEMU; the `settings_time_set` table passes on the watch |
 
 ## Verification

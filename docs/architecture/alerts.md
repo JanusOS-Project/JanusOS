@@ -140,4 +140,6 @@ walking, 59 s of it, a table, a period's first and last minute, over midnight, a
 turned off and on, and a changed interval. `tests/services` runs the service over them with a
 made-up movement, first with a switch that nobody has touched, and the goal over a restart. The
 overlay's tests in `tests/wm` run each line of the first section with a fake event: Do Not Disturb,
-a panel in the way, a dark screen, two alerts. `qemu_alerts` shows the pages in both languages.
+a panel in the way, a dark screen, two alerts. `qemu_alerts` shows the pages in both languages. On
+the watch the [step table](../development/testing.md#step-tables-on-the-watch) `daily_pages` has each
+of the two come in the dark with its pulse and go by itself.

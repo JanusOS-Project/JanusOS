@@ -23,8 +23,9 @@ motions and the layers; each page is a file of its own behind `struct control_pa
 ## Verification
 
 Run `janus.wm.control` (`tests/wm/test_control.c`), and `qemu_control_center`,
-`qemu_control_quiet` and `qemu_control_motion` for the whole firmware. Add a phase or a page to the states that the dark
-ends in `darkens()`.
+`qemu_control_quiet` and `qemu_control_motion` for the whole firmware. Add a phase or a page to the
+states that the dark ends in `darkens()`. On the watch, run the `daily_pages` and `daily_speed` step
+tables, and give a new page of the center its rows in the first.
 
 Review [The side key and the control center](../../docs/architecture/control-center.md) and the
 [repository instructions](../../AGENTS.md) when changing this contract.

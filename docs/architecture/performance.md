@@ -70,7 +70,8 @@ nothing. The count of work is the same on both.
 2. On the watch, run the [step table](../development/testing.md#step-tables-on-the-watch)
    of the surface with the [performance monitor](#performance-monitor).
    `ws_step.respond_ms` and `ws_step.pace_as` turn the budgets into checks,
-   and the table `ui_speed` checks them for the launcher and Settings, in an
+   and the tables `ui_speed` and `daily_speed` check them, one for the launcher
+   and Settings, the other for the control center, Steps and Breathe, in an
    image with the [tests' applications](../development/testing.md#the-tests-applications):
    the grid of a few icons goes nowhere under a finger, and is no reference.
 3. Compare with the launcher in the same image. Give both numbers in the

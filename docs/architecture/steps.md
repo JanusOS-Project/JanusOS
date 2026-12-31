@@ -66,4 +66,6 @@ between two buckets, summer time, an hour that is there twice, and a history tha
 history of the test's own, in each state, language and clock, and as it moves
 ([test_steps.c](../../tests/wm/test_steps.c)). The watch script `qemu_steps` goes through the three
 parts, forward and back, with the crown and with a finger
-([testing](../development/testing.md#script-time)).
+([testing](../development/testing.md#script-time)). On the watch the
+[step table](../development/testing.md#step-tables-on-the-watch) `daily_pages` opens them, and `daily_speed`
+holds their pace against the launcher's.

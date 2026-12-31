@@ -323,14 +323,16 @@ west build -b hk10promax/sf32lb525uc6/plus -d build/steps main -- \
     -DJANUS_RAM_IMAGE=ON -DJANUS_TEST_RAM_STEPS=settings_about
 ```
 
-The tables `crown_pages`, `launcher_preview`, `page_close`, `settings_language`
-and `ui_speed` go to the [tests' applications](#the-tests-applications), or need
+The tables `crown_pages`, `daily_speed`, `launcher_preview`, `page_close`,
+`settings_language` and `ui_speed` go to the [tests' applications](#the-tests-applications), or need
 the grid of a launcher that has them: add `-DCONFIG_JANUS_TEST_APPS=y`, without
 which they do not compile. The others expect the firmware's own launcher.
 
 | Name | Test |
 |---|---|
 | `crown_pages` | The [page crown test](../architecture/input.md#page-crown-test-on-the-watch) on `hello3`'s pages |
+| `daily_pages` | What a day opens, in English and then in Chinese: the [control center](../architecture/control-center.md) over the face, a page of Settings, the launcher, [Steps](../architecture/steps.md) and a session of [Breathe](../architecture/breathing.md), its buttons and pages, and the side key, the crown and a pull down that end it, with what is under it as it was; the parts of Steps by the crown, also with a week made up; 24 s of a session with each pulse of its rhythm; the [reminder to get up and the step goal](../architecture/alerts.md) in the dark, gone by themselves; and Settings' pages for the display, vibration, Do Not Disturb and the reminder, with those under them. No missing glyph, no page that does not open, the staging peak of each language in the log, and the settings put back. It takes 2 min 40 s |
+| `daily_speed` | The [performance budgets](../architecture/performance.md#budgets) for the same pages, with `-DCONFIG_JANUS_GUI_PROFILE=y`: the control center within 100 ms of the side key over the face, the launcher and a session of Breathe, also in the middle of a breath; its sheet, the content of Steps under a finger and the crown, and Breathe's flower at the pace of the launcher's grid |
 | `early_light` | The panel's [power before the light](../architecture/power-management.md#power-before-the-light): 100 turns of the wrist that come to nothing, one without an end, and raises with and without a turn before them, with the time from each to its first frame. An arm that is put back ends each of these looks, but not one at a watch that was used |
 | `launcher_settings` | Settings [opened from the launcher](../architecture/system-surfaces.md#watch-test) by a tap, the watch face by the crown, and both left by crown presses |
 | `page_close` | `hello3`'s second page [closed](../architecture/system-surfaces.md#watch-test) by its back button and by an edge swipe, and the system notice, replaced, tapped through, and gone by itself and with the panel |
@@ -368,13 +370,23 @@ worker and the GUI's queued steps, with how long they waited. Only
 `respond_ms` and `pace_as` of a step judge its speed. Compare the rest
 with the same table's on another image.
 
+A board without a panel, a touch controller or a battery runs the tables too:
+the firmware draws every frame, takes the runner's touches and has its motor's
+output timed. There a frame counts as shown once it is drawn, so that a speed has
+neither the transfer to a panel nor the wait for its scan in it. `early_light`
+alone needs the panel, whose power it follows.
+
 The runner, [watch_steps.c](../../tests/support/watch_steps.c), sends
 each step's event through the watch's crown, buttons and touch panel, or
 runs the table's action on the gui thread, and judges each window as
 [watch_steps.h](../../tests/support/watch_steps.h) describes. A turn is a number
 of contacts sent at once, `WS_DETENTS()` for a list and `WS_OPTIONS()` for a
 `Picker`. Its window closes once what it moves is at rest. Where it is long enough
-for several pulses `ws_step::several` asks for one at least, the last as named. No
+for several pulses `ws_step::several` asks for one at least, the last as named. The
+pulses of a rhythm that the haptics service plays by itself are counted apart,
+`ws_step::score`. `WS_SIDE_PRESS` presses the side key, and while the control center
+is up the page shown is the one of its own screen. A run that takes over 2 min says
+so in `ws_test::total_ms`. No
 table starts on QEMU, where the configuration rejects them: after changing how
 something moves, send the same contacts there with `x crown phase` and compare. A module
 adds its watch test as one file, `tests/support/steps/<name>.c`, that

@@ -153,5 +153,7 @@ is tested with a clock that the test moves: replaced, ended, silenced, late, wra
 (`tests/services/test_score.c` and `test_haptics.c`). The controller runs on its real page with
 such a clock too (`tests/wm/test_breathe.c`). In QEMU `qemu_breathe` darkens and lights the
 screen in the middle of a session, has the motor go on in the dark, leaves one session with the
-crown and lets another end in the dark. On the watch the frame rate has to be the launcher's, and
-the pulses have to be felt right: neither has been tried yet.
+crown and lets another end in the dark. On the watch the
+[step table](../development/testing.md#step-tables-on-the-watch) `daily_pages` times each pulse of two breaths and
+a half, and `daily_speed` holds the frame rate against the launcher's, which it has to be. The
+pulses have to be felt right, too: neither has been tried yet.

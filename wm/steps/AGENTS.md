@@ -20,7 +20,8 @@ foreground moves away.
 ## Verification
 
 Run `tests/wm/` (`test_buckets.c`, `test_steps.c`) and the `qemu_steps` CTests with the comparisons
-that follow it. Look at the frames in both languages.
+that follow it. Look at the frames in both languages. On the watch, run the `daily_pages` and
+`daily_speed` step tables.
 
 Review [Steps](../../docs/architecture/steps.md),
 [Launcher destinations and system surfaces](../../docs/architecture/system-surfaces.md)

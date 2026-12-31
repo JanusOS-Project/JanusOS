@@ -193,4 +193,6 @@ look at in both languages, and `qemu_control_app` over an application: what is u
 the same frame after it. `qemu_control_quiet` turns Do Not Disturb on and off with its service.
 `qemu_first_start_en` and `_zh` have the center over every page of the
 system and count what is staged for both. `qemu_control_motion` holds the time from the press to the first frame
-and the frames of the sheet beside those of the launcher.
+and the frames of the sheet beside those of the launcher. On the watch two
+[step tables](../development/testing.md#step-tables-on-the-watch) do both over what a day opens: `daily_pages`
+and `daily_speed`.

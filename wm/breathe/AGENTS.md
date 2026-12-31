@@ -26,7 +26,8 @@ the score, the display and the page. Run the `qemu_breathe` CTest for a session 
 and lights again, one that is left and one that is over in the dark, and look at the pages it saves
 in both languages; and `qemu_breathe_among` for what comes over a session, the last of the battery
 and a restart. After a change to the picture run `tests/gui/` and compare the frames of a
-whole breath in a build with `main/perf.conf` with the numbers in the design. On the watch compare
-the frame rate with the launcher's and feel the taps.
+whole breath in a build with `main/perf.conf` with the numbers in the design. On the watch run the
+`daily_pages` step table, which times the taps, and `daily_speed`, which compares the frame rate
+with the launcher's, and feel the taps.
 
 Review the [repository instructions](../../AGENTS.md) when changing this contract.

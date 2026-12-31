@@ -16,11 +16,19 @@
  *
  * The page shown is the page on top of the page manager's stack; with none, the page of the
  * root's middle cell with the root on top, or the home page of the destination in front with
- * the launched layer on top; none with another layer on top.
+ * the launched layer on top; none with another layer on top. While a layer has a screen of its own
+ * loaded in the place of the pages' (layer_screen()), as the control center has, it is the page of
+ * that screen which is not hidden, whatever is under it.
+ *
+ * On a board whose display does not start the runner tells the performance monitor
+ * (CONFIG_JANUS_GUI_PROFILE) of a frame as shown once it is drawn, as nothing else does there: its
+ * times then have neither the transfer to a panel nor the wait for its scan in them, and a scan is
+ * the refresh period.
  */
 #ifndef JANUS_TESTS_WATCH_STEPS_H
 #define JANUS_TESTS_WATCH_STEPS_H
 
+#include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -32,6 +40,12 @@ enum ws_event {
 	WS_TURN,
 	/** A press of the crown, held 65 ms, through the port's buttons. */
 	WS_PRESS,
+	/**
+	 * A press of the side key, held 100 ms as a finger holds it, through the port's buttons.
+	 * The port tells WM that the key is down, too, on which what the press opens is made ready
+	 * (docs/architecture/control-center.md); the press reaches WM as the key comes up.
+	 */
+	WS_SIDE_PRESS,
 	/**
 	 * A tap, held 60 ms, through the touch panel, at the center of the object of the page
 	 * shown whose XML id is ws_step::id, or else at the point ws_step::at gives. An object
@@ -137,6 +151,9 @@ int ws_crown(int phases, int detents);
 /** @brief Report the crown's key, down or up, as ws_crown() reports contacts. */
 int ws_crown_key(bool down);
 
+/** @brief The same for the side key. */
+int ws_side_key(bool down);
+
 /**
  * @brief Set the system's language as Settings does, with settings/locale_set, for a
  *        ws_step::action.
@@ -166,6 +183,9 @@ unsigned ws_missing(void);
 /** The windows, counted from 1, whose launcher viewport a later one can be compared with. */
 #define WS_VIEWS 32
 
+/** Any number of a rhythm's pulses, for ws_step::score, none among them. */
+#define WS_ANY UINT_MAX
+
 /** A step: its event, and what its window must show once it has settled. */
 struct ws_step {
 	/** For the log: the row of the test's design and what it does. */
@@ -180,9 +200,10 @@ struct ws_step {
 	/** For WS_TAP: the XML id of the object tapped. */
 	const char *id;
 	/**
-	 * For WS_TURN and WS_PRESS: the layer on top as the event reaches WM, which takes it; NULL
-	 * when the layer on top leaves it. Every other event, and a
-	 * press that wakes the panel (WS_LIT_AGAIN), reaches WM not at all.
+	 * For WS_TURN, WS_PRESS and WS_SIDE_PRESS: the layer on top as the event reaches WM, which
+	 * takes it; NULL when the layer on top leaves it, as it does a side press that opens the
+	 * control center. Every other event, and a press that wakes the panel (WS_LIT_AGAIN),
+	 * reaches WM not at all.
 	 */
 	const char *taker;
 	/** The layer on top. */
@@ -193,19 +214,20 @@ struct ws_step {
 	unsigned depth;
 	/**
 	 * The active crown target of the page shown, gui_crown_active(): its XML id, ws_page_root,
-	 * or NULL for none, which is also what a layer that shows no page shows. It alone has
-	 * LV_STATE_FOCUSED in the page.
+	 * or NULL for none, which is also what a layer that shows no page shows. It alone of what
+	 * is not hidden has LV_STATE_FOCUSED in the page.
 	 */
 	const char *target;
-	/** The target's value at rest: a Scroll's scroll position in px, or a Picker's value. */
+	/** The target's value at rest: a Scroll's scroll position in px, or a Picker's or a
+	 * Slider's value. */
 	int value;
 	/** value counts from the Scroll's last scroll position, read as the window closes. */
 	bool from_end;
 	/** value is not judged, as one known only once the test runs: ws_step::check judges it. */
 	bool any_value;
 	/**
-	 * The pulse that starts in the window, "detent" or "edge", or NULL for none. It is the only
-	 * one, unless ws_step::several.
+	 * The pulse that starts in the window, "detent", "edge" or "alert", or NULL for none. It is
+	 * the only one, unless ws_step::several.
 	 */
 	const char *pulse;
 	/**
@@ -214,6 +236,15 @@ struct ws_step {
 	 * which is no fixed number.
 	 */
 	bool several;
+	/**
+	 * How many pulses of a rhythm start in the window, those of the haptics service's scores
+	 * (haptics/score), which it plays by itself as time goes on: beside ws_step::pulse, or
+	 * WS_ANY for a window of which it is not known how much of the rhythm falls into it. 0 for
+	 * none.
+	 */
+	unsigned score;
+	/** How long each of them is, in ms. */
+	unsigned score_ms;
 	/**
 	 * For WS_TAP without an id: where to tap, worked out on the gui thread as the window
 	 * opens, for what is drawn without XML ids, such as a launcher cell. Returns false for
@@ -249,8 +280,9 @@ struct ws_step {
 	 */
 	int (*action)(void);
 	/**
-	 * For WS_ACTION: the action turns or presses the crown itself, as often as it likes. What
-	 * reaches WM and the pulses of the window are then not noted, and only the rest is judged.
+	 * For WS_ACTION: the action turns or presses the crown or presses the side key itself, as
+	 * often as it likes. What reaches WM and the pulses of the window are then not noted, and
+	 * only the rest is judged.
 	 */
 	bool scripted;
 	/**
@@ -303,6 +335,9 @@ struct ws_test {
 	 * failure, as it does an end that takes longer than 20 s. The run's result comes after it.
 	 */
 	int (*finish)(void);
+	/** The longest the whole run may take, in ms from the runner's first call; 0 for the
+	 * default, 2 min. */
+	unsigned total_ms;
 };
 
 /** The image's test: what its table file, steps/<name>.c, defines, and the runner runs. */
