@@ -14,6 +14,7 @@ project(osal_test)
 target_sources(app PRIVATE
 	main.c
 	test_kernel.c
+	test_mem.c
 	test_thread.c
 	test_mutex.c
 	test_sem.c

@@ -57,6 +57,7 @@ void test_event(void);
 void test_timer(void);
 void test_work(void);
 void test_irq_and_memory(void);
+void test_aligned_memory(void);
 /* Run only where threads are preempted (main.c), but built everywhere */
 void test_reaper(void);
 

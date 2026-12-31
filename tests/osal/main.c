@@ -49,6 +49,7 @@ static void runner(void *arg)
 	run("timer", test_timer);
 	run("work queues", test_work);
 	run("irq and memory", test_irq_and_memory);
+	run("aligned memory", test_aligned_memory);
 	run("reaper above apps", test_reaper);
 
 	printf("%d failure(s)\n", test_failures);
