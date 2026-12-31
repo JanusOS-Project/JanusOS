@@ -163,6 +163,10 @@ A visit is one of navigation's transactions, without the menu:
    first, such as what is on now, is in the picture that slides in.
 3. The stills of both pages are drawn in bands, and the slide starts.
 
+From the tap to the slide all motions [stand still](graphics.md#motion-and-composition), as the
+spring by which what was tapped goes back to its size. With one on its way there is a single step
+for each frame.
+
 It has a layer of its own, `visited`. A crown press goes back, from a page opened over the
 destination's own too, and so does a finger from the left edge. What else takes the screen, as the
 menu, ends a visit at once (`visit_end()`), however far it is.

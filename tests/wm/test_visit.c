@@ -16,6 +16,7 @@
 #include "face/signs.h"
 #include "gui/gui.h"
 #include "gui/honeycomb.h"
+#include "gui/motion.h"
 #include "gui/still.h"
 #include "gui/transition.h"
 #include "wm/app_manager.h"
@@ -206,6 +207,74 @@ static int in_between(int enters)
 	return enters;
 }
 
+/* Something that moves, how often it did, and how often without a slide */
+static struct gui_motion s_motion;
+static unsigned int s_moves, s_before;
+
+static void moves(void *owner, int32_t now, bool final)
+{
+	(void)owner;
+	(void)now;
+	(void) final;
+	s_moves++;
+	s_before += !tr_busy();
+}
+
+static void goes_on(unsigned int line)
+{
+	s_moves = 0;
+	run_for(100);
+	if (!s_moves) {
+		printf("  FAIL %s:%u: what moved stands still\n", __FILE__, line);
+		test_failures++;
+	}
+}
+
+/* From the tap to its slide nothing moves, so that no step waits for a frame. It goes on whatever
+ * comes of the visit */
+static int without_motion(int enters)
+{
+	CHECK(gui_motion_run(&s_motion, moves, NULL));
+	nav_visit_expect(NAME);
+	/* Nobody has asked for more than the page yet */
+	goes_on(__LINE__);
+	s_before = 0;
+	CHECK_EQ(nav_visit(NAME), 0);
+	until_slide(++enters);
+	CHECK_EQ(s_before, 0);
+	goes_on(__LINE__);
+	run_for(SLIDE_MS);
+	visiting(enters, __LINE__);
+	CHECK(wm_input(&s_press));
+	run_for(SLIDE_MS);
+	at_root(enters, __LINE__);
+
+	/* Something else takes the screen before the slide */
+	CHECK_EQ(nav_visit(NAME), 0);
+	CHECK(wm_input(&s_press));
+	goes_on(__LINE__);
+	for (int i = 0; i < 400 && launcher_animating(); i++)
+		run_for(5);
+	CHECK(wm_input(&s_press));
+	for (int i = 0; i < 400 && launcher_animating(); i++)
+		run_for(5);
+	run_for(100);
+	at_root(enters, __LINE__);
+
+	/* It will not start */
+	test_surface_answer = -1;
+	CHECK_EQ(nav_visit(NAME), 0);
+	enters++;
+	run_for(200);
+	test_surface_answer = 0;
+	CHECK_EQ(test_surface_enters, enters);
+	test_surface_leaves++;
+	goes_on(__LINE__);
+	at_root(enters, __LINE__);
+	gui_motion_stop(&s_motion);
+	return enters;
+}
+
 /* ---------------------------------------------------------------- the signs */
 
 /* A sign asks for the player, and the tests have their surface in its place */
@@ -356,6 +425,7 @@ void test_visit(void)
 	(void)test_surface_told("");
 	enters = by_function(enters);
 	enters = in_between(enters);
+	enters = without_motion(enters);
 	(void)by_sign(enters);
 	(void)test_surface_told("");
 }

@@ -7,11 +7,13 @@
  * the right, and back by a finger from the left edge or by the crown.
  *
  * The finger that may tap has the page built. The tap starts the destination, before there is
- * anything to see of it: what it shows at first is in the picture that slides in.
+ * anything to see of it: what it shows at first is in the picture that slides in. Until then all
+ * motions stand still, as that of what was tapped, which would have each step wait for a frame.
  */
 #include "visit.h"
 
 #include "gui/gui.h"
+#include "gui/motion.h"
 #include "gui/still.h"
 #include "gui/transition.h"
 #include "osal/log.h"
@@ -65,6 +67,8 @@ static void alone(void)
 static void forget(void)
 {
 	gui_cancel(&s_visit);
+	if (s_visit.asked && !s_visit.shown)
+		gui_motion_hold(false);
 	s_visit.token = 0;
 	s_visit.asked = s_visit.started = s_visit.shown = false;
 }
@@ -112,6 +116,7 @@ static void slide_in(void)
 	lv_obj_t *page = nav_host(s_visit.token), *base = below();
 	struct tr_run *run;
 
+	gui_motion_hold(false);
 	s_visit.shown = true;
 	s_visit.ended = false;
 	run = tr_start(page, base, TR_FROM_RIGHT, 0, arrived, NULL);
@@ -213,6 +218,7 @@ int nav_visit(const char *name)
 			return -1;
 	}
 	s_visit.asked = true;
+	gui_motion_hold(true);
 	if (gui_schedule(advance, &s_visit, true) != 0) {
 		visit_end();
 		return -1;
