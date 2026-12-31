@@ -30,7 +30,7 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
         phone_panels phone_music alerts control_center control_motion night targets sim_keys
-        sim_page steps breathe breathe_among)
+        sim_page steps breathe breathe_among staging_full)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -939,6 +939,23 @@ if(NOT CONFIG_JANUS_RESOURCE_OVERRIDES)
         PASS_REGULAR_EXPRESSION "user_files: passed"
         FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
 endif()
+
+# The staging budget used to its last byte. The heap has room beside that: the watch's is 6.6 MB, and
+# here not as many as 6 are ever used. What does not fit is told, does not open, and opens later
+math(EXPR budget "${CONFIG_JANUS_PRELOAD_KB} * 1024")
+set(settings_page "layers: root launcher launched app\n.*foreground: preferences\n.*pm: depth 2\n")
+set(check_full "staging full\n.*staging: used=${budget} peak=${budget} budget=${budget} .*stats.used=${budget} .OK.\n.*mem: heap at [^\n]* bytes used, [1-5][0-9][0-9][0-9][0-9][0-9][0-9] at most\n")
+string(APPEND check_full ".*staging language\n.*settings/locale_set: status=0\n.*control center closed\n.*control: no page control\n.*control center given up\n.*${settings_page}")
+string(APPEND check_full ".*cannot open page time: staging budget exceeded\n.*crown press: app taken\n.*cannot open page root: staging budget exceeded\n.*layers: root launcher\n.*foreground: none\n")
+string(APPEND check_full ".*staging room\n.*layers: root launcher\n.*layers: root launcher launched\n.*foreground: steps\n.*${settings_page}.*stats.used=[0-9]+ .OK.\n.*staging done")
+add_test(NAME qemu_staging_full
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/staging_full.bridge
+                 --flash ${staging_full_flash} ${fw})
+set_tests_properties(qemu_staging_full PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_full}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot be held|MISMATCH|does not build|did not come|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
 # The first start after an install, with /user formatted while the watch face is up: every page of
 # Settings opens then, and the power menu, in each language, with no font and no language pack staged

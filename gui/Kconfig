@@ -38,7 +38,7 @@ if JANUS_GUI
 config JANUS_PRELOAD_KB
 	int "Budget for active and predicted resource data (KiB)"
 	range 640 2048
-	default 1024
+	default 1280
 	help
 	  Covers XML, language packs, images and font data staged from S:.
 	  Large fonts retain the directory and requested outlines only.

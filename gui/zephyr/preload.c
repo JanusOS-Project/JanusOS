@@ -409,6 +409,18 @@ static void move_acct(size_t size, size_t *from, unsigned *from_count, size_t *t
 }
 #define MOVE(size, from, from_count, to, to_count) \
 	move_acct((size), (from), (from_count), (to), (to_count))
+
+bool gui_preload_hold(size_t leave)
+{
+	static void *held;
+	static size_t size;
+
+	release(held, size, &unattributed_bytes, NULL);
+	size = LIMIT - stats.used;
+	size -= MIN(size, leave);
+	held = size ? reserve(size, &unattributed_bytes, NULL) : NULL;
+	return held || !size;
+}
 #else
 #define MOVE(size, from, from_count, to, to_count) ((void)0)
 #endif

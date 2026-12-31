@@ -219,5 +219,14 @@ struct gui_preload_ledger_summary {
 int gui_preload_ledger(struct gui_preload_ledger_entry *out, size_t max,
 		       struct gui_preload_ledger_file *files, size_t max_files,
 		       struct gui_preload_ledger_summary *summary);
+/**
+ * @brief Take what is left of the budget, for a test of what follows when it is short.
+ *
+ * GUI thread only. The bytes come from the heap as those of staged files do, and count as
+ * unattributed ones. What an earlier call took is given back first.
+ * @param leave Bytes of the budget to leave to the pages, SIZE_MAX for all of them.
+ * @return false when the heap does not have as many, and none are taken.
+ */
+bool gui_preload_hold(size_t leave);
 #endif
 #endif

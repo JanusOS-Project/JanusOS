@@ -228,14 +228,22 @@ with nothing left to release is final and `gui_preload_error()` reports
 "staging budget exceeded".
 
 So the budget has to hold what the live pages share and one private copy
-besides: 942 KB of 1 MiB (1,049 KB) in Chinese with the system's pages, a slide's
+besides: 942 KB of 1,280 KiB (1,311 KB) in Chinese with the system's pages, a slide's
 neighbours and the control center, as the language changes. `qemu_first_start_zh`
 says how much it is. A new character in the packs takes 1.9 KB of that, its
 outlines in three weights and twice.
+
+`CONFIG_JANUS_PRELOAD_KB` is that limit. Nothing is reserved for it: what is staged
+comes from the heap, block by block. With a page over Settings, the launcher
+under it, the control center over it and the budget used to its last byte the
+heap of the simulator has 5.1 MB in use at most. The watch's is 6.6 MB.
+`qemu_staging_full` holds that, and what follows when nothing is left: a page that
+does not fit does not open, the log says so, and it opens once there is room.
 
 `gui_preload_stats` counts each staged file once. With
 `CONFIG_JANUS_PRELOAD_LEDGER`, `gui_preload_ledger()` and the simulator's
 `gui staging` command list each staged file once with its references, its
 entry leases, prefix, fixed and evictable outline bytes, and each request with its parser
 bytes, font catalog and lists, unmerged outlines and referenced files. The categories add up to
-`used`. Without the option the ledger compiles out.
+`used`. `gui staging hold BYTES` takes what is left of the budget but for that many bytes, for a
+test, and `gui staging hold off` gives it back. Without the option the ledger compiles out.

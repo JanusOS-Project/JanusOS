@@ -342,6 +342,20 @@ static void cmd_gui_staging(void)
 		 sum.unattributed_bytes, grand, sum.stats.used,
 		 grand == sum.stats.used && sum.file_count == sum.total_files ? "OK" : "MISMATCH");
 }
+
+/* "gui staging hold BYTES": take all but that many bytes of the budget; "off" gives them back */
+static bool cmd_gui_hold(const char *args)
+{
+	char *end;
+	size_t leave = strtoul(args, &end, 10);
+
+	if (!strcmp(args, "off"))
+		leave = SIZE_MAX;
+	else if (end == args || *end)
+		return false;
+	sim_echo(gui_preload_hold(leave) ? "staging: held\n" : "staging: cannot be held\n");
+	return true;
+}
 #endif
 
 static void cmd_threads(void)
@@ -1262,6 +1276,8 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
 	else if (!strcmp(cmd, "gui") && !strcmp(args, "staging"))
 		cmd_gui_staging();
+	else if (!strcmp(cmd, "gui") && !strncmp(args, "staging hold ", 13))
+		return cmd_gui_hold(args + 13);
 #endif
 	else if (!strcmp(cmd, "monitors")) {
 		bool show = !strcmp(args, "show");

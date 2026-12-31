@@ -1677,6 +1677,11 @@ its button, and a new surface its place in the launcher. When storage
 counts a resource revision, `test_trial.c` checks in `janus.services.user_later` and,
 in a build that reads resources on `/user`, `janus.services.user_later_overrides`.
 
+`qemu_staging_full` has the whole staging budget in use, with a page over a page of Settings and the
+control center over that, in Chinese: `gui staging hold` takes what these leave of it. It holds how
+much of the heap is used then, and that a page or a surface that finds no room does not open, is
+named in the log, and opens once the budget has room again.
+
 `tests/fonts` tests the font catalog and resolver: each language's text
 and `tnum` lists, `Zsye` skipped in the default order and in
 `lang.scripts`, the weight table, replacement between face, `/user` and
