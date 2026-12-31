@@ -892,7 +892,7 @@ phone/features ring=3 update=1`). It saves them in both languages as
 `wm` suite's. A phone that is really there is the job of the `companion` tests.
 
 `qemu_phone_music` has what that phone plays, by the topics of [Now Playing](../architecture/now-playing.md)
-alone: three tracks with a drawn cover each, commands, the line and the cover only while
+alone: tracks with a drawn cover, commands, the line and the cover only while
 `phone/music_follow` is on, and all of it gone with `x phone none`, `away` and `old`.
 
 A destination that [needs the phone](../architecture/phone-features.md) is the
@@ -917,6 +917,17 @@ on its way and must come back to the page the turn leads to. The goal is reached
 sight, below the alert that says so. `qemu_steps_*` compare the frames of a page that is reached again
 with its first one. The shots are `steps_*.png`, some in Chinese and by the 12 hour clock, and one of
 a watch that counts nothing.
+
+`qemu_music` opens [Now Playing](../architecture/now-playing.md) by the sign on the watch face, with the
+simulator's phone (`main/sim/fake_data.c`), which has a list of tracks: titles longer than their line, a
+radio without an end, one without a cover and one whose cover is broken. It pauses, goes from track to
+track, turns the volume down by the crown, and sets the states without a track by hand, `x dc set
+phone/music state=1`, and titles in scripts the watch has no letters for. The phone goes away, `x phone
+away`: the page says so itself for 10 s, then the [system's page](../architecture/phone-features.md) has
+its place, also with `old` and `none`, until the phone is back. The page must close to the face, by the
+crown and by a finger from the edge, and the sign must be gone while nothing plays. The shots are
+`music_*.png`, in both languages. When the phone is asked for what, and what it answers, is the `wm`
+suite's.
 
 `qemu_page_motion` moves pages with a finger that goes by the board's clock, `x finger drag X0 Y0
 X1 Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loop, so a page that
@@ -1456,7 +1467,8 @@ The CTest `qemu_targets` runs `tests/scripts/targets.bridge`. It opens every sys
 by taps such as a finger makes: rolling by 14 px, in the gap beside a row, and in the corner of the
 screen for the back chevron. It takes the list on each page and accepts no `bad` target. A finger
 that goes on for 40 px must open nothing, nor may one on a page's title or nearer to it than to a
-row. A new system page or panel gets its lines in that script.
+row. A new system page or panel gets its lines in that script, or `x targets` in one of its own as in
+`music.bridge`.
 
 `tests/gui/test_gesture.c` covers a press that wobbles, lands beside its target or is kept by what
 is nearer, and `tests/gui/test_paint.c` what the loader makes a target.
@@ -1708,7 +1720,8 @@ in a build that reads resources on `/user`, `janus.services.user_later_overrides
 `qemu_staging_full` has the whole staging budget in use, with a page over a page of Settings and the
 control center over that, in Chinese: `gui staging hold` takes what these leave of it. It holds how
 much of the heap is used then, and that a page or a surface that finds no room does not open, is
-named in the log, and opens once the budget has room again.
+named in the log, and opens once the budget has room again. Then it takes the budget once more, over
+Now Playing with a cover, and has another track come.
 
 `tests/fonts` tests the font catalog and resolver: each language's text
 and `tnum` lists, `Zsye` skipped in the default order and in

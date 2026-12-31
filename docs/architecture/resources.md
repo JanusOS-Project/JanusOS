@@ -228,7 +228,7 @@ with nothing left to release is final and `gui_preload_error()` reports
 "staging budget exceeded".
 
 So the budget has to hold what the live pages share and one private copy
-besides: 1,011 KB of 1,280 KiB (1,311 KB) in Chinese with the system's pages, a slide's
+besides: 1,026 KB of 1,280 KiB (1,311 KB) in Chinese with the system's pages, a slide's
 neighbours and the control center, as the language changes. `qemu_first_start_zh`
 says how much it is. A new character in the packs takes 1.9 KB of that, its
 outlines in three weights and twice.
@@ -236,7 +236,9 @@ outlines in three weights and twice.
 `CONFIG_JANUS_PRELOAD_KB` is that limit. Nothing is reserved for it: what is staged
 comes from the heap, block by block. With a page over Settings, the launcher
 under it, the control center over it and the budget used to its last byte the
-heap of the simulator has 5.1 MB in use at most. The watch's is 6.6 MB.
+heap of the simulator has 5.2 MB in use at most, also as one track of
+[Now Playing](now-playing.md) follows another, when there are the pictures of two
+covers. The watch's is 6.6 MB.
 `qemu_staging_full` holds that, and what follows when nothing is left: a page that
 does not fit does not open, the log says so, and it opens once there is room.
 

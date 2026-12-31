@@ -31,7 +31,7 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         settings_time_set settings_automatic settings_language settings_language_phone
         phone_panels phone_music alerts control_center control_motion night targets sim_keys
         sim_page steps breathe breathe_among staging_full
-        settings_daily settings_quiet control_quiet)
+        settings_daily settings_quiet control_quiet music)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -410,6 +410,24 @@ set_tests_properties(qemu_phone_music PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files TIMEOUT 60 PASS_REGULAR_EXPRESSION "music done"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|did not come|<err>|bridge: QEMU exited|ZEPHYR FATAL ERROR")
+
+# Now Playing, opened by its sign over the watch face and left to it, with the simulator's phone
+# (docs/architecture/now-playing.md)
+set(check_music "sign\ntarget: music [^\n]* 72x72\\] [^\n]*\ntargets: 1, 0 bad\n.*layers: root visited\n.*foreground: music\n")
+string(APPEND check_music ".*targets: 3, 0 bad\n.*volume\n.*crown turn -2 -8: visited taken\n.*phone/music: [^\n]* volume=50 ")
+string(APPEND check_music ".*pause\n.*music/player: playing=0 size=84 [^\n]* turning=0 ")
+string(APPEND check_music ".*tracks\n.*music: no picture of cover 5.*music_broken_cover.png.*states\n")
+string(APPEND check_music ".*phone goes\n.*music_gone_zh.png.*foreground: music\n.*nav: music waits for the phone\n.*music_none_en.png.*nav: music has the phone\n.*foreground: music\n")
+string(APPEND check_music ".*back\n.*crown press: visited taken\n.*layers: root\n.*foreground: none\n.*targets: 0, 0 bad\n")
+string(APPEND check_music ".*layers: root visited\n.*foreground: music\n.*layers: root\n.*foreground: none\n.*bridge done")
+add_test(NAME qemu_music
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/music.bridge
+                 --flash ${music_flash} ${fw})
+set_tests_properties(qemu_music PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 150
+    PASS_REGULAR_EXPRESSION "${check_music}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|unavailable|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|, bad\n")
 
 # Alerts over the watch face: one closed by the crown, one by its button and one by the side key, one
 # with the light, and two in turn around a phone's question
@@ -839,8 +857,8 @@ set_tests_properties(qemu_targets PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|, bad\n")
 
-# The face alone on the strip, and Settings, Steps and Breathe in the launcher: nothing of a test's
-set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*, steps [^\n,]*, breathe [^\n,]*\n.*10:09.*bridge done")
+# The face alone on the strip, and the system's surfaces in the launcher: nothing of a test's
+set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*, steps [^\n,]*, breathe [^\n,]*, music [^\n,]*\n.*10:09.*bridge done")
 set(check_charge_screen "charger: unplugged, 8 mA.*charger: unplugged, 96 mA.*charger: unplugged, 8 mA.*bridge done")
 foreach(scenario smoke charge_screen)
     add_test(NAME qemu_${scenario}
@@ -861,9 +879,9 @@ set(check_settings "crown press: root taken\n.*grid 0 0 zoom 220 preview 0\n.*la
 set(pair_away "grid -[1-9][0-9]* [0-9-]+ zoom 220 preview 0\n.*")
 set(pair_home "grid 0 0 zoom 220 preview 0\n.*")
 set(pair_shot "[1-9][0-9]+ lit pixels\n.*")
-set(check_pair "icons used 51200 peak 51200 entries 4 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
+set(check_pair "icons used 64000 peak 64000 entries 5 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
 string(APPEND check_pair "pair 1 pull\n.*${pair_away}${pair_home}shot: launcher_pair_pulled.png, ${pair_shot}")
-string(APPEND check_pair "pair 2 turn\n.*grid [1-9][0-9]* [1-9][0-9]* zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
+string(APPEND check_pair "pair 2 turn\n.*grid 0 [1-9][0-9]* zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
 string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* [1-9][0-9]*\n.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")
 string(APPEND check_pair "pair 4 overview\n.*grid 0 0 zoom 1[0-9]+ preview 0\n.*shot: launcher_pair_overview.png, ${pair_shot}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 5 finger\n.*crown press: root taken\n.*${pair_away}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
@@ -1018,18 +1036,20 @@ endif()
 # here not as many as 6 are ever used. What does not fit is told, does not open, and opens later
 math(EXPR budget "${CONFIG_JANUS_PRELOAD_KB} * 1024")
 set(settings_page "layers: root launcher launched app\n.*foreground: preferences\n.*pm: depth 2\n")
-set(check_full "staging full\n.*staging: used=${budget} peak=${budget} budget=${budget} .*stats.used=${budget} .OK.\n.*mem: heap at [^\n]* bytes used, [1-5][0-9][0-9][0-9][0-9][0-9][0-9] at most\n")
+set(heap_room "mem: heap at [^\n]* bytes used, [1-5][0-9][0-9][0-9][0-9][0-9][0-9] at most\n")
+set(check_full "staging full\n.*staging: used=${budget} peak=${budget} budget=${budget} .*stats.used=${budget} .OK.\n.*${heap_room}")
 string(APPEND check_full ".*staging language\n.*settings/locale_set: status=0\n.*control center closed\n.*control: no page control\n.*control center given up\n.*${settings_page}")
 string(APPEND check_full ".*cannot open page time: staging budget exceeded\n.*crown press: app taken\n.*cannot open page root: staging budget exceeded\n.*layers: root launcher\n.*foreground: none\n")
-string(APPEND check_full ".*staging room\n.*layers: root launcher\n.*layers: root launcher launched\n.*foreground: steps\n.*control center opens after [0-9]+ ms\n.*${settings_page}.*stats.used=[0-9]+ .OK.\n.*staging done")
+string(APPEND check_full ".*staging room\n.*layers: root launcher\n.*layers: root launcher launched\n.*foreground: steps\n.*control center opens after [0-9]+ ms\n.*${settings_page}.*stats.used=[0-9]+ .OK.\n")
+string(APPEND check_full ".*staging cover\n.*control center opens after [0-9]+ ms\n.*staging: held.*${heap_room}.*control center closed\n.*foreground: music\n.*${heap_room}.*staging done")
 add_test(NAME qemu_staging_full
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/staging_full.bridge
                  --flash ${staging_full_flash} ${fw})
 set_tests_properties(qemu_staging_full PROPERTIES
-    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 90
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 120
     PASS_REGULAR_EXPRESSION "${check_full}"
     FAIL_REGULAR_EXPRESSION
-        "unknown command|bad arguments|cannot be held|MISMATCH|does not build|did not come|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+        "unknown command|bad arguments|cannot be held|MISMATCH|does not build|did not come|no picture of cover|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
 # The first start after an install, with /user formatted while the watch face is up: every page of
 # Settings opens then, and the power menu, in each language, with no font and no language pack staged

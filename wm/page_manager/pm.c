@@ -98,6 +98,9 @@ static const struct layer_rule s_app_rules[] = {
 /* What a crown press does while a page of the stack is on top; nobody's until set */
 static bool (*s_press)(void);
 
+/* What a page="..." on a system page is for */
+static struct pm_destinations s_to;
+
 /* A crown press on a nested page is the owner's; a turn is the page on top of the stack's, never
  * the one below it */
 static bool app_input(const struct layer *layer, const struct wm_input *ev)
@@ -347,6 +350,12 @@ static void press_page(lv_obj_t *obj, const char *name)
 {
 	struct pm_page *from;
 
+	from = page_of(obj);
+	if (from && from->sys) {
+		if (s_to.expect)
+			s_to.expect(name);
+		return;
+	}
 	if (name == NULL) {
 		if (s_finger == obj)
 			abort_push();
@@ -354,18 +363,19 @@ static void press_page(lv_obj_t *obj, const char *name)
 	}
 	if (s_finger)
 		abort_push();
-	from = page_of(obj);
 	if (!layer_modal() && !s_push && from && from->app && can_cover(from) &&
 	    s_depth < CONFIG_JANUS_PM_DEPTH)
 		begin_push(from, name, obj);
 }
 
-/* A page's <page_open>: the app's page of that name slides in over it */
+/* A page's <page_open>: the app's page of that name slides in over it. A system page has no app,
+ * and so no pages of its own to open: what it names is a destination */
 static void open_page(lv_obj_t *obj, const char *name)
 {
 	struct pm_page *from = page_of(obj);
 
-	/* A system page has no app, and so no pages of its own to open */
+	if (from && from->sys && s_to.open && s_to.open(name) != 0)
+		LOG_WRN("pm: %s: cannot open %s", from->sys->name, name);
 	if (layer_modal() || pm_open_pending() || !from || !from->app || !can_cover(from))
 		return;
 	if (s_push) {
@@ -403,6 +413,11 @@ static void popped(void *user, bool completed)
 void pm_set_press(bool (*press)(void))
 {
 	s_press = press;
+}
+
+void pm_set_destinations(struct pm_destinations to)
+{
+	s_to = to;
 }
 
 /* What the logs call a page: an app's page by its file, a system page by its name */

@@ -43,6 +43,7 @@ chain of conditions in [icons.c](../../wm/launcher/icons.c).
   phone can be paired with, Phone; and the switches and times of what the
   watch does by itself: Display & Brightness, Vibration, Do Not Disturb and
   the reminder to get up.
+- [Now Playing](now-playing.md), whose document has its page and what it follows.
 - The generic page mechanisms the surface needs, usable by any later
   system surface or application: closing a page from a control, rows
   repeated from a data source, string `When`, and a short system notice.
@@ -735,8 +736,8 @@ shares with the battery panel:
 - App manager: a surface is never reclaimed, counts only as `registered`
   and `system`, and gets one `enter` and one `leave` per foreground period;
   a refused `enter` cancels navigation.
-- Launcher: Settings, Steps and Breathe after the applications, or alone after
-  the watch face, an unknown symbol drawn as a letter tile.
+- Launcher: Settings, Steps, Breathe and Now Playing after the applications, or
+  alone after the watch face, an unknown symbol drawn as a letter tile.
 - Pages: `close` on a nested page and on a home page, `close` with `page`
   rejected; `Repeat` limits, unknown fields and nesting; string `When`.
 - `page_closed`: once, with the page gone, for each way a page closes and each
@@ -805,8 +806,8 @@ shares with the battery panel:
 The watch step table `launcher_settings` repeats the QEMU launcher test
 on the HK10 Pro Max+, through the watch's own crown, buttons and touch
 panel. A crown press on the face opens the launcher at rest, the watch face's
-and Settings' icons side by side, those of the others under them. A tap on Settings' icon opens
-it: it is in front, and its root's `title` reads "Settings" in the image's
+and Settings' icons side by side, those of the others under them and at the left. A tap on Settings'
+icon opens it: it is in front, and its root's `title` reads "Settings" in the image's
 English. A crown press returns to the launcher as it was. A turn of seven
 detents, the zoom's whole travel, requests one `detent` and opens the watch
 face. From the launcher again Settings opens a second time and returns, and one

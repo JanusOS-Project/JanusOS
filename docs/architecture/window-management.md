@@ -12,6 +12,7 @@
 | [Settings](../../wm/settings/) | What the Settings [system surface](system-surfaces.md) does while it is in front | Static descriptor; controller state from `enter` to `leave` |
 | [Steps](../../wm/steps/) | What the [steps](steps.md) of the hours and the days are, while it is in front | The same |
 | [Breathe](../../wm/breathe/) | Where a [session](breathing.md) is, until it is left | The same, and the minutes chosen last |
+| [Now Playing](../../wm/music/) | What the [player](now-playing.md) shows and asks of the phone, while it is in front | The same; two pictures until `leave` |
 
 The strip that [main](../../main/main.c) makes of the catalog places a system face alongside app
 entries. Root asks a provider for views. The honeycomb is a system view, so
@@ -110,7 +111,7 @@ once the phone is there or gone.
 
 ## Opening a page over another
 
-A control with `open="…"` slides the page it names in over the one it is on. The
+A control with `page="…"` slides the page it names in over the one it is on. The
 time from the finger's release to the first motion is what the user feels, so
 [page management](../../wm/page_manager/pm.c) does the work before it:
 
@@ -144,6 +145,39 @@ under it, so that the way back is ready before a finger asks for it.
 A press during the slide back to the page the control is on works the same way.
 That page takes it at once ([drags and presses](graphics.md#drags-and-presses)),
 shows it, and the next page is prepared under what is left of the slide.
+
+## A visit
+
+A system page that is no launcher destination, as the watch face, has no pages of its own.
+There `page="…"` names a destination, which slides in from the right over the root's page and is
+left to it: a [visit](../../wm/navigation/visit.c). The page manager knows nothing of destinations; it
+passes the name on (`pm_set_destinations()`), as it does a crown press.
+
+A visit is one of navigation's transactions, without the menu:
+
+1. The press has the destination's page built (`nav_visit_expect()`). The strip is not held by
+   that: the same finger may swipe it, which gives the page back.
+2. The tap (`nav_visit()`) starts the destination, before anything is seen of it. What it shows at
+   first, such as what is on now, is in the picture that slides in.
+3. The stills of both pages are drawn in bands, and the slide starts.
+
+It has a layer of its own, `visited`. A crown press goes back, from a page opened over the
+destination's own too, and so does a finger from the left edge. What else takes the screen, as the
+menu, ends a visit at once (`visit_end()`), however far it is.
+
+## Signs on the face
+
+The system shows over every watch face what goes on and has an answer elsewhere: the note while
+the phone plays, whose tap visits [Now Playing](now-playing.md). They are one page,
+[signs.xml](../../assets/system/signs.xml), side by side at the top of the panel, where no face has
+anything, and [signs.c](../../wm/face/signs.c) lays it over whatever face is in the view. No face
+says anything for it.
+
+A sign is a control with a `When` that hides it, a symbol, and the `page="…"` it opens. Another one is
+more lines in that page and no code. Each binds to a state the data center has anyway. So it costs
+an observer, and nothing is drawn before that state changes: the position of the track, its title and
+the volume are in the same topic and leave the face alone. A sign is at least 72 px each way, its
+symbol in the upper part.
 
 ## System overlays
 
@@ -261,7 +295,8 @@ is [told once](system-surfaces.md#know-that-a-page-closed). Leaving a
 launcher destination should reveal the previous viewport. The face shortcut
 uses the system face path. A press on the root opens the menu, and a press
 on a launched app or a nested page returns to it, through the
-`nav_menu_ops` the launcher registers with navigation. While the menu is on
+`nav_menu_ops` the launcher registers with navigation. During [a visit](#a-visit) it returns to the
+root's page instead. While the menu is on
 top, its layer takes both press and rotation, including phase-level input
 for continuous motion. An app's layer stays on top until its shrink ends,
 so a press during the leave reaches the menu and reverses it.

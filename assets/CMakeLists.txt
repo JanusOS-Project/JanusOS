@@ -41,7 +41,7 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}
                 FILES system/face_picker.xml system/face_thumb.xml system/face_dot.xml
                       system/power.xml system/battery.xml system/notice.xml
                       system/pairing.xml system/locate.xml system/need.xml
-                      system/alert_sat.xml system/alert_goal.xml
+                      system/alert_sat.xml system/alert_goal.xml system/signs.xml
                       system/control/home.xml system/control/quiet.xml
                       system/control/light.xml system/control/brightness.xml
                       system/preferences/root.xml system/preferences/about.xml
@@ -52,4 +52,5 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}
                       system/preferences/vibration.xml system/preferences/quiet.xml
                       system/preferences/quiet_for.xml system/preferences/sit.xml
                       system/preferences/interval.xml system/preferences/daytime.xml
-                      system/steps/root.xml system/breathe/root.xml)
+                      system/steps/root.xml system/breathe/root.xml
+                      system/music/root.xml)

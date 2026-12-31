@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Now Playing (docs/architecture/now-playing.md), with the simulator's phone: the note over the face,
+# whose tap opens the page, and which is gone while nothing plays; the page's targets; play and
+# pause, the tracks and the volume, each with what the phone was asked for; a cover, none, and one that
+# is broken; what the page says without a track, and of a phone that goes, comes back or has an old
+# app; and the ways back, by the crown and by a finger from the edge, both to the face. The shots are to
+# be looked at, in both languages.
+wait 700
+x monitors hide
+wait 200
+x echo sign
+until 3000 sign
+x targets
+until 9000 targets:
+shot music_sign.png
+p 205 24
+wait 60
+r
+wait 1200
+x wm
+until 3000 pm: depth
+x targets
+until 9000 targets:
+shot music_play_en.png
+
+x echo volume
+until 3000 volume
+x crown -2
+until 3000 crown turn -2 -8: visited taken
+wait 300
+shot music_volume.png
+wait 300
+x dc get phone/music
+until 3000 phone/music
+wait 1500
+
+x echo pause
+until 3000 pause
+p 205 434
+wait 60
+shot music_pressed.png
+r
+wait 900
+x dc get music/player
+until 3000 music/player
+shot music_paused.png
+
+x echo tracks
+until 3000 tracks
+p 310 434
+wait 60
+r
+wait 4500
+shot music_long_en.png
+p 310 434
+wait 60
+r
+wait 1500
+shot music_radio.png
+p 310 434
+wait 60
+r
+wait 1500
+shot music_no_cover.png
+p 310 434
+wait 60
+r
+wait 1500
+shot music_broken_cover.png
+p 100 434
+wait 60
+r
+wait 200
+
+x echo states
+until 3000 states
+x dc set phone/music state=1
+wait 500
+shot music_not_allowed_en.png
+x dc set phone/music state=2
+wait 500
+shot music_nothing_en.png
+x dc call settings/locale_set language=zh
+wait 1500
+shot music_nothing_zh.png
+x dc set phone/music state=1
+wait 500
+shot music_not_allowed_zh.png
+x dc set phone/music state=3 title=海边的晚风吹过旧码头，灯一盏一盏地亮起来 artist=晚风乐队 line=潮水知道回家的路 can_next=0
+wait 3500
+shot music_track_zh.png
+x dc set phone/music state=3 title=海边的晚风 artist=晚风乐队 line=潮水知道回家的路，它一直都知道，只是不说
+wait 1500
+shot music_line_zh.png
+x dc call settings/locale_set hour12=1
+x dc set time/clock hour=22
+wait 300
+shot music_hour12_zh.png
+# Hebrew, Arabic, Thai and emoji: a box for each letter there is none of, and all of it on its line
+x dc set phone/music state=3 title=שלום·مرحبا·สวัสดี·🎵👨‍👩‍👧·Tel-Aviv artist=👩🏽‍🎤 line=
+wait 600
+shot music_scripts.png
+
+x echo phone goes
+until 3000 phone goes
+x phone away
+wait 700
+shot music_gone_zh.png
+x wm
+until 3000 pm: depth
+until 14000 nav: music waits for the phone
+wait 400
+shot music_away_zh.png
+x phone old
+wait 700
+shot music_old_zh.png
+x dc call settings/locale_set language=en hour12=0
+wait 1500
+shot music_old_en.png
+x phone none
+wait 700
+shot music_none_en.png
+x phone away
+wait 700
+shot music_away_en.png
+x phone ok
+until 3000 nav: music has the phone
+wait 700
+x wm
+until 3000 pm: depth
+shot music_back_en.png
+x dc call phone/music_ctl action=1
+until 3000 phone/music_ctl: status=0
+
+x echo back
+until 3000 back
+x crown press
+until 3000 crown press: visited taken
+wait 800
+x wm
+until 3000 pm: depth
+x targets
+until 9000 targets:
+x dc call phone/music_ctl action=0
+until 3000 phone/music_ctl: status=0
+wait 400
+p 205 24
+wait 60
+r
+wait 1200
+x wm
+until 3000 pm: depth
+p 6 250
+wait 16
+m 40 250
+wait 16
+m 90 250
+wait 16
+m 150 250
+wait 16
+shot music_leaving.png
+m 260 250
+wait 16
+m 360 250
+r
+wait 900
+x wm
+until 3000 pm: depth
+x echo bridge done
+until 3000 bridge done

@@ -75,7 +75,7 @@ until 3000 control center closed
 wait 800
 
 # Settings
-p 271 209
+p 293 209
 wait 60
 r
 wait 1800

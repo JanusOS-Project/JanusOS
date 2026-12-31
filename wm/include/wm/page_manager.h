@@ -322,6 +322,22 @@ void pm_unwind(void);
  */
 void pm_set_press(bool (*press)(void));
 
+/** What pm_set_destinations() takes. */
+struct pm_destinations {
+	/** A finger is on a control that names a destination. NULL: it has gone without a tap. */
+	void (*expect)(const char *name);
+	/** The tap: open it. 0, or -1 if it cannot be opened now. */
+	int (*open)(const char *name);
+};
+
+/**
+ * @brief Set what @c page="..." is for on a system page, which has no pages of its own: it names a
+ *        destination of the launcher's.
+ *
+ * @param to Both functions; NULL in it removes them.
+ */
+void pm_set_destinations(struct pm_destinations to);
+
 #ifdef __cplusplus
 }
 #endif

@@ -215,6 +215,12 @@ needs.away = 手机不在附近
 needs.missing = 请更新手机上的 Janus
 needs.never = 这部手机不支持
 
+# Now Playing: what the phone plays
+music.title = 正在播放
+music.not_allowed = 请在手机的 Janus 中\n允许访问音乐
+music.nothing = 没有正在播放的内容
+music.failed = 手机没有响应
+
 # Alerts: the reminder to get up, with how long there was no walk, and the step goal
 alert.ok = 好的
 alert.sat = 该起来走走了

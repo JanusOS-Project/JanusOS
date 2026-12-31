@@ -179,6 +179,14 @@ void test_settings(void);
 /* The panels a phone brings up, and Settings' Phone page (test_phone.c); after test_settings(),
  * whose handlers Settings needs */
 void test_phone(void);
+/* A destination opened from the root's page and left to it, by the function, and by a sign over the
+ * face (test_visit.c); on the strip and with the surface of test_surface() */
+void test_visit(void);
+/* Now Playing: its position with a moved clock, and its page, staged by the runner, with the
+ * companion's part played (test_music.c) */
+#define TEST_MUSIC_ROOT "S:system/music/root.xml"
+void test_music_position(void);
+void test_music(void);
 /* The gate for alerts (test_alert.c); after test_phone(), whose panels are in its way */
 void test_alert(void);
 /* Breathe's controller and its page, staged by the runner, with a clock that the test moves

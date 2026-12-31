@@ -185,11 +185,14 @@ static const struct {
 	const char *name;
 	int x, y;
 } places[] = {
-	/* The watch face */
-	{ NULL, 183, 209 },
-	{ "preferences", 271, 209 },
-	{ "steps", 227, 285 },
-	{ "breathe", 139, 285 },
+	/* The watch face, and at its right */
+	{ NULL, 205, 209 },
+	{ "preferences", 293, 209 },
+	/* Below them, from the right */
+	{ "steps", 249, 285 },
+	{ "breathe", 161, 285 },
+	/* At the left of the watch face */
+	{ "music", 117, 209 },
 };
 
 static void check_places(const struct launcher_model *model)
@@ -203,9 +206,12 @@ static void check_places(const struct launcher_model *model)
 		CHECK(honey_cell_at(&model->grid, i, &c));
 		CHECK(LV_ABS(c.x - places[i].x) <= 1 && LV_ABS(c.y - places[i].y) <= 1);
 	}
-	/* Where the two there were in version 0.0.1 had their middle a finger opens nothing else */
-	CHECK_EQ(honey_hit(&model->grid, 161, 247), -1);
-	CHECK_EQ(honey_hit(&model->grid, 249, 247), -1);
+	/* Where the two there were in version 0.0.1 had their middle, the watch face and Settings,
+	 * are the upper edges of Breathe and Steps now, 2 px of either */
+	CHECK_EQ(honey_hit(&model->grid, 161, 247), 3);
+	CHECK_EQ(honey_hit(&model->grid, 161, 244), -1);
+	CHECK_EQ(honey_hit(&model->grid, 249, 247), 2);
+	CHECK_EQ(honey_hit(&model->grid, 249, 244), -1);
 }
 
 /*

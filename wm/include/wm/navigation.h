@@ -7,7 +7,8 @@
  * @file
  * @brief Navigation: launching an app over the root, and the menu that covers the root.
  *
- * A launch is a transaction. nav_prepare() or nav_predict() opens it and builds the app's home
+ * A visit is a launch without the menu, which navigation owns itself: nav_visit(). Any other launch
+ * is a transaction. nav_prepare() or nav_predict() opens it and builds the app's home
  * page out of sight, nav_commit() puts the app in front, and nav_cancel() before that or
  * nav_leave() after it ends it. There is one at a time. The menu's own state is apart from it:
  * the menu enters, a launch from it commits and leaves, and the menu exits. All of it on the gui
@@ -269,10 +270,35 @@ bool nav_menu_back(void);
 int nav_menu_launch(const char *name);
 
 /**
+ * @brief Have a destination ready, as a finger is on what may ask for it.
+ *
+ * Its page is built in steps, as for nav_predict(). Nothing of it is seen, the destination is not
+ * started, and the finger may swipe the strip as ever. Whatever comes before nav_visit() gives it
+ * back.
+ *
+ * @param name The destination's name; NULL once the finger has gone without a tap.
+ */
+void nav_visit_expect(const char *name);
+
+/**
+ * @brief Visit a destination from the root's page: it slides in over that, and is left to it.
+ *
+ * It is a launch without the menu. A crown press goes back, also from a page opened over the
+ * destination's own, and so does a finger from the left edge on its own page. It starts before the
+ * slide, so that the picture that slides in has what it shows at first.
+ *
+ * @param name The destination's name.
+ * @retval 0  It is on its way. What goes wrong from here on is logged, and the root's page stays.
+ * @retval -1 The menu, another launch, a page over another or a modal layer is there, the strip
+ *            slides, or there is no such destination that can be opened.
+ */
+int nav_visit(const char *name);
+
+/**
  * @brief Tell whether a launch is open, committed or not.
  *
  * @return True from nav_prepare() or nav_predict() until nav_cancel() or nav_leave(): so also for
- *         as long as a launched app is in front.
+ *         as long as a launched app is in front, and during a visit.
  */
 bool nav_busy(void);
 

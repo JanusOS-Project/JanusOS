@@ -219,6 +219,12 @@ needs.away = Your phone is not nearby
 needs.missing = Update Janus\non your phone
 needs.never = Not available\nwith this phone
 
+# Now Playing: what the phone plays
+music.title = Now Playing
+music.not_allowed = Allow access to music in the Janus app
+music.nothing = Nothing is playing
+music.failed = Phone didn't respond
+
 # Alerts: the reminder to get up, with how long there was no walk, and the step goal
 alert.ok = OK
 alert.sat = Time to Get Up

@@ -18,9 +18,11 @@ repair it is said by the [install page](https://github.com/JanusOS-Project/Janus
 ## What it does not have
 
 - Heart rate, blood oxygen, sleep and any sport but steps
-- Notifications, calls, music and weather
+- Notifications, calls and weather
+- Music of its own. [Now Playing](architecture/now-playing.md) is a remote control for the player on the phone
 - Sound: neither the speaker nor the microphone is used
 - Languages other than English and Chinese
+- Arabic, Hebrew, Thai and Indian letters and emoji: each is a box in a title that the phone plays
 - An app for the iPhone. The [one for Android](https://github.com/JanusOS-Project/Janus-App) needs Android 12
 - Updates by the phone app. The install page brings them
 

@@ -39,7 +39,7 @@ Read the [development instructions](../AGENTS.md) before changing code.
 - Connect a phone through the [companion link](architecture/companion.md). Its
   [protocol](architecture/companion-protocol.md) is specified for both sides. What depends on the
   phone at hand goes by [what the phone can do](architecture/phone-features.md). What the phone
-  plays comes as the topics of [Now Playing](architecture/now-playing.md).
+  plays is on the watch in [Now Playing](architecture/now-playing.md).
 - Keep the user interface within its [performance budgets](architecture/performance.md).
 - Inspect [drivers](architecture/drivers.md) and [power management](architecture/power-management.md),
   and find what is worth saving with the [power diary](architecture/power-usage.md).

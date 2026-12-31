@@ -20,7 +20,7 @@ x dc call settings/quiet_set automatic=0 from_min=1320 to_min=420
 until 3000 settings/quiet_set: status=0
 x dc call time/set_local year=2026 month=12 day=17 hour=21 minute=30
 until 3000 time/set_local: status=0
-p 271 209
+p 293 209
 wait 60
 r
 wait 1000

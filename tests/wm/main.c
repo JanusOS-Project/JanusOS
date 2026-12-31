@@ -15,6 +15,7 @@
 #include "gui/face.h"
 #include "gui/gui.h"
 #include "gui/preload.h"
+#include "music/music.h"
 #include "osal/log.h"
 #include "runtime/app.h"
 #include "breathe/breathe.h"
@@ -154,11 +155,14 @@ static void run(const char *name, void (*fn)(void))
 }
 
 static const char *const fixtures[] = {
-	"S:test/tpm/p1.xml",	    "S:test/tpm/p2.xml",      "S:test/tpm/p3.xml",
-	"S:test/tpm/p4.xml",	    "S:apps/hello0/main.xml", "S:apps/hello0/second.xml",
-	"S:apps/hello1/main.xml",   "S:apps/hello2/main.xml", "S:apps/hello3/main.xml",
-	"S:apps/hello3/second.xml", TEST_SURFACE_ROOT,	      TEST_SURFACE_UNDER,
-	TEST_SETTINGS_ROOT,	    TEST_STEPS_ROOT,	      TEST_BREATHE_ROOT,
+	"S:test/tpm/p1.xml",	  "S:test/tpm/p2.xml",
+	"S:test/tpm/p3.xml",	  "S:test/tpm/p4.xml",
+	"S:apps/hello0/main.xml", "S:apps/hello0/second.xml",
+	"S:apps/hello1/main.xml", "S:apps/hello2/main.xml",
+	"S:apps/hello3/main.xml", "S:apps/hello3/second.xml",
+	TEST_SURFACE_ROOT,	  TEST_SURFACE_UNDER,
+	TEST_SETTINGS_ROOT,	  TEST_STEPS_ROOT,
+	TEST_BREATHE_ROOT,	  TEST_MUSIC_ROOT,
 };
 
 static __maybe_unused void stage_fixtures(unsigned first, unsigned end, bool release)
@@ -274,6 +278,7 @@ static void runner(void *arg)
 		run("system surface", test_surface);
 		stage_fixtures(10, 11, true);
 		check_fixtures(10, 11, false);
+		run("a visit", test_visit);
 		/* The surface's page a stack starts from, which the page manager builds at once;
 		 * the pages over it are staged as they open */
 		stage_fixtures(11, 12, false);
@@ -303,6 +308,11 @@ static void runner(void *arg)
 		run("breathe", test_breathe);
 		stage_fixtures(14, 15, true);
 		check_fixtures(14, 15, false);
+		run("music: the position", test_music_position);
+		stage_fixtures(15, 16, false);
+		run("music", test_music);
+		stage_fixtures(15, 16, true);
+		check_fixtures(15, 16, false);
 		/* The app the launcher opens */
 		stage_fixtures(4, 9, false);
 		run("launcher clock", test_launcher_clock);
@@ -346,7 +356,7 @@ static const struct dc_topic **topic_table(size_t *n)
 	return apps_topic_table(n);
 #else
 	static const struct apps_desc *const surfaces[] = { &settings_desc, &steps_desc,
-							    &breathe_desc };
+							    &breathe_desc, &music_desc };
 	const struct dc_topic **catalog = apps_topic_table(n), **table = NULL;
 	size_t more = 0;
 

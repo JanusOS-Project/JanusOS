@@ -10,7 +10,7 @@ x crown press
 until 3000 crown press: root taken
 wait 500
 x launcher viewport
-p 271 209
+p 293 209
 wait 60
 r
 wait 1000
@@ -29,7 +29,7 @@ until 3000 clock redrawn
 shot launcher_settings_tapped.png
 x clock run
 until 3000 clock running
-p 271 209
+p 293 209
 wait 60
 r
 wait 1000

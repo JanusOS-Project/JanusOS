@@ -20,7 +20,7 @@ wait 500
 # Settings, right of the face: its root
 x echo about 1 root
 until 3000 about 1 root
-p 271 209
+p 293 209
 wait 60
 r
 wait 1000

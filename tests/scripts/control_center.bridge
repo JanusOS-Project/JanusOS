@@ -263,7 +263,7 @@ x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=9
 until 3000 time/set_local: status=0
 x crown press
 wait 900
-p 227 285
+p 249 285
 wait 60
 r
 wait 1000
@@ -303,7 +303,7 @@ x echo control breathe
 until 3000 control breathe
 x crown press
 wait 900
-p 139 285
+p 161 285
 wait 60
 r
 wait 1500

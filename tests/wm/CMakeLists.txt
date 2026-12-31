@@ -43,6 +43,8 @@ target_sources(app PRIVATE
 	test_settings.c
 	test_preferences.c
 	test_phone.c
+	test_music.c
+	test_visit.c
 	test_alert.c
 	test_still.c
 	test_buckets.c

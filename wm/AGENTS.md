@@ -25,6 +25,8 @@ launcher and overlays on the GUI thread.
 - Have a destination that is nothing without the phone say so with `.needs` in its descriptor. What
   the user sees while it waits is `wm/need/`'s, for all of them alike, and nothing of the
   destination runs then ([the design](../docs/architecture/phone-features.md)).
+- Show that something goes on, over every watch face, as an element of `assets/system/signs.xml` with
+  a `When` of its topic and the destination a tap opens. `wm/face/signs.c` knows none of them.
 - Have what covers all pages (`wm/control/`) load a screen of its own. Build what belongs to the
   pages on `layer_screen()`, never on the screen that is loaded.
 - Leave a side press in a panel that waits for an answer: it must neither answer nor lose the

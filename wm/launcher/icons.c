@@ -141,6 +141,32 @@ static void draw_clock(lv_layer_t *layer, const struct honey_cell *c, uint32_t b
 	tile(layer, x, y, 2 * w, 2 * w, w, 0xf44732, opa);
 }
 
+/* Two notes and the beam that joins them, which rises to the right */
+static void draw_note(lv_layer_t *layer, const struct honey_cell *c, uint32_t bg, lv_opa_t opa)
+{
+	int x = c->x, y = c->y, r = c->r;
+	int w = LV_MAX(2, r / 8), rise = LV_MAX(1, r / 8);
+	lv_draw_line_dsc_t beam;
+
+	(void)bg;
+	lv_draw_line_dsc_init(&beam);
+	beam.width = LV_MAX(2, r / 4);
+	beam.color = lv_color_hex(0xffffff);
+	beam.opa = opa;
+	beam.p1.x = x - r * 3 / 10 - w / 2;
+	beam.p1.y = y - r * 4 / 10 + rise / 2;
+	beam.p2.x = x + r * 5 / 10 + w / 2;
+	beam.p2.y = y - r * 4 / 10 - rise / 2;
+	lv_draw_line(layer, &beam);
+	for (int i = 0; i < 2; i++) {
+		int stem = i ? x + r * 5 / 10 : x - r * 3 / 10, up = i ? -rise / 2 : rise / 2;
+
+		tile(layer, stem, y + up, w, r * 9 / 10, 0, 0xffffff, opa);
+		tile(layer, stem - r * 3 / 20, y + r * 9 / 20 + up, r * 4 / 10, r * 3 / 10, r,
+		     0xffffff, opa);
+	}
+}
+
 /* Eight square teeth round a disc with a hole in the tile's colour */
 static void draw_gear(lv_layer_t *layer, const struct honey_cell *c, uint32_t bg, lv_opa_t opa)
 {
@@ -217,7 +243,7 @@ static const struct symbol {
 	{ "wave", 0xff3b5b, draw_wave },     { "music", 0x1897ff, draw_music },
 	{ "chat", 0x28c975, draw_chat },     { "clock", 0xff9226, draw_clock },
 	{ "gear", 0x8e8e93, draw_gear },     { "steps", 0xffd60a, draw_steps },
-	{ "flower", 0x12a594, draw_flower },
+	{ "flower", 0x12a594, draw_flower }, { "note", 0xfa2d55, draw_note },
 };
 
 /* The tile of a destination whose icon names no symbol */

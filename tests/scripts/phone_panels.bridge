@@ -113,7 +113,7 @@ wait 100
 x wm
 until 3000 pm: depth
 x dc set phone/pairing state=0
-p 271 209
+p 293 209
 wait 60
 r
 wait 1000

@@ -135,10 +135,20 @@ static const struct fake_track {
 	const char *artist;
 	/* The line that is sung, all the time */
 	const char *line;
+	/* One in two halves, of which the second is lost, is no picture */
+	enum {
+		COVER_WHOLE,
+		COVER_NONE,
+		COVER_BROKEN
+	} cover;
 } s_tracks[] = {
-	{ 238000, "Wind by the Sea", "Sam Lee", "And the tide knows the way back home" },
-	{ 201000, "The Long Way Round the Harbour, Slowly, in the Rain", "Paper Boats", "" },
-	{ 0, "Night Radio", "Harbour FM", "" },
+	{ 238000, "Wind by the Sea", "Sam Lee", "And the tide knows the way back home",
+	  COVER_WHOLE },
+	{ 201000, "The Long Way Round the Harbour, Slowly, in the Rain", "Paper Boats", "",
+	  COVER_WHOLE },
+	{ 0, "Night Radio", "Harbour FM", "", COVER_WHOLE },
+	{ 4210000, "Demo", "Sam Lee", "", COVER_NONE },
+	{ 95000, "Old Tape", "", "", COVER_BROKEN },
 };
 
 static struct dc_phone_music s_music;
@@ -204,7 +214,7 @@ static void music_track(size_t track, uint32_t position_ms)
 
 	s_track = track;
 	s_music.duration_ms = t->duration_ms;
-	s_music.cover = track + 1;
+	s_music.cover = t->cover != COVER_NONE ? track + 1 : 0;
 	snprintf(s_music.title, sizeof(s_music.title), "%s", t->title);
 	snprintf(s_music.artist, sizeof(s_music.artist), "%s", t->artist);
 	music_at(position_ms);
@@ -284,12 +294,16 @@ static void music_phone(const struct dc_topic *t, const void *data, void *user)
 static int fake_music_start(void)
 {
 	for (size_t i = 0; i < DC_ARRAY_SIZE(s_tracks); i++) {
+		if (s_tracks[i].cover == COVER_NONE)
+			continue;
 		s_covers[i] = osal_malloc(FAKE_COVER_MAX);
 		if (s_covers[i] == NULL)
 			return -1;
 		s_cover_sizes[i] = fake_cover_draw(i, s_covers[i], FAKE_COVER_MAX);
 		if (s_cover_sizes[i] == 0)
 			return -1;
+		if (s_tracks[i].cover == COVER_BROKEN)
+			s_cover_sizes[i] /= 2;
 	}
 	if (dc_query_provide(&dc_phone_cover_read, cover_read, NULL) ||
 	    dc_command_handle(&dc_phone_music_ctl, s_ex, music_ctl, NULL) ||

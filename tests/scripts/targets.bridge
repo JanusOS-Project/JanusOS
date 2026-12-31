@@ -21,7 +21,7 @@ wait 500
 # An icon, by a finger that pulls the grid along as it rolls by 14 px
 x echo page root
 until 3000 page root
-p 271 209
+p 293 209
 wait 16
 m 277 213
 wait 16

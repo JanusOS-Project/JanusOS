@@ -8,6 +8,8 @@ transaction tokens. Prediction may reserve work without activating an app.
 - Keep one launch while its destination waits for the phone and while it runs. `nav_follow()`
   changes what is in its box, in one turn and only at rest; the token, the layer and the box stay.
 - Keep cancellation, leaving a committed destination and overlay dismissal distinct.
+- Open a destination from the watch face as a visit (`visit.c`), which goes back to the face. Whatever
+  else takes the screen ends it first, by `visit_end()`.
 
 ## Verification
 
