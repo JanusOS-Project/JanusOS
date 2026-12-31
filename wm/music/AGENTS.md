@@ -23,7 +23,8 @@ sign on the watch face opens. The app manager calls `enter` when it becomes the 
 ## Verification
 
 Run `tests/wm/` (`test_music.c`, `test_visit.c`), `tests/gui/` for the decoder and the page's widgets,
-and the `qemu_music` CTest. Look at its shots in both languages.
+and the `qemu_music` CTest. Look at its shots in both languages. On the watch, run the `music` step
+table, which times the covers.
 
 Review [Now Playing](../../docs/architecture/now-playing.md),
 [Launcher destinations and system surfaces](../../docs/architecture/system-surfaces.md)

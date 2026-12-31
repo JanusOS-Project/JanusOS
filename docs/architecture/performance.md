@@ -74,6 +74,7 @@ nothing. The count of work is the same on both.
    and Settings, the other for the control center, Steps and Breathe, in an
    image with the [tests' applications](../development/testing.md#the-tests-applications):
    the grid of a few icons goes nowhere under a finger, and is no reference.
+   The table `music` has Now Playing's, with the time that a cover takes.
 3. Compare with the launcher in the same image. Give both numbers in the
    commit message of a change to a surface: the time to the first motion and
    the frames a second.

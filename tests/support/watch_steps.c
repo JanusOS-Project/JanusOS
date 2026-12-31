@@ -570,8 +570,9 @@ static bool own_screen(void)
 	return lv_screen_active() != layer_screen();
 }
 
-/* Whether a launch from the launcher has committed: its destination in front, under the layer
- * of a launched destination or of a page it opened, or under one with a screen of its own.
+/* Whether a launch has committed, from the launcher or as a visit from the face: its destination
+ * in front, under the layer of a launched or a visited destination or of a page it opened, or
+ * under one with a screen of its own.
  * Navigation is busy from the launch's start until the destination has left again
  * (wm/navigation/navigation.c) */
 static bool launched(void)
@@ -579,7 +580,8 @@ static bool launched(void)
 	const char *top = top_name();
 
 	return nav_busy() && am_foreground() &&
-	       (named(top, "launched") || named(top, "app") || own_screen());
+	       (named(top, "launched") || named(top, "visited") || named(top, "app") ||
+		own_screen());
 }
 
 /* Nothing that a window waits for goes on: no transition or slide, no launch under way, no page
@@ -635,9 +637,9 @@ static lv_obj_t *own_host(void)
 
 /* The page shown (watch_steps.h), the root of the tree in its box: the one of a layer that has a
  * screen of its own loaded, the page on top of the page manager's stack, the root's middle cell's
- * with the root on top, or the launched destination's home page with its layer on top; NULL with
- * another layer on top. Called only while still(): pm_settle() then has no slide to finish nor open
- * to abort */
+ * with the root on top, or the home page of a launched or visited destination with its layer on
+ * top; NULL with another layer on top. Called only while still(): pm_settle() then has no slide to
+ * finish nor open to abort */
 static lv_obj_t *page_shown(void)
 {
 	lv_obj_t *host = NULL;
@@ -648,7 +650,7 @@ static lv_obj_t *page_shown(void)
 		host = pm_settle();
 	} else if (named(top_name(), "root")) {
 		host = root_host(root_index());
-	} else if (named(top_name(), "launched") && launched()) {
+	} else if ((named(top_name(), "launched") || named(top_name(), "visited")) && launched()) {
 		host = launched_host();
 	}
 	return host ? lv_obj_get_child(host, 0) : NULL;

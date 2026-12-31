@@ -15,10 +15,10 @@
  * calls watch_steps_poll(). A new table changes neither.
  *
  * The page shown is the page on top of the page manager's stack; with none, the page of the
- * root's middle cell with the root on top, or the home page of the destination in front with
- * the launched layer on top; none with another layer on top. While a layer has a screen of its own
- * loaded in the place of the pages' (layer_screen()), as the control center has, it is the page of
- * that screen which is not hidden, whatever is under it.
+ * root's middle cell with the root on top, or the home page of the destination in front with the
+ * launched or the visited layer on top; none with another layer on top. While a layer has a screen
+ * of its own loaded in the place of the pages' (layer_screen()), as the control center has, it is
+ * the page of that screen which is not hidden, whatever is under it.
  *
  * On a board whose display does not start the runner tells the performance monitor
  * (CONFIG_JANUS_GUI_PROFILE) of a frame as shown once it is drawn, as nothing else does there: its

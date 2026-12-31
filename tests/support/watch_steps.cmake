@@ -32,6 +32,11 @@ if(NOT JANUS_TEST_RTC_CORRECTION STREQUAL "")
         "JANUS_TEST_RTC_CORRECTION=(${JANUS_TEST_RTC_CORRECTION});JANUS_TEST_CONFIGURED=${configured}u")
 endif()
 
+# The one table that plays the phone, music, has the covers of the simulator's
+if(JANUS_TEST_RAM_STEPS STREQUAL "music")
+    target_sources(app PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../main/sim/fake_cover.c)
+endif()
+
 # Every call the haptics service makes into its backend, and every event wm_input() hands on to the
 # layer on top (layer_input()), reaches the runner's wrapper first, which notes it and forwards it
 # exactly once: the calls the motor timing test wraps (haptics_replay.cmake), which is why an image holds one of the two.
