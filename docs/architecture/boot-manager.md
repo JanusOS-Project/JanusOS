@@ -404,6 +404,12 @@ the boot loader starts the old one, which gives it up. Once the new JBM is up
 it is confirmed, and the backup partition table is switched to it
 ([self.h](../../jbm/jobs/include/jbm/jobs/self.h)).
 
+A JBM's package does not say which watch it is for. The web page knows, and sends the one for the model
+JBM tells it. Should a JBM for [another kind of watch](#the-watches-a-jbm-serves) come in all the same, it
+would be up and confirmed with a dark screen, and take no other. So on trial it looks for the model first. On a
+watch it knows by its name and does not serve it confirms nothing and restarts the watch, and the JBM before gives
+it up.
+
 The table at 0x0 runs slot A at all times. While the backup is written, or if it
 is ever lost, that is the JBM the watch starts. On a watch taken over the backup
 is therefore never written while slot A holds no whole JBM, as the boot record
@@ -495,7 +501,9 @@ in either order, and `not_a_table` from no block that holds something else, whic
 byte. `not_back` has what is refused, with the reason the web page reads, `no_table` a chip
 JBM makes no table on, `strange` the restore of a layout nobody knows, and `not_offered` the menus without a
 restore, a watch taken over whose boot record is empty among them. `ram` loads a program into RAM on each
-kind of watch, and holds that nothing is written and no start counted. `off` asks to power off each kind of
+kind of watch, and holds that nothing is written and no start counted. `trial_unserving` sends an update
+that is a JBM for another kind of watch, and `unserving` and `stay_wait_unserving` put such a JBM on a
+watch. `off` asks to power off each kind of
 watch, and holds that it is done on those of a model JBM knows or taken over, and refused on the others.
 
 The `stay_` tests are of a watch JBM installs nothing on, once for its model and once for its flash, where

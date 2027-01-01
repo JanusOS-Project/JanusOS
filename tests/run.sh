@@ -280,23 +280,26 @@ done
 
 # JBM's boot chain (jbm/tests/boot_chain.py): a JBM as a watch taken over has it, and the same one
 # hanging before it is up, and ending as soon as its start is counted, for the tests of the way back
-# from it
+# from it, and one for another kind of watch
 chain=("-DEXTRA_CONF_FILE=$tests/../jbm/boards/mps2_chain.conf"
        "-DEXTRA_DTC_OVERLAY_FILE=$tests/../jbm/boards/mps2_chain.overlay")
 stall=$out/jbm_chain_stall_${board//\//_}
 fault=$out/jbm_chain_fault_${board//\//_}
 spin=$out/jbm_chain_spin_${board//\//_}
+unserving=$out/jbm_chain_unserving_${board//\//_}
 dir=$out/jbm_chain_${board//\//_}
-rm -rf "$stall" "$fault" "$spin" "$dir"
+rm -rf "$stall" "$fault" "$spin" "$unserving" "$dir"
 if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b "$board" -d "$stall" "$tests/../jbm" -- \
    "${chain[@]}" -DCONFIG_JBM_TEST_STALL=y &&
    ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b "$board" -d "$fault" "$tests/../jbm" -- \
    "${chain[@]}" -DCONFIG_JBM_TEST_EARLY_FAULT=y &&
    ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b "$board" -d "$spin" "$tests/../jbm" -- \
    "${chain[@]}" -DCONFIG_JBM_TEST_EARLY_SPIN=y &&
+   ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b "$board" -d "$unserving" "$tests/../jbm" -- \
+   "${chain[@]}" -DCONFIG_JBM_SERVES_PROMAX=n &&
    ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b "$board" -d "$dir" "$tests/../jbm" -- \
    "${chain[@]}" "-DJBM_CHAIN_STALL_BUILD=$stall" "-DJBM_CHAIN_FAULT_BUILD=$fault" \
-   "-DJBM_CHAIN_SPIN_BUILD=$spin"; then
+   "-DJBM_CHAIN_SPIN_BUILD=$spin" "-DJBM_CHAIN_UNSERVING_BUILD=$unserving"; then
 	ctest --test-dir "$dir" -R '^jbm_chain_' -j 8 --no-tests=error --output-on-failure ||
 		fail "ctest of jbm's boot chain"
 else

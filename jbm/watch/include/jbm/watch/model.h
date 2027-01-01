@@ -69,6 +69,14 @@ enum model model_of_name(const char *name);
 enum model model_detect(const char **why);
 
 /**
+ * @brief Whether the watch model_detect() last found is one JBM knows by its name, but of those
+ * this build does not serve (model_installable()): a JBM of another build is the one for it.
+ *
+ * @return true for such a watch, false for any other, one JBM does not know too.
+ */
+bool model_unserved(void);
+
+/**
  * @brief What model_detect() last read of the watch's own firmware, or of the device info block,
  * the partition table only from the firmware; NULL if nothing.
  *

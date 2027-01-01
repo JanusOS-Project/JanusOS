@@ -13,7 +13,8 @@
 #   west build ... -DJBM_CHAIN_STALL_BUILD=build/jbm-stall
 #
 # and so with CONFIG_JBM_TEST_EARLY_FAULT=y for JBM_CHAIN_FAULT_BUILD, and
-# CONFIG_JBM_TEST_EARLY_SPIN=y for JBM_CHAIN_SPIN_BUILD.
+# CONFIG_JBM_TEST_EARLY_SPIN=y for JBM_CHAIN_SPIN_BUILD. Those of a JBM for another kind of watch
+# (jbm/Kconfig.watches) need one with CONFIG_JBM_SERVES_PROMAX=n, JBM_CHAIN_UNSERVING_BUILD.
 
 set(JBM_CHAIN_STALL_BUILD "" CACHE PATH
     "Build directory of the same JBM with CONFIG_JBM_TEST_STALL=y, for the tests of one that hangs")
@@ -21,10 +22,17 @@ set(JBM_CHAIN_FAULT_BUILD "" CACHE PATH
     "Build directory of the same JBM with CONFIG_JBM_TEST_EARLY_FAULT=y, for early_fault")
 set(JBM_CHAIN_SPIN_BUILD "" CACHE PATH
     "Build directory of the same JBM with CONFIG_JBM_TEST_EARLY_SPIN=y, for early_spin")
+set(JBM_CHAIN_UNSERVING_BUILD "" CACHE PATH
+    "Build directory of the same JBM with CONFIG_JBM_SERVES_PROMAX=n, for one on another's watch")
 
 # Such a build itself never comes up, and has nothing to test alone
 if(CONFIG_JBM_TEST_STALL OR CONFIG_JBM_TEST_EARLY_FAULT OR CONFIG_JBM_TEST_EARLY_SPIN)
     message(STATUS "jbm chain: a JBM that does not come up, for another build's tests: none here")
+    return()
+endif()
+# Nor are they for a JBM that serves one kind of watch: they have watches of both
+if(NOT CONFIG_JBM_SERVES_PROMAX OR NOT CONFIG_JBM_SERVES_ULTRA3)
+    message(STATUS "jbm chain: a JBM for one kind of watch, for another build's tests: none here")
     return()
 endif()
 dt_nodelabel(chain_state NODELABEL boot_state)
@@ -77,6 +85,13 @@ if(JBM_CHAIN_STALL_BUILD)
     list(APPEND chain_args --stalled ${JBM_CHAIN_STALL_BUILD}/zephyr/zephyr.elf)
 else()
     message(STATUS "jbm chain: no JBM_CHAIN_STALL_BUILD: no tests of a JBM that hangs")
+endif()
+if(JBM_CHAIN_UNSERVING_BUILD)
+    list(APPEND chain_taken_tests trial_unserving)
+    list(APPEND chain_tests unserving stay_wait_unserving)
+    list(APPEND chain_args --unserving ${JBM_CHAIN_UNSERVING_BUILD}/zephyr/zephyr.elf)
+else()
+    message(STATUS "jbm chain: no JBM_CHAIN_UNSERVING_BUILD: no tests of a JBM for another watch")
 endif()
 foreach(end fault spin)
     string(TOUPPER JBM_CHAIN_${end}_BUILD build)

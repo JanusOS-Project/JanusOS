@@ -11,14 +11,15 @@
  * then, from the menu, the new JBM is started from RAM on trial, in this one's place. Come up, with
  * its regions and the boot record read, its screen, the model and the link, it records itself
  * CONFIRMED and goes on as JBM; one that does not, as after a crash and a reset, is given up,
- * ABANDONED, by JBM the watch boots next. No table is written before it has confirmed itself, so
- * that one that dies at once is gone with the reset. On a watch to be taken over, none comes in
- * before the takeover: JBM's slots are over the original ones; after it, the confirmed one is
- * switched to through the backup table, 0x0 running A whatever comes (takeover.h): an update into A
- * that was cut or given up is made good there by B's JBM at its next start (takeover_mend()). Each
- * carries the model in its version text, as the takeover recorded it (model.h). A new one that
- * hangs is reset by the watchdog, and is given up as one that crashed. Nothing more is counted in
- * the boot state.
+ * ABANDONED, by JBM the watch boots next. So is one that finds itself on a watch for another build
+ * (model_unserved()), which restarts the watch at once. No table is written before it has confirmed
+ * itself, so that one that dies at once is gone with the reset. On a watch to be taken over, none
+ * comes in before the takeover: JBM's slots are over the original ones; after it, the confirmed
+ * one is switched to through the backup table, 0x0 running A whatever comes (takeover.h): an update
+ * into A that was cut or given up is made good there by B's JBM at its next start
+ * (takeover_mend()). Each carries the model in its version text, as the takeover recorded it
+ * (model.h). A new one that hangs is reset by the watchdog, and is given up as one that crashed.
+ * Nothing more is counted in the boot state.
  *
  * The receiver's callbacks run on the link's thread; self_started(), self_boot() and
  * self_trial() on the install's.

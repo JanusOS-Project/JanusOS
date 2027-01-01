@@ -32,14 +32,15 @@
 # (jbm/boards/) to count its starts and to know its trial.
 #
 #   boot_chain.py --bridge EXE --program A=ELF [--program B=ELF] [--stalled ELF]
-#                 [--early-fault ELF] [--early-spin ELF] --flash FLASH
+#                 [--early-fault ELF] [--early-spin ELF] [--unserving ELF] --flash FLASH
 #                 [--from FILE] [--out DIR] [--tables DIR] [--record OFF]
 #                 [--jbm-slots OFF_A,OFF_B,SIZE] COMMAND
 #
 # --program B is A's by default. --stalled is a JBM that hangs before it is up
 # (CONFIG_JBM_TEST_STALL), --early-fault and --early-spin are ones that end as soon as their start is
-# counted (CONFIG_JBM_TEST_EARLY_FAULT, CONFIG_JBM_TEST_EARLY_SPIN). --from is a flash file, with its
-# .reg, copied to FLASH first. Each start
+# counted (CONFIG_JBM_TEST_EARLY_FAULT, CONFIG_JBM_TEST_EARLY_SPIN). --unserving is a JBM for the
+# ULTRA3 only, on whose screen a Pro Max shows nothing (CONFIG_JBM_SERVES_PROMAX off). --from is a
+# flash file, with its .reg, copied to FLASH first. Each start
 # writes a log of its own into --out, FLASH.logs by default: NN-SLOT.log. --tables is the build
 # directory with tools/gen_ftab.py's tables, for take. --record is where the boot record is, and
 # --jbm-slots JBM's slots, the watch's layout's by default. Commands:
@@ -78,6 +79,9 @@
 #                   confirmation and the switch of the backup table
 #   trial_hangs     the new JBM hangs on trial: the watchdog resets it, the boot loader starts A,
 #                   which gives B up, the tables as they were; another update goes in
+#   trial_unserving the update is a JBM for another kind of watch, which would be confirmed before a
+#                   dark screen: it restarts the watch by itself, its trial over, the tables as they
+#                   were, and the boot loader starts A, which gives B up; the right one goes in
 #   hangs_later     B hangs once it is confirmed: three starts counted, the fourth writes the
 #                   backup table to run A before it brings anything up, the count cleared; A stays
 #   hangs_alone     the same with no other JBM to go back to, slot A not what the record has or of
@@ -195,11 +199,17 @@
 #     stay_ram      a program started from RAM that resets the watch, five times: still JBM
 #     stay_cut      the power gone, and the bit with it: as a watch on which nobody was ever allowed
 #     stay_restore  the restore confirmed in the menu gives the watch back, and the bit is gone
+#     stay_wait_unserving
+#                   the same of a watch JBM knows by its name but is not for
 #   stay_not        the bit found on a watch JBM installs on, or has taken over: no effect, and cleared,
 #                   by a start that waits for the page and by one that starts JanusOS; and none is set
 #   early_fault, early_spin
 #                   a JBM just put on that crashes, or spins with interrupts locked, as soon as its start
 #                   is counted: the watch's own firmware is back, in either slot, and with that bit too
+#   unserving       a JBM just put on a watch of another kind, which it knows by its name, in either
+#                   slot: no package is taken and nothing written, the menu and the web page say why,
+#                   the charger is left as it was, powering off is refused, and the watch's own
+#                   firmware is back by the menu and after three starts that do not come up
 #   ram             a program loaded into RAM from the menu and started, on every kind of watch JBM
 #                   may be on: taken over or not, one it does not know, a flash only read or that
 #                   does not read; off the charger with the battery empty, twice in a row, and after a
@@ -316,6 +326,7 @@ RESTORE_FAILS = os.path.join(HERE, 'restore_fails.bridge')
 ONLY_READ = os.path.join(HERE, 'only_read.bridge')
 NOTHING = os.path.join(HERE, 'nothing.bridge')
 LEAVE = os.path.join(HERE, 'leave.bridge')
+UNSERVED = os.path.join(HERE, 'unserved.bridge')
 NO_PAGE = os.path.join(HERE, 'no_page.bridge')
 RAM = os.path.join(HERE, 'ram_any.bridge')
 RAM_BACKUP = os.path.join(HERE, 'ram_backup.bridge')
@@ -1026,6 +1037,24 @@ def case_trial_hangs(w):
     update(w, w.to)
 
 
+def case_trial_unserving(w):
+    good, w.programs[w.to] = w.programs[w.to], w.a.unserving
+    receive(w, w.to)
+    backup = w.flash.backup()
+    s = w.start()
+    s.expect(s.slot == w.to and s.by == 'handoff' and s.end == RESET and
+             s.has('jbm: a JBM for another watch: this start counts as one that failed'),
+             f'JBM {w.to}, for another watch, went on')
+    s.expect(not w.flash.record()[w.to]['confirmed'] and w.flash.backup() == backup,
+             f'JBM {w.to}, for another watch, is confirmed')
+    s = w.start()
+    given_up(w, s)
+    s.expect(s.by == 'backup', 'not by the backup table')
+    w.expect_fixed('the trial')
+    w.programs[w.to] = good
+    update(w, w.to)
+
+
 def case_hangs_later(w):
     good = w.programs[w.to]
     update(w, w.to)
@@ -1678,7 +1707,8 @@ FULL = os.path.join(HERE, 'full.bridge')
 STAY_BIT = 1 << 15
 # Why JBM installs nothing: the tables, the model, the chip; and the slot JBM is in
 STAYERS = {'model': ('unknown', 'stranger', 'known', 'A'),
-           'flash': ('promax', 'promax', 'unlisted', 'B')}
+           'flash': ('promax', 'promax', 'unlisted', 'B'),
+           'unserving': ('promax', 'promax', 'known', 'A')}
 
 
 def stays(w):
@@ -1697,6 +1727,8 @@ def stayer(w, kind, page=False):
     """A watch of this kind that JBM was just put on, a client allowed; and gone since, or with page
     there again at every start. The slot JBM is in."""
     tables, model, chip, jbm = STAYERS[kind]
+    if kind == 'unserving':
+        w.programs = dict.fromkeys(PART, w.a.unserving)
     w.ram = None if page else w.flash.path + '.ram'
     if w.ram and os.path.exists(w.ram):
         os.remove(w.ram)
@@ -2067,6 +2099,29 @@ def case_charger(w):
         for at in (DEVINFO, w.a.record):
             w.flash.write(at, taken.read(at, BLOCK))
         charger_is(w, 'taken', f'in the old places, {tables}')
+
+
+# ---- a JBM for another kind of watch
+
+def case_unserving(w):
+    w.programs = dict.fromkeys(PART, w.a.unserving)
+    for model, name in (('promax', 'HK10 Pro Max'), ('promaxplus', 'HK10 Pro Max+')):
+        for jbm in PART:
+            what = f'{name}, JBM in {jbm}'
+            just_put(w, jbm, model, model)
+            before = w.flash.chip()
+            s = w.start(UNSERVED)
+            s.expect(s.up() and s.has('model unknown, program') and
+                     s.has(f"why '{name} needs a boot manager of its own.'"), f'{what}: not said')
+            charger_is(w, None, what)
+            powers_off(w, False, what)
+            expect(w.flash.chip() == before, f'{what}: written')
+            w.flash.set_count(START_LIMIT)
+            goes_back(w, jbm, what)
+            just_put(w, jbm, model, model)
+            s = w.start(RESTORE)
+            s.expect(s.end == RESET and s.has(f'done, slot {other(jbm)} runs'), f'{what}: not restored')
+            expect_vendor(w, jbm, what)
 
 
 # ---- the takeover, the table at 0x0 the watch's own for good
@@ -2783,7 +2838,8 @@ COMMANDS = {'take': cmd_take, 'run': cmd_run, 'state': cmd_state,
 CASES = {'self': case_self, 'self_back': case_self_back,
          'self_twin': case_self_twin,
          'self_cut_receive': case_self_cut_receive, 'self_cut_trial': case_self_cut_trial,
-         'trial_hangs': case_trial_hangs, 'hangs_later': case_hangs_later,
+         'trial_hangs': case_trial_hangs, 'trial_unserving': case_trial_unserving,
+         'hangs_later': case_hangs_later, 'unserving': case_unserving,
          'hangs_alone': case_hangs_alone, 'torn_update': case_torn_update,
          'back_cut': case_back_cut, 'torn_back': case_torn_back,
          'given_back': case_given_back, 'given_back_cut': case_given_back_cut,
@@ -2810,6 +2866,7 @@ CASES |= {'table_lost_a': functools.partial(case_table_lost, slot='A'),
 NEED_STALLED = ('trial_hangs', 'hangs_later', 'hangs_alone', 'mend_hangs', 'old_unknown',
                 *(name for name in CASES if name.startswith('take_hangs_')))
 NEED_EARLY = {'early_fault': '--early-fault', 'early_spin': '--early-spin'}
+NEED_UNSERVING = tuple(name for name in CASES if name.endswith('unserving'))
 
 
 def program(s):
@@ -2832,6 +2889,7 @@ def parse():
     p.add_argument('--stalled', type=os.path.abspath)
     p.add_argument('--early-fault', type=os.path.abspath)
     p.add_argument('--early-spin', type=os.path.abspath)
+    p.add_argument('--unserving', type=os.path.abspath)
     p.add_argument('--flash', type=os.path.abspath, required=True)
     p.add_argument('--from', dest='start_from', type=os.path.abspath)
     p.add_argument('--out', type=os.path.abspath)
@@ -2853,6 +2911,8 @@ def parse():
         p.error(f'{a.command} needs --stalled')
     if a.command in NEED_EARLY and not getattr(a, a.command):
         p.error(f'{a.command} needs {NEED_EARLY[a.command]}')
+    if a.command in NEED_UNSERVING and not a.unserving:
+        p.error(f'{a.command} needs --unserving')
     if len(a.words) > (2 if a.command == 'run' else 0):
         p.error(f'{a.command}: too many words')
     if a.words and not os.path.isfile(a.words[0]):

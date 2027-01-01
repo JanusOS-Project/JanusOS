@@ -81,6 +81,8 @@ static const struct ftab *s_table;
 /* What model_detect() read of the watch's own firmware, or of the device info block */
 static struct vendor_info s_vendor, s_slot;
 static bool s_have_vendor;
+/* And that it is a watch for another build of JBM */
+static bool s_unserved;
 static char s_why[96];
 
 const char *model_name(enum model m)
@@ -234,6 +236,7 @@ enum model model_detect(const char **why)
 	}
 	memset(&s_vendor, 0, sizeof(s_vendor));
 	s_have_vendor = false;
+	s_unserved = false;
 	main = read_one(FTAB_MAIN, &s_main, "ftab");
 	backup = read_one(FTAB_BACKUP, &s_backup, "ftab-backup");
 	/* As ftab_read_effective() has it */
@@ -261,6 +264,7 @@ enum model model_detect(const char **why)
 			m = named;
 		} else if (named != MODEL_UNKNOWN) {
 			/* As one it does not know from here on, but the menu says what it needs */
+			s_unserved = true;
 			snprintf(s_why, sizeof(s_why), "%s needs a boot manager of its own.",
 				 model_name(named));
 			no = s_why;
@@ -301,6 +305,11 @@ enum model model_detect(const char **why)
 	if (why)
 		*why = no;
 	return m;
+}
+
+bool model_unserved(void)
+{
+	return s_unserved;
 }
 
 const struct vendor_info *model_vendor(void)

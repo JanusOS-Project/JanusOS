@@ -124,9 +124,9 @@ timing and energy separately.
 A second JBM build runs start after start on one flash file, each start a
 QEMU of its own. [boot_chain.py](../../jbm/tests/boot_chain.py) plays the
 watch's boot loader and JBM's trampoline between them and documents its
-commands and what each test asserts. The tests need three more builds: one
-that hangs before it is up, and one each that crashes and that spins with
-interrupts locked as soon as its start is counted:
+commands and what each test asserts. The tests need four more builds: one
+that hangs before it is up, one each that crashes and that spins with
+interrupts locked as soon as its start is counted, and one for another kind of watch:
 
 ```sh
 options=(-DEXTRA_CONF_FILE=$PWD/jbm/boards/mps2_chain.conf
@@ -135,14 +135,17 @@ for test in STALL EARLY_FAULT EARLY_SPIN; do
     west build -b mps2/an521/cpu0/janus -d build/jbm-$test jbm -- \
         "${options[@]}" -DCONFIG_JBM_TEST_$test=y
 done
+west build -b mps2/an521/cpu0/janus -d build/jbm-unserving jbm -- \
+    "${options[@]}" -DCONFIG_JBM_SERVES_PROMAX=n
 west build -b mps2/an521/cpu0/janus -d build/jbm-chain jbm -- \
     "${options[@]}" -DJBM_CHAIN_STALL_BUILD=$PWD/build/jbm-STALL \
     -DJBM_CHAIN_FAULT_BUILD=$PWD/build/jbm-EARLY_FAULT \
-    -DJBM_CHAIN_SPIN_BUILD=$PWD/build/jbm-EARLY_SPIN
+    -DJBM_CHAIN_SPIN_BUILD=$PWD/build/jbm-EARLY_SPIN \
+    -DJBM_CHAIN_UNSERVING_BUILD=$PWD/build/jbm-unserving
 ctest --test-dir build/jbm-chain -R '^jbm_chain_' -j8 --output-on-failure
 ```
 
-Without one of the three `JBM_CHAIN_*_BUILD` the tests that need it are not
+Without one of the four `JBM_CHAIN_*_BUILD` the tests that need it are not
 registered, and CMake says so. A failed test names the log of the start it
 failed at, in `build/jbm-chain/chain/<test>.bin.logs`.
 

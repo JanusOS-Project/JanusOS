@@ -27,6 +27,7 @@
 #include "jbm/jobs/takeover.h"
 #include "jbm/guard/record.h"
 #include "jbm/guard/region.h"
+#include "jbm/watch/model.h"
 
 #include "boot/record.h"
 #include "boot/select.h"
@@ -178,6 +179,13 @@ static void run(void *arg)
 	if (self_slot != BOOT_TARGET_NONE) {
 		unknown = wake(false);
 		woken = true;
+		/*
+		 * One for watches of another screen, confirmed, would leave its user before a
+		 * dark one for good, and no other JBM could come in. The restart is the end of its
+		 * trial: the one before gives it up
+		 */
+		if (model_unserved())
+			fallback_restart("a JBM for another watch");
 		self_confirm(self_slot);
 	}
 	print_record(&bs);

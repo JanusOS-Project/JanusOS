@@ -77,11 +77,11 @@ void fallback_client(bool only_backed_up);
 bool fallback_stays(bool only_backed_up);
 
 /**
- * @brief A start with no web page let in by CONFIG_JBM_PAGE_WAIT_S: this start counts as one
- * that failed, and the watch is restarted at once, the page having had its time; waiting longer
- * changes nothing.
+ * @brief A start with no web page let in by CONFIG_JBM_PAGE_WAIT_S, or the trial of a JBM for
+ * another watch: this start counts as one that failed, and the watch is restarted at once, the page
+ * having had its time; waiting longer changes nothing.
  *
- * @param why What was missing, for the log: no web page in so many seconds.
+ * @param why What was wrong, for the log: no web page in so many seconds.
  */
 _Noreturn void fallback_restart(const char *why);
 
