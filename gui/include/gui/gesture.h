@@ -48,7 +48,7 @@ enum gesture_dir {
 	GESTURE_DOWN,
 	/** Held still: CONFIG_JANUS_GESTURE_HOLD_MS without moving far enough to be a drag. */
 	GESTURE_HOLD,
-	/** A finger goes down within reach of an edge: whether a drag from there could be taken. */
+	/** A finger goes down: whether a drag away from an edge could be taken. */
 	GESTURE_PRESS,
 	/** No drag comes any more of a #GESTURE_PRESS that was taken. The answer is not used. */
 	GESTURE_GONE,
@@ -73,8 +73,16 @@ struct gesture {
 	 * #GESTURE_HOLD for a hold.
 	 */
 	enum gesture_dir dir;
-	/** Which edge it starts from; #GESTURE_EDGE_NONE for a hold. */
+	/**
+	 * Which edge it starts from; #GESTURE_EDGE_NONE for a hold. For a #GESTURE_PRESS the one
+	 * that is asked about, however far away.
+	 */
 	enum gesture_edge edge;
+	/**
+	 * How far from the edge it moves away from it started, in px, from any edge or none: a
+	 * receiver may take a finger that came over the rim and was seen late only.
+	 */
+	int32_t in;
 	/** Where the finger pressed. */
 	lv_point_t start;
 	/** The receiver answered #GESTURE_LATER for this drag, and is asked again. */
@@ -107,8 +115,15 @@ struct tr_run;
 #define GESTURE_LATER ((struct tr_run *)2)
 
 /**
+ * What a receiver returns for a #GESTURE_PRESS, as #GESTURE_TAKEN, if it takes a drag away from
+ * that edge also of a finger that goes up to twice as far aside: one that comes over the rim of the
+ * glass seldom goes straight. Nothing else then gets a drag that way.
+ */
+#define GESTURE_SLANTED ((struct tr_run *)3)
+
+/**
  * @brief Asked once as a drag starts, unless it answers #GESTURE_LATER, before that whether it can
- *        move something on trial, once as a press becomes a hold, and as a finger goes down at an
+ *        move something on trial, once as a press becomes a hold, and as a finger goes down near an
  *        edge, for which what the drag would move can be made ready until told that it is over.
  *
  * @param g The drag, the hold or the press.
@@ -116,10 +131,12 @@ struct tr_run;
  *         with the finger and lets go when it does. #GESTURE_TAKEN to take the press without
  *         one, as for a hold; #GESTURE_LATER to be asked again. NULL leaves the press to LVGL
  *         and to the widget that uses the movement; a drag clicks nothing. For #GESTURE_PRESS,
- *         #GESTURE_TAKEN if a drag away from that edge could be the receiver's: the widget under
- *         the finger then waits up to CONFIG_JANUS_GESTURE_EDGE_WAIT_MS for the press, and
- *         #GESTURE_GONE follows once: as the finger lets go, its hold is taken, or its press ends
- *         otherwise; for a drag let go of that still waits (#GESTURE_LATER), once that is over.
+ *         which comes for each of the four edges until one is taken, #GESTURE_TAKEN or
+ *         #GESTURE_SLANTED if a drag from there (struct gesture, edge and in) could be the
+ *         receiver's: the widget under the finger then waits up to
+ *         CONFIG_JANUS_GESTURE_EDGE_WAIT_MS for the press, and #GESTURE_GONE follows once: as the
+ *         finger lets go, its hold is taken, or its press ends otherwise; for a drag let go of that
+ *         still waits (#GESTURE_LATER), once that is over.
  */
 typedef struct tr_run *(*gesture_begin_cb)(const struct gesture *g);
 

@@ -213,6 +213,13 @@ everywhere else a press shows in the next frame. What the drag would move can be
 ready from then on: the receiver hears once that none comes any more, `GESTURE_GONE`, as
 the finger lets go or stays until it is a hold.
 
+An edge is `JANUS_GESTURE_EDGE_PX` wide, 28 px. The glass sees a finger that comes over its rim
+late, and the quicker that is, the farther in. So the receiver is told how far from the edge the
+finger went down (`gesture.in`) and may take one from farther in, if nothing there wants a drag that
+way. For such a one it answers `GESTURE_SLANTED`: the finger does not go straight either, and a drag
+is away from the edge as long as it goes more than half as far that way as aside. A layer has both
+with its `reach` ([swiping along the strip](window-management.md#swiping-along-the-strip)).
+
 A page that slides by itself, after a tap or once the finger has let go, starts with speed, at
 least half as fast again as its average. After a tap it does so as if it had started a frame
 ago: its first frame shows where it is as that reaches the panel, not where it was when it was

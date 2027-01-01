@@ -257,7 +257,8 @@ config JANUS_GESTURE_EDGE_PX
 	  A drag that starts within this many pixels of the edge it moves
 	  away from is a drag from that edge (gui/gesture.h's
 	  gesture_edge); one that starts further in is from no edge.
-	  Wider makes more drags count as from an edge.
+	  Wider makes more drags count as from an edge. A receiver may
+	  take one that starts farther in, as it gets the distance.
 
 config JANUS_GESTURE_CATCH_MS
 	int "How long what a finger drags takes to get under it, in ms"

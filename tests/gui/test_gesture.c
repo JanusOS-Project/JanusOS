@@ -51,6 +51,9 @@ static struct {
 	 * were for that, and how many of them it was told are over */
 	bool edge;
 	int near, gone;
+	/* So far from it, or 0 for within EDGE; and also one that goes aside */
+	int32_t reach;
+	bool slanted;
 } s_begin;
 
 static struct {
@@ -92,10 +95,11 @@ static struct tr_run *begin(const struct gesture *g)
 		return s_begin.take_hold ? GESTURE_TAKEN : NULL;
 	}
 	if (g->dir == GESTURE_PRESS) {
-		if (!s_begin.edge || g->edge != GESTURE_EDGE_LEFT)
+		if (!s_begin.edge || g->edge != GESTURE_EDGE_LEFT ||
+		    g->in >= (s_begin.reach ? s_begin.reach : EDGE))
 			return NULL;
 		s_begin.near++;
-		return GESTURE_TAKEN;
+		return s_begin.slanted ? GESTURE_SLANTED : GESTURE_TAKEN;
 	}
 	if (g->dir == GESTURE_GONE) {
 		s_begin.gone++;
@@ -951,6 +955,48 @@ static void check_followed(void)
 	lv_obj_delete(obj);
 }
 
+/*
+ * A receiver may take a finger that was seen late only, farther in, and one that goes aside up to
+ * twice as far, but nothing else: not one that goes more aside than that, nor the other way, nor
+ * from farther in. Every other edge is as before
+ */
+static void check_reach(void)
+{
+	static const struct {
+		int32_t x, dx, dy;
+		bool slanted;
+		enum gesture_dir dir;
+		enum gesture_edge edge;
+	} cases[] = {
+		{ 100, 30, 0, true, GESTURE_RIGHT, GESTURE_EDGE_NONE },
+		{ 100, 24, 42, true, GESTURE_RIGHT, GESTURE_EDGE_NONE },
+		{ 100, 24, -42, true, GESTURE_RIGHT, GESTURE_EDGE_NONE },
+		{ 5, 24, 42, true, GESTURE_RIGHT, GESTURE_EDGE_LEFT },
+		{ 100, 18, 42, true, GESTURE_DOWN, GESTURE_EDGE_NONE },
+		{ 100, 3, -42, true, GESTURE_UP, GESTURE_EDGE_NONE },
+		{ 100, -38, 40, true, GESTURE_DOWN, GESTURE_EDGE_NONE },
+		{ 100, -40, 10, true, GESTURE_LEFT, GESTURE_EDGE_NONE },
+		{ 120, 24, 42, true, GESTURE_DOWN, GESTURE_EDGE_NONE },
+		{ 100, 24, 42, false, GESTURE_DOWN, GESTURE_EDGE_NONE },
+		{ 5, 24, 42, false, GESTURE_DOWN, GESTURE_EDGE_NONE },
+	};
+
+	s_begin.edge = true;
+	s_begin.reach = 120;
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		int near = s_begin.near;
+
+		s_begin.slanted = cases[i].slanted;
+		check_seen(cases[i].x, 100, cases[i].dx, cases[i].dy, cases[i].dir, cases[i].edge);
+		CHECK_EQ(s_begin.near, near + (cases[i].x < 120));
+		CHECK_EQ(s_begin.near, s_begin.gone);
+		if (cases[i].dir == GESTURE_RIGHT)
+			CHECK_EQ(s_begin.g.in, cases[i].x);
+	}
+	s_begin.edge = s_begin.slanted = false;
+	s_begin.reach = 0;
+}
+
 /* A finger at the edge that a drag may begin at: the widget there hears of the press late, or
  * never. The device is read as the firmware's is, all the points there are at once */
 static void check_edge(void)
@@ -1616,6 +1662,7 @@ void test_gesture(void)
 	check_followed();
 	check_edge();
 	check_gone();
+	check_reach();
 	check_wobble();
 	check_target();
 	check_kept();

@@ -27,9 +27,17 @@ static const struct layer *modal;
 /* The one the pages are on */
 static lv_obj_t *s_screen;
 
-static bool fits(const struct layer_rule *r, const struct gesture *g)
+/* Whether a drag that starts so far in from an edge is one from there */
+static bool reaches(const struct layer *layer, int32_t in)
 {
-	return r->dir == g->dir && (r->edge == LAYER_ANY_EDGE || r->edge == (int)g->edge);
+	return in < (layer->reach ? layer->reach : CONFIG_JANUS_GESTURE_EDGE_PX);
+}
+
+static bool fits(const struct layer *layer, const struct layer_rule *r, const struct gesture *g)
+{
+	/* The way it goes says from which edge it would be */
+	return r->dir == g->dir && (r->edge == LAYER_ANY_EDGE || r->edge == (int)g->edge ||
+				    (layer->reach && reaches(layer, g->in)));
 }
 
 /*
@@ -65,34 +73,37 @@ static void say(const struct gesture *g, const struct layer *top, const struct l
 									 "");
 }
 
-/* Whether a drag from that very edge has a rule of the layer's. One from anywhere says nothing of
- * an edge: what is there would wait for every press */
-static bool claims(const struct layer *layer, enum gesture_edge edge)
+/* Whether a drag from that very edge has a rule of the layer's, and the finger is near enough. One
+ * from anywhere says nothing of an edge: what is there would wait for every press */
+static bool claims(const struct layer *layer, const struct gesture *g)
 {
 	for (size_t i = 0; layer != NULL && i < layer->nrules; i++) {
-		if (layer->rules[i].edge == (int)edge)
-			return true;
+		if (layer->rules[i].edge == (int)g->edge)
+			return reaches(layer, g->in);
 	}
 	return false;
 }
 
-/* A finger is down within reach of an edge, or that is over, which the layer hears that was told */
-static bool near(const struct layer *top, enum gesture_edge edge, bool down)
-{
-	static const struct layer *told;
-	static enum gesture_edge at;
+/* The one that was told of a finger near an edge, and which */
+static const struct layer *told;
+static enum gesture_edge told_edge;
 
-	if (!down) {
-		if (told != NULL)
-			(void)told->near(at, false);
-		told = NULL;
-		return false;
-	}
-	if (!claims(top, edge) || (top->near != NULL && !top->near(edge, true)))
-		return false;
+/* A finger is down: whether one within reach of that edge is the layer's */
+static struct tr_run *near(const struct layer *top, const struct gesture *g)
+{
+	if (!claims(top, g) || (top->near != NULL && !top->near(g->edge, true)))
+		return NULL;
 	told = top->near != NULL ? top : NULL;
-	at = edge;
-	return true;
+	told_edge = g->edge;
+	return top->reach ? GESTURE_SLANTED : GESTURE_TAKEN;
+}
+
+/* That is over, which the layer hears that was told */
+static void gone(void)
+{
+	if (told != NULL)
+		(void)told->near(told_edge, false);
+	told = NULL;
 }
 
 /* The first rule of the layer on top that fits takes the drag or the hold, or nobody does */
@@ -104,13 +115,17 @@ static struct tr_run *begin(const struct gesture *g)
 	const struct layer_rule *r = NULL;
 	struct tr_run *run = NULL;
 
-	if (g->dir == GESTURE_PRESS || g->dir == GESTURE_GONE)
-		return near(top, g->edge, g->dir == GESTURE_PRESS) ? GESTURE_TAKEN : NULL;
+	if (g->dir == GESTURE_PRESS)
+		return near(top, g);
+	if (g->dir == GESTURE_GONE) {
+		gone();
+		return NULL;
+	}
 	if (g->again && top != asked)
 		return NULL;
 	asked = top;
 	for (size_t i = 0; top != NULL && i < top->nrules && r == NULL; i++) {
-		if (fits(&top->rules[i], g))
+		if (fits(top, &top->rules[i], g))
 			r = &top->rules[i];
 	}
 	if (g->trial) {

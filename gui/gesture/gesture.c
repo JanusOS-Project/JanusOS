@@ -107,6 +107,9 @@ static struct {
 	bool kept;
 	/* The receiver may take a drag from that edge, and is told once none can come any more */
 	bool near;
+	/* It takes one that way from there that goes aside as well (GESTURE_SLANTED) */
+	bool leans;
+	enum gesture_dir lean;
 	/* The receiver was asked about a hold, and did not take it */
 	bool held;
 	/* It has been as far from where it pressed as a drag goes: it is no hold any more */
@@ -174,13 +177,13 @@ static struct {
 static bool s_told;
 static lv_point_t s_shift;
 
-/* How far a point is along the drag's direction, in px; negative if back past its start */
-static int32_t along(lv_point_t at)
+/* How far a point is from the press that way, in px; negative if it is the other way */
+static int32_t toward(enum gesture_dir dir, lv_point_t at)
 {
 	int32_t dx = at.x - s_press.g.start.x;
 	int32_t dy = at.y - s_press.g.start.y;
 
-	switch (s_press.g.dir) {
+	switch (dir) {
 	case GESTURE_LEFT:
 		return -dx;
 	case GESTURE_RIGHT:
@@ -190,6 +193,12 @@ static int32_t along(lv_point_t at)
 	default:
 		return dy;
 	}
+}
+
+/* How far a point is along the drag's direction; negative if back past its start */
+static int32_t along(lv_point_t at)
+{
+	return toward(s_press.g.dir, at);
 }
 
 /* The way a drag goes, all of it: the screen's width or height */
@@ -289,25 +298,25 @@ static bool commits(lv_indev_t *indev)
 	return (s_press.dist + s_press.more) * 100 > CONFIG_JANUS_GESTURE_COMMIT_PCT * full(indev);
 }
 
-static enum gesture_edge edge_of(lv_indev_t *indev, const struct gesture *g)
+/* The edge a drag that way goes away from, and how far from it the finger went down */
+static enum gesture_edge edge_behind(lv_indev_t *indev, enum gesture_dir dir, int32_t *in)
 {
 	lv_display_t *disp = lv_indev_get_display(indev);
-	int32_t w = lv_display_get_horizontal_resolution(disp);
-	int32_t h = lv_display_get_vertical_resolution(disp);
+	lv_point_t at = s_press.g.start;
 
-	switch (g->dir) {
+	switch (dir) {
 	case GESTURE_LEFT:
-		return g->start.x >= w - CONFIG_JANUS_GESTURE_EDGE_PX ? GESTURE_EDGE_RIGHT :
-									GESTURE_EDGE_NONE;
+		*in = lv_display_get_horizontal_resolution(disp) - 1 - at.x;
+		return GESTURE_EDGE_RIGHT;
 	case GESTURE_RIGHT:
-		return g->start.x < CONFIG_JANUS_GESTURE_EDGE_PX ? GESTURE_EDGE_LEFT :
-								   GESTURE_EDGE_NONE;
+		*in = at.x;
+		return GESTURE_EDGE_LEFT;
 	case GESTURE_UP:
-		return g->start.y >= h - CONFIG_JANUS_GESTURE_EDGE_PX ? GESTURE_EDGE_BOTTOM :
-									GESTURE_EDGE_NONE;
+		*in = lv_display_get_vertical_resolution(disp) - 1 - at.y;
+		return GESTURE_EDGE_BOTTOM;
 	default:
-		return g->start.y < CONFIG_JANUS_GESTURE_EDGE_PX ? GESTURE_EDGE_TOP :
-								   GESTURE_EDGE_NONE;
+		*in = at.y;
+		return GESTURE_EDGE_TOP;
 	}
 }
 
@@ -469,12 +478,17 @@ static void unpress(void)
 		lv_obj_remove_state(obj, LV_STATE_PRESSED);
 }
 
-/* Which way the finger has gone, by the larger of its moves across and down */
+/* Which way the finger has gone, by the larger of its moves across and down; or away from the edge
+ * it went down at, if the receiver wants that also of one that goes up to twice as far aside: a
+ * finger that comes over the rim does not go straight */
 static enum gesture_dir direction(void)
 {
 	int32_t dx = s_press.at.x - s_press.g.start.x;
 	int32_t dy = s_press.at.y - s_press.g.start.y;
+	bool across = s_press.lean == GESTURE_LEFT || s_press.lean == GESTURE_RIGHT;
 
+	if (s_press.leans && 2 * toward(s_press.lean, s_press.at) > LV_ABS(across ? dy : dx))
+		return s_press.lean;
 	if (LV_ABS(dx) > LV_ABS(dy))
 		return dx < 0 ? GESTURE_LEFT : GESTURE_RIGHT;
 	return dy < 0 ? GESTURE_UP : GESTURE_DOWN;
@@ -494,7 +508,9 @@ static bool followed(enum gesture_dir dir)
 static void head(lv_indev_t *indev, enum gesture_dir dir)
 {
 	s_press.g.dir = dir;
-	s_press.g.edge = edge_of(indev, &s_press.g);
+	s_press.g.edge = edge_behind(indev, dir, &s_press.g.in);
+	if (s_press.g.in >= CONFIG_JANUS_GESTURE_EDGE_PX)
+		s_press.g.edge = GESTURE_EDGE_NONE;
 	settle_pending();
 	s_press.dist = along(s_press.at);
 }
@@ -566,19 +582,23 @@ static void tap(lv_indev_t *indev, const lv_indev_data_t *data, uint32_t t)
 	lv_indev_set_scroll_throw(indev, 100);
 }
 
-/* Whether a drag from an edge the finger went down at could be the receiver's */
+/* Whether a drag away from an edge, as near as the finger went down to it, could be the
+ * receiver's */
 static bool at_edge(lv_indev_t *indev)
 {
 	static const enum gesture_dir away[4] = { GESTURE_LEFT, GESTURE_RIGHT, GESTURE_UP,
 						  GESTURE_DOWN };
-	struct gesture g = { .start = s_press.g.start };
+	struct gesture g = { .dir = GESTURE_PRESS, .start = s_press.g.start };
+	struct tr_run *said;
 
 	for (size_t i = 0; CONFIG_JANUS_GESTURE_EDGE_WAIT_MS && i < 4; i++) {
-		g.dir = away[i];
-		g.edge = edge_of(indev, &g);
-		g.dir = GESTURE_PRESS;
-		if (g.edge != GESTURE_EDGE_NONE && s_begin(&g) == GESTURE_TAKEN)
-			return true;
+		g.edge = edge_behind(indev, away[i], &g.in);
+		said = s_begin(&g);
+		if (said == NULL)
+			continue;
+		s_press.leans = said == GESTURE_SLANTED;
+		s_press.lean = away[i];
+		return true;
 	}
 	return false;
 }
