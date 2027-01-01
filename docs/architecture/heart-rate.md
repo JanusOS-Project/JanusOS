@@ -24,11 +24,15 @@ and steps.
 | Register | What it does |
 | --- | --- |
 | 0x80 | Bit 0 on, bit 1 converts, bit 3 always set. Converts on and on, each result over the last. Cleared and set again, bit 0 begins a new conversion |
-| 0x81 | 256 minus the length of a conversion. The counts go with it: 0xc7 gives twice 0xe3's |
+| 0x81 | 256 minus the cycles in which light is counted, of 0.5 ms each. The counts go with it: 0xc7 gives twice 0xe3's |
 | 0x82 | Gain in bits 2 and 3: 1, 4, 32, 128 |
 | 0x83 | The light's current in bits 0 to 3, 0 for off. 0x07 gives half of 0x0f's counts. Never more than 0x0f |
+| 0x85 | 256 minus the cycles of waiting before them. All eight bits read back as written, which tells that the chip is there |
 | 0x92 | Bit 0: a result is ready. Cleared by a new beginning, not by a read |
 | 0x94, 0x95 | The result, 16 bits, little endian, read together |
+
+From a beginning to its result there are 2 ms and the cycles of both, 38.3 ms with 0xc7 and 0xf0, which its maker
+uses. So a reading every 40 ms fits, begun by the driver at that moment and read at the next.
 
 A pin of the processor lights a second lamp, to tell skin from anything else or nothing. It is lit for one
 conversion at a time and never left on, whatever fails: the driver sees to it, not who uses it.
