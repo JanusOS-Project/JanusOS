@@ -240,13 +240,18 @@ def firmware_dir(out, model, firmware):
 
 
 def built(out, model, firmware):
-    """What build.py left of one firmware: its build.json, each file's sum checked."""
+    """What build.py left of one firmware: its build.json. Stop if it was built for another model or
+    a file of it is not the one that was."""
     d = firmware_dir(out, model, firmware)
     try:
         with open(os.path.join(d, 'build.json'), encoding='utf-8') as f:
             b = json.load(f)
     except OSError as e:
         raise Stop('no build of %s for %s: %s' % (firmware['name'], model['name'], e))
+    for key, want in (('model', model['name']), ('board', model['board']),
+                      ('firmware', firmware['name'])):
+        if b[key] != want:
+            raise Stop('%s: built as the %s %s, not %s' % (d, key, b[key], want))
     for name, want in b['sha256'].items():
         if sha256(os.path.join(d, name)) != want:
             raise Stop('%s: not the file that was built' % os.path.join(d, name))

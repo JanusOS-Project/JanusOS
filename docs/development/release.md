@@ -297,6 +297,9 @@ The same firmware gives the same packages and archive again, byte for byte.
 For each package `verify.py` checks that
 
 - the web page's own code reads it as the right kind, version and model;
+- the firmware in it was built for that model, by its board and by what a JanusOS
+  says it is for, and knows that watch: a JBM that does not would install nothing
+  on it;
 - the images in it are the ones the CI built and fit the partitions of the
   build's devicetree;
 - the firmware's configuration has no shell, bench supply or option for tests,
@@ -385,7 +388,8 @@ that did not go to its end.
 | A test failed | The artifacts `failed-qemu-*` and `failed-twister-*` have the logs and screenshots |
 | `the firmware does not know its commit` | It was built in a copy of the tree without git. Build it in a clone |
 | `no build of ... for ...`, `janus-<model>-v0.0.2.zip is missing` | A watch of the table has no firmware or no package. Its job `Firmware, <model>` did not go to its end, or `build.py` was given one model on your own machine |
-| `its model reads as ..., not ...`, `this JanusOS is built for the model ...` | The firmware or the package is another watch's. Nobody may get it: build again, and look for how it came there |
+| `built as the model ..., not ...`, `its model reads as ..., not ...`, `this JanusOS is built for the model ...` | The firmware or the package is another watch's. Nobody may get it: build again, and look for how it came there |
+| `... for hk10ultra3: the program does not know this watch` | The JBM of this tree was built for the watch's board and cannot tell the watch. It has to learn it before it is released for it |
 | `variants.json has no package of the kind ... for ...` | The install page takes that kind. Put the firmware's line back |
 | `notices.json says nothing of ...` | The firmware compiles a new outside repository. Add it with its license ([notices.json](../../tools/release/notices.json)) |
 | `not to be given out: ... CONFIG_...` | An option crept into a variant. Find the file that sets it |

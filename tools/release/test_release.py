@@ -802,16 +802,20 @@ class Packages(Quiet):
         self.all_firmware()
 
     def firmware(self, m, f, version='0.0.1', size=5000, more='', name=None, slot=None,
-                 without=None, when=1798673400):
+                 without=None, when=1798673400, knows=None):
         """What build.py would leave, of a program of size bytes and options more, one of those it
-        needs left out, and of a commit of the time when, 2026-12-30T23:30:00Z."""
+        needs left out, of a commit of the time when, 2026-12-30T23:30:00Z, and with the keys of
+        the watches that it knows."""
         d = Path(release.firmware_dir(str(self.top), m, f))
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
         whole = release.with_variant(version, f['variant'])
         program = {'main': 'JanusOS', 'jbm': 'Janus Boot Manager'}[f['app']]
         text = b'%s %s\0' % ((name or program).encode(), whole.encode())
-        data = struct.pack('<2I', 0x20001000, 0x10000101) + text + m['name'].encode()
+        # A JanusOS has the key of the watch it is for, a JBM those of all that it knows
+        keys = [m['name']] if f['app'] == 'main' else [n['name'] for n in self.t['models']]
+        text += b''.join(k.encode() + b'\0' for k in (keys if knows is None else knows))
+        data = struct.pack('<2I', 0x20001000, 0x10000101) + text
         (d / 'zephyr.bin').write_bytes(data.ljust(size, b'\x5a'))
         slots = {'code': slot or (0x3c0000 if f['app'] == 'main' else 0x200000)}
         if f['app'] == 'main':
@@ -822,6 +826,8 @@ class Packages(Quiet):
         option = 'JANUS_VARIANT' if f['app'] == 'main' else 'JBM_VARIANT'
         needs = dict(verify.NEEDS[f['name']], BOARD_TARGET='"%s"' % m['board'])
         needs[option] = '"%s"' % f['variant']
+        if f['app'] == 'main':
+            needs['JANUS_MODEL'] = '"%s"' % m['name']
         needs.pop(without, None)
         (d / 'config').write_text('# CONFIG_SHELL is not set\nCONFIG_JANUS_TEST_CODE_PAD=0\n'
                                   'CONFIG_NAND_TEST_FAIL_ERASES=""\nCONFIG_LV_USE_TLSF=y\n' +
@@ -1000,6 +1006,23 @@ class Packages(Quiet):
                     why = self.stops('is missing', self.verify, program)
                     for n in gone:
                         self.assertIn('%s is missing' % n, why)
+
+    def test_firmware_of_another_watch(self):
+        for firmware in (f['name'] for f in self.t['firmware']):
+            for a, b in ((0, 1), (1, 0)):
+                with self.subTest(firmware=firmware, of=a):
+                    (have, f), (want, _) = self.row(firmware, a), self.row(firmware, b)
+                    d = Path(release.firmware_dir(str(self.top), want, f))
+                    shutil.rmtree(d)
+                    shutil.copytree(release.firmware_dir(str(self.top), have, f), d)
+                    why = 'built as the model %s, not %s' % (have['name'], want['name'])
+                    self.stops(why, self.make, release.program_of(f))
+                    # Called another's by hand
+                    said = json.loads((d / 'build.json').read_text())
+                    (d / 'build.json').write_text(json.dumps(dict(said, model=want['name'])))
+                    self.stops('built as the board %s, not %s' % (have['board'], want['board']),
+                               self.make, release.program_of(f))
+                    self.firmware(want, f)
 
     def test_no_commit_no_date(self):
         self.all_firmware(when=0)
@@ -1200,11 +1223,42 @@ class Packages(Quiet):
         m, f = self.row('janus-trace')
         d = self.firmware(m, f)
         text = (d / 'config').read_text().replace('CONFIG_JANUS_USAGE=y\n', '')
-        self.assertEqual(verify.rules(f, m['board'], verify.config(text)),
+        self.assertEqual(verify.rules(f, m, verify.config(text)),
                          ['CONFIG_JANUS_USAGE is not set, not y'])
-        self.assertEqual(verify.rules(f, 'another/board', verify.config(
-            (d / 'config').read_text())), ['CONFIG_BOARD_TARGET is "%s", not "another/board"'
-                                           % m['board']])
+
+    def test_configured_for_another_watch(self):
+        plus, ultra = self.t['models']
+        for f in self.t['firmware']:
+            with self.subTest(firmware=f['name']):
+                c = verify.config((self.firmware(plus, f) / 'config').read_text())
+                self.assertEqual(verify.rules(f, plus, c), [])
+                wrong = ['CONFIG_BOARD_TARGET is "hk10promax/sf32lb525uc6/plus", '
+                         'not "hk10promax/sf32lb525uc6/ultra3"']
+                if f['app'] == 'main':
+                    wrong.append('CONFIG_JANUS_MODEL is "hk10promaxplus", not "hk10ultra3"')
+                self.assertEqual(verify.rules(f, ultra, c), wrong)
+
+    def test_program_that_does_not_know_the_watch(self):
+        # A JBM from before the ULTRA3, built for its board: it would install nothing there
+        for firmware in ('jbm', 'jbm-debug'):
+            with self.subTest(firmware=firmware):
+                m, f = self.row(firmware, 1)
+                self.firmware(m, f, knows=['hk10promax', 'hk10promaxplus'])
+                self.make('jbm')
+                self.stops('%s for hk10ultra3: the program does not know this watch' % firmware,
+                           self.verify, 'jbm')
+                self.firmware(m, f)
+        # A JanusOS says which one it is for, and a package of it is made for no other
+        for firmware in ('janus', 'janus-trace', 'janus-ram'):
+            with self.subTest(firmware=firmware):
+                m, f = self.row(firmware, 1)
+                self.firmware(m, f, knows=['hk10promaxplus'])
+                self.stops('is built for the model hk10promaxplus, not hk10ultra3', self.make)
+                self.firmware(m, f, knows=[])
+                self.make()
+                self.stops('%s for hk10ultra3: the program does not know this watch' % firmware,
+                           self.verify)
+                self.firmware(m, f)
 
 
 # What publish.sh asks of gh, played on a directory: state is "true" for a draft, up/ its files
