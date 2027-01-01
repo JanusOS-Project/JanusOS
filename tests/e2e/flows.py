@@ -572,14 +572,14 @@ NO_STOP = ('answer', 'answer+', 'answer-rsp', 'reboot', 'reboot+', 'reboot-rsp',
            'done-rsp')
 # The writes and erases a flow makes in each part of the flash that a watch cannot do without, and
 # no more of them: most:FLOW:PLACE holds that
-WRITES = {'first': {'info': 2, 'record': 6, 'backup': 8, 'record@next': 2},
-          'first-b': {'record': 6, 'backup': 8},
+WRITES = {'first': {'info': 2, 'record': 7, 'backup': 8, 'record@next': 2},
+          'first-b': {'record': 7, 'backup': 8},
           'code': {'record': 2, 'record@next': 1},
           'self': {'record': 2, 'record@next': 1, 'backup@next': 8}}
-# And those of the whole takeover, JBM in slot A: the boot record's first page and PREPARED, the device
-# info's two, the record's IMAGE_OK, the backup table's eight, the record's CONFIRMED. From slot B the
-# copy into slot A comes after the first four
-TAKEOVER, BEFORE_COPY = 14, 4
+# And those of the whole takeover, JBM in slot A: the boot record's block, its first page and PREPARED,
+# the device info's two, the record's IMAGE_OK, the backup table's eight, the record's CONFIRMED. From
+# slot B the copy into slot A comes after the first five
+TAKEOVER, BEFORE_COPY = 15, 5
 
 
 def long_cases(setup, seed, count):

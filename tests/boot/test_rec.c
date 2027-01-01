@@ -5,8 +5,9 @@
  * The boot record, version 1 (boot/record.h), on the port's flash: records of each target
  * appended and read back; records of an image no longer there ignored; a page a power cut left
  * half written, one that does not read and one of a type to come; the record rolling over from
- * a full block to the other, and back, a power cut at each write of a roll over; and erasing.
- * Each group goes on from the one before.
+ * a full block to the other, and back, a power cut at each write of a roll over; erasing; and the
+ * first record of all where another firmware has kept something. Each group goes on from the one
+ * before.
  */
 #include "harness.h"
 
@@ -27,6 +28,7 @@
 #define PAGE	   DT_PROP(FLASH_NODE, write_block_size)
 #define BLOCK	   DT_PROP(FLASH_NODE, erase_block_size)
 #define PAGES	   (BLOCK / PAGE)
+#define BLOCKS	   2
 /* The chip's first page of the record: the partitions map the chip as it is */
 #define CHIP_PAGE (DT_REG_ADDR(DT_NODELABEL(boot_record_partition)) / PAGE)
 
@@ -78,6 +80,35 @@ static int first_erased(int block)
 	}
 	flash_area_close(fa);
 	return found;
+}
+
+/*
+ * The blocks with what the watch's own firmware kept in them, and nothing of ours: all of it, or
+ * with the first one's erase cut short at any page, those before it erased and the others not.
+ * That is an empty record, and the first one goes in.
+ */
+static void other_data(void)
+{
+	const struct flash_area *fa;
+	int cuts = 0;
+
+	CHECK_EQ(flash_area_open(PART, &fa), 0);
+	for (int cut = 0; cut <= PAGES; cut += cut == 0 || cut >= PAGES - 1 ? 1 : 21) {
+		CHECK_EQ(boot_rec_erase(), 0);
+		memset(s_page, 0x5a, sizeof(s_page));
+		for (int i = cut; i < BLOCKS * PAGES; i++)
+			CHECK_EQ(flash_area_write(fa, i * PAGE, s_page, PAGE), 0);
+		CHECK_EQ(boot_rec_scan(&s_st), 0);
+		CHECK_EQ(s_st.seq, 0);
+		CHECK_EQ(append(BOOT_REC_PREPARED, BOOT_TARGET_JBM_A), 0);
+		CHECK_EQ(append(BOOT_REC_IMAGE_OK, BOOT_TARGET_JBM_A), 0);
+		CHECK_EQ(scan_slot(BOOT_TARGET_JBM_A)->image_ok, true);
+		CHECK_EQ(s_st.seq, 3);
+		CHECK_EQ(first_erased(0), 3);
+		cuts++;
+	}
+	flash_area_close(fa);
+	printf("  gone in after %d such blocks\n", cuts);
 }
 
 static void empty(void)
@@ -360,6 +391,7 @@ static void cut_roll_over(void)
 
 void test_rec(void)
 {
+	run("record: what another firmware left", other_data);
 	run("record: empty", empty);
 	run("record: records", records);
 	run("record: a new image", new_image);

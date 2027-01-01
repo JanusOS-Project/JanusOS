@@ -315,6 +315,10 @@ Only then does anything go over slot B. A watch counts as taken over from the mo
 reads and runs one of JBM's slots. The table at 0x0 says nothing about it, as it is the same before and after.
 Where the backup does not read, the boot record tells a watch JBM has begun on from one it has not.
 
+The watch's own firmware has used the flash where JBM and JanusOS put theirs, the boot record's blocks too. So
+the record's first block is erased before its first record goes in, also if it looks erased: a cut in that
+erase leaves a block whose first page is, and pages after it are not. Such a block is an empty record.
+
 A watch whose table at 0x0 does not run slot A at `jbm-a` is one JBM does not know. It is only backed up, and
 JBM installs nothing on it. One kind of watch has another `jbm-a`:
 
@@ -490,7 +494,8 @@ board in each write and erase of it. No JBM slot and no table may change. JanusO
 as long as `/sys` is still what came with it. Once `/sys` is erased JBM's menu comes up instead, until the next
 install ends: that one has to go in and start after every cut.
 
-The chain also starts from watches JBM was just put on, in either slot, by their own firmware. The
+The chain also starts from watches JBM was just put on, in either slot, by their own firmware, which has left
+something in the blocks of the boot record and the device info: no watch's flash is an erased one. The
 simulated NAND [plays a chip](storage.md#flash-chips-the-driver-does-not-know) the driver does not know.
 `given_back` confirms the restore, `no_page` lets three starts wait for a page that does not come, and in
 both the watch's own firmware has to be what the boot loader starts, with the backup table's block alone

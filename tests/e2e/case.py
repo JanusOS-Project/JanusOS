@@ -235,6 +235,12 @@ class Case:
         some = random.Random(1)
         for name in ('vendor_boot', 'secure', 'upay'):
             self.chip.write(self.setup.layout[name][0], some.randbytes(BLOCK))
+        # And where JanusOS will be, none of it erased. Its slot A begins in that firmware's slot B
+        for n, name in enumerate(('boot_record', 'device_info', 'code_a', 'code_b', 'sys', 'user')):
+            off, size = self.setup.layout[name]
+            if name != 'code_a':
+                self.chip.write(off, vendor_watch.old_data(2 * n))
+            self.chip.write(off + size - BLOCK, vendor_watch.old_data(2 * n + 1))
         # Somewhere past all of Janus's but /user, and a block written in part
         self.chip.write(0x7000000, some.randbytes(5 * PAGE))
         self.chip.retain(0, 0, 0, 0)

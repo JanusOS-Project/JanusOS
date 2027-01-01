@@ -1420,7 +1420,9 @@ against a watch made up from what we think JBM does. This is where that is check
 | [case.py](../../tests/e2e/case.py) | A watch and a page together, what a user does there, and what the flash file has to hold afterwards |
 
 After each case the flash file is looked at: both partition tables, the boot record, the
-slots and `/sys` byte for byte, and that what is not JanusOS's is as it was.
+slots and `/sys` byte for byte, and that what is not JanusOS's is as it was. A watch at the
+start of a case has its own firmware's data wherever JanusOS will have something of its own,
+as a real one does.
 
 Each case is of one watch, with its tables, its own JBM and JanusOS, and that watch picked at
 the page. It is an HK10 Pro Max. With `ultra3-` before the name of a case it is an HK10 ULTRA3,
