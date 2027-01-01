@@ -1456,6 +1456,10 @@ erase of the takeover, but for most of the pages it copies out of slot B. A watc
 starts again fails any case, and so does a change to the block of the table at 0x0
 ([boot-manager.md](../architecture/boot-manager.md#taking-the-watch-over)).
 
+The library sends a JBM only over an older one, unless the package is a file the user picked.
+`self` and `self-mend` go back to the older JBM and give it as such a file. `self` also holds that
+it is refused if it is not one.
+
 Two things are as they were designed, and the refusals are checked with them:
 
 - JBM gives the other slot up for an install in the boot record when it is asked for one,

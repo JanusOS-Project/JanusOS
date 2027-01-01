@@ -373,13 +373,13 @@ class Case:
         return None if self.page.loaded['which'] == 'original' else \
             await self.page.call('why', action=action)
 
-    async def pick(self, janus='janus', jbm='jbm-next', kind='install'):
-        """The packages for the buttons."""
+    async def pick(self, janus='janus', jbm='jbm-next', kind='install', own=False):
+        """The packages for the buttons, a release's; or the JBM's own, a file of the user's."""
         package = self.setup.package
         for action in ('install', 'update'):
             await self.page.pick(action, package(kind, janus))
         if jbm in self.setup.programs:
-            await self.page.pick('self-update', package('self-update', jbm))
+            await self.page.pick('self-update', package('self-update', jbm), own=own)
 
     # ---- what goes wrong
 

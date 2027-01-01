@@ -229,6 +229,7 @@ function notified(link, bytes) {
 const { NewPage } = await lib('test/new-page.mjs');
 const { Page: OriginalPage, Storage } = await import('../../tools/webota/test/page.mjs');
 const { missing } = await lib('lib/rules.js');
+const { WATCHES } = await lib('lib/watches.js');
 const { IMG, PACKET_DATA, PACKET_HEAD, put32 } = await lib('lib/protocol.js');
 
 const clock = new RealClock(), storage = new Storage();
@@ -292,12 +293,13 @@ async function press({ action, path }) {
 const ops = {
   // which: 'new' or 'original'; model, the watch picked; agreed and checked, what the user said and
   // the package's check; and for the watch's own rules, without the library's: strict false, those
-  // on what has to be known, blind, that the watch is another than the one picked
+  // on what has to be known, blind, that the watch is another than the one picked. There is a
+  // release for every watch
   load: async ({ which, model, agreed = true, checked = true, strict = true, blind = false }) => {
     radio = new Radio();
     const o = { clock, bluetooth: radio.bluetooth, storage, model };
     page = which === 'original' ? await OriginalPage.load(o) :
-      await NewPage.load(o, { strict, agreed, checked, secure: true });
+      await NewPage.load(o, { strict, agreed, checked, secure: true, released: WATCHES.map((w) => w.key) });
     if (which !== 'original' && strict) page.installer.check = rules;
     if (blind) {
       const i = page.installer, look = i.facts.bind(i);
@@ -307,12 +309,14 @@ const ops = {
     tell();
   },
   /*
-   * A package for a button. Of the library only, what it finds in it changed after it has looked,
-   * for the watch's own checks: damage, { image, packet }, one bit of that packet's first byte of
-   * an image, or of the control packet with none
+   * A package for a button. Of the library only: own, it is a file the user picked, not one of a
+   * release; and what it finds in it changed after it has looked, for the watch's own checks:
+   * damage, { image, packet }, one bit of that packet's first byte of an image, or of the control
+   * packet with none
    */
-  pick: async ({ action, path, damage }) => {
+  pick: async ({ action, path, own = false, damage }) => {
     await page.pick(action, new Uint8Array(await readFile(path)));
+    if (own && page.installer) page.files[action].own = true;
     if (damage) {
       const file = page.files[action];
       const image = file.pkg.images.find((i) => i.id === damage.image);

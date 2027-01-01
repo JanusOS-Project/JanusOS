@@ -216,12 +216,23 @@ async def case_update_code(c):
 # ---- 3. JBM updated by JBM
 
 async def case_self(c):
-    """JBM updated by JBM into slot B, then back into slot A; JanusOS stays as it is."""
+    """
+    JBM updated by JBM into slot B, then back into slot A by an older one, which the page sends only
+    if it is the user's own file; JanusOS stays as it is.
+    """
     await c.taken_over()
     await c.open()
     c.watch.on()
     for name, slot in (('jbm-next', 'B'), ('jbm', 'A')):
         await c.pick(jbm=name)
+        if name == 'jbm':
+            # The page of tools/webota/ has no list of releases, and no such rule
+            if c.page.loaded['which'] != 'original':
+                await c.at_janus()
+                await c.press('to-jbm')
+                await c.at_menu()
+                await closed(c, 'self-update', 'jbm-newest')
+            await c.pick(jbm=name, own=True)
         await c.user('self-update', name)
         await c.off()
         c.installed('janus', name)
@@ -246,7 +257,8 @@ async def case_self_mend(c):
     await c.pick(jbm='jbm-next')
     await c.user('self-update', 'jbm-next')
     expect(c.watch.cuts == 0, 'slot A written before its update')
-    await c.pick(jbm='jbm')
+    # An older one
+    await c.pick(jbm='jbm', own=True)
     await c.press('self-update')
     await c.until(lambda: c.watch.cuts == 1, 60, 'the cut')
     await c.confirmed()
@@ -614,15 +626,20 @@ async def at_jbm(c, taken_over):
     await c.at_menu()
 
 
+async def closed(c, action, reason):
+    """The page does not let it be pressed, for that reason."""
+    expect(not await c.page.press(action), f'the page lets {action} be pressed')
+    why = await c.why(action)
+    expect(why and why['reason'] == reason, f'{action} is not closed by {reason}: {why}')
+
+
 async def refused(c, action, reason):
     """
     The action does not begin, by the page's rules, and without them by the watch's: for that reason
     both times, and not a byte of the flash another.
     """
     before = c.chip.state()
-    expect(not await c.page.press(action), f'the page lets {action} be pressed')
-    why = await c.why(action)
-    expect(why['reason'] == reason, f'{action} is not closed by {reason}: {why}')
+    await closed(c, action, reason)
     # The same page without its rules
     await c.page.reload(strict=False)
     await c.at_menu()
@@ -678,14 +695,10 @@ async def case_refuse_model(c):
     other = c.setup.package('install', 'janus-next', OTHER_MODEL)
     before = c.chip.state()
     await c.page.pick('install', other)
-    expect(not await c.page.press('install'), 'the page sends the package of another watch')
-    why = await c.why('install')
-    expect(why['reason'] == 'package-model', f'install is closed by {why}')
+    await closed(c, 'install', 'package-model')
     await c.page.reload(model=OTHER_MODEL)
     await c.at_menu()
-    expect(not await c.page.press('install'), 'the page installs on another watch than picked')
-    why = await c.why('install')
-    expect(why['reason'] == 'model-other', f'install is closed by {why}')
+    await closed(c, 'install', 'model-other')
     await c.page.reload(strict=False, blind=True)
     await c.at_menu()
     await fails(c, 'install', 'wrong-watch')
