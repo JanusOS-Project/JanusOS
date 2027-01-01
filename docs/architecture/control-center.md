@@ -178,7 +178,9 @@ size, darkened in the same go. It costs about 52×62 pixels three times over, a 
 of what one full-screen copy costs. The result is drawn enlarged, with the pixels between
 interpolated once into a full-size picture in PSRAM, so that a frame only copies it. LVGL's
 own blur (`blur_radius`) works on the full layer in each frame and has no hardware behind it
-on this chip. The work is done in steps (`gui_blur_step()`) of at most 8 ms on the watch.
+on this chip. The work is done in steps (`gui_blur_step()`) of at most 8 ms on the watch. Once the
+small picture is soft (`gui_blur_soft()`), which is less than half of the work, the full-size one can be
+had from the top down, as many rows as are drawn of it (`gui_blur_rows()`).
 
 ## From the press to the first frame
 

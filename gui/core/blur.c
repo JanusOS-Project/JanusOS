@@ -395,6 +395,23 @@ static uint32_t advance(struct gui_blur_job *job)
 	return cost;
 }
 
+bool gui_blur_soft(const struct gui_blur_job *job)
+{
+	return job->work && job->stage == STAGE_ENLARGE;
+}
+
+int gui_blur_rows(struct gui_blur_job *job, int32_t rows)
+{
+	if (!gui_blur_soft(job))
+		return -1;
+	while (job->stage == STAGE_ENLARGE && job->row < rows)
+		(void)advance(job);
+	if (job->stage == STAGE_ENLARGE)
+		return 0;
+	gui_blur_cancel(job);
+	return 1;
+}
+
 int gui_blur_step(struct gui_blur_job *job)
 {
 	uint32_t cost = 0;
