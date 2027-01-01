@@ -181,7 +181,7 @@ side by side and need no secret. What each does is in
 | --- | --- | --- |
 | Style and documents | `.github/ci.sh style` | The checker, clang-format among it, and its own tests |
 | Tools | `.github/ci.sh host` | The tests of the scripts, of the release scripts and of the browser tools, with SiFli's published example keys for signed packages |
-| QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-ram`, `main-ultra3`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), with the [ULTRA3's screen](#the-ultra3s-screen), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), and the [RAM image](#the-ram-image) with the JBM that starts it |
+| QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-pulse`, `main-ram`, `main-ultra3`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), with the [ULTRA3's screen](#the-ultra3s-screen), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), [recording light](#recorded-light), and the [RAM image](#the-ram-image) with the JBM that starts it |
 | QEMU, jbm-chain, 3 parts | `.github/ci.sh qemu jbm-chain 1/3` | JBM's [boot chain](#jbms-boot-chain), its four builds in each part. Without a part it runs all the tests |
 | Phone, one job each | `.github/ci.sh phone web`, `link`, `unowned`, `whole`, `ram` | JanusOS with a radio, and the CTests of the [link to a phone](#a-phone-for-qemu), the last with the address of the [RAM image](#the-ram-image). A run without Bumble fails here instead of being skipped |
 | Twister, 4 parts | `.github/ci.sh twister 1/4` | Every configuration under `tests/`, on the Cortex-M33 and the Cortex-M3 |
@@ -1813,6 +1813,26 @@ ctest --test-dir build/record -R '^qemu_record$'
 ```
 
 QEMU has no accelerometer, so the replay device is the sensor there.
+
+## Recorded light
+
+The [recorder of the heart rate's light](../architecture/heart-rate.md#the-recording) is tested with the
+simulated sensor. The CTest `qemu_pulse` loads a made-up recording into the whole firmware, has it replayed while the watch
+records, on the charger and with the screen dark, and has to fetch the same readings and samples:
+
+```sh
+west build -b mps2/an521/cpu0/janus -d build/pulse main -- \
+    "-DEXTRA_CONF_FILE=$PWD/main/replay.conf;$PWD/main/pulse_record.conf" \
+    -DEXTRA_DTC_OVERLAY_FILE=$PWD/main/replay.overlay -DJANUS_RAM_IMAGE=ON
+ctest --test-dir build/pulse -R '^qemu_pulse$'
+```
+
+`tools/webota/test/pulse-record.test.mjs` checks the reader against the watch's own packing, built for this machine,
+with links that break, files that were changed and the lines of a replay.
+
+On a watch look at `held` and `missing` first: a recording on a wrist has neither, but for some samples `held` in its
+first second, until the accelerometer is awake. `skin` is 1 on the wrist and 0 on a table. Nothing glows below
+the watch after `state=done`.
 
 ## Graphics accelerator
 

@@ -66,6 +66,22 @@ export function buildRecorder(dir, root = ROOT) {
 export const writeRecord = (tool, lines) =>
   new Uint8Array(must('record_tool', spawnSync(tool, [], { maxBuffer: 1 << 30, input: `${lines.join('\n')}\n` })));
 
+// tools/replay/pulse_tool.c, which packs seconds of light and movement as the watch does; its path
+export function buildPulse(dir, root = ROOT) {
+  const cc = process.env.CC ?? 'cc';
+  const out = join(dir, 'pulse_tool');
+  must(`${cc} pulse_tool`, spawnSync(cc, ['-std=gnu11', '-O2', '-g', '-Wall', '-Wextra', '-Werror', '-I', join(root, 'services'),
+    join(root, 'tools/replay/pulse_tool.c'), join(root, 'services/health/pulse_row.c'), '-o', out], quiet));
+  return out;
+}
+
+// The lines that "pulse rows" has for these seconds (pulse-record.js), the first one's number 0
+export function packPulse(tool, seconds) {
+  const input = seconds.map((s) => [s.ms, Number(s.skin), s.held, s.dark ?? 0xffff, s.lamp ?? 0xffff, ...s.light.map((n) => n ?? 0xffff), ...s.motion.flat()].join(' '));
+  const rows = must('pulse_tool', spawnSync(tool, [], { ...quiet, input: `${input.join('\n')}\n` })).trim().split('\n');
+  return rows.map((hex, n) => `${n}:${Buffer.from(hex, 'hex').toString('base64')}`);
+}
+
 // Do fn(dir) with a directory that is gone afterwards
 export function withDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'replay-'));

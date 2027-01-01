@@ -55,7 +55,7 @@ sensor pauses. Keep the promise that one answer follows each `WRIST_TURN`.
 
 Ask for the heart rate's light through `health/heart_hw.h` alone. What a wearer's wrist gives never goes into a log, nor
 onto the flash but for the history. A change to a recorded second (`health/pulse_row.c`) needs a new
-`PULSE_ROW_FORMAT`.
+`PULSE_ROW_FORMAT`, and its reader, `tools/webota/src/pulse-record.js`, with it.
 
 `record/` is the only code that writes to the flash past the file system. Keep every write
 behind `record_hw_check()` and inside the window that its overlay opens, and out of the check
@@ -74,8 +74,8 @@ The scenarios `janus.services.usage*` run the usage service over two restarts,
 `janus.services.history` the history of steps.
 Run `tests/quiet/` after a change to the rules of Do Not Disturb.
 Run `tests/motion_record/` after a change to the recorder or to `trace/record.c`.
-Run `tests/heart/` and `tests/heart_align/` after a change to the heart rate's backend or to the
-collector.
+Run `tests/heart/`, `tests/heart_align/` and the CTest `qemu_pulse` after a change to the heart
+rate's backend, to the collector or to the recorder of the light.
 Run `tests/storage_log/` after a change to the logs. A change to their files
 needs a new format number.
 

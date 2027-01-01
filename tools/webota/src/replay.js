@@ -91,13 +91,13 @@ export function checksum(stretches) {
   return (crc >>> 0).toString(16).padStart(8, '0');
 }
 
-// The line "replay" answers, or null: the numbers as such, state and crc as text
+// The line "replay" answers, or null: the numbers as such, state and the sums as text
 export function parseStatus(text) {
   const line = text.split('\n').find((l) => l.startsWith('state='));
   if (!line) return null;
   return Object.fromEntries(line.trim().split(' ').map((w) => {
     const [k, v] = w.split('=');
-    return [k, k === 'state' || k === 'crc' ? v : Number(v)];
+    return [k, ['state', 'crc', 'lightcrc'].includes(k) ? v : Number(v)];
   }));
 }
 

@@ -117,8 +117,17 @@ west build -b hk10promax/sf32lb525uc6/ultra3 -d build/ram-image main -- \
     "-DEXTRA_CONF_FILE=$PWD/main/companion.conf;$PWD/main/pulse_record.conf" -DJANUS_RAM_IMAGE=ON
 ```
 
-Its version ends in `+pulse`. Make a package of it and [load it](../development/ram-image.md#build-and-load). The next
-start forgets the recording before it, and so does a restart of the watch.
+Its version ends in `+pulse`. Make a package of it and [load it](../development/ram-image.md#build-and-load), with the
+page in a Chrome with DevTools as for a [replay](../development/testing.md#replayed-movement), and leave the page
+connected. Then
+
+```sh
+node tools/webota/pulse-record.mjs record wear.csv --minutes 5
+```
+
+begins, waits and writes the file. `start`, `status`, `stop` and `fetch wear.csv` do the same one by one, and `fetch`
+gets what there is so far of one that still runs. A lost link is waited for. The next start forgets the
+recording before it, and so does a restart of the watch.
 
 ### Its command
 
@@ -133,6 +142,30 @@ A packed second ([`pulse_row.h`](../../services/health/pulse_row.h)) has its upt
 readings in 9 bytes. The 25 readings and 150 numbers of movement follow as differences, in half bytes as few as each
 needs. Walking in the simulator takes 221 bytes of an answer, and twenty minutes are 265 kB in 134 answers.
 The most a second can take is 534 bytes before base64.
+
+### Its file
+
+Text, with `#` in front of what is about it: `# janus pulse 1` in the first line, then `began`, the computer's time at the
+first second, and `error`, 0 or what the sensor failed with. After the names come fifty lines for each second, 20 ms apart:
+
+| Column | Content |
+| --- | --- |
+| `ms` | Since the first second, by the watch's clock |
+| `x`, `y`, `z` | The movement in mg |
+| `light` | Counts, in every other line, as the light has half the rate. Empty where a reading is missing |
+| `dark`, `lamp` | In a second's first line: counts without light and with the second lamp. Empty where missing |
+| `skin` | In a second's first line: 1 on skin, else 0 |
+| `held` | In a second's first line: how many of its samples are the one before again, for want of a new one |
+
+A second that is not there has no lines. `pulse-record.mjs show wear.csv` says how long a recording is and what it
+lacks, and
+
+```sh
+node tools/webota/pulse-record.mjs convert wear.csv wear.txt --script
+```
+
+makes the lines that load it into the [simulated sensor and the accelerometer's place](motion-recording.md#light), for
+a QEMU script. `x replay start` behind them plays both on one time line. Without `--script` they are as a watch takes them.
 
 ## When it measures
 

@@ -74,7 +74,8 @@ recording, so they do not depend on when it was started.
 readings are kept by the second, 25 of the light, one without it, one with the second lamp, and whether there was
 skin. Second N goes with the samples from number 50 N on. While a heart rate is measured the seconds come at the
 time of the replay's samples (`accel_replay_line()`), at any speed, and are dated as those are. A second that
-is not there between others comes without a reading.
+is not there between others comes without a reading. [`pulse-record.mjs convert`](heart-rate.md#its-file) makes the
+lines that load both from what a watch recorded.
 
 A measurement that begins during the replay is given the rest of it, and one that was there before all
 of it. Before and after the replay, and behind the last second, the light is the simulator's, made by rule. So is

@@ -3,7 +3,8 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * A recorded second of light and movement in few bytes, for its way to a computer
- * (docs/architecture/heart-rate.md, "The recording"). Pure.
+ * (docs/architecture/heart-rate.md, "The recording"). Pure; tools/webota/src/pulse-record.js reads
+ * it.
  *
  * All is little-endian:
  *
