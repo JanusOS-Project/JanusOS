@@ -356,6 +356,43 @@ class Prepare(Tree):
                 self.needs(needs)
                 self.stops('needs.jbm is no number', self.prepare, 'janusos-v0.0.2')
 
+    def test_no_jbm_for_a_watch(self):
+        # A table of models more than the released JBMs were for
+        both = release.table()['models']
+        self.git('tag', '-d', 'v0.0.1')
+        self.table(models=both[:1])
+        self.commit('one watch')
+        self.git('tag', 'v0.0.1')
+        self.table(models=both)
+        self.commit('a watch more')
+        self.on_main()
+        self.git('tag', 'janusos-v0.0.2')
+        why = 'there is no JBM for the HK10 ULTRA3: none released from 0.0.1 on is for it'
+        self.assertNotIn('Pro Max', self.stops(why, self.prepare, 'janusos-v0.0.2'))
+        self.git('tag', '-d', 'janusos-v0.0.2')
+        # To be released first
+        self.assertEqual(self.prepare(program='janusos'), '0.0.2-' + self.hash)
+        self.assertIn('note: ' + why, self.said[-2])
+        self.git('tag', 'jbm-v0.0.2')
+        self.git('tag', 'janusos-v0.0.2')
+        self.assertEqual(self.prepare('jbm-v0.0.2'), '0.0.2')
+        self.assertEqual(self.prepare('janusos-v0.0.2'), '0.0.2')
+        self.assertIn('for the HK10 Pro Max+, the HK10 ULTRA3, the last', self.said[-1])
+
+    def test_jbm_for_a_watch_is_too_old(self):
+        both = release.table()['models']
+        self.number('jbm', '0.0.10')
+        self.commit('JBM is ahead')
+        for tag, models in (('jbm-v0.0.9', both[:1]), ('jbm-v0.0.8', both), ('', both)):
+            self.table(models=models, needs={'jbm': '0.0.9'})
+            self.commit(tag or 'next')
+            if tag:
+                self.git('tag', tag)
+        self.on_main()
+        self.git('tag', 'janusos-v0.0.2')
+        self.stops('no JBM for the HK10 ULTRA3: none released from 0.0.9 on', self.prepare,
+                   'janusos-v0.0.2')
+
     def test_form(self):
         for tag in ('v0.0.2', 'v0.0.1', '0.0.2', 'jbm-0.0.2', 'janus-v0.0.2', 'jbm-v0.0.2-rc1',
                     'jbm-v00.0.2', 'jbm-v0.2', 'jbm-v0.0.2.0', 'jbm-va.b.c', 'janusos-v',

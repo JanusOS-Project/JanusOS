@@ -73,9 +73,10 @@ and they write nothing by themselves. Send one with the
 models and firmware. The build script, the workflows and the names of the files
 all follow it, so a watch that is not in it is not built by the continuous
 integration either. To give out firmware for one, try it on that watch, then add
-its line. A release is for every watch in the table or is none: with a build or a
-package of one missing it [stops](#when-it-stops). A firmware's `conf` are the
-fragments of its configuration and its `cmake` the options CMake is given (`-D`).
+its line, and release [a JBM for it](#which-jbm-janusos-needs) first. A release is
+for every watch in the table or is none: with a build or a package of one missing
+it [stops](#when-it-stops). A firmware's `conf` are the fragments of its
+configuration and its `cmake` the options CMake is given (`-D`).
 
 A user installs a release with the install page, a project of its own
 (Janus-WebOTA). It lists each public release that has an `about.json`, and the
@@ -123,6 +124,13 @@ something that older ones do not do, raise `needs.jbm` in
 [variants.json](../../tools/release/variants.json), the one place that has it. It
 has to be the number of a JBM that was released, and this commit's own JBM may
 not be older. `about.json` and the release's text get it from there.
+
+It is one number for all watches, and a watch need not have a JBM of it: the
+first release of JBM with files for a watch may be a later one. The install page
+offers a watch the newest JBM that names it in `watches`, and no JanusOS as long
+as there is none. So JanusOS is not released for a watch before a JBM is, from
+`needs.jbm` on. `prepare.py` looks for one for each watch, in the table that the
+commit of each release has.
 
 ## The version
 
@@ -190,7 +198,7 @@ commit.
    people who wear the watch, so say what they will notice. Keep the entries of the
    releases before.
 4. For JanusOS, ask whether it still works with the JBM that `needs.jbm`
-   [names](#which-jbm-janusos-needs).
+   [names](#which-jbm-janusos-needs), and whether each watch has a JBM.
 5. Rehearse it. Start the Release workflow by hand on `main` and choose `jbm`,
    `janusos` or `both`. It does everything up to the verification and publishes
    nothing. The files have the commit in their version, because there is no tag
@@ -381,6 +389,7 @@ that did not go to its end.
 | `what is new in jbm 0.0.2 has 3 en and 2 zh lines`, `is not one or more lines in each of en and zh` | Give both languages the same lines, each without a line break |
 | `JanusOS needs JBM 0.0.3, which has no release` | Release that JBM first, or correct `needs.jbm` in [variants.json](../../tools/release/variants.json) |
 | `JanusOS needs JBM 0.0.3, and the one of this tree is 0.0.2` | `needs.jbm` is wrong, or JBM's number was not raised |
+| `there is no JBM for the HK10 ULTRA3: none released from 0.0.1 on is for it` | Release a [JBM with that watch](#which-jbm-janusos-needs) in `variants.json` first. A rehearsal only says it |
 | `variants.json does not have the address of the install page` | Set `page` there ([before the first release](#before-the-first-release)) |
 | `the tree differs from its commit` | On your own machine: commit it or work in a clone. On GitHub a step of the job changed the tree |
 | `the commit ... is not on origin/main` | Merge it first. Releases are made from `main` |

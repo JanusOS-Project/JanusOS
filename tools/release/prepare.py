@@ -18,10 +18,13 @@
 #     the address of the install page;
 #   - needs.jbm of variants.json, the JBM that JanusOS needs, was released, or is by this tag, and
 #     is no newer than the one of this tree;
+#   - for a JanusOS, a JBM that it goes through was released for each of its watches: each has a JBM
+#     of its own, and not every release of JBM was for every watch;
 #   - the commit is on REF, main at the server, origin/main by default.
 # With --program, a rehearsal: what can be known before there is a tag is checked the same way. A
 # commit that is not on REF, for a release to be rehearsed on a branch, an address that is not set
-# yet, and a JanusOS that needs the JBM of this very tree, not released yet, are only said.
+# yet, and a JanusOS that needs the JBM of this very tree, not released yet, be it for one of its
+# watches alone, are only said.
 #
 # It then names what verify.py is to try the release with, for partner.py to build: the programs
 # that watches have (partners()).
@@ -63,6 +66,22 @@ def released(root, program):
         elif release.release_of(tag) and release.release_of(tag)[0] == program:
             out[release.release_of(tag)[1]] = tag
     return out
+
+
+def models_of(root, tag):
+    """The names of the models that the release of a tag was for, by the table in its tree."""
+    table = must(root, 'show', 'refs/tags/%s:%s' % (tag, release.TABLE))
+    return {m['name'] for m in json.loads(table)['models']}
+
+
+def without_jbm(root, t):
+    """The titles of the models that JanusOS has no released JBM to go through on."""
+    least = release.order(release.needs_jbm(t))
+    have = set()
+    for n, tag in released(root, 'jbm').items():
+        if release.order(n) >= least:
+            have |= models_of(root, tag)
+    return [m['title'] for m in t['models'] if m['name'] not in have]
 
 
 def last(tags):
@@ -107,6 +126,9 @@ def prepare(root, program, tag=None, ref='origin/main', say=print):
             (missing if needs == own else wrong).append(
                 '%s: JanusOS needs JBM %s, which has no release: there is no tag %s'
                 % (release.TABLE, needs, release.tag_of('jbm', needs)))
+        elif program == 'janusos':
+            missing += ['there is no JBM for the %s: none released from %s on is for it'
+                        % (title, needs) for title in without_jbm(root, t)]
     except Stop as e:
         wrong.append(str(e))
     if release.page(t) is None:
@@ -125,8 +147,9 @@ def prepare(root, program, tag=None, ref='origin/main', say=print):
     version = release.version(program, root)
     if tag is not None and version != number:
         raise Stop('a build would call itself %s, not %s' % (version, number))
-    say('%s: version %s, commit %s, the last release %s'
+    say('%s: version %s, commit %s, for the %s, the last release %s'
         % ('release ' + tag if tag else 'rehearsal of ' + program, version, head[:7],
+           ', the '.join(m['title'] for m in t['models']),
            before[last(before)] if before else 'none'))
     return version
 
