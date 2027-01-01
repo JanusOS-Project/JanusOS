@@ -480,6 +480,9 @@ static void check_revealed(void)
 	r = tr_sheet(s.sheet, s.under, true, RADIUS, TR_DRAG, on_done, &s);
 	CHECK(r != NULL);
 	CHECK_EQ(ui_trace_total(UI_CAPTURE_BAND).count + ui_trace_total(UI_SNAPSHOT).count, 0);
+	/* Its edge is as far behind a finger as that went down above it */
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, SIDE - 1 }), 1);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, SIDE - 45 }), 45);
 	for (int32_t top = SIDE - 10; top > SIDE / 2; top -= 15) {
 		uint64_t drawn;
 
@@ -505,7 +508,9 @@ static void check_revealed(void)
 	CHECK(ui_trace_total(UI_CAPTURE_BAND).value <= SIDE * row);
 	CHECK_EQ(ui_trace_total(UI_SNAPSHOT).count, 0);
 
+	/* One that goes, or is taken on its way, a finger has where it goes down */
 	r = tr_sheet(s.sheet, s.under, false, RADIUS, TR_DRAG, on_done, &s);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, 5 }), 0);
 	/* What changes of it as it goes is not to be seen any more: no frame waits for that */
 	gui_still_changed(s.sheet);
 	ui_trace_reset();
@@ -513,9 +518,13 @@ static void check_revealed(void)
 	CHECK_EQ(top_now(), SIDE / 2);
 	CHECK_EQ(ui_trace_total(UI_CAPTURE_BAND).count, 0);
 	r = tr_sheet(s.sheet, s.under, true, RADIUS, TR_DRAG, on_done, &s);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, SIDE - 20 }), 0);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, SIDE / 2 - 20 }), 20);
 	tr_fling(r, false, 0);
 	run_for(LONGEST_MS);
 	CHECK(!tr_busy() && lv_screen_active() == s.under);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, 0 }), 0);
+	CHECK_EQ(tr_behind(NULL, (lv_point_t){ 10, 0 }), 0);
 	ui_trace_init(NULL, NULL);
 }
 

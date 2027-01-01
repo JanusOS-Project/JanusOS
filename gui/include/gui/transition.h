@@ -168,6 +168,18 @@ struct tr_run *tr_sheet(lv_obj_t *sheet, lv_obj_t *under, bool up, int32_t radiu
 int32_t tr_sheet_top(void);
 
 /**
+ * @brief Tell how far what a finger drags is behind it as it takes hold of it.
+ *
+ * A sheet that comes up is drawn by its upper edge, and the finger goes down above that. Anything
+ * else a finger has wherever it goes down, and so a sheet on its way that it goes down on.
+ *
+ * @param r  A #TR_DRAG transition that has not been moved yet.
+ * @param at Where the finger went down, on the display.
+ * @return How many px more than the finger it has to go to be under it, 0 or more.
+ */
+int32_t tr_behind(const struct tr_run *r, lv_point_t at);
+
+/**
  * @brief Move a #TR_DRAG transition to where the finger has got.
  *
  * @param r The transition; ignored if it is NULL, over, let go, a fade or a zoom.

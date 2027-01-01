@@ -1354,6 +1354,7 @@ static void from_below(void)
 	lv_obj_t *button;
 	size_t used, along[2];
 	lv_area_t at;
+	int32_t behind = 6;
 
 	go(2000);
 	/* Made ready as the finger is there, unseen */
@@ -1374,8 +1375,14 @@ static void from_below(void)
 	CHECK(lv_screen_active() != layer_screen());
 	opened(__LINE__);
 	columns(center);
-	for (int i = 0; i < SHOTS; i++)
-		CHECK_EQ(drawn_up(shots[i], center), moved_by[i]);
+	/* By as much as the finger has moved, at first, and then under it, 6 px above the edge */
+	for (int i = 0; i < SHOTS; i++) {
+		int32_t now = moved_by[i] + 6 - drawn_up(shots[i], center);
+
+		CHECK(now >= 0 && now <= behind && (i || now == 6));
+		behind = now;
+	}
+	CHECK(behind <= 1);
 	CHECK(side());
 	gone("root", __LINE__);
 	go(2000);

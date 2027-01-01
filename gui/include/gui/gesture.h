@@ -100,9 +100,9 @@ struct tr_run;
  * that is to come in is still being built. The press is the gesture's, as with #GESTURE_TAKEN, and
  * the receiver is asked again at each point the finger makes, the one it lets go at included,
  * and by gesture_retry(), until it returns something else. A transition it gives by then starts
- * under the finger: the way the finger made without it does not move it. A drag let go of
- * meanwhile, so that it was to go all the way, still gets its transition, which slides by itself,
- * if it comes within half a second and before the next press.
+ * where it is and gets to the finger within CONFIG_JANUS_GESTURE_CATCH_MS, to follow it from there
+ * as any other. A drag let go of meanwhile, so that it was to go all the way, still gets its
+ * transition, which slides by itself, if it comes within half a second and before the next press.
  */
 #define GESTURE_LATER ((struct tr_run *)2)
 

@@ -14,10 +14,17 @@
  * all: LVGL gets a press and a release of their own there. And where a press falls beside what
  * takes one, LVGL is told that it is there (target.c). The points here are the panel's all the
  * same.
+ *
+ * What a finger drags is under it. What is not as the finger begins, as it came later or has an
+ * edge elsewhere that the finger draws it by, catches up with it within
+ * CONFIG_JANUS_GESTURE_CATCH_MS: how far it is behind goes to nothing by the clock, frame by frame,
+ * also while the finger rests. Where it goes as the finger lets go is the finger's to say all the
+ * same, by its own way and speed.
  */
 #include "gui/gesture.h"
 #include "compositor/still.h"
 #include "gesture/target.h"
+#include "gui/motion.h"
 #include "gui/scroll.h"
 #include "gui/transition.h"
 #include "osal/log.h"
@@ -125,9 +132,10 @@ static struct {
 	/* The finger let go meanwhile, to go all the way: when, and how fast, in px/s */
 	uint32_t let_go;
 	int32_t v;
-	/* Along the drag's direction, in px: how far it got, and had when the transition came */
+	/* Along the drag's direction, in px: how far it got, and how much farther what it moves has
+	 * to go to be under it */
 	int32_t dist;
-	int32_t from;
+	int32_t more;
 	/* The points made up to now, n in all, the last POINTS of them kept in a ring */
 	struct {
 		uint32_t t;
@@ -135,6 +143,9 @@ static struct {
 	} points[POINTS];
 	unsigned int n;
 } s_press;
+
+/* How far what the finger drags is behind it, in px, on its way to 0 */
+static struct gui_motion s_behind;
 
 /* The screen is lit, and since when */
 static bool s_lit = true;
@@ -192,11 +203,11 @@ static int32_t full(lv_indev_t *indev)
 }
 
 /* The transition's progress: how much of the way the drag has got, rounded so that the page moves
- * by as many px as the finger */
+ * by as many px as the finger, but for what it is behind */
 static int32_t progress(lv_indev_t *indev)
 {
 	int32_t all = full(indev);
-	int32_t d = s_press.dist - s_press.from;
+	int32_t d = s_press.dist + s_press.more - s_behind.value;
 
 	if (d <= 0)
 		return 0;
@@ -275,7 +286,7 @@ static bool commits(lv_indev_t *indev)
 		return true;
 	if (LV_MAX(flick, last) <= -CONFIG_JANUS_GESTURE_FLICK_PX_S)
 		return false;
-	return (s_press.dist - s_press.from) * 100 > CONFIG_JANUS_GESTURE_COMMIT_PCT * full(indev);
+	return (s_press.dist + s_press.more) * 100 > CONFIG_JANUS_GESTURE_COMMIT_PCT * full(indev);
 }
 
 static enum gesture_edge edge_of(lv_indev_t *indev, const struct gesture *g)
@@ -326,6 +337,8 @@ static void spring_back(void)
 	struct tr_run *run = s_press.run;
 
 	s_press.run = NULL;
+	s_press.more = 0;
+	gui_motion_stop(&s_behind);
 	tr_fling(run, false, 0);
 	if (tr_serial(run) == s_press.serial)
 		tr_settle(run);
@@ -366,18 +379,60 @@ static bool is_run(const struct tr_run *run)
 	return run != NULL && run != GESTURE_TAKEN && run != GESTURE_LATER;
 }
 
-/* The drag has something to move from here on */
-static void follow(lv_indev_t *indev, struct tr_run *run, int32_t from)
+/* What the finger drags goes where it has it by now */
+static void drag(void)
 {
-	s_press.run = run;
-	s_press.serial = tr_serial(run);
-	s_press.from = from;
-	tr_drag(run, progress(indev));
+	tr_drag(s_press.run, progress(s_indev));
+}
+
+/* A frame on the way to the finger, which may itself lie still */
+static void catching(void *owner, int32_t value, bool final)
+{
+	(void)owner;
+	(void)value;
+	(void)final;
+	if (s_press.run != NULL && tr_serial(s_press.run) == s_press.serial)
+		drag();
 }
 
 /*
- * Ask the receiver for the drag, at first, and again while it has nothing to follow the finger yet.
- * What it has by then moves on from here, not by the way the finger has made without it
+ * What is behind the finger goes to it from here on, fast at first, and as if it had begun a frame
+ * ago: the next one shows that it has
+ */
+static void catch_up(void)
+{
+	const int32_t all = CONFIG_JANUS_GESTURE_CATCH_MS, gone = CONFIG_LV_DEF_REFR_PERIOD;
+	int32_t behind = s_behind.value;
+
+	if (behind == 0 || all <= gone) {
+		gui_motion_set(&s_behind, 0, 0);
+		drag();
+		return;
+	}
+	gui_motion_set(&s_behind, behind - behind * gone / all, -behind * 1000 / all);
+	drag();
+	gui_motion_to(&s_behind, 0, (uint32_t)(all - gone), catching, NULL);
+}
+
+/*
+ * The drag has something to move from here on. What is there at once goes by as much as the finger;
+ * what is late begins where it is, behind by all the way the finger has made without it
+ */
+static void follow(struct tr_run *run, bool late)
+{
+	s_press.run = run;
+	s_press.serial = tr_serial(run);
+	s_press.more = tr_behind(run, s_press.g.start);
+	gui_motion_set(&s_behind, LV_MAX(0, s_press.more + (late ? s_press.dist : 0)), 0);
+	/* One that may still tap only shows that it is there */
+	if (s_press.decided)
+		catch_up();
+	else
+		drag();
+}
+
+/*
+ * Ask the receiver for the drag, at first, and again while it has nothing to follow the finger yet
  */
 static void ask(lv_indev_t *indev)
 {
@@ -391,7 +446,7 @@ static void ask(lv_indev_t *indev)
 		own(indev);
 	/* Without a transition nothing follows the finger */
 	if (is_run(run))
-		follow(indev, run, first ? 0 : s_press.dist);
+		follow(run, !first);
 }
 
 /* The widget LVGL has pressed, or NULL. One without a press lock may have lost the finger since,
@@ -464,7 +519,7 @@ static void try_out(lv_indev_t *indev)
 	run = s_begin(&s_press.g);
 	s_press.g.trial = false;
 	if (is_run(run))
-		follow(indev, run, 0);
+		follow(run, false);
 }
 
 /* The press moved far enough: ask the receiver whether it takes the drag, unless what it has moves
@@ -476,6 +531,7 @@ static void decide(lv_indev_t *indev)
 	s_press.decided = s_press.drag = true;
 	if (s_press.run != NULL && dir == s_press.g.dir) {
 		own(indev);
+		catch_up();
 		return;
 	}
 	if (s_press.run != NULL)
@@ -536,6 +592,7 @@ static void let_go(lv_indev_t *indev, bool commit, int32_t v)
 	released = s_press.run;
 	release_id = s_press.serial;
 	s_press.run = NULL;
+	gui_motion_stop(&s_behind);
 	tr_fling(released, commit, (int64_t)v * TR_ONE / full(indev));
 }
 
@@ -560,10 +617,10 @@ static void lift(lv_indev_t *indev, const lv_indev_data_t *data, uint32_t t)
 		own(indev);
 	if (s_press.run == NULL && !s_press.later)
 		return;
-	commit = commits(indev);
 	s_press.v = speed(SPEED_MS);
 	if (s_press.later)
 		ask(indev);
+	commit = commits(indev);
 	if (s_press.run != NULL)
 		let_go(indev, commit, s_press.v);
 	else if (commit)
@@ -585,6 +642,7 @@ static void see(lv_indev_t *indev, const lv_indev_data_t *data)
 		gone();
 		s_tap.obj = NULL;
 		memset(&s_press, 0, sizeof(s_press));
+		gui_motion_stop(&s_behind);
 		s_press.down = true;
 		s_press.g.start = s_press.rest = data->point;
 		s_press.t0 = s_press.used = t;
@@ -611,7 +669,7 @@ static void see(lv_indev_t *indev, const lv_indev_data_t *data)
 	}
 	track(data->point, t);
 	if (s_press.run != NULL)
-		tr_drag(s_press.run, progress(indev));
+		drag();
 	else if (s_press.later)
 		ask(indev);
 	if (s_press.away)
@@ -689,6 +747,7 @@ void gesture_cancel_contact(void)
 	if (s_press.run && tr_serial(s_press.run) == s_press.serial)
 		tr_finish(s_press.run);
 	s_press.run = NULL;
+	gui_motion_stop(&s_behind);
 	for (; indev; indev = lv_indev_get_next(indev)) {
 		if (lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER)
 			continue;

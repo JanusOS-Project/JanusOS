@@ -336,6 +336,13 @@ int32_t tr_sheet_top(void)
 	return -1;
 }
 
+int32_t tr_behind(const struct tr_run *r, lv_point_t at)
+{
+	if (!tr_serial(r) || r->kind != TR_KIND_SHEET || !r->up)
+		return 0;
+	return LV_MAX(0, PX(r->grabbed) - at.y);
+}
+
 void tr_sheet_drag(struct tr_run *r, int32_t p)
 {
 	int32_t moved = (int32_t)((int64_t)FROM(way(r)) * p / TR_ONE);

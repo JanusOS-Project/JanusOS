@@ -259,6 +259,16 @@ config JANUS_GESTURE_EDGE_PX
 	  gesture_edge); one that starts further in is from no edge.
 	  Wider makes more drags count as from an edge.
 
+config JANUS_GESTURE_CATCH_MS
+	int "How long what a finger drags takes to get under it, in ms"
+	range 0 500
+	default 120
+	help
+	  A page or a sheet that is not under the finger as it begins to
+	  move, as it was not ready before or has its edge elsewhere,
+	  catches up with it in this time, fast at first. 0 puts it there
+	  at once, which is a jump.
+
 config JANUS_GESTURE_EDGE_WAIT_MS
 	int "How long a press at an edge waits for what it becomes, in ms"
 	range 0 200

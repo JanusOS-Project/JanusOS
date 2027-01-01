@@ -194,6 +194,14 @@ one from the third pixel on. Three pixels are no drag yet, as any tap wobbles by
   gesture's, and nothing changes on the screen. In another one the page springs back, and
   the drag is what it would have been without the trial.
 
+What is not under the finger as the drag begins catches up with it. That is so for a page that was
+not there yet (`GESTURE_LATER`), by the way the finger has made without it, and for a
+[sheet](#a-sheet) that comes up, whose edge starts at the bottom of the screen and the finger some
+way above. How far it is behind goes to nothing within `JANUS_GESTURE_CATCH_MS`, 120 ms, fast at
+first, with each frame and also while the finger rests. So nothing jumps, and from then on finger and
+page are one to one. A page that is there at once has nothing to catch up with and moves by as much as
+the finger from the first pixel on. On trial nothing does, as the press may still be a tap.
+
 A finger that goes down where a drag from the edge may begin is likely to be one. The
 widget under it hears of it as soon as it is known what the finger does, and at the
 latest after `JANUS_GESTURE_EDGE_WAIT_MS`: as it lets go, moves another way or stays.
@@ -214,7 +222,7 @@ As the finger lets go, a flick goes all the way, or back, the way it went last. 
 flick is at least `JANUS_GESTURE_FLICK_PX_S` fast on average over the drag's last
 100 ms and still as fast over the last 48 ms, so the few pixels a resting
 finger moves by as it rolls off the glass are none. Any other drag goes by how far
-it got (`JANUS_GESTURE_COMMIT_PCT`).
+it got (`JANUS_GESTURE_COMMIT_PCT`). Both are the finger's, also while the page still catches up.
 
 A press during a slide has to find the page the slide leads to. `tr_settle` ends the
 slide for its caller at once: the page is in its place, shown, and takes the press. On
@@ -298,7 +306,7 @@ A receiver with nothing to slide in can answer for the drag, too, so that LVGL g
 - `GESTURE_TAKEN` takes a drag that is to move nothing.
 - `GESTURE_LATER` takes one whose page is still being built. The receiver is
   asked again at each point, and by `gesture_retry` once it has the page, which
-  then moves on from under the finger. A drag let go of before that, to go all the
+  then catches up with the finger. A drag let go of before that, to go all the
   way, still slides if the page comes within half a second and before the next
   press. It stays with the layer it was asked of; one opened meanwhile never gets it.
 
