@@ -1148,6 +1148,14 @@ slow, and stops and starts from every thread. `tests/heart_align/` has the align
 32 samples and clocks of up to 2 % apart. `tools/webota/test/pulse-align.test.mjs` runs the same program on this
 machine.
 
+When it is measured has its tests in `tests/services`. `test_measure.c` plays the rules by a table of scenes, a second
+at a time and over a wrap of the uptime, and then 60 000 events in any order, in which there is never light without a
+reason. `janus.services.heart` has the service on a watch with the sensor, which is a fake with a second every
+second while its light is on: each thing that holds a measurement back or ends it, a sensor that does not begin and
+one that ends, 10 000 events in any order, after each of which the light is off unless `health/hr_measure` says that it
+measures, and a restart. In `janus.services` the firmware has all of it and does not find the sensor, and in
+`janus.services.no_health_sensor` it is not built in.
+
 `tests/heart_sim/` counts the beats that the [simulated sensor](../architecture/heart-rate.md#the-sensor) makes
 at four rates, and puts a recording of light and movement in and gets it back, in real time and 20 times as
 fast.

@@ -190,6 +190,29 @@ In daily wear a measurement is not begun
 It never lights the screen, never vibrates, and never holds up what the user does. It begins with a
 `time/clock`, which wakes the watch anyway, and has no timer of its own between two of them.
 
+The table is of daily wear alone. A page measures on the charger too, in power saving and with a clock that was
+never set: somebody asks. And where the two meet, or something else goes on:
+
+| What happens | What follows |
+| --- | --- |
+| Both reasons hold | One measurement, and the light stays on until neither does. A sure reading is the daily one's end, whoever asked for it |
+| The page closes while a daily one runs | That goes on, until half a minute from its own start |
+| A daily one is due while the page measures | None begins. The next is due a period after the page's last sure reading |
+| No skin for three seconds | The watch is off the arm. A daily one ends; the page's goes on and says so |
+| The charger, power saving or the switch comes in the middle | A daily one ends at once |
+| The sensor does not begin, or ends by itself | The page says so. It is tried again with the next minute, as the page opens again and as the screen lights up. A daily one is not missed by anybody: the next is a period later |
+| The clock is set | Nothing. All of this is counted by the uptime, and a `time/clock` is only the occasion to look |
+| A restart, or the power goes | The light goes out before anything is stored, and nothing lights it again. After the start the first daily one is due a period later, so that a watch that restarts again and again does not shine all the time |
+
+"Moves" is a sample more than 50 mg off the mean of its batch, or a batch more than 100 mg off the one before, in
+the last five seconds. "Lies as it lay" is a pose within 20 mg per axis, as for the
+[reminder to get up](alerts.md#the-reminder-to-get-up): no arm comes back to it so exactly.
+
+The rules are in `services/health/measure.c`, without a clock, a sensor or a topic. `services/health/heart.c`
+tells them what goes on and turns the sensor on and off, on a work queue of its own that does nothing else: both
+talk to the chip, and off also waits for the sensor's thread, for which the system work queue has no time. The
+pulse is worked out on the sensor's thread, below the GUI.
+
 ## What a reading is
 
 - `health/hr` has the last one: beats a minute, how sure (0 to 100), and when. Below 50 nothing is

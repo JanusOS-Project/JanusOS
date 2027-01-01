@@ -134,6 +134,13 @@ void test_activity_history(void);
 void test_activity_query(void);
 void test_activity_goal_reached(void);
 void test_sit_rules(void);
+void test_measure_rules(void);
+void test_measure_readings(void);
+void test_measure_anything(void);
+#ifdef TEST_HEART
+/* The groups of the heart rate, each through run (test_heart.c) */
+void test_heart(void (*run)(const char *name, void (*fn)(void)));
+#endif
 void test_sitting_steps(void);
 void test_sitting_still(void);
 void test_sitting_charger(void);

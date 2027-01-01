@@ -34,6 +34,10 @@ Keep whatever decides on movement in portable files of `health/`, which
 [the host's build](../tools/replay/) takes along, and compare both with
 [a replay](../docs/development/testing.md#replayed-movement).
 
+When the heart rate's light is on is decided in `health/measure.c` and nowhere else, without a clock, a sensor
+or a topic. A new reason for it, or against it, goes in there with its scene in `tests/services/test_measure.c`, and the
+light is never on without one.
+
 The rules of the reminder to get up are in `health/sit.c`, without a clock, a sensor or a topic.
 `health/sitting.c` hands them what the motion stream has left. Neither may ask for samples, a
 timer or a wake-up of its own.

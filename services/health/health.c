@@ -5,11 +5,14 @@
  * Steps come from the wrist's movement (motion.c) or, where there is no stream of that, as on the
  * simulator, from a sensor that counts them itself and is read here on the system queue. Either
  * way they go to activity.c, which publishes health/steps, and to sitting.c, which reminds the
- * wearer to get up.
+ * wearer to get up. The heart rate is heart.c's.
  */
 #include "core/svc.h"
 #include "health/activity.h"
 #include "health/health_hw.h"
+#ifdef CONFIG_JANUS_HEART
+#include "health/heart.h"
+#endif
 #include "health/motion.h"
 #include "health/sitting.h"
 #ifdef CONFIG_JANUS_MOTION_OUTCOME
@@ -51,6 +54,9 @@ int health_start(void)
 {
 	if (activity_start() != 0 || sitting_start() != 0)
 		return -1;
+#ifdef CONFIG_JANUS_HEART
+	heart_start();
+#endif
 #ifdef CONFIG_JANUS_MOTION_REPLAY
 	replay_start();
 #endif

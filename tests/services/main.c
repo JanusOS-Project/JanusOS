@@ -191,6 +191,8 @@ static void runner(void *arg)
 
 #ifdef CONFIG_JANUS_USAGE
 	test_usage(run);
+#elif defined(TEST_HEART)
+	test_heart(run);
 #elif defined(CONFIG_JANUS_HEALTH_HISTORY_SAVE)
 	test_activity(run);
 #elif defined(TEST_USER_LATER)
@@ -308,6 +310,9 @@ static void runner(void *arg)
 	run("activity: history", test_activity_history);
 	run("activity: query", test_activity_query);
 	run("activity: goal reached", test_activity_goal_reached);
+	run("measure: rules", test_measure_rules);
+	run("measure: readings", test_measure_readings);
+	run("measure: anything", test_measure_anything);
 	run("sitting: rules", test_sit_rules);
 	run("sitting: steps", test_sitting_steps);
 	run("sitting: still", test_sitting_still);

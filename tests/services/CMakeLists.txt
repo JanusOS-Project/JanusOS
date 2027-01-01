@@ -31,6 +31,9 @@ endif()
 if(TEST_POWER_CURVE)
     target_compile_definitions(app PRIVATE TEST_POWER_CURVE)
 endif()
+if(TEST_HEART)
+    target_compile_definitions(app PRIVATE TEST_HEART)
+endif()
 
 target_sources(app PRIVATE
     main.c
@@ -45,6 +48,7 @@ target_sources(app PRIVATE
     test_history.c
     test_activity.c
     test_sit.c
+    test_measure.c
     test_trial.c
     test_haptics.c
     test_score.c
@@ -56,6 +60,13 @@ target_sources(app PRIVATE
     # The battery as the board powers on, and parts that do not come up, none here
     ../../ports/sim/sim_battery.c
 )
+# The heart rate's sensor and the pulse are fakes, in every scenario that has the heart rate at all
+if(CONFIG_JANUS_HEART)
+    target_sources(app PRIVATE test_heart.c)
+    foreach(fn heart_hw_present heart_hw_start heart_hw_stop pulse_begin pulse_feed)
+        zephyr_link_libraries(-Wl,--wrap=${fn})
+    endforeach()
+endif()
 # What a subsystem of Zephyr's saves (testcase.yaml)
 if(CONFIG_JANUS_STORAGE_SETTINGS)
     target_sources(app PRIVATE test_zephyr_settings.c)

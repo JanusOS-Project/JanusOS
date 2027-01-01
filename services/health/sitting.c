@@ -25,7 +25,6 @@
 
 #include <stdbool.h>
 #include <stdlib.h>
-#include <string.h>
 
 LOG_MODULE_DECLARE(svc_health, CONFIG_JANUS_SVC_HEALTH_LOG_LEVEL);
 
@@ -36,45 +35,104 @@ LOG_MODULE_DECLARE(svc_health, CONFIG_JANUS_SVC_HEALTH_LOG_LEVEL);
  * nearer than this; an arm that moved does not.
  */
 #define POSE_SAME 20
+/*
+ * An arm moves that is half of this from a batch's mean, or all of it from the mean of the batch
+ * before, in mg, and counts as moving for so long after that. A hand that types stays below it, one
+ * that is on its way somewhere does not.
+ */
+#define MOVE_MG 100
+#define MOVE_MS 5000U
 /* Of a sensor that only counts: 100 steps are a minute of walking */
 #define STEP_MS 600U
 
-/* The three below are written by whatever measures and read at each minute */
+/* What is down to the next comment is written by whatever measures and read at each minute */
 static osal_mutex_t s_lock;
 /* Something measures: without it nobody knows of a walk, and nobody is reminded */
 static bool s_measures;
 /* How long there was a walk since the last look */
 static uint32_t s_walked_ms;
-/* How the watch lay last, in mg, once there is a stream */
-static int16_t s_pose[3];
+/* How the watch lay last, once there is a stream */
+static struct motion_sample s_pose;
 static bool s_posed;
+/* When the arm moved last, by the uptime, if it did yet */
+static uint32_t s_moved_ms;
+static bool s_moved;
 
 /* The rest on the system work queue */
 static struct sit s_sit;
 /* The uptime of the last look, and how the watch has lain since it was seen to move last */
 static uint32_t s_looked_ms;
-static int16_t s_rest[3];
+static struct motion_sample s_rest;
 /* The latest reading of a sensor that counts, and when it was */
 static uint32_t s_count, s_count_ms;
 static bool s_counted;
 
+static bool is_within(const struct motion_sample *a, const struct motion_sample *b, int mg)
+{
+	return abs(a->x - b->x) <= mg && abs(a->y - b->y) <= mg && abs(a->z - b->z) <= mg;
+}
+
 void sitting_motion(uint32_t walked_ms, const struct motion_sample *samples, unsigned count)
 {
-	int32_t sum[3] = { 0 };
+	struct {
+		int32_t x, y, z;
+	} sum = { 0 };
 	unsigned n = count < POSE_SAMPLES ? count : POSE_SAMPLES;
+	struct motion_sample pose = { 0 };
+	bool moves = false;
 
 	for (unsigned i = count - n; i < count; i++) {
-		sum[0] += samples[i].x;
-		sum[1] += samples[i].y;
-		sum[2] += samples[i].z;
+		sum.x += samples[i].x;
+		sum.y += samples[i].y;
+		sum.z += samples[i].z;
 	}
+	if (n > 0) {
+		pose.x = (int16_t)(sum.x / (int32_t)n);
+		pose.y = (int16_t)(sum.y / (int32_t)n);
+		pose.z = (int16_t)(sum.z / (int32_t)n);
+	}
+	for (unsigned i = 0; i < count; i++)
+		moves = moves || !is_within(&samples[i], &pose, MOVE_MG / 2);
 	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
 	s_measures = true;
 	s_walked_ms += walked_ms;
-	for (unsigned i = 0; i < 3 && n > 0; i++)
-		s_pose[i] = (int16_t)(sum[i] / (int32_t)n);
-	s_posed = s_posed || n > 0;
+	if (n > 0) {
+		/* A turn slower than a batch too */
+		moves = moves || (s_posed && !is_within(&pose, &s_pose, MOVE_MG));
+		s_pose = pose;
+		s_posed = true;
+	}
+	if (moves) {
+		s_moved = true;
+		s_moved_ms = osal_time_ms();
+	}
 	osal_mutex_unlock(s_lock);
+}
+
+bool sitting_pose(struct motion_sample *pose)
+{
+	bool posed;
+
+	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
+	*pose = s_pose;
+	posed = s_posed;
+	osal_mutex_unlock(s_lock);
+	return posed;
+}
+
+bool sitting_same(const struct motion_sample *a, const struct motion_sample *b)
+{
+	return is_within(a, b, POSE_SAME);
+}
+
+bool sitting_moves(void)
+{
+	bool moves;
+
+	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
+	moves = s_moved && osal_time_ms() - s_moved_ms < MOVE_MS;
+	osal_mutex_unlock(s_lock);
+	return moves;
 }
 
 void sitting_counter(uint32_t count)
@@ -100,22 +158,24 @@ void sitting_counter(uint32_t count)
 /* s_lock held. Whether the watch lies as it did when it was seen to move last */
 static bool is_still(void)
 {
-	bool still = s_posed;
+	bool still = s_posed && sitting_same(&s_pose, &s_rest);
 
-	for (unsigned i = 0; i < 3; i++)
-		still = still && abs(s_pose[i] - s_rest[i]) <= POSE_SAME;
 	if (!still)
-		memcpy(s_rest, s_pose, sizeof(s_rest));
+		s_rest = s_pose;
 	return still;
+}
+
+bool sitting_on_charger(const struct dc_power_battery *b)
+{
+	return b->supply == DC_SUPPLY_EXTERNAL || b->charging == DC_CHARGE_CHARGING ||
+	       b->charging == DC_CHARGE_FULL;
 }
 
 static bool is_charging(void)
 {
 	struct dc_power_battery b;
 
-	return dc_read(&dc_power_battery, &b, sizeof(b)) == DC_OK &&
-	       (b.supply == DC_SUPPLY_EXTERNAL || b.charging == DC_CHARGE_CHARGING ||
-		b.charging == DC_CHARGE_FULL);
+	return dc_read(&dc_power_battery, &b, sizeof(b)) == DC_OK && sitting_on_charger(&b);
 }
 
 static void on_clock(const struct dc_topic *t, const void *data, void *user)

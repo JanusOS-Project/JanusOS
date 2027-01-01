@@ -76,6 +76,16 @@ config JANUS_HEART
 	  (services/health/heart_hw.h). Nothing runs until somebody
 	  measures. 3 KB of RAM and the thread's stack.
 
+config JANUS_HEALTH_HEART_PERIOD_MIN
+	int "Minutes between two heart rates of a worn watch"
+	depends on JANUS_HEART
+	range 1 120
+	default 10
+	help
+	  While settings/heart is on, so often the light goes on until there
+	  is a reading, for half a minute at most. It is asked for with the
+	  clock's minute, which wakes the watch anyway.
+
 config JANUS_HEART_PRIO
 	int "Priority of the heart rate's thread"
 	depends on JANUS_HEART

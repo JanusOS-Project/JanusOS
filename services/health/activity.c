@@ -66,6 +66,9 @@ static uint32_t s_today;
 static bool s_counting;
 static uint32_t s_goal;
 static struct dc_health_steps s_published;
+/* health/hr, bpm 0 before the first one, and when it was measured by the uptime */
+static struct dc_health_hr s_rate;
+static uint32_t s_rate_ms;
 /*
  * A step has made the day's total reach the goal, which is still to be told; the local day that was
  * told of last, and whether what is stored of it is back
@@ -153,6 +156,18 @@ static bool look_at_day(bool anew)
 	return other;
 }
 
+/*
+ * The heart rate measured last, if there is one, with the time of it by the clock as it is now, or
+ * without one while that is not known
+ */
+static void publish_rate(void)
+{
+	if (s_rate.bpm == 0)
+		return;
+	s_rate.at = s_trusted ? now_of(&s_clock) - (osal_time_ms() - s_rate_ms) / 1000 : 0;
+	dc_publish(&dc_health_hr, &s_rate, sizeof(s_rate));
+}
+
 /* The clock shows a time somebody has set */
 static void trust(void)
 {
@@ -160,6 +175,7 @@ static void trust(void)
 	/* The time is as good a number as any other, and no two histories begin at the same one */
 	if (s_block.id == 0)
 		s_block.id = now_of(&s_clock);
+	publish_rate();
 }
 
 /*
@@ -268,6 +284,16 @@ void activity_counter(uint32_t reading)
 	s_have_reading = true;
 	compare();
 	publish(false);
+	osal_mutex_unlock(s_lock);
+}
+
+void activity_heart(uint8_t bpm, uint8_t confidence)
+{
+	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
+	s_rate.bpm = bpm;
+	s_rate.confidence = confidence;
+	s_rate_ms = osal_time_ms();
+	publish_rate();
 	osal_mutex_unlock(s_lock);
 }
 
