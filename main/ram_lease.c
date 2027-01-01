@@ -4,7 +4,8 @@
  *
  * CONFIG_JANUS_RAM_TEST_LEASE_S: a RAM image on a watch nobody is near gives it back to JBM by
  * itself, once no client that the watch's user has allowed was there for so long
- * (docs/development/ram-image.md, "Without a hand on the watch").
+ * (docs/development/ram-image.md, "Without a hand on the watch"). And so long after its start with
+ * one there, if CONFIG_JANUS_RAM_TEST_LIFE_S is set.
  *
  * A timer looks once a second, and the interrupt it looks in restarts the watch: no thread, no
  * work queue and no mutex has a part in it, so that whatever hangs there cannot hold it up. Looked
@@ -25,6 +26,7 @@ LOG_MODULE_DECLARE(main, CONFIG_JANUS_MAIN_LOG_LEVEL);
 /* A client that comes and goes between two looks is not seen */
 #define LOOK_MS	 1000
 #define LEASE_MS (CONFIG_JANUS_RAM_TEST_LEASE_S * (int64_t)MSEC_PER_SEC)
+#define LIFE_MS	 (CONFIG_JANUS_RAM_TEST_LIFE_S * (int64_t)MSEC_PER_SEC)
 
 /* A fault would halt the watch, and the power menu could turn it off for good */
 BUILD_ASSERT(IS_ENABLED(CONFIG_RESET_ON_FATAL_ERROR) && !IS_ENABLED(CONFIG_POWEROFF),
@@ -37,6 +39,10 @@ static void look(struct k_timer *timer)
 	int64_t now = k_uptime_get();
 
 	ARG_UNUSED(timer);
+	if (LIFE_MS > 0 && now >= LIFE_MS) {
+		LOG_WRN("up for %d s, restarting into JBM", CONFIG_JANUS_RAM_TEST_LIFE_S);
+		sys_reboot(SYS_REBOOT_COLD);
+	}
 	if (link_client_trusted())
 		last = now + LOOK_MS;
 	if (now - last < LEASE_MS)
@@ -59,7 +65,7 @@ SYS_INIT(lease_start, PRE_KERNEL_2, 1);
 
 /*
  * JBM's menu asked for now and not as the watch restarts, so that every end of the image finds it
- * asked for: the lease's, a crash's and the watchdog's. Without it JBM starts the JanusOS that is
+ * asked for: the timer's, a crash's and the watchdog's. Without it JBM starts the JanusOS that is
  * installed, if one is. Nothing else of the boot state changes, nor is anything counted in it.
  */
 static int ask_for_jbm(void)
@@ -74,6 +80,8 @@ static int ask_for_jbm(void)
 	if (rc != 0)
 		LOG_WRN("JBM's menu not asked for (%d)", rc);
 	LOG_INF("restarts after %d s without an allowed client", CONFIG_JANUS_RAM_TEST_LEASE_S);
+	if (LIFE_MS > 0)
+		LOG_INF("restarts %d s after its start in any case", CONFIG_JANUS_RAM_TEST_LIFE_S);
 	return 0;
 }
 

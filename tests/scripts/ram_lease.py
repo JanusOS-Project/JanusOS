@@ -8,7 +8,7 @@ over the air, the image starts in its place, and however it ends, JBM comes up w
 the CTests qemu_ram_lease_*:
 
   ram_lease.py --bridge BRIDGE --jbm ELF --image ELF --dir DIR --record OFF --lease S
-               --fault-at S CASE
+               --life S --fault-at S CASE
 
 Both programs are built as for ram_image_link.py, the image with a lease of 10 to 18 s: a client that
 does not ask for anything is sent away after 20. CASE is
@@ -18,6 +18,8 @@ does not ask for anything is sent away after 20. CASE is
                not restart until a lease after that one is gone
   stranger     a client that is connected and not allowed changes nothing
   power_off    the power menu's "Power off" is refused, and the image goes on until its lease is over
+  life         an image with a lifetime, of 12 s more than the lease or longer: an allowed client is
+               there all the time, and it restarts at the end of the lifetime and not before
   crash, hang, hang_locked, no_radio
                the fault the image is built with. A hang with interrupts and a radio that does not
                start end with the lease, the others before it
@@ -41,6 +43,7 @@ spec.loader.exec_module(link)
 check, chain, phone, Page = link.check, link.chain, link.phone, link.Page
 
 OVER = r'no allowed client for (\d+) s, restarting into JBM'
+LIFE_OVER = r'up for (\d+) s, restarting into JBM'
 # The lease is looked at once a second, and its line is written a moment after that
 LATE = 1.5
 RECOVERY = 1 << 8
@@ -71,15 +74,21 @@ class Test:
         check('starts counted as the program leaves', state & STARTS, 0)
         self.board.flash.retain(state, chain.HANDOFF_MAGIC, link.ram_image.NONE, 0)
 
-    async def over(self, since, seconds=phone.PATIENCE):
-        """The lease ends the image, its length after since."""
-        said = await self.watch.until(OVER, seconds)
-        check('the lease', int(said[1]), self.args.lease)
-        took = await self.watch.when(OVER) - since
+    async def over(self, since, line=OVER, length=None):
+        """The lease ends the image, its length after since. Or the lifetime, with its line."""
+        length = length or self.args.lease
+        said = await self.watch.until(line)
+        check('its length', int(said[1]), length)
+        took = await self.watch.when(line) - since
         print(f'  restarted after {took:.1f} s')
-        check('not before the lease is over', took >= self.args.lease, True)
-        check('nor long after it', took < self.args.lease + LATE, True)
+        check('not before it is over', took >= length, True)
+        check('nor long after it', took < length + LATE, True)
         await self.board.ended(0)
+
+    def stayed(self):
+        """The client was connected until the image ended."""
+        lines = [line for line in self.board.said if 'link: disconnected' in line]
+        check('it was connected until then', lines, [])
 
     async def back(self):
         """JBM opens its menu, its first start since."""
@@ -112,8 +121,7 @@ class Test:
         _, page = await link.find(self.phone, 'JanusOS')
         await page.plain(Page.DEVICE_INFO, b'\0')
         await self.over(0)
-        lines = [line for line in self.board.said if 'link: disconnected' in line]
-        check('it was connected until then', lines, [])
+        self.stayed()
 
     async def power_off(self):
         """As somebody would: the button slid all the way (power_menu.bridge)."""
@@ -128,6 +136,15 @@ class Test:
             await self.watch.process.stdin.drain()
         await self.watch.until('power off refused: this RAM image only ever restarts')
         await self.over(0)
+
+    async def life(self):
+        await self.image()
+        _, page, *_ = await link.known(self.phone, 'JanusOS', self.key)
+        await self.watch.until('a trusted client is connected')
+        await self.watch.sleep(self.args.lease + 5)
+        await page.request(Page.DEVICE_INFO, b'\0')
+        await self.over(0, LIFE_OVER, self.args.life)
+        self.stayed()
 
     async def crash(self):
         await self.image()
@@ -167,7 +184,7 @@ async def test(args, log):
         board.said.clear()
         await getattr(t, args.case)()
         ended = [line for line in board.said if 'restarting into JBM' in line]
-        check('the lease ends it', len(ended), args.case not in ('crash', 'hang_locked'))
+        check('its timer ends it', len(ended), args.case not in ('crash', 'hang_locked'))
         await t.back()
         await board.off()
         check('the flash is as it was', filecmp.cmp(flash.path, before, shallow=False), True)
@@ -178,7 +195,8 @@ async def test(args, log):
             pathlib.Path(path).unlink(missing_ok=True)
 
 
-CASES = ('alone', 'allowed', 'stranger', 'power_off', 'crash', 'hang', 'hang_locked', 'no_radio')
+CASES = ('alone', 'allowed', 'stranger', 'power_off', 'life', 'crash', 'hang', 'hang_locked',
+         'no_radio')
 
 
 def main():
@@ -187,6 +205,7 @@ def main():
         p.add_argument(f'--{name}', required=True)
     p.add_argument('--record', required=True, type=lambda s: int(s, 0))
     p.add_argument('--lease', required=True, type=int)
+    p.add_argument('--life', required=True, type=int)
     p.add_argument('--fault-at', required=True, type=int)
     p.add_argument('case', choices=CASES)
     args = p.parse_args()

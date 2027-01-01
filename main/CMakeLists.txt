@@ -122,7 +122,13 @@ if(JANUS_RAM_IMAGE)
     include(${CMAKE_CURRENT_LIST_DIR}/ram_image.cmake)
 endif()
 # One that gives the watch back to JBM by itself, and its faults (docs/development/ram-image.md,
-# "Without a hand on the watch")
+# "Without a hand on the watch"). Kconfig would only warn, and build an image that keeps the watch
+if(CONFIG_JANUS_RAM_IMAGE AND NOT CONFIG_JANUS_RAM_TEST AND
+   (CONFIG_JANUS_RAM_TEST_LIFE_S OR NOT CONFIG_JANUS_RAM_FAULT_NONE))
+    message(FATAL_ERROR "CONFIG_JANUS_RAM_TEST_LIFE_S and CONFIG_JANUS_RAM_TEST_FAULT_* are only "
+                        "for an image with a lease: give it CONFIG_JANUS_RAM_TEST_LEASE_S as "
+                        "well, in a build with Bluetooth")
+endif()
 if(CONFIG_JANUS_RAM_TEST)
     if(CONFIG_POWEROFF)
         message(FATAL_ERROR "CONFIG_JANUS_RAM_TEST_LEASE_S is for a watch nobody can turn on again: "
@@ -130,9 +136,13 @@ if(CONFIG_JANUS_RAM_TEST)
     endif()
     message(NOTICE "CONFIG_JANUS_RAM_TEST_LEASE_S: restarts after "
                    "${CONFIG_JANUS_RAM_TEST_LEASE_S} s without an allowed client")
+    if(CONFIG_JANUS_RAM_TEST_LIFE_S)
+        message(NOTICE "CONFIG_JANUS_RAM_TEST_LIFE_S: restarts ${CONFIG_JANUS_RAM_TEST_LIFE_S} s "
+                       "after its start in any case")
+    endif()
     target_sources(app PRIVATE ram_lease.c)
     target_link_libraries(app PRIVATE janus_link)
-    if(NOT CONFIG_JANUS_RAM_TEST_FAULT_NONE)
+    if(NOT CONFIG_JANUS_RAM_FAULT_NONE)
         target_sources(app PRIVATE ram_fault.c)
     endif()
     if(CONFIG_JANUS_RAM_TEST_FAULT_NO_RADIO)

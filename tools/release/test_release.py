@@ -1111,6 +1111,7 @@ class Packages(Quiet):
                                  ('janus-ram', 'JANUS_LINK_TEST_ANSWER=y'),
                                  ('janus-ram', 'JANUS_LINK_TEST_PEER="00:00:5E:00:53:AF"'),
                                  ('janus-ram', 'JANUS_RAM_TEST_LEASE_S=300'),
+                                 ('janus-ram', 'JANUS_RAM_TEST_LIFE_S=3600'),
                                  ('janus-ram', 'JANUS_RAM_TEST_FAULT_CRASH=y'),
                                  ('janus', 'JANUS_RAM_IMAGE=y'),
                                  ('janus-trace', 'JANUS_RAM_IMAGE=y'),

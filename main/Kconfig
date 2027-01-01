@@ -65,6 +65,19 @@ config JANUS_RAM_TEST_LEASE_S
 	  its menu next.
 	  0, the default, for none of this.
 
+config JANUS_RAM_TEST_LIFE_S
+	int "TEST ONLY: a RAM image restarts the watch this long after its start, in s"
+	depends on JANUS_RAM_IMAGE
+	range 0 86400
+	default 0
+	help
+	  Beside JANUS_RAM_TEST_LEASE_S, without which the configuration
+	  fails: the same restart, so long after the image's start,
+	  whoever is connected and allowed then. For a Bluetooth host that
+	  hangs with a client connected, whom the lease takes to be there
+	  for good.
+	  0, the default, for no such limit.
+
 config JANUS_RAM_TEST
 	bool
 	default y if JANUS_RAM_TEST_LEASE_S > 0
@@ -76,16 +89,18 @@ config JANUS_RAM_TEST
 
 choice JANUS_RAM_TEST_FAULT
 	prompt "TEST ONLY: what goes wrong in a RAM image"
-	depends on JANUS_RAM_TEST
-	default JANUS_RAM_TEST_FAULT_NONE
+	depends on JANUS_RAM_IMAGE
+	default JANUS_RAM_FAULT_NONE
 	help
 	  To see on a watch that JBM comes back after it. Only beside the
-	  lease, without which some of these would keep the watch.
+	  lease, without which some of these would keep the watch: the
+	  configuration fails.
 
-config JANUS_RAM_TEST_FAULT_NONE
+# Every RAM image has this one, and a release refuses what has TEST in its name
+config JANUS_RAM_FAULT_NONE
 	bool "Nothing"
 	help
-	  The image as it is, with its lease.
+	  The image as it is.
 
 config JANUS_RAM_TEST_FAULT_CRASH
 	bool "A crash"

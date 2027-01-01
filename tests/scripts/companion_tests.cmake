@@ -36,7 +36,9 @@ if(CONFIG_JANUS_RAM_IMAGE)
     if(CONFIG_JANUS_RAM_TEST)
         # It is the lease that ends this image, and none of it lasts that long
         set_tests_properties(qemu_link_ram_image PROPERTIES DISABLED TRUE)
-        if(CONFIG_JANUS_RAM_TEST_FAULT_NONE)
+        if(CONFIG_JANUS_RAM_FAULT_NONE AND CONFIG_JANUS_RAM_TEST_LIFE_S)
+            set(lease_cases life)
+        elseif(CONFIG_JANUS_RAM_FAULT_NONE)
             set(lease_cases alone allowed stranger power_off)
         elseif(CONFIG_JANUS_RAM_TEST_FAULT_CRASH)
             set(lease_cases crash)
@@ -54,6 +56,7 @@ if(CONFIG_JANUS_RAM_IMAGE)
                              --jbm ${JANUS_RAM_IMAGE_JBM_BUILD}/zephyr/zephyr.elf --image ${fw}
                              --dir ${CMAKE_BINARY_DIR} --record ${ram_record_at}
                              --lease ${CONFIG_JANUS_RAM_TEST_LEASE_S}
+                             --life ${CONFIG_JANUS_RAM_TEST_LIFE_S}
                              --fault-at ${CONFIG_JANUS_RAM_TEST_FAULT_S} ${case})
             set_tests_properties(qemu_ram_lease_${case} PROPERTIES
                 LABELS companion TIMEOUT 240 SKIP_RETURN_CODE 77)
