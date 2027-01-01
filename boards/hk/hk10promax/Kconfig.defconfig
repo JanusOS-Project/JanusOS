@@ -6,18 +6,15 @@
 
 if BOARD_HK10PROMAX
 
-# Use running supply transitions only with the Max+ memory wiring.
+# Use running supply transitions only with the memory wiring of the Max+. The ULTRA3 has the same:
+# its SoC is the same one, and so is the PSRAM in the package.
 # Clock-only scaling remains available when retained SRAM is absent.
 configdefault SF32LB52X_DVFS
 	default y if BOARD_HK10PROMAX_SF32LB525UC6_PLUS && JANUS_CPU_FREQ
+	default y if BOARD_HK10PROMAX_SF32LB525UC6_ULTRA3 && JANUS_CPU_FREQ
 
 configdefault JANUS_CPU_GOVERNOR
 	default y if SF32LB52X_DVFS && JANUS_TIMER_IDLE
-
-# No image sets up the charger of an ULTRA3 until the limits of its battery are known: the chip is
-# the others', and the driver would write theirs.
-configdefault CHARGER_ETA4662_AS_FOUND
-	default y if BOARD_HK10PROMAX_SF32LB525UC6_ULTRA3
 
 configdefault ARM_MPU
 	default y

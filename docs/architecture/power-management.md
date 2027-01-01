@@ -418,7 +418,7 @@ point directly without a periodic wake.
 
 The fixed HK10 policy asks for 240 MHz and 48 MHz through the active and idle
 aliases. With clock-only scaling both use the normal supply and boot MPI
-parents. With `CONFIG_SF32LB52X_DVFS` the Max+ can use all four calibrated
+parents. With `CONFIG_SF32LB52X_DVFS` the Max+ and the ULTRA3 can use all four calibrated
 points. The setter checks the live RCC rate and the kernel cycle rate.
 The table lists nominal frequencies in MHz. The two eFuse trim codes are
 specific to each chip. The rail columns describe programming codes.

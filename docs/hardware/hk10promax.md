@@ -144,13 +144,13 @@ What else is on the board, and how it is known:
 | Heart rate | BD1688 on I2C2, address `0x39` | The same |
 | Key that turns the watch on | PA26, the crown | The firmware |
 
-Two defaults differ from the Pro Max+'s:
+Its programs set the charger up and scale the processor's clock as the Pro Max+'s do:
 
-- The charger is [left as it is found](../development/ram-image.md#a-watch-nobody-knows): the watch's own
-  firmware sets it up to the same 4.35 V as the Pro Max+'s, and the chip reads so, but JanusOS has not set it
-  up on one yet. `CONFIG_CHARGER_ETA4662_AS_FOUND` is on in every program for it.
-- The processor's supply stays as it is, as on the Pro Max. `CONFIG_SF32LB52X_DVFS` has not been tried in a build
-  for this variant.
+- The battery is charged to the same 4.35 V. The watch's own firmware sets the charger up by the same 20 writes
+  as the Pro Max+'s, its table of the battery's voltage is the same to the byte, and the chip read `c8` in
+  register 4 under it, which is 4.35 V. It turns itself off at 3.55 V, too.
+- `CONFIG_SF32LB52X_DVFS` and the CPU governor are on, as the SoC and the PSRAM in its package are the same. An
+  image built for the Pro Max+ has run so on an ULTRA3 many times, for up to half an hour.
 
 Review [SoC integration](sf32lb52x.md), [storage](../architecture/storage.md)
 and the [porting guide](../guides/porting-a-board.md) before adding a variant.

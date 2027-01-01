@@ -1914,7 +1914,7 @@ For a four-point comparison, add a third capture on a board that
 supports manual CPUFreq. Keep the display idle timeout at ten seconds,
 disable the automatic Janus requests and leave the SoC provider enabled.
 Enable `CONFIG_JANUS_EPIC_BENCHMARK` and `CONFIG_JANUS_EPIC_CLOCK_MATRIX`.
-On the Max+ use `CONFIG_SF32LB52X_DVFS=y` and `CONFIG_JANUS_CPU_FREQ=n`.
+On the Max+ or the ULTRA3 use `CONFIG_SF32LB52X_DVFS=y` and `CONFIG_JANUS_CPU_FREQ=n`.
 Leave the screen blank and BLE disconnected during the measurements.
 Check the restore result before using the watch again. Pass the log
 as `--points points.log` in the command above.

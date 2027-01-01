@@ -231,7 +231,7 @@ probe lcd read da 3
 | `-DJANUS_TEST_STEPS_LANGUAGE=<en\|zh>` | The language the tables `daily_speed` and `ui_speed` run in, whatever the watch is set to |
 | `-DJANUS_RAM_IMAGE_SUBSET_FONTS=<families>` | The font families to cut, `noto-sans-sc` by default |
 | `-DJANUS_RAM_IMAGE_SKIP_FONTS=<families>` | The font families to leave out, none by default |
-| `-DCONFIG_CHARGER_ETA4662_AS_FOUND=y` | The charger is only read, for [a watch nobody knows](#a-watch-nobody-knows). The default for the HK10 ULTRA3 |
+| `-DCONFIG_CHARGER_ETA4662_AS_FOUND=y` | The charger is only read, for [a watch nobody knows](#a-watch-nobody-knows) |
 | `-DCONFIG_POWEROFF=n -DCONFIG_JANUS_RAM_TEST_LEASE_S=<s>` | The watch goes back to JBM [by itself](#without-a-hand-on-the-watch) when no client is there |
 | `-DCONFIG_JANUS_RAM_TEST_LIFE_S=<s>` | And so long after its start, whoever is there |
 | `-DCONFIG_JANUS_RAM_TEST_PROBE=y` | Shell commands for [a display nobody knows](#a-display-nobody-knows) |

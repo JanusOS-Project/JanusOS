@@ -146,7 +146,8 @@ for app in main jbm; do
 done
 # The ULTRA3's variant, which JanusOS runs on from RAM, with the shell, whose lcd command knows its
 # panel. That panel's driver is there alone, and in no other watch's program: nothing tells its IC
-# from every other one. And the charger is left as it is found
+# from every other one. The charger is set up and the processor's supply goes with its clock, as on
+# the Pro Max+
 dir=$out/main_hk10promax_ultra3
 rm -rf "$dir"
 if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b hk10promax/sf32lb525uc6/ultra3 -d "$dir" \
@@ -155,10 +156,12 @@ if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b hk10promax/sf32lb525uc6/u
 else
 	fail "build of main for hk10promax/ultra3"
 fi
-for line in CONFIG_JANUS_MODEL=\"hk10ultra3\" CONFIG_DISPLAY_SH8603=y \
-	CONFIG_CHARGER_ETA4662_AS_FOUND=y CONFIG_JANUS_SHELL=y; do
+for line in CONFIG_JANUS_MODEL=\"hk10ultra3\" CONFIG_DISPLAY_SH8603=y CONFIG_CHARGER_ETA4662=y \
+	CONFIG_SF32LB52X_DVFS=y CONFIG_JANUS_CPU_GOVERNOR=y CONFIG_JANUS_SHELL=y; do
 	grep -q "^$line\$" "$dir/zephyr/.config" || fail "main on hk10promax/ultra3: no $line"
 done
+! grep -q '^CONFIG_CHARGER_ETA4662_AS_FOUND=y$' "$dir/zephyr/.config" ||
+	fail "main on hk10promax/ultra3: the charger is left as it is found"
 ! grep -qE '^CONFIG_DISPLAY_(ILI8688F|FT2308)=y$' "$dir/zephyr/.config" ||
 	fail "main on hk10promax/ultra3: another watch's panel"
 for dir in main_hk10promax jbm_hk10promax main_hk10promax_plus jbm_hk10promax_plus; do
