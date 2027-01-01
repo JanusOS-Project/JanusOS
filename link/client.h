@@ -67,4 +67,12 @@ int64_t client_test_step(uint32_t number);
 /* It is over */
 void client_test_over(void);
 
+/* ---- client_test_peer.c, only with CONFIG_JANUS_LINK_TEST_PEER. Under the link's lock */
+
+/*
+ * A question is open, asked on the connection of this generation: answers it with a yes if that
+ * connection is the option's client, as link_client_reply() does for a user
+ */
+void client_test_peer(uint32_t generation, uint32_t number);
+
 #endif

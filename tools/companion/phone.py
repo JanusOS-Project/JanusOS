@@ -346,11 +346,25 @@ class Files:
             os.remove(path)
 
 
+class Ether(link.LocalLink):
+    """Bumble's own says of all data that it is from the sender's random address. A controller that
+    connected from its public one is not heard then."""
+
+    def send_acl_data(self, sender, to, transport, data):
+        mine = sender.le_connections.get(to)
+        other = self.find_le_controller(to)
+        if transport != core.PhysicalTransport.LE:
+            super().send_acl_data(sender, to, transport, data)
+        elif mine and other:
+            asyncio.get_running_loop().call_soon(other.on_link_acl_data, mine.self_address,
+                                                 transport, data)
+
+
 class Air:
     """The virtual radio. Boards connect to `where`, HOST:PORT, for a controller."""
 
     def __init__(self):
-        self.link = link.LocalLink()
+        self.link = Ether()
         self.boards = []
         self.server = None
         self.where = None
@@ -539,7 +553,7 @@ class Phone:
 
     def __init__(self, name='Test phone', address='F0:F1:F2:F3:F4:F5', private=False,
                  capability=CAPABILITY.DISPLAY_OUTPUT_AND_YES_NO_INPUT, sc=True, mitm=True,
-                 bonding=True):
+                 bonding=True, public=None):
         self.config = device.DeviceConfiguration()
         self.config.name = name
         self.config.address = hci.Address(address)
@@ -548,6 +562,8 @@ class Phone:
         self.config.le_rpa_timeout = 0
         self.config.irk = bytes(range(10)) + bytes(self.config.address) if private else bytes(16)
         self.pairing = {'sc': sc, 'mitm': mitm, 'bonding': bonding}
+        # As computers do: an address of the controller's own to connect with, on an Air only
+        self.public = public
         self.capability = capability
         self.number = self.answer = None
         self.device = self.wire = self.radio = None
@@ -555,7 +571,7 @@ class Phone:
     async def start(self, where):
         """On an Air, or with a controller by Bumble's names, such as tcp-client:HOST:PORT."""
         if isinstance(where, Air):
-            self.radio = Radio(self.config.name, link=where.link)
+            self.radio = Radio(self.config.name, link=where.link, public_address=self.public)
             source, sink = self.radio, AsyncPipeSink(self.radio)
         else:
             self.wire = await open_transport(where)
@@ -609,7 +625,9 @@ class Phone:
     async def connect(self, found=None, mtu=517, seconds=PATIENCE):
         """To what scan() found, or to the first watch there is. No MTU is asked for if None."""
         found = found or await self.scan()
-        connection = await within(seconds, self.device.connect(found.address), 'a connection')
+        own = hci.OwnAddressType.PUBLIC if self.public else hci.OwnAddressType.RANDOM
+        connection = await within(
+            seconds, self.device.connect(found.address, own_address_type=own), 'a connection')
         to_watch = Link(self, connection)
         if mtu:
             await within(seconds, to_watch.peer.request_mtu(mtu), 'the MTU')

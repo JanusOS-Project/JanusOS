@@ -59,8 +59,8 @@ elseif(CONFIG_JANUS_COMPANION)
     set(link_schemas --schemas ${proto_desc})
 else()
     # The web page's link as it is without the companion
-    set(link_scenarios page_alone page_asked page_panel page_untrusted page_phy page_flood page_deaf
-        page_gone)
+    set(link_scenarios page_alone page_asked page_peer page_panel page_untrusted page_phy page_flood
+        page_deaf page_gone)
     # Which JBM is beside it: one of the boot chain's tests, which takes the watch over and updates
     # itself on the same flash (docs/development/testing.md, "A phone for QEMU")
     set(JANUS_CHAIN_JBM_BUILD "" CACHE PATH
@@ -76,6 +76,21 @@ else()
             LABELS companion TIMEOUT 240 SKIP_RETURN_CODE 77)
     else()
         message(STATUS "web page: no JANUS_CHAIN_JBM_BUILD: no test of the version of JBM")
+    endif()
+    # And a JBM with a radio of its own, which lets one client in by itself
+    set(JANUS_PEER_JBM_BUILD "" CACHE PATH
+        "Build directory of a JBM with a radio and tests/support/link_peer.conf, for the client it lets in")
+    if(JANUS_PEER_JBM_BUILD)
+        dt_nodelabel(link_record NODELABEL boot_record_partition)
+        dt_reg_addr(link_record_at PATH ${link_record})
+        add_test(NAME qemu_link_peer_jbm
+                 COMMAND ${JANUS_BUMBLE_PYTHON} ${janus_root}/tests/scripts/jbm_peer_link.py
+                         --bridge ${bridge} --jbm ${JANUS_PEER_JBM_BUILD}
+                         --dir ${CMAKE_BINARY_DIR} --record ${link_record_at})
+        set_tests_properties(qemu_link_peer_jbm PROPERTIES
+            LABELS companion TIMEOUT 240 SKIP_RETURN_CODE 77)
+    else()
+        message(STATUS "web page: no JANUS_PEER_JBM_BUILD: no test of the client a JBM lets in")
     endif()
 endif()
 foreach(scenario IN LISTS link_scenarios)

@@ -10,9 +10,9 @@ QEMU"). What owns the companion's service in most of these only echoes
   companion_link.py SCENARIO --bridge BRIDGE --firmware ELF --dir DIR [--schemas FILE]
 
 The firmware has the companion's service with the echo, but for some of them: page_alone,
-page_untrusted, page_phy, page_flood, page_deaf and page_gone are for a firmware with a radio and no
-companion (page_asked is for both), no_owner for one with the service alone, and those whose names begin with
-whole for JanusOS as it is, with the companion itself (companion_tests.cmake). These take --schemas,
+page_peer, page_untrusted, page_phy, page_flood, page_deaf and page_gone are for a firmware with a radio
+and no companion (page_asked is for both), no_owner for one with the service alone, and those whose names
+begin with whole for JanusOS as it is, with the companion itself (companion_tests.cmake). These take --schemas,
 the protocol's messages as protoc describes them.
 
 Each scenario is a run of its own, on a new flash file. How long the watch takes for something is
@@ -835,6 +835,64 @@ async def page_asked(rig):
     page = await connect(key)
     reply = await page.answer(page.client.resume(), link_session.RESUME_REPLY)
     check('the key after the watch was off', reply[:2], NOT_TRUSTED)
+
+
+def peer(conf):
+    """The client that a build with this file lets in by itself, and one that is nearly it."""
+    address = re.search(r'^CONFIG_JANUS_LINK_TEST_PEER="([\w:]+)"$',
+                        (ROOT / conf).read_text(), re.MULTILINE)[1]
+    return address, f'{address[:-2]}{int(address[-2:], 16) ^ 1:02X}'
+
+
+LET_IN = 'a client is let in by CONFIG_JANUS_LINK_TEST_PEER'
+
+
+@scenario
+async def page_peer(rig):
+    """The one client that a build for tests lets in with nobody answering, by its public address.
+    Another address is asked about, and so are the same bytes as a random one."""
+    address, other = peer('tests/support/link_test.conf')
+    mine = await rig.phone(public=address)
+    strangers = {'another address': await rig.phone(1, public=other),
+                 'its bytes, as a random address': await Phone('phone 2', address).start(rig.air)}
+
+    async def connect(p):
+        return await Page(await p.connect(await p.scan(phone.SERIAL)), None).open()
+
+    def said(words):
+        return len([x for x in rig.watch.lines if words in (x or '')])
+
+    async def refuse():
+        for what, p in strangers.items():
+            print(f'  {what}')
+            page = await connect(p)
+            await question(rig, page, 'n')
+            try:
+                await page.allowed()
+            except link_session.Refused as no:
+                check('the answer', str(no), 'SESSION: 11')
+            else:
+                raise AssertionError('allowed after a no')
+            check('who is refused is let go', await page.link.over(), ENDED_BY_WATCH)
+            # The rest after a question
+            await rig.watch.sleep(3)
+
+    await refuse()
+    check('let in by the option', said(LET_IN), 0)
+    asked = said('TEST: allow')
+    page = await connect(mine)
+    await page.ask()
+    check('the seconds the key is kept', await page.allowed(), 600)
+    is_janus(await page.request(Page.DEVICE_INFO, b'\0'))
+    check('let in by the option', said(LET_IN), 1)
+    check('questions on the console', said('TEST: allow') - asked, 0)
+    await page.link.disconnect()
+    await rig.watch.sleep(3)
+    # That it was there is nothing to those who come after it
+    await refuse()
+    check('let in by the option', said(LET_IN), 1)
+    check('the address on the console',
+          [x for x in rig.watch.lines if address.lower() in (x or '').lower()], [])
 
 
 @scenario

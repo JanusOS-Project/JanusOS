@@ -78,10 +78,10 @@ def recording():
 class Board:
     """The watch: one program at a time, with the RAM and the flash of the one before."""
 
-    def __init__(self, args, air, log):
+    def __init__(self, args, air, log, flash='ram_image_link.bin'):
         self.args, self.air, self.log = args, air, log
         self.files = tempfile.mkdtemp(prefix='janus-ram-image.', dir='/dev/shm')
-        self.flash = chain.Flash(os.path.join(args.dir, 'ram_image_link.bin'), args.record)
+        self.flash = chain.Flash(os.path.join(args.dir, flash), args.record)
         self.controller = self.console = None
         self.said = []
 

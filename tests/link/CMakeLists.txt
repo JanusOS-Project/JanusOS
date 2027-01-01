@@ -23,7 +23,16 @@ get_property(warnings GLOBAL PROPERTY JANUS_C_WARNINGS)
 target_compile_options(app PRIVATE ${warnings})
 zephyr_link_libraries(-Wl,--wrap=z_impl_sys_csrand_get)
 # The link's own options depend on Bluetooth
-target_compile_definitions(app PRIVATE CONFIG_JANUS_LINK_LOG_LEVEL=3 CONFIG_BT_ATT_TX_COUNT=4)
+if(TEST_PEER)
+    # A made up one, of the addresses set aside for documentation (RFC 9542)
+    set(peer "00:00:5e:00:53:AF")
+    set(addr ${ZEPHYR_BASE}/subsys/bluetooth/host/addr.c)
+    target_sources(app PRIVATE ${root}/link/client_test_peer.c ${addr})
+    # Zephyr's own file, which our warnings are not for
+    set_source_files_properties(${addr} PROPERTIES COMPILE_OPTIONS -w)
+endif()
+target_compile_definitions(app PRIVATE CONFIG_JANUS_LINK_LOG_LEVEL=3 CONFIG_BT_ATT_TX_COUNT=4
+                           CONFIG_JANUS_LINK_TEST_PEER="${peer}")
 if(TEST_JBM)
     target_compile_definitions(app PRIVATE CONFIG_JANUS_LINK_SECOND_ADDRESS=1)
 endif()

@@ -26,6 +26,7 @@ LOG_MODULE_REGISTER(link, CONFIG_JANUS_LINK_LOG_LEVEL);
 
 #define JBM	  IS_ENABLED(CONFIG_JANUS_LINK_SECOND_ADDRESS)
 #define RAM_IMAGE IS_ENABLED(CONFIG_JANUS_LINK_NEW_ADDRESS)
+#define PEER	  (sizeof(CONFIG_JANUS_LINK_TEST_PEER) > 1)
 /* The document's */
 #define REST_MS 3000
 #define STAY_MS 90000
@@ -77,6 +78,11 @@ void bt_conn_unref(struct bt_conn *conn)
 bt_security_t bt_conn_get_security(const struct bt_conn *conn)
 {
 	return conn->security;
+}
+
+const bt_addr_le_t *bt_conn_get_dst(const struct bt_conn *conn)
+{
+	return &conn->dst;
 }
 
 int bt_conn_disconnect(struct bt_conn *conn, uint8_t reason)
@@ -549,6 +555,85 @@ static void test_stay(void)
 	disconnect();
 }
 
+/* ---- a build for tests with a client of its own, CONFIG_JANUS_LINK_TEST_PEER */
+
+/* CMakeLists.txt's, its first byte last as Bluetooth has it */
+static const bt_addr_le_t t_peer = { BT_ADDR_LE_PUBLIC,
+				     { { 0xaf, 0x53, 0x00, 0x5e, 0x00, 0x00 } } };
+
+/* One from this address asks. Whether it is let in with nobody answering; if not, it is refused */
+static bool let_in(const bt_addr_le_t *from, uint32_t number)
+{
+	unsigned int answers = t_dfu.answers, asked = t_shown.asked, ended = t_shown.over;
+	bool in;
+
+	t_conn.dst = *from;
+	connect(LINK_SERIAL);
+	CHECK_EQ(ask(number), 0);
+	for (int i = 0; i < 5 && t_dfu.answers == answers; i++)
+		turn();
+	in = t_dfu.answers != answers;
+	if (!in) {
+		CHECK(link_client_reply(number, false));
+		turn();
+	}
+	/* As dfu does with the answer */
+	over(in);
+	turn();
+	turn();
+	/* Answered once, and shown and over as for anybody */
+	CHECK_EQ(t_dfu.answers, answers + 1);
+	CHECK_EQ(t_dfu.number, number);
+	CHECK_EQ(t_dfu.allow, in);
+	CHECK_EQ(t_shown.asked, asked + 1);
+	CHECK_EQ(t_shown.over, ended + 1);
+	CHECK_EQ(t_shown.allowed, in);
+	disconnect();
+	k_msleep(REST_MS);
+	return in;
+}
+
+static void test_peer(void)
+{
+	struct link_snapshot before;
+	bt_addr_le_t other = t_peer;
+	unsigned int answers;
+
+	CHECK(let_in(&t_peer, 11));
+	/* Each byte counts, and so does what kind of address it is */
+	for (size_t i = 0; i < sizeof(other.a.val); i++) {
+		other.a.val[i] ^= 1;
+		CHECK(!let_in(&other, 12 + i));
+		other.a.val[i] ^= 1;
+	}
+	other.type = BT_ADDR_LE_RANDOM;
+	CHECK(!let_in(&other, 20));
+	CHECK(let_in(&t_peer, 21));
+
+	/*
+	 * A stranger asks and goes, and the client is there before the link's thread has seen
+	 * either: it is not the one that asked
+	 */
+	answers = t_dfu.answers;
+	t_conn.dst = other;
+	connect(LINK_SERIAL);
+	before = t_seen;
+	CHECK_EQ(ask(22), 0);
+	t_conn.dst = t_peer;
+	connect(LINK_SERIAL);
+	for (int i = 0; i < 2; i++) {
+		link_lock();
+		(void)client_look(before, false);
+		link_unlock();
+		CHECK_EQ(client_step(), 0);
+	}
+	CHECK_EQ(t_dfu.answers, answers);
+	CHECK_EQ(t_conn.refs, 0);
+	over(false);
+	disconnect();
+	k_msleep(REST_MS);
+}
+
 /* ---- over a restart */
 
 static bool t_bonds;
@@ -723,6 +808,8 @@ int main(void)
 	test_trusted();
 	test_done();
 	test_stay();
+	if (PEER)
+		test_peer();
 	test_restart();
 	test_notify();
 	if (JBM)

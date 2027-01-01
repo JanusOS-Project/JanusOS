@@ -15,6 +15,7 @@
 struct bt_conn {
 	int refs;
 	bt_security_t security;
+	bt_addr_le_t dst;
 };
 
 /* The one connection Zephyr has a place for, and what peer.c says of it */

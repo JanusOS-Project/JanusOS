@@ -174,9 +174,11 @@ phone() {
 	local overlay="$root/main/boards/mps2_radio.overlay"
 	case $name in
 	web)
-		# And a JBM that takes the watch over and updates itself, for the page to be told which
+		# And a JBM that takes the watch over and updates itself, for the page to be told which,
+		# and one with a radio that lets one client in by itself
 		conf="$conf;$support/link_test.conf" overlay="$overlay;$support/log_ram.overlay"
-		more=(-DJANUS_CHAIN_JBM_BUILD="$root/build/ci/phone-chain") ;;
+		more=(-DJANUS_CHAIN_JBM_BUILD="$root/build/ci/phone-chain"
+		      -DJANUS_PEER_JBM_BUILD="$root/build/ci/phone-peer") ;;
 	link)
 		conf="$companion;$support/companion_echo.conf;$support/link_test.conf"
 		overlay="$overlay;$support/log_ram.overlay" ;;
@@ -198,6 +200,9 @@ phone() {
 	[ "$name" != web ] || build phone-chain jbm \
 		"-DEXTRA_CONF_FILE=$root/jbm/boards/mps2_chain.conf" \
 		"-DEXTRA_DTC_OVERLAY_FILE=$root/jbm/boards/mps2_chain.overlay"
+	[ "$name" != web ] || build phone-peer jbm \
+		"-DEXTRA_CONF_FILE=$root/jbm/boards/mps2_chain.conf;$root/jbm/boards/mps2_radio.conf;$support/link_peer.conf" \
+		"-DEXTRA_DTC_OVERLAY_FILE=$root/jbm/boards/mps2_chain.overlay;$root/tests/e2e/radio.overlay"
 	build "phone-$name" main "-DEXTRA_CONF_FILE=$conf" "${more[@]}" \
 		"-DEXTRA_DTC_OVERLAY_FILE=$overlay"
 	# Most of the time they wait, each for its own

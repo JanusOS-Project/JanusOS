@@ -587,17 +587,27 @@ The gate is one test at the start of `dispatch()` in `dfu/rx.c`, ahead of every 
 (`dfu_replay()`) stands in for a client on the same computer, not for one on the air. It is trusted and
 stays plain.
 
-Two options are for tests. Their names have the word TEST, which a release refuses
+Three options are for tests. Their names have the word TEST, which a release refuses
 ([Releases](../development/release.md)):
 
 | Option | What it does |
 | --- | --- |
 | `CONFIG_JANUS_LINK_TEST_KEY` | 64 hexadecimal digits: a K that RESUME always finds, without a time limit. For scripts nobody watches. The messages and the checks are the same |
 | `CONFIG_JANUS_LINK_TEST_ANSWER` | The question and its number are printed on the console and answered there with `y` or `n`, beside whoever else shows it. What was typed before the question does not count. For scripts in QEMU, and for a board without a screen, touch or keys |
+| `CONFIG_JANUS_LINK_TEST_PEER` | A public Bluetooth address, such as `00:00:5E:00:53:AF`. The client whose connection comes from it is answered with a yes at once. Nobody is at the watch, and no console is needed. Everybody else is asked about as ever |
 
 A key for tests is as good as a yes at any time: who has it can write that watch's firmware. Give each
 board one of its own, in a configuration file outside the repository. The one in
 `tests/support/link_test.conf` is public and for QEMU only.
+
+`CONFIG_JANUS_LINK_TEST_PEER` is compared with the address of the connection that asks
+(`link/client_test_peer.c`), and only as a public one. The yes goes the way of the user's: the question
+is shown for a moment, the client gets the same messages, and JBM counts it as
+[a client let in](boot-manager.md#who-may-connect). The log has a warning that the option did it, without
+the address. What is no address stops the build. An address proves nothing, as any radio can say that it
+has it: such a watch is open to whoever knows the address, so keep that in a file outside the repository as
+well. Leave `CONFIG_JANUS_LINK_TEST_ANSWER` out for a watch without a cable: its console's pin, which
+nothing drives, could type a `y`.
 
 ## What it does not protect against
 

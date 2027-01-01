@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Who may use the serial service, as the link sees to it, in JanusOS, in JBM and in a RAM image.
+# Who may use the serial service, as the link sees to it, in JanusOS, in JBM and in a RAM image, and
+# in a build for tests that lets one client in by itself.
 
 common:
   platform_allow:
@@ -25,3 +26,6 @@ tests:
   janus.link.ram_image:
     extra_args:
       - TEST_RAM_IMAGE=ON
+  janus.link.peer:
+    extra_args:
+      - TEST_PEER=ON

@@ -62,6 +62,21 @@ config JANUS_LINK_TEST_ANSWER
 	  the flash anyway, but a watch that is worn has no reason to listen.
 	  A release refuses the option for the word TEST in its name.
 
+config JANUS_LINK_TEST_PEER
+	string "TEST ONLY: the one computer that is let in with nobody at the watch"
+	depends on BT
+	help
+	  A public Bluetooth address, as 00:00:5E:00:53:AF: a client that
+	  connects from it is answered with a yes at once, as if the watch's
+	  user had given it. Everybody else is asked about as ever. For a
+	  watch under test with nobody beside it and no console; it does not
+	  need JANUS_LINK_TEST_ANSWER. Empty: there is none. Anything that is
+	  no address stops the build. Keep the address in a file outside the
+	  repository, and the option off a watch that is worn: a radio can
+	  say that it has any address, and whoever is let in can write the
+	  watch's firmware. A release refuses the option for the word TEST in
+	  its name.
+
 config JANUS_COMPANION
 	bool "A companion on a phone, over Bluetooth"
 	depends on JANUS_WEBLINK_IDLE_ADV

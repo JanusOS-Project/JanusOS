@@ -44,6 +44,8 @@ BUILD_ASSERT(!IS_ENABLED(CONFIG_TEST_CSPRNG_GENERATOR) || IS_ENABLED(CONFIG_QEMU
  * so whoever has it keeps all others out
  */
 #define STAY_MS 90000
+/* Whether a build for tests has a client that it lets in by itself: it has no name in any other */
+#define TEST_PEER (sizeof(CONFIG_JANUS_LINK_TEST_PEER) > 1)
 
 static const struct link_client_ops *s_ops;
 static void *s_user;
@@ -335,6 +337,9 @@ int64_t client_look(struct link_snapshot seen, bool stuck)
 	/* One that is too late is none: the look at the time after it says so */
 	if (now.asked && now.answered)
 		(void)dfu_session_answer(now.number, now.allow);
+	/* Asked on the connection seen: a question ends with its own, before the next is heard */
+	else if (TEST_PEER && now.asked)
+		client_test_peer(seen.generation, now.number);
 	until = dfu_session_poll();
 	over = stay(seen);
 	/* Not in the middle of a question, maybe a phone's: again soon, nobody tells its end */
