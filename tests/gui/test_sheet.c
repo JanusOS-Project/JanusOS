@@ -13,6 +13,7 @@
 #include "gui/compositor.h"
 #include "gui/gui.h"
 #include "gui/transition.h"
+#include "trace/ui.h"
 
 #include <string.h>
 
@@ -454,6 +455,79 @@ static void check_at_once(void)
 		gui_surface_put(hog[--held]);
 }
 
+static uint32_t in_us(uint32_t ms)
+{
+	return ms * 1000;
+}
+
+/*
+ * A sheet nobody has a picture of yet comes with a finger all the same: it is drawn from the top
+ * down, always as far as it is in sight and some rows ahead, also once the finger has let go.
+ * top_now() looks at each pixel in sight
+ */
+static void check_revealed(void)
+{
+	const size_t row = SIDE * 2;
+	struct tr_run *r;
+	uint64_t before = 0;
+	int n = s_done.n;
+
+	CHECK(lv_screen_active() == s.under);
+	ui_trace_init(osal_time_ms, in_us);
+	while (gui_still_step(s.under, SIDE) == 0) {
+	}
+	ui_trace_reset();
+	r = tr_sheet(s.sheet, s.under, true, RADIUS, TR_DRAG, on_done, &s);
+	CHECK(r != NULL);
+	CHECK_EQ(ui_trace_total(UI_CAPTURE_BAND).count + ui_trace_total(UI_SNAPSHOT).count, 0);
+	/* Its edge is as far behind a finger as that went down above it */
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, SIDE - 1 }), 1);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, SIDE - 45 }), 45);
+	for (int32_t top = SIDE - 10; top > SIDE / 2; top -= 15) {
+		uint64_t drawn;
+
+		tr_drag(r, (SIDE - top) * TR_ONE / SIDE);
+		CHECK_EQ(top_now(), top);
+		drawn = ui_trace_total(UI_CAPTURE_BAND).value;
+		/* Something each time, and never much more than is seen */
+		CHECK(drawn >= (size_t)(SIDE - top) * row);
+		CHECK(drawn - before <= (15 + 32) * row);
+		before = drawn;
+		run_for(20);
+	}
+	tr_drag(r, TR_ONE / 10);
+	CHECK_EQ(top_now(), SIDE - SIDE / 10);
+	tr_fling(r, true, 3 * TR_ONE);
+	while (tr_busy()) {
+		CHECK(top_now() >= 0);
+		run_for(5);
+	}
+	CHECK_EQ(s_done.n, n + 1);
+	CHECK(s_done.completed && top_now() == 0);
+	/* No row twice */
+	CHECK(ui_trace_total(UI_CAPTURE_BAND).value <= SIDE * row);
+	CHECK_EQ(ui_trace_total(UI_SNAPSHOT).count, 0);
+
+	/* One that goes, or is taken on its way, a finger has where it goes down */
+	r = tr_sheet(s.sheet, s.under, false, RADIUS, TR_DRAG, on_done, &s);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, 5 }), 0);
+	/* What changes of it as it goes is not to be seen any more: no frame waits for that */
+	gui_still_changed(s.sheet);
+	ui_trace_reset();
+	tr_drag(r, TR_ONE / 2);
+	CHECK_EQ(top_now(), SIDE / 2);
+	CHECK_EQ(ui_trace_total(UI_CAPTURE_BAND).count, 0);
+	r = tr_sheet(s.sheet, s.under, true, RADIUS, TR_DRAG, on_done, &s);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, SIDE - 20 }), 0);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, SIDE / 2 - 20 }), 20);
+	tr_fling(r, false, 0);
+	run_for(LONGEST_MS);
+	CHECK(!tr_busy() && lv_screen_active() == s.under);
+	CHECK_EQ(tr_behind(r, (lv_point_t){ 10, 0 }), 0);
+	CHECK_EQ(tr_behind(NULL, (lv_point_t){ 10, 0 }), 0);
+	ui_trace_init(NULL, NULL);
+}
+
 /* The stills of both are lent and come back as they were: the next sheet draws nothing. And
  * nothing is left behind */
 static void check_kept(void)
@@ -540,6 +614,7 @@ void test_sheet(void)
 		tr_finish_all();
 		check_settled();
 		check_at_once();
+		check_revealed();
 		check_kept();
 		check_gone();
 		lv_display_remove_event_cb_with_user_data(lv_display_get_default(), on_display,

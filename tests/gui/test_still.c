@@ -137,7 +137,7 @@ static void tick(void *data, int32_t p, bool final)
 /* What a slide would show of the page, then given back */
 static void check_taken(lv_obj_t *page, int line)
 {
-	gui_surface_t picture = still_take(page);
+	gui_surface_t picture = still_take(page, STILL_ALL);
 
 	check_shows(picture, page, line);
 	still_give(page, picture);
@@ -330,7 +330,7 @@ static gui_surface_t capture(lv_obj_t *page, int *steps)
  * picture that someone shows, and a slide gets another one */
 static void check_shared(const struct page *a, const struct page *b)
 {
-	gui_surface_t first, second, third;
+	gui_surface_t first, second, third, lent;
 	size_t bytes, one = (size_t)lv_obj_get_width(b->box) * lv_obj_get_height(b->box) * 2;
 	lv_anim_t anim;
 	uint32_t was;
@@ -364,9 +364,11 @@ static void check_shared(const struct page *a, const struct page *b)
 	/* Another one while the first is held, which stays as it was */
 	was = sum(first);
 	CHECK_EQ(gui_text_set(b->first, "13"), 0);
+	ui_trace_reset();
 	second = capture(b->box, &steps);
-	CHECK(steps > 1);
 	CHECK(second != first);
+	/* A copy of that, in which what has changed is drawn */
+	CHECK(drawings() > 0 && ui_trace_total(UI_CAPTURE_BAND).value < one / 2);
 	/* Which is the still from now on */
 	CHECK(surface_shared(second));
 	check_shows(second, b->box, __LINE__);
@@ -378,13 +380,20 @@ static void check_shared(const struct page *a, const struct page *b)
 
 	/* A slide draws into its picture as the page changes */
 	was = sum(second);
-	CHECK_EQ(still_take(b->box), 0);
+	ui_trace_reset();
+	lent = still_take(b->box, STILL_ALL);
+	CHECK(lent != 0 && lent != second && !surface_shared(lent));
+	CHECK_EQ(drawings(), 0);
+	gui_still_changed(b->first);
+	lv_label_set_text(b->first, "14");
+	still_update(b->box, lent, STILL_ALL);
+	check_shows(lent, b->box, __LINE__);
 	/* Meanwhile a capture is one of its own */
 	third = capture(b->box, &steps);
-	CHECK(steps > 1 && third != second);
+	CHECK(steps > 1 && third != second && third != lent);
 	check_shows(third, b->box, __LINE__);
 	gui_surface_put(third);
-	still_give(b->box, 0);
+	still_give(b->box, lent);
 	CHECK_EQ(sum(second), was);
 	gui_surface_put(second);
 	CHECK(gui_surface_image(second) == NULL);
@@ -777,7 +786,7 @@ static void check_room(const struct page *a, const struct page *b)
 	CHECK_EQ(gui_surface_bytes(), bytes + (held - 1) * one);
 	/* The page in front has kept its own: nothing to draw */
 	ui_trace_reset();
-	still_give(a->box, still_take(a->box));
+	still_give(a->box, still_take(a->box, STILL_ALL));
 	CHECK_EQ(drawings(), 0);
 	/* And that of the other has no room, and takes none from the spare one */
 	still_unsettle();
@@ -792,7 +801,7 @@ static void check_room(const struct page *a, const struct page *b)
 		run_for(SETTLED_MS);
 		CHECK_EQ(gui_surface_bytes(), bytes + (held - 1) * one);
 		ui_trace_reset();
-		still_give(b->box, still_take(b->box));
+		still_give(b->box, still_take(b->box, STILL_ALL));
 		CHECK_EQ(drawings(), 0);
 		gui_still_pages(pages, 2);
 		run_for(SETTLED_MS);
@@ -840,6 +849,121 @@ static void check_room(const struct page *a, const struct page *b)
 	gui_surface_put(gui_surface_take(spare));
 }
 
+/*
+ * A picture of a screen that shows nothing but a page is the page's, whose still is there already:
+ * to look at, to make ready and to take, and the page has none then. Not so with anything in front
+ */
+static void check_front(const struct page *a)
+{
+	lv_obj_t *const pages[] = { a->box }, *screen = lv_screen_active(), *over;
+	size_t bytes = gui_surface_bytes(), one;
+	gui_surface_t picture = 0, same = 0;
+	struct gui_capture_job job = { 0 };
+
+	one = (size_t)lv_obj_get_width(a->box) * (size_t)lv_obj_get_height(a->box) * 2;
+	lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+	gui_still_pages(pages, 1);
+	run_for(SETTLED_MS);
+	bytes = gui_surface_bytes();
+	ui_trace_reset();
+	CHECK_EQ(gui_still_step(screen, 1), 1);
+	CHECK_EQ(gui_capture_step(&job, screen, 1, &picture), 1);
+	CHECK_EQ(drawings(), 0);
+	CHECK_EQ(gui_surface_bytes(), bytes);
+	check_shows(picture, screen, __LINE__);
+	/* What changes of the page is drawn, and that alone */
+	gui_surface_put(picture);
+	lv_label_set_text(a->first, "11");
+	run_for(50);
+	while (gui_still_step(screen, 8) == 0) {
+	}
+	CHECK(drawings() > 0);
+	CHECK(ui_trace_total(UI_CAPTURE_BAND).value < one / 2);
+	CHECK_EQ(still_share(a->box, 1, &same), 1);
+	gui_surface_put(same);
+	ui_trace_reset();
+	picture = still_take(screen, STILL_ALL);
+	CHECK_EQ(picture, same);
+	CHECK_EQ(still_share(a->box, 1, &same), -1);
+	CHECK_EQ(drawings(), 0);
+	CHECK_EQ(gui_surface_bytes(), bytes);
+	check_shows(picture, screen, __LINE__);
+	still_give(screen, picture);
+	/* The page has one again once all is calm */
+	still_unsettle();
+	run_for(SETTLED_MS);
+	CHECK_EQ(still_share(a->box, 1, &same), 1);
+	gui_surface_put(same);
+
+	/* Something in front, and a page that lets some of what is behind it through */
+	over = lv_obj_create(screen);
+	lv_obj_remove_style_all(over);
+	lv_obj_set_size(over, 20, 20);
+	lv_obj_set_style_bg_color(over, lv_color_hex(0xff0000), 0);
+	lv_obj_set_style_bg_opa(over, LV_OPA_COVER, 0);
+	for (int i = 0; i < 2; i++) {
+		run_for(50);
+		ui_trace_reset();
+		while (gui_still_step(screen, 96) == 0) {
+		}
+		CHECK(ui_trace_total(UI_CAPTURE_BAND).value >= one);
+		picture = still_take(screen, STILL_ALL);
+		CHECK(picture != 0 && picture != same);
+		check_shows(picture, screen, __LINE__);
+		still_give(screen, picture);
+		lv_obj_set_hidden(over, true);
+		lv_obj_set_style_opa(a->box, LV_OPA_50, 0);
+	}
+	lv_obj_remove_local_style_prop(a->box, LV_STYLE_OPA, 0);
+	lv_obj_delete(over);
+	gui_still_pages(NULL, 0);
+}
+
+/* How much of the page was drawn last, as what it shows is told that is made only as needed */
+static int32_t rows_drawn;
+
+static void on_drawn(lv_event_t *e)
+{
+	rows_drawn = gui_rows_drawn(e);
+}
+
+/* One that is taken as far as it is in sight is drawn so far, and no further before it is asked */
+static void check_part(const struct page *b)
+{
+	size_t row = (size_t)lv_obj_get_width(b->box) * 2;
+	int32_t h = lv_obj_get_height(b->box);
+	gui_surface_t picture;
+
+	CHECK(lv_obj_is_hidden(b->box));
+	gui_still_pages(NULL, 0);
+	ui_trace_reset();
+	picture = still_take(b->box, 0);
+	CHECK(picture != 0);
+	CHECK_EQ(drawings(), 0);
+	lv_obj_add_event_cb(b->box, on_drawn, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
+	still_update(b->box, picture, 30);
+	CHECK_EQ(ui_trace_total(UI_CAPTURE_BAND).value, 30 * row);
+	CHECK_EQ(rows_drawn, 30);
+	still_update(b->box, picture, 30);
+	still_update(b->box, picture, 10);
+	CHECK_EQ(ui_trace_total(UI_CAPTURE_BAND).value, 30 * row);
+	/* A change above that and one that moves what is beside it, too */
+	gui_still_changed(b->first);
+	lv_label_set_text(b->first, "1000");
+	still_update(b->box, picture, h / 2);
+	CHECK_EQ(rows_drawn, h / 2);
+	still_update(b->box, picture, STILL_ALL);
+	CHECK_EQ(rows_drawn, h);
+	lv_obj_remove_event_cb(b->box, on_drawn);
+	check_shows(picture, b->box, __LINE__);
+	/* Given back with some of it missing, that is still to be drawn */
+	still_give(b->box, picture);
+	gui_still_pages(&b->box, 1);
+	picture = still_take(b->box, 20);
+	still_give(b->box, picture);
+	SHOWS(b->box);
+}
+
 void test_still(void)
 {
 	size_t bytes = gui_surface_bytes();
@@ -863,6 +987,9 @@ void test_still(void)
 	check_layer(&a, &b);
 	check_not(&a, &b);
 	check_room(&a, &b);
+	check_front(&a);
+	check_part(&b);
+	gui_still_pages((lv_obj_t *const[]){ a.box, b.box }, 2);
 	/* A page that goes takes its still with it */
 	run_for(SETTLED_MS);
 	CHECK(gui_surface_bytes() > bytes);

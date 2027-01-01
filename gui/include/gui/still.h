@@ -42,7 +42,8 @@ void gui_still_pages(lv_obj_t *const *pages, unsigned int count);
 /**
  * @brief Draw a part of one page's still now, for a slide that is about to be asked for.
  *
- * The page need not be one of gui_still_pages(). Its still displaces those of others.
+ * The page need not be one of gui_still_pages(). Its still displaces those of others. A screen that
+ * shows nothing but a page with a still has that one.
  *
  * @param page The page's box, which may be hidden.
  * @param rows How many rows to draw at most.

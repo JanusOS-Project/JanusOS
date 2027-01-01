@@ -50,6 +50,14 @@ static struct tr_run *prev(const struct gesture *g, void *user);
 static struct tr_run *hold(const struct gesture *g, void *user);
 static struct tr_run *rise(const struct gesture *g, void *user);
 
+/*
+ * How far above the lower edge a drag up still starts there, in px. A finger comes over the round
+ * rim of the glass, which sees it 30 to 60 px further in, and another 25 if a report of a quick one
+ * is lost. Nothing else on the page that has one from there, the watch face, is for a drag up. One
+ * across stays the strip's
+ */
+#define BELOW_PX 120
+
 static const struct layer_rule s_root_rules[] = {
 	{ GESTURE_LEFT, LAYER_ANY_EDGE, next, NULL, "next app", true },
 	{ GESTURE_RIGHT, LAYER_ANY_EDGE, prev, NULL, "previous app", true },
@@ -82,6 +90,7 @@ static bool near(enum gesture_edge edge, bool down)
 static const struct layer s_root_layer = { .name = "root",
 					   .rules = s_root_rules,
 					   .nrules = sizeof(s_root_rules) / sizeof(s_root_rules[0]),
+					   .reach = BELOW_PX,
 					   .input = input,
 					   .near = near,
 					   .uncovered = root_refresh };

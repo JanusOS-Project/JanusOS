@@ -93,19 +93,28 @@ then is asked for once the first is answered.
 
 ### A finger from below
 
-On the watch face a drag up from the lowest 28 px (`JANUS_GESTURE_EDGE_PX`) draws the center up. It
-follows the finger, and goes on or back as that lets go, as a page does ([drags and
+On the watch face a drag up that begins in the lowest 120 px draws the center up. Its upper edge is
+under the finger, and it goes on or back as that lets go, as a page does ([drags and
 presses](graphics.md#drags-and-presses)).
 
 - **On the watch face only**, with nothing over it. An application of the strip, the launcher,
   Settings and every panel have the lower edge for themselves. It is a rule of the root's
   (`struct root_ops`), and navigation gives it to who has registered for it, with the face in the
   middle (`nav_rise_register()`). Neither knows the center.
-- **Made ready** from the moment the finger is there, unseen, in the
+- **From farther in than an edge is otherwise** (`BELOW_PX` in [the root](../../wm/root/root.c),
+  `struct layer`'s `reach`). A finger comes over the round rim of the glass, which sees it 30 to
+  60 px further in, and another 25 if a report of a quick one is lost. Nor does it go straight: one
+  that goes up to twice as far aside as up still draws the center up. Nothing else on the face is for
+  a drag up. One that goes aside more than that is the strip's.
+- **Made ready** from the moment the finger is there, unseen, in the first of the
   [steps](#from-the-press-to-the-first-frame) the key going down begins. A finger that is quicker is
-  asked to wait (`GESTURE_LATER`): the center then starts from below the screen where the finger
-  is by then, and all of the finger's way counts as it lets go. If it has let go already, the center
-  comes by itself, up to half a second later.
+  asked to wait (`GESTURE_LATER`).
+- **Under the finger.** The center comes from below the screen, and the finger is above that by
+  then: by as much as it went down above the edge, and by the way it has made meanwhile. The center
+  catches up within 120 ms (`JANUS_GESTURE_CATCH_MS`), with each frame, and is under the finger to
+  the pixel from then on, up, down and at rest. What the finger has done decides as it lets go, its
+  way and its speed, wherever the center has got to. If it has let go already, the center comes by
+  itself, up to half a second later.
 - **A tap there is the face's**, also one that wobbles by the few pixels a trial begins at. What was
   made ready is given up as the finger lifts, goes along the strip or stays until it is a hold
   (`GESTURE_GONE`).
@@ -178,7 +187,9 @@ size, darkened in the same go. It costs about 52×62 pixels three times over, a 
 of what one full-screen copy costs. The result is drawn enlarged, with the pixels between
 interpolated once into a full-size picture in PSRAM, so that a frame only copies it. LVGL's
 own blur (`blur_radius`) works on the full layer in each frame and has no hardware behind it
-on this chip. The work is done in steps (`gui_blur_step()`) of at most 8 ms on the watch.
+on this chip. The work is done in steps (`gui_blur_step()`) of at most 8 ms on the watch. Once the
+small picture is soft (`gui_blur_soft()`), which is less than half of the work, the full-size one can be
+had from the top down, as many rows as are drawn of it (`gui_blur_rows()`).
 
 ## From the press to the first frame
 
@@ -207,6 +218,15 @@ out of date. If the key stays down, for the power menu, it goes on as soon as al
 tenth of a second later. So it does under a finger that has not moved yet. What has changed by the
 press is then the only thing left to draw.
 
+A finger is on its way already, and for it less is done before the sheet moves. The first picture is
+the face's [still](graphics.md#pages-at-rest), which is there but for what has changed since. Of the
+ground there is the small picture. All the rest the sheet has drawn [as far as it is in
+sight](graphics.md#a-sheet), and who draws a part of a page of the center has the rows of the ground
+behind it made first (`ground_wanted()`). On QEMU, as slow as in `qemu_control_motion`, a finger at
+600 px/s sees the first frame 75 ms after it went down, 218 with all steps before it. What is left of
+that is the 10 px of a drag, two reports of the finger's, and the soft picture: 50 ms there, of
+calculation alone, which the watch does in perhaps a quarter of the time.
+
 The ground is 396 KB and there only while the center is.
 
 ## Verification
@@ -221,7 +241,9 @@ button and page with answers of the services that are good, bad, late and missin
 Settings' page come late, fail and never come, over the face and over another application, with
 what was there as it was unless it opens. A finger from below has the center follow it to the pixel,
 over the face alone; taps there still click, with the memory as before; and with too little of that
-it decides as it lets go. The blur is checked against a slow reference and by its time.
+it decides as it lets go. Fingers as they are on a wrist, from 8 to 110 px above the edge, slow and
+quick, slanted, with reports lost, have the center nearer with each frame and under them in time.
+The blur is checked against a slow reference and by its time.
 
 `qemu_control_center` goes through the buttons and ways out on the whole firmware, with shots to
 look at in both languages, and `qemu_control_app` over an application: what is under the center draws

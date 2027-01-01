@@ -207,7 +207,7 @@ static void rest_frame(void *user, int32_t value, bool final)
 	}
 	/* What a finger has changed of the page shows in the picture in front of it */
 	if (r->kind == TR_KIND_REST)
-		still_update(r->obj[OUT], r->snap[OUT]);
+		still_update(r->obj[OUT], r->snap[OUT], STILL_ALL);
 	place(r);
 	if (final)
 		drop_third(r);
@@ -337,7 +337,7 @@ static gui_surface_t pass_on(struct tr_run *old, int which)
 
 	lv_obj_remove_event_cb_with_user_data(old->obj[which], page_gone, old);
 	gui_still_cover(old->obj[which], false);
-	still_update(old->obj[which], snap);
+	still_update(old->obj[which], snap, STILL_ALL);
 	old->obj[which] = NULL;
 	old->snap[which] = 0;
 	return snap;
@@ -390,7 +390,7 @@ struct tr_run *tr_start(lv_obj_t *in, lv_obj_t *out, enum tr_from from, unsigned
 	/* Both, before a picture of one may need the room of the other's still */
 	for (int i = 0; i < 2; i++) {
 		if (!r->snap[i])
-			r->snap[i] = still_take(r->obj[i]);
+			r->snap[i] = still_take(r->obj[i], STILL_ALL);
 	}
 	for (int i = 0; i < 2; i++) {
 		lv_obj_t *obj = r->obj[i];
