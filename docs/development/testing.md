@@ -184,7 +184,7 @@ side by side and need no secret. What each does is in
 | QEMU, jbm-chain, 3 parts | `.github/ci.sh qemu jbm-chain 1/3` | JBM's [boot chain](#jbms-boot-chain), its four builds in each part. Without a part it runs all the tests |
 | Phone, one job each | `.github/ci.sh phone web`, `link`, `unowned`, `whole`, `ram` | JanusOS with a radio, and the CTests of the [link to a phone](#a-phone-for-qemu), the last with the address of the [RAM image](#the-ram-image). A run without Bumble fails here instead of being skipped |
 | Twister, 4 parts | `.github/ci.sh twister 1/4` | Every configuration under `tests/`, on the Cortex-M33 and the Cortex-M3 |
-| Firmware, one job a model | `.github/ci.sh watch hk10promaxplus` | The builds of [variants.json](../../tools/release/variants.json) for the watch, with their CTests |
+| Firmware, one job a model | `.github/ci.sh watch hk10promaxplus`, `hk10ultra3` | The builds of [variants.json](../../tools/release/variants.json) for the watch, with their CTests |
 
 A warning in a build fails its job, but for the few that
 [build.py](../../tools/release/build.py) and `ci.sh` name with a reason. `JOBS`
@@ -1535,6 +1535,9 @@ same made-up watch, without Bluetooth, and leaves pictures of it:
 ```sh
 node tools/webota/cdp/pagetest.mjs OUT [CASE...]
 ```
+
+`MODEL` is the watch, its packages and what is picked: `hk10promax` by default, `hk10promaxplus`, `hk10ultra3`, or
+`unsupported` for a watch whose model is not picked. Two runs at once need a `PORT` each.
 
 [`walk.mjs`](../../tools/webota/cdp/walk.mjs) drives the page against a real watch, on a machine with Bluetooth
 and with Chrome started by [`chrome.sh`](../../tools/webota/cdp/chrome.sh). Allow the page on the watch when it

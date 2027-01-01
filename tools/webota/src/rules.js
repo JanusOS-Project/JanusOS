@@ -9,11 +9,13 @@
  * The facts, any of them missing while not known:
  *   conn       'off', 'connecting', 'on'
  *   program    what answers the link: 'stock', 'jbm', 'janus'
+ *   model      JBM's take on the model, "unknown" for a watch it does not know (watches.js askDevice)
  *   bad        what of the watch is not the model picked, for sure (watches.js checkWatch)
  *   takenOver  the table in effect runs JBM's slots (watches.js takenOver)
  *   strange    it is none that a watch the page knows can have (watches.js strangeTable)
  *   sealed     the link has a session: the program is not from before there was one
  *   ramLoad    JBM takes a program to load into RAM (watches.js askDevice)
+ *   stockName  what the stock firmware of the watch picked shows as, if the page knows it
  *   view       JBM's screen (remote.js parseView)
  *   shell      the program has a command line
  *   usage      the program keeps a power diary (usage.js)
@@ -122,6 +124,7 @@ function writes(f) {
   return f.strange ? STRANGE : '';
 }
 
+const STRANGER = 'This JBM does not know the watch: it installs nothing on it';
 const STRANGE = 'The watch\'s partition table is neither the stock firmware\'s nor JBM\'s: nothing is written to it';
 
 /*
@@ -134,14 +137,14 @@ export function behind(f) { return f.program === 'jbm' && f.sealed === false && 
 /*
  * Why an action cannot be done now, or '' if it can. kind is the package picked for it
  * (kind.js), undefined for an action without one, null for a package the page does not know, and
- * other the name of the watch it is for, if not the one picked (watches.js packageFor()).
+ * whose why it is not for this watch, '' if it is (watches.js packageWhy()).
  */
-export function actionWhy(action, f, kind, other = '') {
+export function actionWhy(action, f, kind, whose = '') {
   const pkg = (want, text) => {
     if (kind === undefined) return 'Pick a package (.zip), or drop it here';
     if (kind === null) return 'Not a package of Janus\'s';
     if (![want].flat().includes(kind)) return `This is ${text[kind] ?? kind}: it does not go here`;
-    return other ? `This package is for another watch, the ${other}` : '';
+    return whose;
   };
   const text = {
     stock: 'JBM for the stock firmware', jbm: "JBM's own update",
@@ -161,6 +164,7 @@ export function actionWhy(action, f, kind, other = '') {
     if (v.noBackup || v.backupOnly) return 'JBM does not know this flash: it writes nothing to it';
     // Waiting for it already, as after a takeover cut short: sent at once
     if (v.screen !== SCREEN.WAITING && (why = menu(f))) return why;
+    if (f.model === 'unknown') return STRANGER;
     if (v.screen === SCREEN.MENU && !v.canInstall) return 'JBM takes no install now';
     // Its program alone goes with the /sys there: not before one is
     if (kind === 'code' && !v.installed && !v.canBoot) return "JanusOS's program alone needs a /sys installed: install it with its /sys first";
@@ -172,6 +176,7 @@ export function actionWhy(action, f, kind, other = '') {
     if ((why = menu(f))) return why;
     if (v.noBackup || v.backupOnly) return 'JBM does not know this flash: it writes nothing to it';
     if ((why = writes(f))) return why;
+    if (f.model === 'unknown') return STRANGER;
     if (!f.takenOver) return 'Once the watch is taken over, at the first install of JanusOS: until then the stock firmware starts the watch, not JBM';
     return pkg('jbm', text);
   case 'ram':
@@ -217,7 +222,7 @@ export function next(f) {
   // Its question put off, as after three times no (session.js): it waits, and asks by itself
   if (f.busy) return { title: 'The watch is busy', text: `It can show a number in ${f.busy} s.`, acts: [] };
   if (f.conn !== 'on') {
-    const r = { title: 'Connect', text: 'Have the watch near, its Bluetooth on. The stock firmware shows as "HK10 PRO MAX", JBM as "Janus Boot Manager", JanusOS as "JanusOS".', acts: [['connect', 'Connect']] };
+    const r = { title: 'Connect', text: `Have the watch near, its Bluetooth on. The stock firmware shows as ${f.stockName ? `"${f.stockName}"` : 'the watch\'s own name'}, JBM as "Janus Boot Manager", JanusOS as "JanusOS".`, acts: [['connect', 'Connect']] };
     return failed(f, r);
   }
   if (f.bad?.length) {

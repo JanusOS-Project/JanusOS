@@ -38,14 +38,17 @@ export async function zip(images, model = 'hk10promaxplus') {
 const sys = new Uint8Array(6 * 2048).fill(0xff);
 for (let i = 0; i < 5000; i++) sys[i] = (i * 13) & 0xff;
 
-// Small ones, of a few packets an image, so that each message of an install can be gone through
-export const PACKAGES = {
-  'send-jbm': await zip([{ id: IMG.HCPU, data: program(5 * 2048 + 100, 'Janus Boot Manager 0.9.2') }]),
-  install: await zip([{ id: IMG.HCPU, data: program(5 * 2048 + 700, 'JanusOS 0.9.1') }, { id: IMG.SYS_SPARSE, data: sparse(sys) }]),
-  'self-update': await zip([{ id: IMG.JBM, data: program(5 * 2048 + 100, 'Janus Boot Manager 0.9.2') }]),
-  ram: await zip([{ id: IMG.RAM, data: program(5 * 2048 + 100, 'JanusOS 0.9.1') }]),
-};
-PACKAGES.update = PACKAGES.install;
+// Small ones for a watch, of a few packets an image, so that each message of an install can be gone through
+export async function packagesFor(model) {
+  const install = await zip([{ id: IMG.HCPU, data: program(5 * 2048 + 700, 'JanusOS 0.9.1') }, { id: IMG.SYS_SPARSE, data: sparse(sys) }], model);
+  return {
+    'send-jbm': await zip([{ id: IMG.HCPU, data: program(5 * 2048 + 100, 'Janus Boot Manager 0.9.2') }], model),
+    install, update: install,
+    'self-update': await zip([{ id: IMG.JBM, data: program(5 * 2048 + 100, 'Janus Boot Manager 0.9.2') }], model),
+    ram: await zip([{ id: IMG.RAM, data: program(5 * 2048 + 100, 'JanusOS 0.9.1') }], model),
+  };
+}
+export const PACKAGES = await packagesFor('hk10promaxplus');
 
 const WAITING = 6, MENU = 11, ERROR = 14;
 
@@ -71,7 +74,7 @@ function next(goal, f, w, done) {
  * Go through it.
  *
  * @param o     watch (fakewatch.mjs's options), goal ({ self, first, backup, ram }), model (the one picked),
- *              src (Page's), stored (what the browser keeps for the page from before),
+ *              packages (those they have, PACKAGES if not said), src (Page's), stored (what the browser keeps for the page from before),
  *              stopAt, reloadAt (the number of the message at which Stop is pressed or the page
  *              reloaded), at ([[ms, fn(watch)]], what happens to the watch by itself), minutes
  *              (given up after), tries (how often an action that fails is tried), pause (ms from an
@@ -88,7 +91,7 @@ export async function go(o = {}) {
   let r = radio(w);
   const open = async () => {
     const p = await Page.load({ clock, bluetooth: r.bluetooth, storage, model, src: o.src });
-    for (const a of Object.keys(PACKAGES)) await p.pick(a, PACKAGES[a]);
+    for (const [a, x] of Object.entries(o.packages ?? PACKAGES)) await p.pick(a, x);
     return p;
   };
   let page = await open(), reload = false;

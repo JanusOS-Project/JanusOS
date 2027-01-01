@@ -13,13 +13,15 @@
 #   - the web page's own code (read.mjs) reads each package back as the kind, the version and the
 #     model it is to be, its images, byte for byte, those that were built;
 #   - each image fits the partition it goes into, by the build's devicetree;
-#   - each configuration is one to give out: no shell, no bench supply, no option for tests in any,
-#     of the plain ones nothing that records or measures, every JBM loads a program into RAM, and
-#     the JanusOS made to be loaded there is one, and nothing else is (rules());
+#   - each configuration is one to give out: of the board of the watch its package is for, and a
+#     JanusOS that says so itself; no shell, no bench supply, no option for tests in any, of the
+#     plain ones nothing that records or measures, every JBM loads a program into RAM, and the
+#     JanusOS made to be loaded there is one, and nothing else is (rules());
+#   - each program knows that watch: a JBM that does not installs nothing on it;
 #   - the symbols are those of the programs in the packages, and NOTICE names every part;
 #   - about.json says what the packages are: their program and version, the day of their commit, the
-#     watches that have all the install page takes, the JBM that a JanusOS needs, and what
-#     changes.json has of the number.
+#     watches, every one of variants.json with all that the install page takes, the JBM that a
+#     JanusOS needs, and what changes.json has of the number.
 #
 # With --jbm and --janus, build directories of both for QEMU, it then installs each of JanusOS's
 # packages through JBM in QEMU, and starts a JanusOS built for QEMU installed the same way
@@ -73,8 +75,8 @@ def config(text):
     return dict(re.findall(r'^CONFIG_(\w+)=(.*)$', text, re.M))
 
 
-def rules(firmware, board, c):
-    """What is wrong with a configuration to be given out as this firmware for this board."""
+def rules(firmware, model, c):
+    """What is wrong with a configuration to be given out as this firmware for this model."""
     on = {k: v for k, v in c.items() if v not in OFF}
     wrong = ['CONFIG_%s=%s' % (k, on[k]) for k in sorted(on) if k in NEVER or TEST.search(k)]
     if not firmware['variant']:
@@ -87,12 +89,21 @@ def rules(firmware, board, c):
         wrong.append('CONFIG_%s=%s, only in the program for RAM' % (release.RAM_IMAGE,
                                                                    on[release.RAM_IMAGE]))
     needs = dict(NEEDS[firmware['name']])
-    needs['BOARD_TARGET'] = '"%s"' % board
+    needs['BOARD_TARGET'] = '"%s"' % model['board']
+    # What it tells the web page and a phone that the watch is
+    if firmware['app'] == 'main':
+        needs['JANUS_MODEL'] = '"%s"' % model['name']
     needs['JANUS_VARIANT' if firmware['app'] == 'main' else 'JBM_VARIANT'] = \
         '"%s"' % firmware['variant']
     wrong += ['CONFIG_%s is %s, not %s' % (k, c.get(k, 'not set'), v)
               for k, v in needs.items() if c.get(k) != v]
     return wrong
+
+
+def knows(model, data):
+    """Whether a program, its bytes, has the key of a model in it: a JanusOS that of the one it is
+    for (CONFIG_JANUS_MODEL), a JBM those of all it can tell (jbm/watch/model.c)."""
+    return model['name'].encode() + b'\0' in data
 
 
 def sums(dist, want):
@@ -175,18 +186,22 @@ def about(path, t, program, version, builds, packages):
     for p in packages:
         if p['version'] == version:
             kinds.setdefault(p['model'], set()).add(p['kind'])
+    page = release.PROGRAMS[program]['page']
+    wrong = ['%s lacks the %s that the install page takes' % (m['name'], ' and the '.join(
+        sorted(page - kinds.get(m['name'], set())))) for m in t['models']
+        if not kinds.get(m['name'], set()) >= page]
     want = release.about(t, program, version, max(b['time'] for b in builds.values()),
-                         sorted(m for m, have in kinds.items()
-                                if have >= release.PROGRAMS[program]['page']))
+                         sorted(m['name'] for m in t['models']))
     try:
         with open(path, encoding='utf-8') as f:
             got = dict(json.load(f))
         got['watches'] = sorted(got.get('watches') or [])
     except (ValueError, TypeError) as e:
-        return ['%s does not read: %s' % (release.ABOUT, e)]
-    return ['%s: its %s is %s, not %s' % (release.ABOUT, key, json.dumps(got.get(key)),
-                                          json.dumps(want.get(key)))
-            for key in sorted(set(want) | set(got)) if got.get(key) != want.get(key)]
+        return wrong + ['%s does not read: %s' % (release.ABOUT, e)]
+    return wrong + [
+        '%s: its %s is %s, not %s' % (release.ABOUT, key, json.dumps(got.get(key)),
+                                      json.dumps(want.get(key)))
+        for key in sorted(set(want) | set(got)) if got.get(key) != want.get(key)]
 
 
 def verify(out, program, version=None, t=None, say=print):
@@ -195,8 +210,7 @@ def verify(out, program, version=None, t=None, say=print):
     dist = os.path.join(out, program, 'dist')
     if not os.path.isdir(dist):
         raise Stop('nothing packaged: there is no %s' % dist)
-    builds = {(m['name'], f['name']): release.built(out, m, f)
-              for m in t['models'] for f in t['firmware']}
+    builds = release.all_built(out, t)
     if version is None:
         version = next(iter(builds.values()))['version'].split('+')[0]
     packages = release.packages(t, version)
@@ -206,10 +220,13 @@ def verify(out, program, version=None, t=None, say=print):
         raise Stop('not to be given out:\n  - ' + '\n  - '.join(wrong))
     for m in t['models']:
         for f in t['firmware']:
-            with open(os.path.join(release.firmware_dir(out, m, f), 'config'),
-                      encoding='utf-8') as c:
-                wrong += ['%s for %s: %s' % (f['name'], m['name'], w)
-                          for w in rules(f, m['board'], config(c.read()))]
+            d = release.firmware_dir(out, m, f)
+            with open(os.path.join(d, 'config'), encoding='utf-8') as c:
+                found = rules(f, m, config(c.read()))
+            with open(os.path.join(d, 'zephyr.bin'), 'rb') as z:
+                if not knows(m, z.read()):
+                    found.append('the program does not know this watch')
+            wrong += ['%s for %s: %s' % (f['name'], m['name'], w) for w in found]
     have = read([os.path.join(dist, k['file']) for k in packages])
     for k, got in zip(packages, have):
         b = builds[k['model']['name'], k['firmware']['name']]

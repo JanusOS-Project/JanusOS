@@ -28,6 +28,7 @@
 # for each install; exits 0 or 1.
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -197,6 +198,24 @@ def install_and_start(jbm, janus, out, then=None, say=print):
     os.unlink(flash)
 
 
+def install_each(jbm, given, out, say=print):
+    """Each package of given, with the directory of its build, through JBM, all at once: each has a
+    flash and a log of its own, and a watch more need not take longer. What each says comes in the
+    order of given."""
+    def one(row):
+        (package, build), said = row, []
+        flash, _ = install(jbm, package, os.path.join(build, 'zephyr.bin'),
+                           os.path.join(build, 'sys.img'), out,
+                           lambda *text, **_: said.append(text))
+        os.unlink(flash)
+        return said
+
+    with ThreadPoolExecutor(max(len(given), 1)) as pool:
+        for said in pool.map(one, given):
+            for text in said:
+                say(*text, flush=True)
+
+
 def with_partners(program, jbm, janus, given, partners, out, say=print):
     """Everything a release of program is tried with. jbm and janus are the builds of its own commit
     for QEMU, given the packages of JanusOS it gives out, each with the directory of its build, and
@@ -214,9 +233,7 @@ def with_partners(program, jbm, janus, given, partners, out, say=print):
     # have, or the new JBM with the JanusOS that a watch has
     for name, d in [('this-commit', jbm)] + (of('jbm') if program == 'janusos' else []):
         logs = to(name)
-        for package, build in given:
-            os.unlink(install(d, package, os.path.join(build, 'zephyr.bin'),
-                              os.path.join(build, 'sys.img'), logs, say)[0])
+        install_each(d, given, logs, say)
         install_and_start(d, janus, logs, say=say)
     if program == 'jbm':
         for name, d in of('janusos'):

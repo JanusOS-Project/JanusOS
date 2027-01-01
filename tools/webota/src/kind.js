@@ -38,6 +38,14 @@ function named(data, name) {
   return null;
 }
 
+// Which of the two programs a main program's bytes are, { program, version }, each null if neither
+export function programIn(data) {
+  const jbm = named(data, 'Janus Boot Manager');
+  if (jbm) return { program: 'jbm', version: jbm };
+  const janus = named(data, 'JanusOS');
+  return janus ? { program: 'janus', version: janus } : { program: null, version: null };
+}
+
 /*
  * The package's { kind, version, program, model }, kind one of KIND's keys or null for one the page
  * does not know, version the program's as it carries it, null if not found, and model the watch it
@@ -50,13 +58,7 @@ export function packageKind(pkg) {
 function programKind(pkg) {
   const ids = pkg.images.map((i) => i.id);
   const one = (id) => pkg.images.find((i) => i.id === id);
-  const prog = (img) => {
-    const d = imageData(img.body);
-    const jbm = named(d, 'Janus Boot Manager');
-    if (jbm) return { program: 'jbm', version: jbm };
-    const janus = named(d, 'JanusOS');
-    return janus ? { program: 'janus', version: janus } : { program: null, version: null };
-  };
+  const prog = (img) => programIn(imageData(img.body));
   if (ids.length === 1 && ids[0] === IMG.JBM) {
     // JBM's own update must be a JBM: it replaces the one that takes the rest
     const p = prog(one(IMG.JBM));

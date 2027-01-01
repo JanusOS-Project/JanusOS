@@ -117,6 +117,7 @@ test('the power diary: listed only where a JanusOS keeps one, or once one was re
   assert.equal(pageWhy('usage', { ...STATES.off, reading: true }), null);
 });
 
+const WHOSE = 'This package is for another watch, the HK10 Pro Max+';
 const can = (a, s, kind) => actionWhy(a, STATES[s], kind) === '';
 
 test('each action only where it goes, with the package it takes', () => {
@@ -144,9 +145,10 @@ test('each action only where it goes, with the package it takes', () => {
   // The other watch's package: not sent, wherever it would go. What it is comes first
   for (const [a, state, kind] of [['installJanus', 'installed', 'janus'], ['selfUpdate', 'installed', 'jbm'],
     ['sendStock', 'stock', 'stock'], ['janusUpdate', 'janus', 'janus']]) {
-    assert.equal(actionWhy(a, STATES[state], kind, 'HK10 Pro Max+'), 'This package is for another watch, the HK10 Pro Max+');
+    assert.equal(actionWhy(a, STATES[state], kind, WHOSE), WHOSE);
   }
-  assert.match(actionWhy('installJanus', STATES.installed, 'jbm', 'HK10 Pro Max+'), /does not go here/);
+  assert.equal(actionWhy('ram', { ...STATES.installed, ramLoad: true }, 'ram', WHOSE), WHOSE);
+  assert.match(actionWhy('installJanus', STATES.installed, 'jbm', WHOSE), /does not go here/);
   // Its program alone, over the /sys there; not before one is
   assert.ok(can('installJanus', 'installed', 'code'));
   assert.match(actionWhy('installJanus', STATES.first, 'code'), /needs a \/sys installed/);
@@ -165,6 +167,11 @@ test('each action only where it goes, with the package it takes', () => {
   assert.ok(can('backup', 'unknown'));
   assert.match(actionWhy('restore', STATES.unknown), /does not know this flash/);
   assert.match(actionWhy('backup', STATES.dark), /cannot be read/);
+  // A watch JBM does not know: neither program installed, all it does on any other watch
+  const stranger = { ...STATES.first, model: 'unknown', ramLoad: true, view: view({ canInstall: false }) };
+  assert.match(actionWhy('installJanus', stranger, 'janus'), /does not know the watch/);
+  assert.match(actionWhy('selfUpdate', stranger, 'jbm'), /does not know the watch/);
+  for (const [a, kind] of [['backup'], ['restore'], ['ram', 'ram']]) assert.equal(actionWhy(a, stranger, kind), '', a);
   // Waiting for JanusOS, as after a takeover cut short: sent at once; what needs the menu waits
   assert.ok(can('installJanus', 'waiting', 'janus'));
   assert.match(actionWhy('backup', STATES.waiting), /Waiting for JanusOS.*menu/);
@@ -229,6 +236,8 @@ test('a JBM from before the session: updated first, where it can be', () => {
 
 test('what to do next', () => {
   assert.equal(next(STATES.off).acts[0][0], 'connect');
+  assert.match(next({ ...STATES.off, stockName: 'HK10 ULTRA3' }).text, /stock firmware shows as "HK10 ULTRA3"/);
+  assert.match(next(STATES.off).text, /stock firmware shows as the watch's own name/);
   assert.equal(next(STATES.stock).acts[0][0], 'go:install');
   assert.equal(next(STATES.first).acts[0][0], 'go:janus');
   assert.match(next(STATES.first).text, /Nothing has been written yet/);

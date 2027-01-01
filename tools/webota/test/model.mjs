@@ -26,6 +26,10 @@ export const PRO_MAX_LAYOUT = [
   { name: 'slot B', base: 0x660000, size: 0x389000, ftab: 8 },
 ];
 
+// And an ULTRA3's, which differs in its slots alone
+export const ULTRA3_LAYOUT = PRO_MAX_LAYOUT.map((p) => ({ ...p,
+  ...{ 4: { size: 0x360000 }, 8: { base: 0x620000, size: 0x360000 } }[p.ftab] }));
+
 export const NAND = {
   pageSize: 2048, spareSize: 64, pagesPerBlock: 4, blocks: 3,
   id: Uint8Array.of(0xef, 0xaa, 0x21),

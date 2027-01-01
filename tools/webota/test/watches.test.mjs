@@ -13,12 +13,13 @@ import test from 'node:test';
 
 import { BackupReceiver, parseBackup } from '../src/backup.js';
 import { put32 } from '../src/protocol.js';
-import { OLD_PLACES, TAKEN_OVER, WATCHES, askDevice, checkWatch, packageFor, parseFtab, partsOf, strangeTable, takenOver, watchByKey, watchByName } from '../src/watches.js';
+import { OLD_PLACES, TAKEN_OVER, WATCHES, askDevice, checkWatch, packageWhy, parseFtab, partsOf, strangeTable, takenOver, watchByKey, watchByName, watchOf } from '../src/watches.js';
 import { atBoth } from './both.mjs';
 import { DEVICE, ModelLink, NAND, deviceInfoMessage, nandPage } from './model.mjs';
 
 const proMax = watchByKey('hk10promax');
 const proMaxPlus = watchByKey('hk10promaxplus');
+const ultra3 = watchByKey('hk10ultra3');
 const unsupported = watchByKey('unsupported');
 
 // The real one of a Pro Max: what matters of it
@@ -48,26 +49,53 @@ const PRO_MAX_FAL = [
   { name: 'music', base: 0x6340000, size: 0x18c0000 },
 ];
 
-test('the table: the Pro Max, the Pro Max+, then any other', () => {
-  assert.deepEqual(WATCHES.map((w) => w.key), ['hk10promax', 'hk10promaxplus', 'unsupported']);
+test('the table: the Pro Max, the Pro Max+, the ULTRA3, then any other', () => {
+  assert.deepEqual(WATCHES.map((w) => w.key), ['hk10promax', 'hk10promaxplus', 'hk10ultra3', 'unsupported']);
   assert.equal(proMax.checks, true);
   assert.equal(proMax.peer, 'hk10promax');
   assert.ok(proMax.janus);
   assert.equal(proMaxPlus.checks, true);
   assert.equal(proMaxPlus.peer, 'hk10promaxplus');
   assert.ok(proMaxPlus.janus);
-  assert.equal(watchByKey('hk10ultra3'), null);
+  assert.equal(ultra3.name, 'HK10 ULTRA3');
+  assert.equal(ultra3.checks, true);
+  assert.equal(ultra3.peer, 'hk10ultra3');
+  assert.ok(ultra3.janus);
 });
 
-test('a package for the watch picked, or for another', () => {
-  assert.equal(packageFor(proMax, 'hk10promax'), '');
-  assert.equal(packageFor(proMax, 'hk10promaxplus'), 'HK10 Pro Max+');
-  assert.equal(packageFor(proMaxPlus, 'hk10promax'), 'HK10 Pro Max');
-  assert.equal(packageFor(proMax, 'hk10ultra3'), 'hk10ultra3');
-  // One that does not say, as every one made by hand; and a watch nothing of is checked
-  assert.equal(packageFor(proMax, null), '');
-  assert.equal(packageFor(proMax, undefined), '');
-  assert.equal(packageFor(unsupported, 'hk10promax'), '');
+test('the watch that answers: by its own firmware\'s name, then by the program\'s word', () => {
+  for (const [w, name] of [[proMax, 'HK10 PRO MAX '], [proMaxPlus, 'HK10 PRO MAX+'], [ultra3, 'HK10 ULTRA3']]) {
+    assert.equal(watchOf({ name }), w);
+    assert.equal(watchOf({ name: 'Janus Boot Manager', model: w.key }), w);
+    // A JBM from before the watch was known; and a JanusOS that was built for another
+    assert.equal(watchOf({ name: 'Janus Boot Manager', model: 'unknown', vendor: { name } }), w);
+    assert.equal(watchOf({ name: 'JanusOS', model: 'hk10promax', vendor: { name } }), w);
+  }
+  for (const facts of [{}, { name: 'JanusOS', model: 'unknown' }, { model: 'unsupported' }, { model: 'dev', vendor: null }, { model: 'unknown', vendor: { name: 'HK10 PRO MAX+ Call' } }])
+    assert.equal(watchOf(facts), null, JSON.stringify(facts));
+});
+
+test('a package goes to the watch it is for alone', () => {
+  const known = [proMax, proMaxPlus, ultra3];
+  for (const w of known) {
+    for (const p of known) {
+      const why = p === w ? '' : `This package is for another watch, the ${p.name}`;
+      assert.equal(packageWhy(w, p.key), why);
+      // Whatever was picked, what the watch says of itself counts
+      for (const picked of [...known, unsupported]) {
+        for (const facts of [{ name: w.ble[0] }, { model: w.key }, { model: 'unknown', vendor: { name: w.ble[0] } }])
+          assert.equal(packageWhy(picked, p.key, facts), why, `${picked.key}, ${JSON.stringify(facts)}`);
+      }
+    }
+    assert.equal(packageWhy(w, 'another'), 'This package is for another watch, the another');
+    // One that does not say: it may be another watch's
+    for (const model of [null, undefined, '']) {
+      assert.match(packageWhy(w, model), new RegExp(`does not say which watch .* --model ${w.key}$`));
+      assert.match(packageWhy(unsupported, model, { model: w.key }), /does not say which watch/);
+    }
+  }
+  // A watch the page does not know: JBM's word, and the user's
+  for (const model of ['hk10promax', 'hk10ultra3', null]) assert.equal(packageWhy(unsupported, model, { model: 'unknown', vendor: { name: 'HK10 PRO MAX+ Call' } }), '');
 });
 
 test('the Bluetooth name', () => {
@@ -83,6 +111,11 @@ test('the Bluetooth name', () => {
   assert.match(checkWatch(proMax, { name: 'HK10 PRO MAX+' }).bad[0], /which is the HK10 Pro Max\+$/);
   assert.deepEqual(checkWatch(proMaxPlus, { name: 'HK10 PRO MAX+' }), { warn: [], bad: [] });
   assert.match(checkWatch(proMaxPlus, { name: 'HK10 PRO MAX' }).bad[0], /which is the HK10 Pro Max$/);
+  // The ULTRA3, neither of them
+  assert.equal(watchByName('HK10 ULTRA3'), ultra3);
+  assert.deepEqual(checkWatch(ultra3, { name: 'HK10 ULTRA3' }), { warn: [], bad: [] });
+  assert.match(checkWatch(proMaxPlus, { name: 'HK10 ULTRA3' }).bad[0], /which is the HK10 ULTRA3$/);
+  assert.match(checkWatch(ultra3, { name: 'HK10 PRO MAX+' }).bad[0], /which is the HK10 Pro Max\+$/);
   // Another HK10's own firmware: nothing for it here
   for (const name of ['HK10 PRO MAX+ Call', 'HK10 ULTRA 3']) {
     const r = checkWatch(proMax, { name });
@@ -124,12 +157,15 @@ const table = (...slots) => {
   for (const [i, base, size] of slots) { put32(b, 4 + 16 * i, base ? 0x62000000 + base : 0); put32(b, 8 + 16 * i, size); }
   return b;
 };
-const VENDORS = { 'Pro Max': [[4, 0x2c0000, 0x389000], [8, 0x660000, 0x389000]], 'Pro Max+': [[4, 0x2c0000, 0x3b9000], [8, 0x680000, 0x3b9000]] };
+const VENDORS = { 'Pro Max': [[4, 0x2c0000, 0x389000], [8, 0x660000, 0x389000]], 'Pro Max+': [[4, 0x2c0000, 0x3b9000], [8, 0x680000, 0x3b9000]],
+  ULTRA3: [[4, 0x2c0000, 0x360000], [8, 0x620000, 0x360000]] };
 const TABLES = {
   'JBM\'s two': ['taken over', A, B],
   'the two of a JBM from before 0.0.1': ['taken over', OLD_A, OLD_B],
   'a Pro Max\'s own': ['', ...VENDORS['Pro Max']],
   'a Pro Max+\'s own': ['', ...VENDORS['Pro Max+']],
+  'an ULTRA3\'s own': ['', ...VENDORS.ULTRA3],
+  'an ULTRA3\'s own, its second slot JBM\'s long': ['', VENDORS.ULTRA3[0], [8, 0x620000, M2]],
   'none at all': ['', NONE(4), NONE(8)],
   'a little beside JBM\'s': ['', [4, 0x2a0000, M2], [8, 0x4e0000, M2]],
   // One of each
@@ -144,7 +180,7 @@ const TABLES = {
   'JBM\'s two the wrong way round': ['strange', [4, B[1], M2], [8, A[1], M2]],
   'the old two the wrong way round': ['strange', [4, OLD_B[1], M2], [8, OLD_A[1], M2]],
   // The right places, and a slot of another size
-  ...Object.fromEntries([0, 0x1000, M2 - 0x20000, M2 + 1, 0x389000, 0x3b9000].flatMap((size) => Object.entries({ 'JBM\'s': [A, B], 'the old': [OLD_A, OLD_B] }).flatMap(([name, [a, b]]) => [
+  ...Object.fromEntries([0, 0x1000, M2 - 0x20000, M2 + 1, 0x360000, 0x389000, 0x3b9000].flatMap((size) => Object.entries({ 'JBM\'s': [A, B], 'the old': [OLD_A, OLD_B] }).flatMap(([name, [a, b]]) => [
     [`${name} first of ${size} bytes`, ['strange', [4, a[1], size], b]], [`${name} second of ${size} bytes`, ['strange', a, [8, b[1], size]]],
     [`${name} two of ${size} bytes`, ['strange', [4, a[1], size], [8, b[1], size]]],
   ]))),
@@ -268,8 +304,37 @@ atBoth("JBM's own take", async (link) => {
   assert.deepEqual(checkWatch(proMax, { model: 'hk10promax' }), { warn: [], bad: [] });
   assert.deepEqual(checkWatch(proMaxPlus, { model: 'hk10promaxplus' }), { warn: [], bad: [] });
   assert.match(checkWatch(proMax, { model: 'hk10promaxplus' }).bad[0], /takes the watch for the HK10 Pro Max\+$/);
-  // Any other, an Ultra 3's too, is one JBM does not know
+  assert.deepEqual(checkWatch(ultra3, { model: 'hk10ultra3' }), { warn: [], bad: [] });
+  // The two with programs of their own, by what JBM says
+  assert.match(checkWatch(proMaxPlus, { model: 'hk10ultra3' }).bad[0], /^JBM takes the watch for the HK10 ULTRA3$/);
+  assert.match(checkWatch(ultra3, { model: 'hk10promaxplus' }).bad[0], /^JBM takes the watch for the HK10 Pro Max\+$/);
+  // Or by what the JanusOS that runs was built for
+  assert.match(checkWatch(ultra3, { model: 'hk10promaxplus', program: 'janus' }).bad[0], /^this JanusOS is made for the HK10 Pro Max\+$/);
+  // Any other is one JBM does not know
   assert.match(checkWatch(proMax, { model: 'unknown' }).bad[0], /cannot tell the model/);
+});
+
+test('a JBM that is not the watch\'s, one for another or from before the ULTRA3', () => {
+  const says = (name) => ({ name: 'Janus Boot Manager', model: 'unknown', program: 'jbm', ...(name && { vendor: { name } }) });
+  // Picked as what it is: no mismatch, but said what JBM does not do and what to do about it
+  for (const w of [proMax, proMaxPlus, ultra3]) {
+    for (const facts of [says(w.ble[0]), { ...says(w.ble[0]), ftab: proMaxDump() }]) {
+      const r = checkWatch(w, facts);
+      assert.deepEqual(r.bad, []);
+      assert.equal(r.warn.length, 1);
+      assert.ok(r.warn[0].startsWith('JBM does not know the watch ("unknown") and installs nothing on it.'), r.warn[0]);
+      assert.ok(r.warn[0].endsWith(`may not be the JBM for the ${w.name}: then put the stock firmware back, and install that one`), r.warn[0]);
+    }
+    // Where it could not read the stock firmware, nothing says that it is the watch picked
+    assert.match(checkWatch(w, says()).bad[0], /cannot tell the model/);
+  }
+  // Picked as another, or another one picked as it: by the name in the watch's own firmware
+  assert.match(checkWatch(proMaxPlus, says('HK10 ULTRA3')).bad[0], /^the watch's own firmware is the HK10 ULTRA3's$/);
+  assert.match(checkWatch(ultra3, says('HK10 PRO MAX ')).bad[0], /^the watch's own firmware is the HK10 Pro Max's$/);
+  assert.match(checkWatch(ultra3, says('HK10 PRO MAX+ Call')).bad[0], /^the watch's own firmware calls itself "HK10 PRO MAX\+ Call", not the HK10 ULTRA3$/);
+  // Such a JBM has taken no watch over: one that was is another matter
+  for (const w of [proMax, proMaxPlus, ultra3])
+    assert.match(checkWatch(w, { ...says(w.ble[0]), ftab: takenDump() }).bad[0], /cannot tell the model/);
 });
 
 test('the partitions to back up: the stock firmware\'s table and the ftab\'s rows, the watch\'s own', () => {

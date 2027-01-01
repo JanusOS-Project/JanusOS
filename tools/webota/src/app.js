@@ -37,7 +37,7 @@ import { DfuSender } from './sender.js';
 import { KeyStore } from './store.js';
 import { showUsageReport } from './usage-view.js';
 import { TABLES, askUsage, readUsage, toCsv } from './usage.js';
-import { WATCHES, askDevice, checkWatch, packageFor, partsOf, strangeTable, takenOver, watchByKey, watchByName } from './watches.js';
+import { WATCHES, askDevice, checkWatch, packageWhy, partsOf, strangeTable, takenOver, watchByKey, watchByName } from './watches.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -104,7 +104,10 @@ function facts() {
 const NAMES = { stock: /^HK10/ };
 
 // What the chooser shows each program as
-const PICK = { stock: 'HK10 PRO MAX', jbm: 'Janus Boot Manager', janus: 'JanusOS' };
+const PICK = { get stock() { return stockName() ?? 'HK10'; }, jbm: 'Janus Boot Manager', janus: 'JanusOS' };
+
+// The picked watch's own firmware's, without the space at its end, which a chooser does not show
+function stockName() { return watch?.ble[0]?.trimEnd(); }
 
 // The last connect open() began, settled when it ends either way
 let opening = null;
@@ -909,7 +912,7 @@ const ACTIONS = {
   // From JanusOS, with /sys or its program alone: JBM installs it, JanusOS restarting
   // into its menu first
   janusUpdate: () => {
-    const { pkg, kind } = files.update;
+    const { pkg, kind, model } = files.update;
     return task(kind === 'code' ? 'Updating JanusOS' : 'Updating JanusOS and /sys', async () => {
       restarts('jbm', 'The watch restarts into JBM', 60000);
       await reboot(link, REBOOT.JBM, { log });
@@ -922,7 +925,7 @@ const ACTIONS = {
       }, moves ? 600000 : 90000, "JBM's menu");
       step('');
       // What JanusOS could not say of the watch, JBM does
-      const why = behind(f) ? 'JBM is to be updated first' : actionWhy('installJanus', { ...f, task: null }, kind);
+      const why = behind(f) ? 'JBM is to be updated first' : actionWhy('installJanus', { ...f, task: null }, kind, packageWhy(watch, model, f));
       if (why) throw new DfuError(why);
       await installSteps(pkg);
     });
@@ -1392,7 +1395,7 @@ function go(p) {
 
 // The button of an action, on or off with its reason next to it
 function gate(id, action, whyId, x) {
-  const why = actionWhy(action, f, x?.kind, packageFor(watch, x?.model));
+  const why = actionWhy(action, f, x?.kind, x ? packageWhy(watch, x.model, f) : '');
   $(id).disabled = !!why;
   if (whyId) $(whyId).textContent = why;
   return why;
@@ -1406,7 +1409,7 @@ function showDrop(slot, action) {
 }
 
 function showOverview() {
-  const n = next(f);
+  const n = next({ ...f, stockName: stockName() });
   $('nextTitle').textContent = f.hint && f.conn === 'off' ? 'Connect again' : n.title;
   $('nextText').textContent = f.hint && f.conn === 'off' ? f.hint : n.text;
   $('nextActs').innerHTML = '';
@@ -1428,7 +1431,8 @@ function showOverview() {
     rows.push(['Program', f.program === 'stock' ? `the stock firmware ("${esc(f.name)}")` : esc(f.version ?? PROGRAM[f.program] ?? '…')]);
     rows.push(['Model', f.bad.length ? `<span class="err">${esc(f.bad[0])}</span>`
       : f.program === 'stock' ? `<span class="ok">${esc(f.name)}, the stock firmware's own name</span>`
-      : f.model ? `<span class="ok">${esc(f.model)}, as JBM takes it</span>`
+      : f.model && f.program === 'janus' ? `<span class="ok">${esc(f.model)}, which this JanusOS is made for</span>`
+      : f.model ? `<span class="${watchByKey(f.model) ? 'ok' : 'warn'}">${esc(f.model)}, as JBM takes it</span>`
       : f.warn.length ? `<span class="warn">${esc(f.warn[0])}</span>` : '…']);
     if (f.vendor) rows.push(['Stock firmware', `${esc(f.vendor.name.trimEnd())} (${f.vendor.typeId}), version ${esc(f.vendor.version)}`]);
     if (f.nandId?.length) rows.push(['NAND', [...f.nandId].map((x) => x.toString(16).padStart(2, '0')).join(' ')]);
@@ -1525,7 +1529,7 @@ function showModels() {
   $('models').innerHTML = '';
   for (const w of WATCHES) {
     const b = document.createElement('button');
-    b.innerHTML = `<b>${esc(w.name)}</b><span>${esc(w.source)}</span>`;
+    b.innerHTML = `<b>${esc(w.name)}</b><span>${esc(w.ble[0]?.trimEnd() ?? 'any other watch')}</span>`;
     b.onclick = () => {
       location.hash = w.key;
       $('pick').hidden = true;
@@ -1583,7 +1587,7 @@ $('askNo').onclick = () => {
   installJanus();
 };
 $('goInstall').onclick = () => {
-  if (actionWhy('installJanus', f, files.janus?.kind, packageFor(watch, files.janus?.model))) {
+  if (actionWhy('installJanus', f, files.janus?.kind, files.janus ? packageWhy(watch, files.janus.model, f) : '')) {
     go('janus');
     return;
   }

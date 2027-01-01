@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -356,6 +357,43 @@ class Prepare(Tree):
                 self.needs(needs)
                 self.stops('needs.jbm is no number', self.prepare, 'janusos-v0.0.2')
 
+    def test_no_jbm_for_a_watch(self):
+        # A table of models more than the released JBMs were for
+        both = release.table()['models']
+        self.git('tag', '-d', 'v0.0.1')
+        self.table(models=both[:1])
+        self.commit('one watch')
+        self.git('tag', 'v0.0.1')
+        self.table(models=both)
+        self.commit('a watch more')
+        self.on_main()
+        self.git('tag', 'janusos-v0.0.2')
+        why = 'there is no JBM for the HK10 ULTRA3: none released from 0.0.1 on is for it'
+        self.assertNotIn('Pro Max', self.stops(why, self.prepare, 'janusos-v0.0.2'))
+        self.git('tag', '-d', 'janusos-v0.0.2')
+        # To be released first
+        self.assertEqual(self.prepare(program='janusos'), '0.0.2-' + self.hash)
+        self.assertIn('note: ' + why, self.said[-2])
+        self.git('tag', 'jbm-v0.0.2')
+        self.git('tag', 'janusos-v0.0.2')
+        self.assertEqual(self.prepare('jbm-v0.0.2'), '0.0.2')
+        self.assertEqual(self.prepare('janusos-v0.0.2'), '0.0.2')
+        self.assertIn('for the HK10 Pro Max+, the HK10 ULTRA3, the last', self.said[-1])
+
+    def test_jbm_for_a_watch_is_too_old(self):
+        both = release.table()['models']
+        self.number('jbm', '0.0.10')
+        self.commit('JBM is ahead')
+        for tag, models in (('jbm-v0.0.9', both[:1]), ('jbm-v0.0.8', both), ('', both)):
+            self.table(models=models, needs={'jbm': '0.0.9'})
+            self.commit(tag or 'next')
+            if tag:
+                self.git('tag', tag)
+        self.on_main()
+        self.git('tag', 'janusos-v0.0.2')
+        self.stops('no JBM for the HK10 ULTRA3: none released from 0.0.9 on', self.prepare,
+                   'janusos-v0.0.2')
+
     def test_form(self):
         for tag in ('v0.0.2', 'v0.0.1', '0.0.2', 'jbm-0.0.2', 'janus-v0.0.2', 'jbm-v0.0.2-rc1',
                     'jbm-v00.0.2', 'jbm-v0.2', 'jbm-v0.0.2.0', 'jbm-va.b.c', 'janusos-v',
@@ -661,16 +699,14 @@ class Table(Quiet):
 
     def test_names(self):
         for program, names in (
-                ('janusos', ['janus-hk10promaxplus-v0.0.2-ram.zip',
-                             'janus-hk10promaxplus-v0.0.2-trace.zip',
-                             'janus-hk10promaxplus-v0.0.2.zip']),
-                ('jbm', ['jbm-hk10promaxplus-v0.0.2-debug-install.zip',
-                         'jbm-hk10promaxplus-v0.0.2-debug-update.zip',
-                         'jbm-hk10promaxplus-v0.0.2-install.zip',
-                         'jbm-hk10promaxplus-v0.0.2-ram.zip',
-                         'jbm-hk10promaxplus-v0.0.2-update.zip'])):
+                ('janusos', ['janus-%s-v0.0.2-ram.zip', 'janus-%s-v0.0.2-trace.zip',
+                             'janus-%s-v0.0.2.zip']),
+                ('jbm', ['jbm-%s-v0.0.2-debug-install.zip', 'jbm-%s-v0.0.2-debug-update.zip',
+                         'jbm-%s-v0.0.2-install.zip', 'jbm-%s-v0.0.2-ram.zip',
+                         'jbm-%s-v0.0.2-update.zip'])):
             t = release.only(self.t, program)
-            self.assertEqual(sorted(k['file'] for k in release.packages(t, '0.0.2')), names)
+            self.assertEqual(sorted(k['file'] for k in release.packages(t, '0.0.2')),
+                             [n % m for m in ('hk10promaxplus', 'hk10ultra3') for n in names])
             self.assertEqual(release.symbols_name(program, '0.0.2'),
                              'symbols-%s-v0.0.2.tar.xz' % program)
             self.assertEqual({release.program_of(f) for f in t['firmware']}, {program})
@@ -682,9 +718,14 @@ class Table(Quiet):
                             ('janus-v0.0.2', 0), ('jbm-0.0.2', 0)):
             self.assertEqual(sum(fnmatch.fnmatch(tag, g) for g in globs), starts, tag)
 
+    def test_a_job_for_each_model(self):
+        r = subprocess.run([sys.executable, '-I', build.__file__, '--matrix'], check=True,
+                           capture_output=True, text=True)
+        self.assertEqual(json.loads(r.stdout), ['hk10promaxplus', 'hk10ultra3'])
+
     def test_pick(self):
-        self.stops('no model x: there are hk10promaxplus', release.pick, self.t['models'], ['x'],
-                   'model')
+        self.stops('no model x: there are hk10promaxplus, hk10ultra3', release.pick,
+                   self.t['models'], ['x'], 'model')
         self.assertEqual([f['name'] for f in release.pick(self.t['firmware'], ['jbm'], 'x')],
                          ['jbm'])
 
@@ -768,13 +809,8 @@ class Keys(Quiet):
         self.assertIn('is not the file SiFli publishes', r.stderr)
 
 
-# A watch the page knows and nothing is given out for: a package of one is never taken for
-# another's
-ANOTHER = {'name': 'hk10promax', 'title': 'HK10 Pro Max', 'board': 'hk10promax/sf32lb525uc6'}
-
-
 class Packages(Quiet):
-    """Made-up firmware for two watches, packaged; each test spoils something before or after."""
+    """Made-up firmware for both watches, packaged; each test spoils something before or after."""
 
     @classmethod
     def setUpClass(cls):
@@ -796,7 +832,6 @@ class Packages(Quiet):
     def setUp(self):
         super().setUp()
         self.t = release.table()
-        self.t['models'].insert(0, ANOTHER)
         # What is new in one program is not what is new in the other
         new = mock.patch.object(release, 'changes', lambda program, number: {
             'en': ['%s %s' % (program, number), 'more'], 'zh': ['新的 ' + program, '更多']})
@@ -805,16 +840,20 @@ class Packages(Quiet):
         self.all_firmware()
 
     def firmware(self, m, f, version='0.0.1', size=5000, more='', name=None, slot=None,
-                 without=None, when=1798673400):
+                 without=None, when=1798673400, knows=None):
         """What build.py would leave, of a program of size bytes and options more, one of those it
-        needs left out, and of a commit of the time when, 2026-12-30T23:30:00Z."""
+        needs left out, of a commit of the time when, 2026-12-30T23:30:00Z, and with the keys of
+        the watches that it knows."""
         d = Path(release.firmware_dir(str(self.top), m, f))
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
         whole = release.with_variant(version, f['variant'])
         program = {'main': 'JanusOS', 'jbm': 'Janus Boot Manager'}[f['app']]
         text = b'%s %s\0' % ((name or program).encode(), whole.encode())
-        data = struct.pack('<2I', 0x20001000, 0x10000101) + text + m['name'].encode()
+        # A JanusOS has the key of the watch it is for, a JBM those of all that it knows
+        keys = [m['name']] if f['app'] == 'main' else [n['name'] for n in self.t['models']]
+        text += b''.join(k.encode() + b'\0' for k in (keys if knows is None else knows))
+        data = struct.pack('<2I', 0x20001000, 0x10000101) + text
         (d / 'zephyr.bin').write_bytes(data.ljust(size, b'\x5a'))
         slots = {'code': slot or (0x3c0000 if f['app'] == 'main' else 0x200000)}
         if f['app'] == 'main':
@@ -825,6 +864,8 @@ class Packages(Quiet):
         option = 'JANUS_VARIANT' if f['app'] == 'main' else 'JBM_VARIANT'
         needs = dict(verify.NEEDS[f['name']], BOARD_TARGET='"%s"' % m['board'])
         needs[option] = '"%s"' % f['variant']
+        if f['app'] == 'main':
+            needs['JANUS_MODEL'] = '"%s"' % m['name']
         needs.pop(without, None)
         (d / 'config').write_text('# CONFIG_SHELL is not set\nCONFIG_JANUS_TEST_CODE_PAD=0\n'
                                   'CONFIG_NAND_TEST_FAIL_ERASES=""\nCONFIG_LV_USE_TLSF=y\n' +
@@ -864,7 +905,7 @@ class Packages(Quiet):
         self.assertEqual(self.make('jbm'), '0.0.1')
         self.assertEqual(self.files('jbm'), sorted(
             ['NOTICE', 'SHA256SUMS', 'about.json', 'symbols-jbm-v0.0.1.tar.xz'] +
-            ['jbm-%s-v0.0.1-%s.zip' % (m, end) for m in ('hk10promax', 'hk10promaxplus')
+            ['jbm-%s-v0.0.1-%s.zip' % (m, end) for m in ('hk10promaxplus', 'hk10ultra3')
              for end in ('install', 'update', 'ram', 'debug-install', 'debug-update')]))
         # None of them is installed in QEMU: JBM puts itself in otherwise
         self.assertEqual(self.verify('jbm'), [])
@@ -874,12 +915,11 @@ class Packages(Quiet):
         self.assertEqual(self.make('janusos'), '0.0.1')
         self.assertEqual(self.files('janusos'), sorted(
             ['NOTICE', 'SHA256SUMS', 'about.json', 'symbols-janusos-v0.0.1.tar.xz'] +
-            ['janus-%s-v0.0.1%s.zip' % (m, end) for m in ('hk10promax', 'hk10promaxplus')
+            ['janus-%s-v0.0.1%s.zip' % (m, end) for m in ('hk10promaxplus', 'hk10ultra3')
              for end in ('', '-trace', '-ram')]))
         self.assertEqual([os.path.basename(p) for p, _ in self.verify('janusos')],
-                         ['janus-hk10promax-v0.0.1.zip', 'janus-hk10promax-v0.0.1-trace.zip',
-                          'janus-hk10promaxplus-v0.0.1.zip',
-                          'janus-hk10promaxplus-v0.0.1-trace.zip'])
+                         ['janus-%s-v0.0.1%s.zip' % (m, end)
+                          for m in ('hk10promaxplus', 'hk10ultra3') for end in ('', '-trace')])
         self.assertFalse((self.top / 'jbm').exists())
 
     def test_same_again(self):
@@ -910,10 +950,10 @@ class Packages(Quiet):
 
     def test_notes(self):
         for program, has, has_not in (
-                ('jbm', ('jbm-hk10promaxplus-v0.0.1-install.zip',
-                         'jbm-hk10promaxplus-v0.0.1-update.zip', '### Who needs it', '`debug`'),
+                ('jbm', ('jbm-hk10ultra3-v0.0.1-install.zip',
+                         'jbm-hk10ultra3-v0.0.1-update.zip', '### Who needs it', '`debug`'),
                  ('janus-hk10', '`trace`', '### What it needs', '-debug-', '-ram.zip')),
-                ('janusos', ('janus-hk10promaxplus-v0.0.1.zip', '### What it needs',
+                ('janusos', ('janus-hk10ultra3-v0.0.1.zip', '### What it needs',
                              'Janus Boot Manager (JBM) 0.0.1 or a later one', '`trace`'),
                  ('jbm-hk10', '`debug`', '### Who needs it', '-trace.zip', '-ram.zip'))):
             with self.subTest(program=program):
@@ -930,7 +970,7 @@ class Packages(Quiet):
     def test_about(self):
         # As janus-webota's tools/release.mjs reads it, key by key
         want = {'format': 2, 'version': '0.0.1', 'date': '2026-12-30',
-                'watches': ['hk10promax', 'hk10promaxplus']}
+                'watches': ['hk10promaxplus', 'hk10ultra3']}
         for program, more in (('jbm', {}), ('janusos', {'needs': {'jbm': '0.0.1'}})):
             self.make(program)
             path = self.dist(program) / 'about.json'
@@ -940,7 +980,7 @@ class Packages(Quiet):
             about = json.loads(path.read_text())
             for key, value in (('version', '0.0.2'), ('date', '2026-12-31'), ('format', 1),
                                ('program', 'janus'), ('needs', {'jbm': '0.0.0'}),
-                               ('watches', ['hk10promaxplus']), ('watches', None),
+                               ('watches', ['hk10ultra3']), ('watches', None),
                                ('changes', {'en': ['one'], 'zh': ['一']}), ('more', 1)):
                 with self.subTest(program=program, key=key, value=value):
                     path.write_text(json.dumps(dict(about, **{key: value})))
@@ -964,9 +1004,63 @@ class Packages(Quiet):
     def test_watch_without_a_package_the_page_takes(self):
         for program, without in (('janusos', 'janus'), ('jbm', 'jbm')):
             t = release.only(self.t, program)
-            self.assertEqual(package.watches(t, program), ['hk10promax', 'hk10promaxplus'])
+            self.assertEqual(package.watches(t, program), ['hk10promaxplus', 'hk10ultra3'])
             t['firmware'] = [f for f in t['firmware'] if f['name'] != without]
-            self.assertEqual(package.watches(t, program), [])
+            why = self.stops('no package of the kind %s for hk10ultra3' % without, package.watches,
+                             t, program)
+            self.assertIn('no package of the kind %s for hk10promaxplus' % without, why)
+
+    def test_a_watch_s_firmware_is_missing(self):
+        # One of it, and all: neither is a release for the other watch alone
+        for program in release.PROGRAMS:
+            self.make(program)
+            rows = [f for f in self.t['firmware'] if release.program_of(f) == program]
+            for gone in rows[:1], rows:
+                with self.subTest(program=program, gone=[f['name'] for f in gone]):
+                    for f in gone:
+                        shutil.rmtree(release.firmware_dir(str(self.top), self.t['models'][1], f),
+                                      ignore_errors=True)
+                    for step in self.make, self.verify:
+                        why = self.stops('no build of', step, program)
+                        for f in gone:
+                            self.assertIn('no build of %s for hk10ultra3' % f['name'], why)
+                        self.assertNotIn('for hk10promaxplus', why)
+
+    def test_a_watch_s_files_are_missing(self):
+        for program in release.PROGRAMS:
+            for m in self.t['models']:
+                with self.subTest(program=program, model=m['name']):
+                    self.make(program)
+                    gone = [n for n in self.files(program) if '-%s-' % m['name'] in n]
+                    self.assertEqual(len(gone), {'jbm': 5, 'janusos': 3}[program])
+                    for n in gone:
+                        (self.dist(program) / n).unlink()
+                    # As if none was ever meant
+                    path = self.dist(program) / release.ABOUT
+                    about = json.loads(path.read_text())
+                    about['watches'].remove(m['name'])
+                    path.write_text(json.dumps(about))
+                    self.sum_again(program)
+                    why = self.stops('is missing', self.verify, program)
+                    for n in gone:
+                        self.assertIn('%s is missing' % n, why)
+
+    def test_firmware_of_another_watch(self):
+        for firmware in (f['name'] for f in self.t['firmware']):
+            for a, b in ((0, 1), (1, 0)):
+                with self.subTest(firmware=firmware, of=a):
+                    (have, f), (want, _) = self.row(firmware, a), self.row(firmware, b)
+                    d = Path(release.firmware_dir(str(self.top), want, f))
+                    shutil.rmtree(d)
+                    shutil.copytree(release.firmware_dir(str(self.top), have, f), d)
+                    why = 'built as the model %s, not %s' % (have['name'], want['name'])
+                    self.stops(why, self.make, release.program_of(f))
+                    # Called another's by hand
+                    said = json.loads((d / 'build.json').read_text())
+                    (d / 'build.json').write_text(json.dumps(dict(said, model=want['name'])))
+                    self.stops('built as the board %s, not %s' % (have['board'], want['board']),
+                               self.make, release.program_of(f))
+                    self.firmware(want, f)
 
     def test_no_commit_no_date(self):
         self.all_firmware(when=0)
@@ -978,8 +1072,8 @@ class Packages(Quiet):
             top = 'symbols-%s-v0.0.1' % program
             with tarfile.open(self.dist(program) / (top + '.tar.xz')) as t:
                 self.assertEqual(len(t.getnames()), builds * 4)
-                f = t.extractfile('%s/hk10promaxplus/%s/zephyr.elf' % (top, one))
-                self.assertEqual(f.read(), b'zephyr.elf of %s for hk10promaxplus' % one.encode())
+                f = t.extractfile('%s/hk10ultra3/%s/zephyr.elf' % (top, one))
+                self.assertEqual(f.read(), b'zephyr.elf of %s for hk10ultra3' % one.encode())
 
     def test_versions_differ(self):
         self.firmware(*self.row('jbm', 1), version='0.0.1-1a2b3c4')
@@ -996,18 +1090,17 @@ class Packages(Quiet):
 
     def test_package_changed_after_the_sums(self):
         self.make()
-        p = self.dist() / 'janus-hk10promax-v0.0.1.zip'
+        p = self.dist() / 'janus-hk10promaxplus-v0.0.1.zip'
         data = bytearray(p.read_bytes())
         data[2000] ^= 1
         p.write_bytes(data)
-        why = self.stops('janus-hk10promax-v0.0.1.zip is not the file SHA256SUMS has the sum of',
-                         self.verify)
+        why = self.stops('%s is not the file SHA256SUMS has the sum of' % p.name, self.verify)
         self.assertIn('its zephyr.bin is not the one built', why)
 
     def test_files(self):
         self.make()
         # One of the other program's too, and what the joint release had
-        for name in ('more.zip', 'jbm-hk10promax-v0.0.1-update.zip', 'release.json'):
+        for name in ('more.zip', 'jbm-hk10promaxplus-v0.0.1-update.zip', 'release.json'):
             (self.dist() / name).write_text('x')
             self.stops('%s is none of the release\'s files' % name, self.verify)
             (self.dist() / name).unlink()
@@ -1022,30 +1115,52 @@ class Packages(Quiet):
 
     def test_another_watch_s(self):
         self.make()
-        self.swap('janus-hk10promaxplus-v0.0.1.zip', 'janus-hk10promax-v0.0.1.zip')
-        self.stops('its model reads as hk10promaxplus, not hk10promax', self.verify)
+        self.swap('janus-hk10ultra3-v0.0.1.zip', 'janus-hk10promaxplus-v0.0.1.zip')
+        self.stops('its model reads as hk10ultra3, not hk10promaxplus', self.verify)
+
+    def test_every_package_of_another_watch(self):
+        # Each kind, either way round. The page would also find no package for the watch
+        for program in release.PROGRAMS:
+            self.make(program)
+            for name in self.files(program):
+                if not name.endswith('.zip'):
+                    continue
+                own = name.split('-')[1]
+                other = {'hk10promaxplus': 'hk10ultra3', 'hk10ultra3': 'hk10promaxplus'}[own]
+                with self.subTest(name=name):
+                    had = (self.dist(program) / name).read_bytes()
+                    self.swap(name.replace(own, other), name)
+                    why = self.stops('%s: its model reads as %s, not %s'
+                                     % (re.escape(name), other, own), self.verify, program)
+                    plain = re.sub('.*-v0.0.1|.zip', '', name)
+                    if plain in ('', '-install', '-update'):
+                        self.assertIn('%s lacks the ' % own, why)
+                    (self.dist(program) / name).write_bytes(had)
+                    self.sum_again(program)
+                    self.verify(program)
 
     def test_another_kind(self):
         self.make('jbm')
-        self.swap('jbm-hk10promax-v0.0.1-install.zip', 'jbm-hk10promax-v0.0.1-update.zip')
+        self.swap('jbm-hk10promaxplus-v0.0.1-install.zip', 'jbm-hk10promaxplus-v0.0.1-update.zip')
         self.stops('its kind reads as stock, not jbm', self.verify, 'jbm')
 
     def test_another_variant(self):
         self.make('jbm')
-        self.swap('jbm-hk10promax-v0.0.1-debug-update.zip', 'jbm-hk10promax-v0.0.1-update.zip')
+        self.swap('jbm-hk10promaxplus-v0.0.1-debug-update.zip',
+                  'jbm-hk10promaxplus-v0.0.1-update.zip')
         self.stops('its version reads as 0.0.1.debug, not 0.0.1', self.verify, 'jbm')
 
     def test_what_is_for_ram(self):
         for had, name, why in (
-                ('janus-hk10promax-v0.0.1.zip', 'janus-hk10promax-v0.0.1-ram.zip',
+                ('janus-hk10promaxplus-v0.0.1.zip', 'janus-hk10promaxplus-v0.0.1-ram.zip',
                  'its kind reads as janus, not ram'),
-                ('janus-hk10promax-v0.0.1-ram.zip', 'janus-hk10promax-v0.0.1.zip',
+                ('janus-hk10promaxplus-v0.0.1-ram.zip', 'janus-hk10promaxplus-v0.0.1.zip',
                  'its kind reads as ram, not janus'),
-                ('janus-hk10promaxplus-v0.0.1-ram.zip', 'janus-hk10promax-v0.0.1-ram.zip',
-                 'its model reads as hk10promaxplus, not hk10promax'),
-                ('jbm-hk10promax-v0.0.1-update.zip', 'jbm-hk10promax-v0.0.1-ram.zip',
+                ('janus-hk10ultra3-v0.0.1-ram.zip', 'janus-hk10promaxplus-v0.0.1-ram.zip',
+                 'its model reads as hk10ultra3, not hk10promaxplus'),
+                ('jbm-hk10promaxplus-v0.0.1-update.zip', 'jbm-hk10promaxplus-v0.0.1-ram.zip',
                  'its kind reads as jbm, not ram'),
-                ('janus-hk10promax-v0.0.1-ram.zip', 'jbm-hk10promax-v0.0.1-ram.zip',
+                ('janus-hk10promaxplus-v0.0.1-ram.zip', 'jbm-hk10promaxplus-v0.0.1-ram.zip',
                  'its program reads as janus, not jbm')):
             with self.subTest(had=had, name=name):
                 for program in release.PROGRAMS:
@@ -1059,7 +1174,7 @@ class Packages(Quiet):
         m, f = self.row('janus')
         d = Path(release.firmware_dir(str(self.top), m, f))
         self.make()
-        to = self.dist() / 'janus-hk10promax-v0.0.1-ram.zip'
+        to = self.dist() / 'janus-hk10promaxplus-v0.0.1-ram.zip'
         subprocess.run(['node', package.MKPKG, '--ram', str(d / 'zephyr.bin'),
                         '--model', m['name'], '-o', str(to)], check=True, capture_output=True)
         self.sum_again()
@@ -1122,7 +1237,7 @@ class Packages(Quiet):
                 self.firmware(m, f, more='CONFIG_%s\n' % option)
                 program = release.program_of(f)
                 self.make(program)
-                self.stops('%s for hk10promax: CONFIG_%s' % (firmware, option), self.verify,
+                self.stops('%s for hk10promaxplus: CONFIG_%s' % (firmware, option), self.verify,
                            program)
                 self.firmware(m, f)
 
@@ -1132,25 +1247,56 @@ class Packages(Quiet):
                 m, f = self.row(firmware)
                 self.firmware(m, f, without='JBM_RAM_LOAD')
                 self.make('jbm')
-                self.stops('%s for hk10promax: CONFIG_JBM_RAM_LOAD is not set, not y' % firmware,
-                           self.verify, 'jbm')
+                self.stops('%s for hk10promaxplus: CONFIG_JBM_RAM_LOAD is not set, not y'
+                           % firmware, self.verify, 'jbm')
                 self.firmware(m, f)
 
     def test_not_made_for_ram(self):
         self.firmware(*self.row('janus-ram'), without='JANUS_RAM_IMAGE')
         self.make()
-        self.stops('janus-ram for hk10promax: CONFIG_JANUS_RAM_IMAGE is not set, not y',
+        self.stops('janus-ram for hk10promaxplus: CONFIG_JANUS_RAM_IMAGE is not set, not y',
                    self.verify)
 
     def test_not_the_variant_it_says(self):
         m, f = self.row('janus-trace')
         d = self.firmware(m, f)
         text = (d / 'config').read_text().replace('CONFIG_JANUS_USAGE=y\n', '')
-        self.assertEqual(verify.rules(f, m['board'], verify.config(text)),
+        self.assertEqual(verify.rules(f, m, verify.config(text)),
                          ['CONFIG_JANUS_USAGE is not set, not y'])
-        self.assertEqual(verify.rules(f, 'another/board', verify.config(
-            (d / 'config').read_text())), ['CONFIG_BOARD_TARGET is "%s", not "another/board"'
-                                           % m['board']])
+
+    def test_configured_for_another_watch(self):
+        plus, ultra = self.t['models']
+        for f in self.t['firmware']:
+            with self.subTest(firmware=f['name']):
+                c = verify.config((self.firmware(plus, f) / 'config').read_text())
+                self.assertEqual(verify.rules(f, plus, c), [])
+                wrong = ['CONFIG_BOARD_TARGET is "hk10promax/sf32lb525uc6/plus", '
+                         'not "hk10promax/sf32lb525uc6/ultra3"']
+                if f['app'] == 'main':
+                    wrong.append('CONFIG_JANUS_MODEL is "hk10promaxplus", not "hk10ultra3"')
+                self.assertEqual(verify.rules(f, ultra, c), wrong)
+
+    def test_program_that_does_not_know_the_watch(self):
+        # A JBM from before the ULTRA3, built for its board: it would install nothing there
+        for firmware in ('jbm', 'jbm-debug'):
+            with self.subTest(firmware=firmware):
+                m, f = self.row(firmware, 1)
+                self.firmware(m, f, knows=['hk10promax', 'hk10promaxplus'])
+                self.make('jbm')
+                self.stops('%s for hk10ultra3: the program does not know this watch' % firmware,
+                           self.verify, 'jbm')
+                self.firmware(m, f)
+        # A JanusOS says which one it is for, and a package of it is made for no other
+        for firmware in ('janus', 'janus-trace', 'janus-ram'):
+            with self.subTest(firmware=firmware):
+                m, f = self.row(firmware, 1)
+                self.firmware(m, f, knows=['hk10promaxplus'])
+                self.stops('is built for the model hk10promaxplus, not hk10ultra3', self.make)
+                self.firmware(m, f, knows=[])
+                self.make()
+                self.stops('%s for hk10ultra3: the program does not know this watch' % firmware,
+                           self.verify)
+                self.firmware(m, f)
 
 
 # What publish.sh asks of gh, played on a directory: state is "true" for a draft, up/ its files
@@ -1354,6 +1500,26 @@ class Install(Quiet):
                          [(what, jbm, *more) for jbm in ('JBM', 'last', 'oldest')
                           for what, *more in (('install', 'a.zip'), ('install', 'b.zip'),
                                               ('start', 'JANUS'))])
+
+    def test_packages_side_by_side(self):
+        # Each waits for the others to be in
+        both = threading.Barrier(3, timeout=20)
+
+        def install_one(jbm, name, program, sys_img, out, say):
+            say('begins ' + name, flush=True)
+            both.wait()
+            say('ends ' + name, flush=True)
+            return self.top / name, {}
+
+        given = [(n, '/' + n) for n in ('a', 'b', 'c')]
+        for n, _ in given:
+            (self.top / n).touch()
+        with mock.patch.object(install, 'install', install_one):
+            install.install_each('JBM', given, str(self.top), self.say)
+        self.assertEqual(self.said, ['%s %s' % (w, n) for n in 'abc' for w in ('begins', 'ends')])
+        self.assertEqual(list(self.top.iterdir()), [])
+        with mock.patch.object(install, 'install', side_effect=Stop('b does not go in')):
+            self.stops('b does not go in', install.install_each, 'JBM', given, str(self.top))
 
     def test_jbm_with_the_janusos_there_is(self):
         self.assertEqual(self.tried('jbm', [], {'janusos@v0.0.1': 'old', 'jbm@v0.0.1': 'before'}),

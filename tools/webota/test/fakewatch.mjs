@@ -25,7 +25,7 @@ import { TAKEN_OVER } from '../src/watches.js';
 import { realClock } from './clock.mjs';
 import { Frames } from '../src/session.js';
 import { WatchSession, WatchTrust, untrusted } from './watch-session.mjs';
-import { ModelLink, PRO_MAX_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
+import { ModelLink, PRO_MAX_LAYOUT, ULTRA3_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
 
 const S = { BACKING_UP: 3, PREPARING: 5, WAITING: 6, RECEIVING: 7, VERIFYING: 9, TRYING: 10, MENU: 11,
   ERROR: 14, RESTORING: 16, TRYING_SELF: 19, RECEIVING_SELF: 21, ERASING: 22 };
@@ -41,19 +41,23 @@ const ERASE_MS = 60;
 const STOP_MS = 2000;
 const SERVICE = '00000000-0000-0000-6473-5f696c666973';
 const NAND = { pageSize: 2048, spareSize: 64, pagesPerBlock: 64, blocks: 32, id: [0x3c, 0xd1, 0xd1] };
-// What JBM read of the watch's own firmware: its name, number, version and partition table,
-// the table only before the takeover (jbm/watch/model.c)
-const VENDOR = {
-  name: 'HK10 PRO MAX ', typeId: 6248, version: '3.03',
-  parts: [{ name: 'secure_data', base: 0x80000, size: 0x20000 }, { name: 'upay_safety', base: 0xa0000, size: 0x20000 },
-    { name: 'sys', base: 0xc0000, size: 0x200000 }, { name: 'solution_code_Y', base: 0x660000, size: 0x389000 }],
+// What JBM reads of a watch's own firmware, by the watch: its name, number and version, and the slots of its
+// table; any other model's is a watch nobody knows
+const OWN = {
+  hk10promax: { name: 'HK10 PRO MAX ', typeId: 6248, version: '3.03', layout: PRO_MAX_LAYOUT },
+  hk10promaxplus: { name: 'HK10 PRO MAX+', typeId: 6529, version: '3.02', layout: PRO_MAX_LAYOUT },
+  hk10ultra3: { name: 'HK10 ULTRA3', typeId: 5657, version: '2.03', layout: ULTRA3_LAYOUT },
 };
+const NOBODY = { ...OWN.hk10promax, name: 'HK10 PRO MAX+ Call', typeId: 1 };
+// Its partition table, which JBM reads only before the takeover (jbm/watch/model.c)
+const partsOf = (layout) => [{ name: 'secure_data', base: 0x80000, size: 0x20000 }, { name: 'upay_safety', base: 0xa0000, size: 0x20000 },
+  { name: 'sys', base: 0xc0000, size: 0x200000 }, { ...layout.find((p) => p.ftab === 8), name: 'solution_code_Y' }];
 
 // The ftab in effect: the watch's own firmware's, or once taken over JBM's, its slots at places
-function ftab(takenOver, places) {
+function ftab(layout, takenOver, places) {
   const b = new Uint8Array(4 + 16 * 16);
   put32(b, 0, 0x53454346);
-  for (const p of PRO_MAX_LAYOUT.filter((x) => x.ftab)) {
+  for (const p of layout.filter((x) => x.ftab)) {
     const t = takenOver && places.find((x) => x.ftab === p.ftab);
     put32(b, 4 + 16 * p.ftab, 0x62000000 + (t ? t.base : p.base));
     put32(b, 8 + 16 * p.ftab, t ? t.size : p.size);
@@ -63,7 +67,9 @@ function ftab(takenOver, places) {
 
 class Watch {
   /**
-   * @param o  program ('stock', 'jbm', 'janus'), model, takenOver, installed, broken (installed, but
+   * @param o  program ('stock', 'jbm', 'janus'), model (which watch it is), knows (false for a JBM from
+   *           before that watch was known), another (its JBM is one for another watch), takenOver,
+   *           installed, broken (installed, but
    *           failed its trials), battery (null: does not read), charging, delayMs (each answer's),
    *           selfVersion (the new JBM's), failTakeover (the takeover fails, its error
    *           screen shown), ramLoad (JBM says it loads a program into RAM), usage (JanusOS keeps a
@@ -87,6 +93,9 @@ class Watch {
   constructor(o) {
     this.program = o.program ?? 'jbm';
     this.model = o.model ?? 'hk10promaxplus';
+    this.own = OWN[this.model] ?? NOBODY;
+    this.another = o.another ?? false;
+    this.knows = o.knows ?? (!!OWN[this.model] && !this.another);
     this.takenOver = o.takenOver ?? false;
     this.broken = o.broken ?? false;
     this.installed = o.installed ?? false;
@@ -99,6 +108,7 @@ class Watch {
     this.shell = o.shell ?? false;
     this.version = '0.9.0';
     this.janusVersion = o.janusVersion ?? '0.9.0';
+    this.janusFor = o.janusFor ?? this.model;
     this.newVersion = o.newVersion ?? null;
     this.nand = { ...NAND, ...o.nand };
     this.clock = o.clock ?? realClock;
@@ -148,7 +158,11 @@ class Watch {
   // A new build of a program is in, which has the session
   renewed(program) { this.before = this.before.filter((x) => x !== program); }
 
-  menuWhy() { return this.installed && this.broken ? 'JanusOS did not start, several times in a row.' : ''; }
+  menuWhy() {
+    if (this.another) return `${this.own.name.trimEnd()} needs a boot manager of its own.`;
+    if (!this.knows) return `${this.own.name.trimEnd()} (${this.own.typeId}) is not a watch JBM knows.`;
+    return this.installed && this.broken ? 'JanusOS did not start, several times in a row.' : '';
+  }
 
   // The Bluetooth device it is now, of the page open
   get dev() {
@@ -157,7 +171,7 @@ class Watch {
   }
 
   flags() {
-    return (this.charging ? F.CHARGING : 0) | (this.installed ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | F.CAN_INSTALL |
+    return (this.charging ? F.CHARGING : 0) | (this.installed ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | (this.knows ? F.CAN_INSTALL : 0) |
       (this.takenOver ? F.TAKEN_OVER : 0);
   }
 
@@ -602,7 +616,7 @@ class Link extends ModelLink {
     const out = [];
     for (let i = first; i < first + count; i++) {
       const data = new Uint8Array(nand.pageSize).fill(0xff);
-      if (i === 0) data.set(ftab(this.w.takenOver, this.w.places));
+      if (i === 0) data.set(ftab(this.w.own.layout, this.w.takenOver, this.w.places));
       else for (let k = 0; k < data.length; k += 64) data[k] = i & 0xff;
       const spare = new Uint8Array(nand.spareSize).fill(0xff);
       const b = new Uint8Array(16 + data.length + spare.length);
@@ -621,15 +635,16 @@ class Link extends ModelLink {
   info() {
     const w = this.w;
     const b = deviceInfoMessage(true, w.program === 'janus', w.program === 'janus' ? null :
-      { ...VENDOR, parts: w.takenOver ? [] : VENDOR.parts }, w.program === 'janus' ? w.version : '').slice(4);
+      { ...w.own, parts: w.takenOver ? [] : partsOf(w.own.layout) }, w.program === 'janus' ? w.version : '').slice(4);
     const str = (o, n, t) => { b.fill(0, o, o + n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
     const version = w.program === 'janus' ? `JanusOS ${w.janusVersion}${w.fromRam ? '+ram' : ''}` : `Janus Boot Manager ${w.version}`;
-    str(4, 24, w.model);
+    // JanusOS says the watch it was built for, JBM the one it finds
+    str(4, 24, w.program === 'janus' ? w.janusFor : w.knows ? w.model : 'unknown');
     str(28, 32, version.slice(0, 31));
     str(349, 48, version);
     b[60] = 3; b.set(NAND.id, 61);
     // A JanusOS from before the session does not say which table is in effect
-    const t = w.program === 'janus' && w.before.includes('janus') ? new Uint8Array(0) : ftab(w.takenOver, w.places);
+    const t = w.program === 'janus' && w.before.includes('janus') ? new Uint8Array(0) : ftab(w.own.layout, w.takenOver, w.places);
     b.fill(0, 72, 332);
     put16(b, 70, t.length); b.set(t, 72);
     b.fill(0, 332, 349);
@@ -692,7 +707,7 @@ class Device extends EventTarget {
 
   // The chooser has the name the watch goes by now; a stock name as BlueZ has it, no space at its end
   get name() {
-    if (this.which === 'stock') return this.w.model === 'hk10promax' ? 'HK10 PRO MAX' : 'HK10 PRO MAX+';
+    if (this.which === 'stock') return this.w.own.name.trimEnd();
     if (this.which.startsWith('ram')) return 'JanusOS';
     if (this.which === 'jbm' || (this.w.moves && this.which === 'janus')) return this.which === 'jbm' ? 'Janus Boot Manager' : 'JanusOS';
     return this.w.program === 'janus' ? 'JanusOS' : 'Janus Boot Manager';

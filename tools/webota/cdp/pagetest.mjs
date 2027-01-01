@@ -19,7 +19,8 @@
  *   pagetest.mjs [OUT] [CASE...]
  *
  * Chrome is google-chrome-stable ($CHROME), on DevTools port $PORT (9341); the model picked is
- * $MODEL (hk10promax; unsupported for the page's model it does not know). Exits 1 if a case failed.
+ * $MODEL (hk10promax, hk10promaxplus or hk10ultra3, and the watch and the packages are its; unsupported for
+ * the page's model it does not know). Exits 1 if a case failed.
  */
 import { spawn } from 'node:child_process';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
@@ -43,6 +44,10 @@ const PORT = Number(process.env.PORT ?? 9341);
 mkdirSync(OUT, { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), 'pagetest-'));
 
+const MODEL = process.env.MODEL ?? 'hk10promax';
+// The watch there is, whatever is picked
+const WATCH = MODEL === 'unsupported' ? 'hk10promax' : MODEL;
+
 // ---- packages, signed with a key of their own: the page reads them, it checks no signature
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -59,7 +64,7 @@ function program(len, name = 'JanusOS 0.9.1') {
 
 async function pkg(name, images) {
   const p = join(tmp, name);
-  writeFileSync(p, writeZip(await makePackage(images, keys)));
+  writeFileSync(p, writeZip(await makePackage(images, keys, undefined, {}, WATCH)));
   return p;
 }
 
@@ -84,7 +89,6 @@ const server = createServer((q, r) => {
   createReadStream(path).pipe(r);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const MODEL = process.env.MODEL ?? 'hk10promax';
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 const URL_ = `${ORIGIN}/index.html#${MODEL}`;
 
@@ -165,7 +169,7 @@ async function up() {
 
 // A fresh watch, and a browser that knows nothing
 async function fresh(opts) {
-  w = new Watch({ model: MODEL === 'unsupported' ? 'hk10promax' : MODEL, session: gate ? { userMs: 300 } : null, ...opts });
+  w = new Watch({ model: WATCH, session: gate ? { userMs: 300 } : null, ...opts });
   // Not under the page before, which writes down what it knows as it goes
   await p.send('Page.navigate', { url: 'about:blank' });
   await sleep(200);

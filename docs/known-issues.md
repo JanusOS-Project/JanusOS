@@ -8,7 +8,9 @@ repair it is said by the [install page](https://github.com/JanusOS-Project/Janus
 - **There is no way back without opening the watch.** The first installation erases the watch's own firmware
   and its data. The page offers to save them first, which takes more than half an hour, but only a serial line
   inside the case can put them back.
-- It is for the HK10 Pro Max+ alone. The HK10 Pro Max has no release, as nobody has tried one on it yet.
+- It is for the watches that a release has [files for](development/release.md#which-file-for-which-watch): the
+  HK10 Pro Max+, and the HK10 ULTRA3 from the first release that names it on. Do not put the files of one on the
+  other. The HK10 Pro Max has no release, as nobody has tried one on it yet.
 - The page needs Chrome or Edge, on a computer or an Android phone. No browser of an iPhone or an iPad can do it.
 - A watch that a JBM from before 0.0.1 took over keeps its slots in their
   [old places](architecture/boot-manager.md#a-watch-from-before-001) and is updated there. If its first partition

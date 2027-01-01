@@ -19,10 +19,21 @@ watch.
 
 ## Which file for which watch
 
-A release is for the HK10 Pro Max+, and `<model>` in the name of a file is
-`hk10promaxplus`. Nothing is given out for the HK10 Pro Max, `hk10promax`,
-though its [board](../hardware/hk10promax.md) builds. The page that sends a
-package knows both watches and does not send one made for the other.
+A release has the files below once for each of its watches, with the watch in the
+name of the file:
+
+| `<model>` | Watch | Which releases have it |
+| --- | --- | --- |
+| `hk10promaxplus` | HK10 Pro Max+ | All |
+| `hk10ultra3` | HK10 ULTRA3 | Those made with its line in [variants.json](../../tools/release/variants.json). `v0.0.1`, `jbm-v0.0.2` and `janusos-v0.0.2` were made before it |
+
+The two have [different panels](../hardware/hk10promax.md#the-ultra3), so the JBM
+and the JanusOS of each are programs of its own. A package says which watch it is
+for. The page that sends one goes by the watch that answers, whatever its user
+picked: it sends no package of another watch, and none that does not say.
+
+Nothing is given out for the HK10 Pro Max, `hk10promax`, though its
+[board](../hardware/hk10promax.md) builds.
 
 A release of JBM, `jbm-v0.0.2`, has
 
@@ -62,8 +73,10 @@ and they write nothing by themselves. Send one with the
 models and firmware. The build script, the workflows and the names of the files
 all follow it, so a watch that is not in it is not built by the continuous
 integration either. To give out firmware for one, try it on that watch, then add
-its line. A firmware's `conf` are the fragments of its configuration and its
-`cmake` the options CMake is given (`-D`).
+its line, and release [a JBM for it](#which-jbm-janusos-needs) first. A release is
+for every watch in the table or is none: with a build or a package of one missing
+it [stops](#when-it-stops). A firmware's `conf` are the fragments of its
+configuration and its `cmake` the options CMake is given (`-D`).
 
 A user installs a release with the install page, a project of its own
 (Janus-WebOTA). It lists each public release that has an `about.json`, and the
@@ -94,12 +107,13 @@ once an hour. Build with `perf.conf` by hand to measure an animation.
 
 ```json
 { "format": 2, "program": "janusos", "version": "0.0.2", "date": "2027-01-02",
-  "watches": ["hk10promaxplus"], "needs": { "jbm": "0.0.1" },
+  "watches": ["hk10promaxplus", "hk10ultra3"], "needs": { "jbm": "0.0.1" },
   "changes": { "en": ["..."], "zh": ["..."] } }
 ```
 
-`date` is the day of the release's commit in UTC, `watches` are those that have
-every package the install page takes, and `changes` what
+`date` is the day of the release's commit in UTC, `watches` are those of
+[variants.json](../../tools/release/variants.json), each with every package the
+install page takes, and `changes` what
 [changes.json](../../tools/release/changes.json) says is new in that program.
 `needs` is JanusOS's alone: the oldest JBM it may be installed through.
 
@@ -110,6 +124,13 @@ something that older ones do not do, raise `needs.jbm` in
 [variants.json](../../tools/release/variants.json), the one place that has it. It
 has to be the number of a JBM that was released, and this commit's own JBM may
 not be older. `about.json` and the release's text get it from there.
+
+It is one number for all watches, and a watch need not have a JBM of it: the
+first release of JBM with files for a watch may be a later one. The install page
+offers a watch the newest JBM that names it in `watches`, and no JanusOS as long
+as there is none. So JanusOS is not released for a watch before a JBM is, from
+`needs.jbm` on. `prepare.py` looks for one for each watch, in the table that the
+commit of each release has.
 
 ## The version
 
@@ -151,7 +172,9 @@ are signed with the example keys SiFli publishes, which the workflows fetch and
 - Set `page` in [variants.json](../../tools/release/variants.json) to the address
   of the install page. The text of each release sends its users there. Until it
   is set, only a rehearsal gets past the first job.
-- Protect `main` and require the checks of the CI workflow.
+- Protect `main` and require the checks of the CI workflow. The firmware of each
+  watch is a check of its own, `Firmware, <model>`: require that of a new watch
+  too.
 - Restrict who may create, move and delete tags: `jbm-v*`, `janusos-v*` and,
   for the joint release, `v*`.
 - Leave the workflows' default permission at read. The job that makes the draft
@@ -175,7 +198,7 @@ commit.
    people who wear the watch, so say what they will notice. Keep the entries of the
    releases before.
 4. For JanusOS, ask whether it still works with the JBM that `needs.jbm`
-   [names](#which-jbm-janusos-needs).
+   [names](#which-jbm-janusos-needs), and whether each watch has a JBM.
 5. Rehearse it. Start the Release workflow by hand on `main` and choose `jbm`,
    `janusos` or `both`. It does everything up to the verification and publishes
    nothing. The files have the commit in their version, because there is no tag
@@ -189,8 +212,8 @@ commit.
    ```
 
    Without a tag, `.github/act.sh release both` does what starting it by hand does.
-6. Try the packages on a watch. No check of the workflow runs a program built
-   for the watch ([below](#what-the-verification-shows)).
+6. Try the packages on each of the watches. No check of the workflow runs a
+   program built for one ([below](#what-the-verification-shows)).
 7. Tag the commit and push the tag to the remote that is the repository on
    GitHub. `git remote -v` lists the remotes of a clone with their addresses. It
    need not be `origin`, and only a tag on GitHub starts the workflow:
@@ -251,7 +274,7 @@ puts it right.
 | Job | What it does | Script |
 | --- | --- | --- |
 | Prepare | Finds the program from the tag, and stops before anything is built if it cannot be a release | [prepare.py](../../tools/release/prepare.py) |
-| CI | All of `ci.yml`. It builds the watches' firmware with [build.py](../../tools/release/build.py), and that very firmware goes out | [ci.sh](../../.github/ci.sh) |
+| CI | All of `ci.yml`. It builds the watches' firmware with [build.py](../../tools/release/build.py), each watch's in a job of its own, and that very firmware goes out | [ci.sh](../../.github/ci.sh) |
 | Released | Beside the CI, builds for QEMU the [released programs](#with-what-watches-have) that the new one is tried with | [partner.py](../../tools/release/partner.py) |
 | Package | Signs the program's packages, collects its symbols and the licenses, writes `about.json`, the sums and the release's text | [package.py](../../tools/release/package.py) |
 | Verify | Reads all of it back and installs it in QEMU, also with the released programs | [verify.py](../../tools/release/verify.py), [install.py](../../tools/release/install.py) |
@@ -282,6 +305,9 @@ The same firmware gives the same packages and archive again, byte for byte.
 For each package `verify.py` checks that
 
 - the web page's own code reads it as the right kind, version and model;
+- the firmware in it was built for that model, by its board and by what a JanusOS
+  says it is for, and knows that watch: a JBM that does not would install nothing
+  on it;
 - the images in it are the ones the CI built and fit the partitions of the
   build's devicetree;
 - the firmware's configuration has no shell, bench supply or option for tests,
@@ -290,12 +316,13 @@ For each package `verify.py` checks that
   and no other firmware, is built to run there;
 - its sum is in `SHA256SUMS`, and nothing else is in the directory.
 
-`about.json` has to name the program and the version of the packages, the day of
-the commit they were built of, in UTC, the watches that have every package the
-install page takes, the JBM that a JanusOS needs, and what `changes.json` has of
-the number.
+No package of any watch may be missing. `about.json` has to name the program and
+the version of the packages, the day of the commit they were built of, in UTC,
+every watch of the table, the JBM that a JanusOS needs, and what `changes.json`
+has of the number.
 
-It then installs each JanusOS package of the release in QEMU. The web page's own sender is
+It then installs each JanusOS package of the release in QEMU, those of all watches
+at once. The web page's own sender is
 recorded sending the package, and a JBM built for QEMU receives that recording.
 JBM checks the signature and the hashes, writes the slot and the sparse `/sys`,
 reads both back, writes the boot record and hands over. The simulated flash is
@@ -363,12 +390,17 @@ that did not go to its end.
 | `what is new in jbm 0.0.2 has 3 en and 2 zh lines`, `is not one or more lines in each of en and zh` | Give both languages the same lines, each without a line break |
 | `JanusOS needs JBM 0.0.3, which has no release` | Release that JBM first, or correct `needs.jbm` in [variants.json](../../tools/release/variants.json) |
 | `JanusOS needs JBM 0.0.3, and the one of this tree is 0.0.2` | `needs.jbm` is wrong, or JBM's number was not raised |
+| `there is no JBM for the HK10 ULTRA3: none released from 0.0.1 on is for it` | Release a [JBM with that watch](#which-jbm-janusos-needs) in `variants.json` first. A rehearsal only says it |
 | `variants.json does not have the address of the install page` | Set `page` there ([before the first release](#before-the-first-release)) |
 | `the tree differs from its commit` | On your own machine: commit it or work in a clone. On GitHub a step of the job changed the tree |
 | `the commit ... is not on origin/main` | Merge it first. Releases are made from `main` |
 | `builds with ... warnings`, `does not build` | Fix it on `main`. The end of the log is in the job, all of it in the artifact `failed-firmware-<model>`. An image that is too big does not link: a region `overflowed`, or the linker `cannot move location counter backwards` |
 | A test failed | The artifacts `failed-qemu-*` and `failed-twister-*` have the logs and screenshots |
 | `the firmware does not know its commit` | It was built in a copy of the tree without git. Build it in a clone |
+| `no build of ... for ...`, `janus-<model>-v0.0.2.zip is missing` | A watch of the table has no firmware or no package. Its job `Firmware, <model>` did not go to its end, or `build.py` was given one model on your own machine |
+| `built as the model ..., not ...`, `its model reads as ..., not ...`, `this JanusOS is built for the model ...` | The firmware or the package is another watch's. Nobody may get it: build again, and look for how it came there |
+| `... for hk10ultra3: the program does not know this watch` | The JBM of this tree was built for the watch's board and cannot tell the watch. It has to learn it before it is released for it |
+| `variants.json has no package of the kind ... for ...` | The install page takes that kind. Put the firmware's line back |
 | `notices.json says nothing of ...` | The firmware compiles a new outside repository. Add it with its license ([notices.json](../../tools/release/notices.json)) |
 | `not to be given out: ... CONFIG_...` | An option crept into a variant. Find the file that sets it |
 | `about.json: its ... is ..., not ...` | The packages and what the release says of itself are not of one release. Run the workflow again |

@@ -69,6 +69,7 @@ watch, and pair it with your Android phone. The same code runs in a simulator, s
 | Watch | Chip | State |
 | --- | --- | --- |
 | HK10 Pro Max+ | SiFli SF32LB525 | **Released** |
+| HK10 ULTRA3 | SiFli SF32LB525 | In the releases that have files for `hk10ultra3`. The first ones have none |
 | HK10 Pro Max | SiFli SF32LB525 | Builds, but nobody has tried it on a watch yet |
 | Simulator | Cortex-M33 in QEMU | For development and tests |
 
@@ -76,7 +77,8 @@ Do you have another watch with an SF32LB52 chip? Start with [porting a board](do
 
 ## Install
 
-You need an HK10 Pro Max+, its charger, and Chrome or Edge on a computer or an Android phone.
+You need an HK10 Pro Max+, its charger, and Chrome or Edge on a computer or an Android phone. An HK10 ULTRA3 needs
+a release [with files for it](docs/development/release.md#which-file-for-which-watch): each watch has programs of its own.
 
 1. Put the watch on its charger, with at least 50% battery.
 2. Open **[janusos-project.github.io/Janus-WebOTA](https://janusos-project.github.io/Janus-WebOTA/)** and follow the steps.

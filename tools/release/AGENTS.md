@@ -11,6 +11,9 @@ out, package it and check the packages. They contact no watch. Each has its use 
   page's address and the JBM that JanusOS needs in `variants.json` alone, and what is new in each
   release in `changes.json`, by program and number. `release.py` has the names of the tags and the
   packages and is what the others share.
+- Release for every model of `variants.json` or not at all. Each has programs of its own, as their panels
+  differ: where one lacks a build or a package, stop and name it, and let nothing of one model stand for
+  another's.
 - Keep `about.json` as the install page reads it (Janus-WebOTA, `tools/release.mjs`). A change of
   its form is a new `format`, which the page has to know first; a key more is none.
 - Use Python's own library only and stop with `release.Stop`, which says every reason found and
