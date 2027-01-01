@@ -30,6 +30,7 @@
 import argparse
 import importlib.util
 import os
+import random
 import struct
 import subprocess
 import sys
@@ -50,6 +51,12 @@ _spec.loader.exec_module(vendor_image)
 VENDOR = vendor_image.VENDOR
 # The made up JBM, with a version text as each JBM has in it (boot/version.h), as long as one gets
 JBM = struct.pack('<II', 0x20040000, 0x10000401) + b'Janus Boot Manager 0.0.0-0123456-dirty+debug\0'
+
+
+def old_data(nth):
+    """A block of what the watch's own firmware has kept where JanusOS will be: a watch's flash is
+    not an erased one. Each nth is another."""
+    return random.Random(nth).randbytes(BLOCK)
 
 
 def simnand(args, *words):
