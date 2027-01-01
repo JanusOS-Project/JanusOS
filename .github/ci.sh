@@ -102,7 +102,7 @@ host() {
 }
 
 qemu() {
-	local name=$1 part=${2-1/1} chain
+	local name=$1 part=${2-1/1} chain one
 	if [[ $# -gt 1 && $name != jbm-chain ]]; then
 		echo "ci.sh: $name has no parts"
 		exit 2
@@ -139,19 +139,30 @@ qemu() {
 			-DJANUS_RAM_IMAGE_JBM_BUILD="$root/build/ci/jbm-ram"
 		tests main-ram -R 'ram_image' --no-tests=error
 		return ;;
-	jbm) build jbm jbm ;;
+	jbm)
+		build jbm jbm
+		# And as the watches' own are, each for the watches with one kind of screen: what they do
+		# on one with the other
+		build jbm-only-promax jbm -DCONFIG_JBM_SERVES_ULTRA3=n
+		build jbm-only-ultra3 jbm -DCONFIG_JBM_SERVES_PROMAX=n
+		for one in jbm-only-promax jbm-only-ultra3; do
+			check tests "$one" -R '^jbm_q_((charger_|off_)?unserved_kept|restore_.*)$' \
+				--no-tests=error
+		done ;;
 	jbm-debug) build jbm-debug jbm -DEXTRA_CONF_FILE="$root/jbm/debug.conf" ;;
 	jbm-chain)
-		# A JBM as a watch taken over has it, one that hangs before it is up, and those that
-		# end as soon as their start is counted
+		# A JBM as a watch taken over has it, one that hangs before it is up, those that end
+		# as soon as their start is counted, and one for a watch with another screen
 		chain=("-DEXTRA_CONF_FILE=$root/jbm/boards/mps2_chain.conf"
 		       "-DEXTRA_DTC_OVERLAY_FILE=$root/jbm/boards/mps2_chain.overlay")
 		build jbm-stall jbm "${chain[@]}" -DCONFIG_JBM_TEST_STALL=y
 		build jbm-fault jbm "${chain[@]}" -DCONFIG_JBM_TEST_EARLY_FAULT=y
 		build jbm-spin jbm "${chain[@]}" -DCONFIG_JBM_TEST_EARLY_SPIN=y
+		build jbm-unserving jbm "${chain[@]}" -DCONFIG_JBM_SERVES_PROMAX=n
 		build jbm-chain jbm "${chain[@]}" -DJBM_CHAIN_STALL_BUILD="$root/build/ci/jbm-stall" \
 			-DJBM_CHAIN_FAULT_BUILD="$root/build/ci/jbm-fault" \
-			-DJBM_CHAIN_SPIN_BUILD="$root/build/ci/jbm-spin"
+			-DJBM_CHAIN_SPIN_BUILD="$root/build/ci/jbm-spin" \
+			-DJBM_CHAIN_UNSERVING_BUILD="$root/build/ci/jbm-unserving"
 		tests_part jbm-chain "${part%/*}" "${part#*/}" '^jbm_chain_'
 		return ;;
 	*) echo "ci.sh: no $name"; exit 2 ;;
