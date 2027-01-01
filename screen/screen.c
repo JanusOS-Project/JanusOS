@@ -145,15 +145,9 @@ const struct device *screen_display(void)
 #define NO_DISPLAY_HEIGHT DT_PROP_OR(FIRST_DISPLAY, height, 0)
 
 #if DISPLAY_ALIGN > 1
-/* An area LVGL is to redraw, grown to the panel's alignment; the screen's sizes are multiples */
 static void display_round(lv_event_t *e)
 {
-	lv_area_t *a = lv_event_get_param(e);
-
-	a->x1 -= a->x1 % DISPLAY_ALIGN;
-	a->y1 -= a->y1 % DISPLAY_ALIGN;
-	a->x2 += DISPLAY_ALIGN - 1 - a->x2 % DISPLAY_ALIGN;
-	a->y2 += DISPLAY_ALIGN - 1 - a->y2 % DISPLAY_ALIGN;
+	screen_align(lv_event_get_param(e), DISPLAY_ALIGN);
 }
 #endif
 

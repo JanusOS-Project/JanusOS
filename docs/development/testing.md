@@ -712,6 +712,30 @@ around a press. `x crown press` lets the key go at once. `x crown down` sends th
 same press and keeps the key down until `x crown up`, for the contacts a finger
 makes meanwhile.
 
+### The ULTRA3's screen
+
+The HK10 ULTRA3's screen is 412x496 and takes only areas on multiples of 4
+pixels. The other watches' is 410x494 and takes them on 2, and the simulator's is
+as large and takes any. It is the node `sim_panel` of
+[the board](../../boards/janus/mps2/mps2_an521_cpu0_janus.dts), and
+[mps2_ultra3.overlay](../../main/boards/mps2_ultra3.overlay) gives that the
+ULTRA3's size and alignment, in any build of JanusOS for QEMU and together with
+what else one is built with:
+
+```sh
+west build -b mps2/an521/cpu0/janus -d build/ultra3 main -- \
+  -DEXTRA_DTC_OVERLAY_FILE=$PWD/main/boards/mps2_ultra3.overlay
+ctest --test-dir build/ultra3 --output-on-failure
+west build -d build/ultra3 -t serve
+```
+
+An area that is not on the panel's multiple never gets to the screen. The port
+says so, `is not on 4 pixels`, and that line fails whatever CTest it comes in.
+The simulator rounds areas with the function the watches do it with,
+`screen_align()`. What the ULTRA3 itself has is in
+[its devicetree](../../boards/hk/hk10promax/hk10promax_sf32lb525uc6_ultra3.dts),
+which no test in QEMU reads.
+
 ### The tests' applications
 
 The firmware on QEMU is what a watch gets: the watch face alone on the strip, and

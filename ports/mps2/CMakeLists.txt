@@ -57,3 +57,7 @@ elseif(CONFIG_JANUS_TEST_APPS)
 else()
     include(${janus_root}/tests/scripts/mps2_tests.cmake)
 endif()
+# None may send the panel an area that it does not take (screen.c)
+get_property(tests DIRECTORY PROPERTY TESTS)
+set_property(TEST ${tests} APPEND PROPERTY
+             FAIL_REGULAR_EXPRESSION "is not on [0-9]+ pixels")
