@@ -115,6 +115,9 @@
  *   record ...
  *             the recorder of movement and touches, the same way; in a build with
  *             CONFIG_JANUS_RECORD
+ *   pulse ...
+ *             the recorder of the skin's light and the movement, the same way; in a build with
+ *             CONFIG_JANUS_PULSE_RECORD (docs/architecture/heart-rate.md)
  *   dc ...    the data center, see sim_cmd.c
  *   log MODULE LEVEL
  *             the level the module logs at from now on, 0 (nothing) to 4 (debug), no higher

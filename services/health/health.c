@@ -20,6 +20,9 @@
 #ifdef CONFIG_JANUS_MOTION_OUTCOME
 #include "health/outcome.h"
 #endif
+#ifdef CONFIG_JANUS_PULSE_RECORD
+#include "health/pulse_record.h"
+#endif
 #ifdef CONFIG_JANUS_MOTION_REPLAY
 #include "health/replay.h"
 #endif
@@ -138,6 +141,9 @@ int health_start(void)
 		return -1;
 #ifdef CONFIG_JANUS_MOTION_REPLAY
 	replay_start();
+#endif
+#ifdef CONFIG_JANUS_PULSE_RECORD
+	pulse_record_start();
 #endif
 #if defined(CONFIG_JANUS_MOTION_OUTCOME)
 	if (outcome_start() != 0 || motion_hw_start(outcome_consume))

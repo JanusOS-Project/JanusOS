@@ -103,9 +103,36 @@ and none that is the rhythm of the steps.
 ## The recording
 
 What the wrist of a real wearer gives is recorded on a watch to judge the pulse by: `CONFIG_JANUS_PULSE_RECORD`, a
-development option that only an image in RAM can have. It keeps the last twenty minutes of light and movement in RAM,
-writes nothing to the flash, and gives them to the [command line](../development/ram-image.md) of a connected
-computer. They are the wearer's: they never go into a repository.
+development option of [`main/pulse_record.conf`](../../main/pulse_record.conf) that only an
+[image in RAM](../development/ram-image.md) can have. The build stops without `-DJANUS_RAM_IMAGE=ON`, and a release
+with it is refused. It keeps up to twenty minutes of light and movement in RAM, writes nothing to the flash and
+nothing to the log, and gives them to a connected computer. They are the wearer's: they never go into a repository.
+
+The watch shows nothing of it. A recording goes on in the dark, on the charger and out of the computer's reach, until
+its minutes are over, the sensor fails or somebody stops it. It has the seconds that the heart service gets, by the
+same [backend](#light-and-movement), which serves one at a time: nobody else measures meanwhile.
+
+```sh
+west build -b hk10promax/sf32lb525uc6/ultra3 -d build/ram-image main -- \
+    "-DEXTRA_CONF_FILE=$PWD/main/companion.conf;$PWD/main/pulse_record.conf" -DJANUS_RAM_IMAGE=ON
+```
+
+Its version ends in `+pulse`. Make a package of it and [load it](../development/ram-image.md#build-and-load). The next
+start forgets the recording before it, and so does a restart of the watch.
+
+### Its command
+
+| Line | Effect |
+| --- | --- |
+| `pulse` | One line: `state` (`empty`, `recording`, `done`, `failed`), `format`, `seconds` of the `of` asked for, readings `missing` besides the two of each second, samples `held` for want of one, and the `error` it failed with. With a second there also how long `ago` the first one began, in ms, and of the last one `skin`, the mean of its `light`, `dark` and `lamp` |
+| `pulse start [MINUTES]` | Forget what there is, and record 1 to 20 minutes, 20 if not said. `-EBUSY` while one runs or somebody else measures, `-ENODEV` without a sensor |
+| `pulse stop` | End it. What there is stays |
+| `pulse rows N` | The seconds from number `N` on, as many as an answer has room for, each `N:BASE64` on a line of its own. Empty behind the last one |
+
+A packed second ([`pulse_row.h`](../../services/health/pulse_row.h)) has its uptime, the skin and the two special
+readings in 9 bytes. The 25 readings and 150 numbers of movement follow as differences, in half bytes as few as each
+needs. Walking in the simulator takes 221 bytes of an answer, and twenty minutes are 265 kB in 134 answers.
+The most a second can take is 534 bytes before base64.
 
 ## When it measures
 

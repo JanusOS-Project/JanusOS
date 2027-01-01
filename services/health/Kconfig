@@ -101,6 +101,18 @@ config JANUS_HEART_STACK_SIZE
 	help
 	  Whoever measures is called on it.
 
+config JANUS_PULSE_RECORD
+	bool "Record the light and the movement that a heart rate is found in"
+	depends on JANUS_HEART && JANUS_MOTION
+	select JANUS_TRACE_COMMANDS
+	select BASE64
+	help
+	  Development only, and only in an image that runs from RAM:
+	  main/pulse_record.conf turns it on. The command "pulse" keeps up
+	  to 20 minutes in RAM and gives them to a connected computer
+	  (docs/architecture/heart-rate.md). They are the wearer's: no
+	  release has it.
+
 config JANUS_MOTION
 	bool "Sample the wrist accelerometer"
 	depends on SENSOR && $(dt_alias_enabled,accel0)

@@ -1486,6 +1486,10 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 	else if (!strcmp(cmd, "replay"))
 		*rc = cmd_report(cmd, args);
 #endif
+#ifdef CONFIG_JANUS_PULSE_RECORD
+	else if (!strcmp(cmd, "pulse"))
+		*rc = cmd_report(cmd, args);
+#endif
 #ifdef CONFIG_JANUS_RECORD
 	else if (!strcmp(cmd, "record"))
 		*rc = cmd_report(cmd, args);
