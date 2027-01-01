@@ -321,7 +321,8 @@ the version of the packages, the day of the commit they were built of, in UTC,
 every watch of the table, the JBM that a JanusOS needs, and what `changes.json`
 has of the number.
 
-It then installs each JanusOS package of the release in QEMU. The web page's own sender is
+It then installs each JanusOS package of the release in QEMU, those of all watches
+at once. The web page's own sender is
 recorded sending the package, and a JBM built for QEMU receives that recording.
 JBM checks the signature and the hashes, writes the slot and the sparse `/sys`,
 reads both back, writes the boot record and hands over. The simulated flash is

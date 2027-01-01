@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -1499,6 +1500,26 @@ class Install(Quiet):
                          [(what, jbm, *more) for jbm in ('JBM', 'last', 'oldest')
                           for what, *more in (('install', 'a.zip'), ('install', 'b.zip'),
                                               ('start', 'JANUS'))])
+
+    def test_packages_side_by_side(self):
+        # Each waits for the others to be in
+        both = threading.Barrier(3, timeout=20)
+
+        def install_one(jbm, name, program, sys_img, out, say):
+            say('begins ' + name, flush=True)
+            both.wait()
+            say('ends ' + name, flush=True)
+            return self.top / name, {}
+
+        given = [(n, '/' + n) for n in ('a', 'b', 'c')]
+        for n, _ in given:
+            (self.top / n).touch()
+        with mock.patch.object(install, 'install', install_one):
+            install.install_each('JBM', given, str(self.top), self.say)
+        self.assertEqual(self.said, ['%s %s' % (w, n) for n in 'abc' for w in ('begins', 'ends')])
+        self.assertEqual(list(self.top.iterdir()), [])
+        with mock.patch.object(install, 'install', side_effect=Stop('b does not go in')):
+            self.stops('b does not go in', install.install_each, 'JBM', given, str(self.top))
 
     def test_jbm_with_the_janusos_there_is(self):
         self.assertEqual(self.tried('jbm', [], {'janusos@v0.0.1': 'old', 'jbm@v0.0.1': 'before'}),
