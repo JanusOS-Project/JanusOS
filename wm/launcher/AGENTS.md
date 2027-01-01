@@ -5,8 +5,9 @@ coordination in the launcher. Standby captures are disposable.
 
 - Intersect icon bounds with the compositor clip before testing occlusion.
   Keep renderer layer details out of the grid and its standby painter.
-- Preserve the viewport across normal returns. Show destinations of the catalog only: no icon
-  stands for something that does not exist.
+- Open the grid at its home place, with the watch face's icon in the middle. Leave it where it is
+  for an application opened from it to come back to, and for nothing else. Show destinations of the
+  catalog only: no icon stands for something that does not exist.
 - Place icons by the grid's rule for any number of them (`honey_init()`), never by a condition on
   how many there are. A group that is seen whole has one place: whatever moves it, let
   `restore_grid()` or `honey_bound()` take it back there.
@@ -21,6 +22,8 @@ coordination in the launcher. Standby captures are disposable.
   press on ending a zoom, a drag or a slide. What a finger turns the crown by as it presses never
   gets here: `wm_input()` keeps it back. Take a launch back by a whole detent, never by a single
   phase.
+- Give every motion and every wait its end in `settle_once()`: what comes over the menu, and an
+  application launched unseen (`menu_launch()`), need the menu at rest at once, where it was going.
 - Leave the grid through `restore_grid()`, or `rest_grid()` where it is not seen: both also end
   what is left of a turn, which a launch can take over before the grid has moved.
 - Slide an off-center selection while the destination prepares, also in a group that goes back to
@@ -35,9 +38,9 @@ coordination in the launcher. Standby captures are disposable.
   capture, paint the grid live instead.
 - Warm icon tiles offscreen. A cache fill must leave the displayed tree
   and its damage region unchanged. Run the WM registry test for this case.
-- Invalidate standby content when its viewport or `launcher_artwork()`, which
-  changes with the minute and the language, no longer matches. Drop a cached
-  icon tile in the same cases. Whatever else a drawing comes to show changes it too.
+- Keep standby content of the grid at its home place alone, as each opening starts there. Drop it
+  when `launcher_artwork()`, which changes with the minute and the language, no longer matches.
+  Drop a cached icon tile in the same cases. Whatever else a drawing comes to show changes it too.
 - Paint the grid and list its tiles from the same walk over the icons. One icon in view
   without a tile takes the whole moving grid back to drawing icon by icon: keep a tile for
   each as large as an icon gets, and make the clock's anew before the frame that needs it.

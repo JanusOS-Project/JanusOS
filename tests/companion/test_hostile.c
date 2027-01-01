@@ -8,6 +8,8 @@
 #include "harness.h"
 #include "phone.h"
 
+#include "datacenter/topics/phone.h"
+
 #include <zephyr/kernel.h>
 
 #include <string.h>
@@ -98,6 +100,9 @@ void test_hostile_messages(void)
 		const struct phone_message *m;
 		size_t len = rnd(4) == 0 ? 0 : rnd(rnd(2) ? sizeof(payload) : 12);
 
+		/* The services have numbers in a row, but for the last one */
+		if (rnd(8) == 0)
+			h.service = 0x11;
 		fill(payload, len);
 		/* Now and then something that decodes: small numbers of fields, short lengths */
 		for (size_t k = 0; rnd(2) && k + 1 < len; k += 2) {
@@ -131,6 +136,62 @@ void test_hostile_messages(void)
 	CHECK(sessions > 0);
 	phone_leave();
 	osal_sleep_ms(1100);
+	CHECK_EQ(osal_heap_used(), heap);
+	check_works();
+}
+
+/* Answers to what the watch asks: bytes that mean nothing, or a piece of a cover with odd
+ * numbers */
+void test_hostile_answers(void)
+{
+	static const struct dc_phone_music_follow on = { .on = 1 }, off = { .on = 0 };
+	jcp_MediaState state = { .status = jcp_MEDIA_STATUS_TRACK };
+	size_t heap;
+	uint32_t asked = 0;
+
+	check_works();
+	heap = osal_heap_used();
+	for (int i = 0; i < 300; i++) {
+		phone.has_media = true;
+		phone_hello();
+		CHECK_EQ(test_command(&dc_phone_music_follow, &on, sizeof(on)), DC_OK);
+		for (int k = 0; k < 8; k++) {
+			uint8_t payload[200];
+			const struct phone_message *m = phone_request(5);
+			struct vector_header h = { RESPONSE, 0, 0, 0, 0 };
+			size_t len = rnd(sizeof(payload));
+
+			if (m == NULL) {
+				state.cover = 1 + rnd(9);
+				CHECK_EQ(phone_call(0x11, 1, jcp_MediaState_fields, &state, NULL,
+						    NULL),
+					 0);
+				continue;
+			}
+			asked++;
+			h.status = (uint8_t)(rnd(8) == 0 ? rnd(256) : 0);
+			h.service = m->service;
+			h.method = m->method;
+			h.id = m->id;
+			fill(payload, len);
+			/* A total, then bytes whose length may be past the end of the message */
+			if (m->method == 4 && rnd(4) != 0 && len > 8) {
+				payload[0] = 0x08;
+				payload[1] = (uint8_t)(0x80 | payload[1]);
+				payload[2] = (uint8_t)rnd(3);
+				payload[3] = 0x12;
+				payload[4] = (uint8_t)(rnd(3) == 0 ? rnd(128) : (len - 5) & 0x7f);
+			}
+			phone_send(rnd(2), &h, payload, len);
+			osal_sleep_ms(1);
+		}
+		phone_leave();
+	}
+	/* It asked for something each time, and went on after what it got */
+	CHECK(asked > 600);
+	CHECK_EQ(test_command(&dc_phone_music_follow, &off, sizeof(off)), DC_OK);
+	/* The companion's thread is done with the command as well */
+	osal_sleep_ms(5);
 	CHECK_EQ(osal_heap_used(), heap);
 	check_works();
 }

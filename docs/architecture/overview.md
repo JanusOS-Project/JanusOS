@@ -42,6 +42,7 @@ the runtime through the SDK and the ABI. It cannot link the window manager.
 | Where does a crown turn go? | [Crown input and haptics](input.md) covers routing, page targets, Picker ranges and motor control | [Window management](window-management.md) and [Janus XML](ui-format.md) |
 | Which font shows text in each language? | [Fonts and text for every language](text-fonts.md) | [Janus XML](ui-format.md) and [resources](resources.md) |
 | How is Settings built without app code? | [Launcher destinations and system surfaces](system-surfaces.md) | [Window management](window-management.md) and [applications](applications.md) |
+| How do the picture and the taps of a breathing session stay together? | [Breathing](breathing.md) | [Crown input and haptics](input.md#haptics-service) and [graphics](graphics.md#one-pass-over-a-scene) |
 | Where do the version, model and serial number come from? | [Device information](device-info.md) | [Services](services.md) and [data center](datacenter.md) |
 | Who decides where Back goes? | [Window management](window-management.md) | [Threads](threading.md) and [graphics](graphics.md) |
 | How does a phone set the time or read the steps? | [Companion link](companion.md) for the code, the [protocol](companion-protocol.md) for the bytes | [Services](services.md#activity-history) and [data center](datacenter.md) |

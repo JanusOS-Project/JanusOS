@@ -37,6 +37,8 @@ enum dc_type {
 	DC_U32, /**< uint32_t. */
 	DC_S32, /**< int32_t. */
 	DC_STR, /**< char array, terminated. */
+	/** uint16_t array: a series, shown as a whole. It is neither read nor set as a number. */
+	DC_U16S,
 };
 
 /** One field of a payload struct. */
@@ -47,7 +49,7 @@ struct dc_field {
 	enum dc_type type;
 	/** Offset in the payload. */
 	uint16_t offset;
-	/** Size in bytes; for #DC_STR, the size of the array. */
+	/** Size in bytes; for #DC_STR and #DC_U16S, the size of the array. */
 	uint16_t size;
 };
 
@@ -80,7 +82,7 @@ const struct dc_field *dc_field_find(const struct dc_topic *t, const char *name)
  * @param data  A payload.
  * @param value Receives the value.
  * @retval DC_OK     Done.
- * @retval DC_EINVAL An argument is NULL, or @p f is a string.
+ * @retval DC_EINVAL An argument is NULL, or @p f is a string or a series.
  */
 int dc_field_get_int(const struct dc_field *f, const void *data, int64_t *value);
 
@@ -91,7 +93,7 @@ int dc_field_get_int(const struct dc_field *f, const void *data, int64_t *value)
  * @param data  A payload.
  * @param value The value; a boolean takes only 0 or 1.
  * @retval DC_OK     Done.
- * @retval DC_EINVAL An argument is NULL, @p f is a string, or @p value does not fit.
+ * @retval DC_EINVAL An argument is NULL, @p f is a string or a series, or @p value does not fit.
  */
 int dc_field_set_int(const struct dc_field *f, void *data, int64_t value);
 
@@ -107,7 +109,8 @@ int dc_field_set_int(const struct dc_field *f, void *data, int64_t value);
 int dc_field_set_str(const struct dc_field *f, void *data, const char *s);
 
 /**
- * @brief Format a field as text: decimal integers, 0 or 1 for booleans, strings as they are.
+ * @brief Format a field as text: decimal integers, 0 or 1 for booleans, strings as they are, a
+ *        series with a comma between its values.
  *
  * @param f    The field.
  * @param data A payload.
@@ -122,13 +125,14 @@ int dc_field_format(const struct dc_field *f, const void *data, char *buf, size_
 /**
  * @brief Set a field from text, in the format dc_field_format() writes.
  *
- * Booleans also accept "true" and "false".
+ * Booleans also accept "true" and "false". A series cannot be set.
  *
  * @param f    The field.
  * @param data A payload.
  * @param text The text.
  * @retval DC_OK     Done.
- * @retval DC_EINVAL An argument is NULL, the text is not a number, or the number does not fit.
+ * @retval DC_EINVAL An argument is NULL, @p f is a series, the text is not a number, or the number
+ *                   does not fit.
  */
 int dc_field_parse(const struct dc_field *f, void *data, const char *text);
 

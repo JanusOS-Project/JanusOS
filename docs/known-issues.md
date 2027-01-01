@@ -1,6 +1,6 @@
 # Known issues
 
-What JanusOS 0.0.1 cannot do and what can go wrong, for whoever wears the watch. How to install, update and
+What JanusOS cannot do yet and what can go wrong, for whoever wears the watch. How to install, update and
 repair it is said by the [install page](https://github.com/JanusOS-Project/Janus-WebOTA#readme).
 
 ## Before you install
@@ -18,9 +18,11 @@ repair it is said by the [install page](https://github.com/JanusOS-Project/Janus
 ## What it does not have
 
 - Heart rate, blood oxygen, sleep and any sport but steps
-- Notifications, calls, music and weather
+- Notifications, calls and weather
+- Music of its own. [Now Playing](architecture/now-playing.md) is a remote control for the player on the phone
 - Sound: neither the speaker nor the microphone is used
 - Languages other than English and Chinese
+- Arabic, Hebrew, Thai and Indian letters and emoji: each is a box in a title that the phone plays
 - An app for the iPhone. The [one for Android](https://github.com/JanusOS-Project/Janus-App) needs Android 12
 - Updates by the phone app. The install page brings them
 
@@ -46,7 +48,9 @@ repair it is said by the [install page](https://github.com/JanusOS-Project/Janus
 ## Your data
 
 - The watch keeps its settings, its steps and the keys of paired phones in its flash. They go to a phone you
-  paired and to nobody else, over an encrypted connection. The phone app has no permission to use the network.
+  paired and to nobody else, over an encrypted connection. The phone app uses the network for one thing: it reads
+  the public list of versions on the site of the install page, when you ask for it, or once a day if you turn that
+  on. It sends nothing about you or the watch, but a site sees the network address of whoever reads it.
 - The install page runs in your browser and sends nothing but to the watch. What a server that hosts it sees of a
   visit is up to who runs that.
 - A client you allow on the watch can read all of its flash, as a backup does, and install programs. Allow one only

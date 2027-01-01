@@ -4,6 +4,8 @@ Adapt LVGL to the selected display and input devices. The panel driver owns
 controller commands. The port owns display idle policy.
 
 - Keep transfer buffers alive until the device releases them. Signal each flush once.
+- Draw into the same buffer whether a display starts or not (`screen_start()`): a speed measured on
+  a board without one is to say something of a watch.
 - Preserve partial updates, correct stride and first-frame visibility after blanking.
 - Pass coherent touch samples to the GUI owner and preserve release events.
 - Keep LVGL draw adapters and their dispatch policy in [draw](draw/AGENTS.md).

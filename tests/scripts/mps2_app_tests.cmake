@@ -16,7 +16,7 @@ if(CONFIG_JANUS_LAUNCHER_STANDBY)
     list(APPEND launcher_cases standby)
 endif()
 set(flash_files "")
-foreach(t edge_back crown_pages page_close strip_language page_motion launcher)
+foreach(t edge_back crown_pages page_close strip_language page_motion control_app launcher)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -80,6 +80,27 @@ add_test(NAME qemu_page_motion
                  -P ${janus_root}/tests/scripts/page_motion.cmake)
 set_tests_properties(qemu_page_motion PROPERTIES FIXTURES_REQUIRED qemu_flash_files TIMEOUT 120)
 
+# The control center over hello0 and over its second page, which are as they were after each way back
+set(center "wm: control center opens after [0-9]+ ms\n.*wm: control center closed\n.*")
+set(check_app "hello0/main: count=2\n.*${center}${center}${center}hello0/main: count=2\n.*layers: root\n.*pm: depth 0\n.*")
+string(APPEND check_app "control app second\n.*side press: app taken\n.*${center}${center}${center}layers: root app\n.*pm: depth 1\n.*hello0/main: count=2\n.*control app done")
+add_test(NAME qemu_control_app
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/control_app.bridge
+                 --flash ${control_app_flash} ${fw})
+set_tests_properties(qemu_control_app PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files FIXTURES_SETUP control_app_frames
+    TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_app}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|given up|does not build|did not come|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+foreach(shot home second)
+    add_test(NAME qemu_control_app_${shot}
+             COMMAND ${CMAKE_COMMAND} -E compare_files
+                     control_app_${shot}.png control_app_${shot}_back.png
+             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(qemu_control_app_${shot} PROPERTIES FIXTURES_REQUIRED control_app_frames)
+endforeach()
+
 # hello0's home page in another language, in the middle of the strip and beside the face: built
 # again in Chinese and in English, and then drawn as it was after the start in English
 set(strip_shot "[1-9][0-9]+ lit pixels\n.*")
@@ -111,12 +132,12 @@ add_test(NAME qemu_launcher
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/launcher.bridge --flash ${launcher_flash} ${fw})
 set_tests_properties(qemu_launcher PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files TIMEOUT 60
-    PASS_REGULAR_EXPRESSION "layers: root launcher\n.*hello0 not running.*layers: root launcher\n.*hello0 not running.*interrupt at -([1-9]|[1-7][0-9]|8[0-7]) 0.*grid 0 0 zoom 220 preview 0.*layers: root launcher\n.*hello0 not running.*foreground: hello0.*layers: root launcher\n.*grid -88 0 zoom 220.*grid -88 0 zoom 220 preview 0.*layers: root launcher\n.*grid 0 0 zoom 220 preview 0.*layers: root launcher\n.*layers: root\nroot: .face..*grid -88 0 zoom 220.*layers: root\nroot: .face..*preview [1-9][0-9]+.*foreground: hello0.*launcher done"
+    PASS_REGULAR_EXPRESSION "layers: root launcher\n.*hello0 not running.*layers: root launcher\n.*hello0 not running.*interrupt at -([1-9]|[1-7][0-9]|8[0-7]) 0.*grid 0 0 zoom 220 preview 0.*layers: root launcher\n.*hello0 not running.*foreground: hello0.*layers: root launcher\n.*grid -88 0 zoom 220.*grid -88 0 zoom 220 preview 0.*layers: root launcher\n.*grid 0 0 zoom 220 preview 0.*layers: root launcher\n.*layers: root\nroot: .face..*grid -88 0 zoom 220.*layers: root\nroot: .face..*grid 0 0 zoom 220 preview 0.*grid -88 0 zoom 220 preview 0.*preview [1-9][0-9]+.*foreground: hello0.*launcher done"
     FAIL_REGULAR_EXPRESSION "cannot|does not build|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited")
 
 set(check_home "foreground: hello1.*layers: root\nroot: .face..*layers: root launcher\n.*layers: root\nroot: .face..*layers: root launcher launched.*foreground: hello0.*crown press: launched taken\n.*layers: root launcher\n.*center done")
 set(check_cache "icons used [1-9][0-9]* peak [1-9][0-9]* entries [1-9].*icons used [1-9].*hits [1-9].*icons used 0 peak [1-9][0-9]* entries 0.*cache done")
-set(check_standby "standby built 1 hits 0 missed 0 bytes 405080.*standby built 1 hits 1 missed 0.*standby built 1 hits 1 missed 0.*standby built 1 hits 2 missed 0.*standby built 2 hits 2 missed 0.*standby built 2 hits 3 missed 0.*standby built 2 hits 3 missed 1.*standby built 2 hits 3 missed 1 bytes 0.*standby built 2 hits 3 missed 2 bytes 405080.*standby built 3 hits 3 missed 2 bytes 0.*standby built 4 hits 3 missed 2 bytes 405080.*standby built 4 hits 4 missed 2.*standby built 5 hits 4 missed 2 bytes 405080.*settings/locale_set: status=0\n.*standby built 5 hits 4 missed 2 bytes 0.*standby built 5 hits 4 missed 3.*standby done")
+set(check_standby "standby built 1 hits 0 missed 0 bytes 405080.*standby built 1 hits 1 missed 0.*standby built 1 hits 1 missed 0.*standby built 1 hits 2 missed 0.*standby built 1 hits 2 missed 0 bytes 405080.*standby built 1 hits 3 missed 0.*standby built 1 hits 3 missed 1.*standby built 1 hits 3 missed 1 bytes 0.*standby built 1 hits 3 missed 2 bytes 405080.*standby built 1 hits 3 missed 2 bytes 0.*standby built 2 hits 3 missed 2 bytes 405080.*standby built 2 hits 4 missed 2.*standby built 3 hits 4 missed 2 bytes 405080.*settings/locale_set: status=0\n.*standby built 3 hits 4 missed 2 bytes 0.*standby built 3 hits 4 missed 3.*standby done")
 set(check_contact "foreground: hello0.*layers: root launcher\n.*layers: root\nroot: .face..*foreground: hello0.*layers: root launcher\n.*layers: root\nroot: .face..*foreground: hello0.*layers: root launcher\n.*layers: root\nroot: .face..*foreground: hello0.*layers: root app\n.*contact done")
 set(check_interrupt "foreground: hello1.*clock held\n.*crown turn 12 48: launcher taken\n.*dial reversed at [0-9]+\n.*clock stepped 160\ngrid 0 0 zoom 22[0-9] preview 0\npixel 195 262: [0-9A-E][0-9A-F]+\n.*shot: launcher_interrupt_face_offscreen.png, [1-9][0-9]+ lit pixels.*clock redrawn\n.*clock stepped 40\ngrid 0 0 zoom 22[0-9] preview 0\npixel 195 262: F[0-9A-F]+\n.*clock running\n.*clock running at [2-9][0-9][0-9]\n.*grid 0 0 zoom 220.*layers: root launcher\n.*layers: root\nroot: .face..*grid 22 0 zoom 220.*zoom 226.*zoom 233.*zoom 239.*zoom 246.*zoom 220.*layers: root launcher\n.*grid 0 0 zoom 220.*layers: root launcher\n.*grid -88 0 zoom 220.*layers: root launcher\n.*foreground: hello0.*grid -88 0 zoom 220.*layers: root launcher\n.*grid 0 0 zoom 220.*layers: root launcher\n.*layers: root\nroot: .face..*interrupt done")
 set(check_press "crown turn 0 1: launcher ignored\ncrown press: launcher taken\ncrown turn 0 1: (launcher|root) ignored\n.*layers: root\nroot: .face..*press one\n.*grid -88 0 zoom 220.*crown turn 0 -1: launcher ignored\ncrown press: launcher taken\ncrown turn 0 5: launcher ignored\ncrown up\ncrown turn 0 1: launcher ignored\ncrown turn 0 -1: launcher ignored\n.*grid 0 0 zoom 220.*layers: root launcher\n.*press two\n.*grid 0 0 zoom 220.*layers: root\nroot: .face..*press done")
@@ -126,7 +147,7 @@ set(check_crown "crown turn 3 12: root ignored\ncrown press: root taken\n.*previ
 launcher_tests(${launcher_cases})
 
 compare_grid(cache uncached cached)
-compare_grid(standby panned restored)
-compare_grid(standby before_sleep after_wake)
+compare_grid(standby initial restored)
+compare_grid(standby cold after_wake)
 compare_grid(nested detail resumed)
 compare_grid(interrupt face_offscreen face_redrawn)

@@ -159,6 +159,22 @@ bool gui_paint_clip(const lv_layer_t *layer, lv_area_t *area)
 	return lv_area_intersect(area, area, &layer->_clip_area);
 }
 
+bool gui_paint_narrow(lv_layer_t *layer, const lv_area_t *area, lv_area_t *was)
+{
+	lv_area_t both;
+
+	*was = layer->_clip_area;
+	if (!lv_area_intersect(&both, was, area))
+		return false;
+	layer->_clip_area = both;
+	return true;
+}
+
+void gui_paint_widen(lv_layer_t *layer, const lv_area_t *was)
+{
+	layer->_clip_area = *was;
+}
+
 static bool opaque(const struct gui_plane *p)
 {
 	const lv_draw_buf_t *b = gui_surface_image(p->surface);
@@ -281,7 +297,6 @@ void gui_scene_compose(const struct gui_scene *s, lv_layer_t *layer, lv_color_t 
 
 	if (m && list(s, &layer->_clip_area, m) && !simple(m)) {
 		m->ground = ground;
-		m->covered = covered(s, 0, &layer->_clip_area);
 		mosaic_draw(layer);
 		ui_trace_end(UI_COMPOSE, stamp, lv_area_get_size(&layer->_clip_area));
 		return;

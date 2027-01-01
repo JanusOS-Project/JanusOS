@@ -7,6 +7,9 @@
  * a widget is bound to one of its subjects; each value it delivers goes into the subjects, and
  * LVGL redraws what is bound to those that changed. Private to the gui; on the gui thread.
  *
+ * A number and a flag have an integer subject, a string a string subject, and a series, a field of
+ * type DC_U16S, a pointer subject whose pointer stays the same: bind_series() reads it.
+ *
  * The system's topics are registered where every page sees them; an app's only in its page.
  */
 #ifndef GUI_BIND_BIND_H
@@ -36,6 +39,18 @@ int bind_app(const char *component, const char *app, const struct dc_topic *cons
  * may be left. LVGL frees them with it.
  */
 void bind_drop(const char *component);
+
+/* A series as its subject has it */
+struct bind_series {
+	uint16_t count;
+	uint16_t values[];
+};
+
+/*
+ * The series of a subject, which stays where it is as long as the subject; its observers are told
+ * once other values are in it. NULL for a subject of any other field.
+ */
+const struct bind_series *bind_series(lv_subject_t *subject);
 
 /*
  * Once a page has been built or deleted: subscribe to the topics now bound to, catching their

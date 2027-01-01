@@ -1,0 +1,28 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The day's steps have reached the goal (docs/architecture/alerts.md): a full ring. wm/overlay/alert.c
+  writes the steps into line, lets mark grow as the page comes, and closes the page on a tap of ok.
+-->
+<Page version="2" width="100%" height="100%" clickable="true" scrollable="false"
+    background="0x000000" backgroundOpacity="255" borderWidth="0" padding="0" radius="0"
+    textColor="0xffffff">
+  <Resources>
+    <Font id="symbol" family="material-symbols" size="64"/>
+    <Font id="large" textStyle="title" size="36"/>
+  </Resources>
+  <Container id="mark" align="top" y="40" width="112" height="112" scrollable="false"
+      clickable="false" padding="0" radius="56" backgroundOpacity="0"
+      borderWidth="12" borderColor="0xffd60a">
+    <Label text="&#xE5CA;" align="center" font="symbol" textColor="0xffd60a" clickable="false"/>
+  </Container>
+  <Label text="@alert.goal" align="top" y="172" width="342" font="large" textAlign="center"/>
+  <Label id="line" text="" align="top" y="222" width="342" textStyle="body" textAlign="center"
+      textColor="0x8e8e93"/>
+  <Container id="ok" align="top" y="312" width="342" height="72" scrollable="false"
+      clickable="true" background="0x423803" pressedBackground="0x665604"
+      backgroundOpacity="255" borderWidth="0" padding="0" radius="36">
+    <Label text="@alert.ok" align="center" textStyle="button" textColor="0xffd60a" clickable="false"/>
+  </Container>
+</Page>

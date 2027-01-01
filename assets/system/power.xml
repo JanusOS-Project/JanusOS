@@ -7,7 +7,7 @@
     textColor="0xffffff">
   <Resources>
     <Font id="clock" textStyle="numeral" size="27"/>
-    <Font id="small" textStyle="headline" size="23"/>
+    <Font id="small" textStyle="headline" size="24"/>
     <Font id="prompt" textStyle="headline" size="24"/>
     <Font id="icons" family="material-symbols" size="54"/>
     <Font id="cross" family="material-symbols" size="40"/>

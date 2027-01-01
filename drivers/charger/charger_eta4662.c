@@ -4,8 +4,8 @@
  *
  * The HK10's charger, an ETA4662 on i2c3, behind Zephyr's charger interface: whether an input
  * is there, the charge's state and its faults, and charging turned on and off. At boot its
- * registers and status are logged as found; with CONFIG_CHARGER_ETA4662_SETUP it is then set up
- * as follows: the input's limit and DPM
+ * registers and status are logged as found, and the chip is set up. With
+ * CONFIG_CHARGER_ETA4662_SETUP the setup writes the HK10's limits: the input's limit and DPM
  * voltage, the system's voltage, the battery's discharge limit and its regulation at 4.35 V, the
  * I2C watchdog and the NTC off, and charging on, at 8 mA, the current
  * while the screen is on, if an input is there. That setup is off by default: an image with it
@@ -13,8 +13,13 @@
  * written, before the I2C driver's errors were seen (zephyr/patches 0013 to 0016); since, the
  * watch configurations enable setup after a successful probe.
  *
- * Charging is never left off: whatever the setup, CEB is cleared once the driver has started,
- * and again whenever the chip is found with it set.
+ * Once set up, with those limits or without, charging is never left off: CEB is cleared as the
+ * setup ends, and again whenever the chip is found with it set.
+ *
+ * With CONFIG_CHARGER_ETA4662_AS_FOUND the chip is held as it was found until eta4662_set_up()
+ * (janus/drivers/charger_eta4662.h): the part code says nothing of the watch or its battery. Until
+ * then not one register is written, CEB neither, so that charging stays on or off as it was, and
+ * the interrupt's pin, which may be anything on another watch, is not touched.
  *
  * With int-gpios (nINT, PA27 on the HK10, falling at each change of the input or the charge),
  * the state is read CHARGER_ETA4662_DEBOUNCE_MS after the last edge, to
@@ -28,6 +33,8 @@
  */
 
 #define DT_DRV_COMPAT eta_eta4662
+
+#include "janus/drivers/charger_eta4662.h"
 
 #include <zephyr/device.h>
 #include <zephyr/drivers/charger.h>
@@ -83,6 +90,8 @@ struct eta4662_data {
 	charger_online_notifier_t on_online;
 	/* What the consumer was last told, R08 as read */
 	uint8_t r08;
+	/* Not set up yet: nothing is written to the chip */
+	bool held;
 };
 
 /* A field of a register: bits [msb:lsb] */
@@ -244,8 +253,11 @@ static int eta4662_get_prop(const struct device *dev, const charger_prop_t prop,
 static int set_current(const struct device *dev, uint32_t ua)
 {
 	const struct eta4662_config *config = dev->config;
+	const struct eta4662_data *data = dev->data;
 	uint8_t n;
 
+	if (data->held)
+		return -EACCES;
 	if (ua > ICHG_MAX_UA)
 		return -EINVAL;
 	n = ua < 2 * ICHG_STEP_UA ? 0 : (uint8_t)(ua / ICHG_STEP_UA - 1);
@@ -335,7 +347,10 @@ static int irq_init(const struct device *dev)
 static int eta4662_charge_enable(const struct device *dev, const bool enable)
 {
 	const struct eta4662_config *config = dev->config;
+	const struct eta4662_data *data = dev->data;
 
+	if (data->held)
+		return -EACCES;
 	return i2c_reg_update_byte_dt(&config->i2c, REG_POWER_ON, CEB, enable ? 0 : CEB);
 }
 
@@ -362,20 +377,13 @@ static int start(const struct device *dev)
 	return rc;
 }
 
-static int eta4662_init(const struct device *dev)
+/* The chip set up, once it was found to be one: its limits if they are to be, then start() */
+static int set_up(const struct device *dev)
 {
 	const struct eta4662_config *config = dev->config;
-	struct eta4662_data *data = dev->data;
 	uint8_t status, fault;
 	int rc;
 
-	data->dev = dev;
-	k_work_init_delayable(&data->debounce, debounced);
-	if (!i2c_is_ready_dt(&config->i2c))
-		return -ENODEV;
-	rc = eta4662_dump(&config->i2c, true);
-	if (rc)
-		return rc;
 	if (!IS_ENABLED(CONFIG_CHARGER_ETA4662_SETUP))
 		return start(dev);
 
@@ -395,6 +403,38 @@ static int eta4662_init(const struct device *dev)
 	if (rc == 0)
 		rc = eta4662_dump(&config->i2c, false);
 	return rc ? rc : start(dev);
+}
+
+int eta4662_set_up(const struct device *dev)
+{
+	struct eta4662_data *data = dev->data;
+	int rc;
+
+	if (!device_is_ready(dev))
+		return -ENODEV;
+	if (!data->held)
+		return 0;
+	rc = set_up(dev);
+	if (rc == 0)
+		data->held = false;
+	return rc;
+}
+
+static int eta4662_init(const struct device *dev)
+{
+	const struct eta4662_config *config = dev->config;
+	struct eta4662_data *data = dev->data;
+	int rc;
+
+	data->dev = dev;
+	data->held = IS_ENABLED(CONFIG_CHARGER_ETA4662_AS_FOUND);
+	k_work_init_delayable(&data->debounce, debounced);
+	if (!i2c_is_ready_dt(&config->i2c))
+		return -ENODEV;
+	rc = eta4662_dump(&config->i2c, true);
+	if (rc)
+		return rc;
+	return data->held ? 0 : set_up(dev);
 }
 
 #define ETA4662_DEFINE(n)                                                                    \

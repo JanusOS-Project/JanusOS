@@ -25,7 +25,7 @@ x dc set phone/link state=1 name=
 wait 300
 x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
 until 3000 time/set_local: status=0
-p 249 247
+p 293 247
 wait 60
 r
 wait 1000
@@ -84,9 +84,9 @@ x dc get preferences/edit
 until 3000 preferences/edit: year=
 x tree
 wait 100
-x pixel 338 181
+x pixel 338 163
 wait 60
-x pixel 230 181
+x pixel 230 163
 wait 60
 x clock hold
 until 3000 clock held
@@ -108,9 +108,9 @@ p 230 220
 wait 60
 r
 wait 300
-x pixel 338 181
+x pixel 338 163
 wait 60
-x pixel 230 181
+x pixel 230 163
 wait 60
 x clock hold
 until 3000 clock held
@@ -208,9 +208,9 @@ x dc get preferences/edit
 until 3000 preferences/edit: year=
 x tree
 wait 100
-x pixel 105 181
+x pixel 105 163
 wait 60
-x pixel 304 181
+x pixel 304 163
 wait 60
 x clock hold
 until 3000 clock held
@@ -228,9 +228,9 @@ p 304 220
 wait 60
 r
 wait 300
-x pixel 105 181
+x pixel 105 163
 wait 60
-x pixel 304 181
+x pixel 304 163
 wait 60
 x crown phase -37
 until 3000 crown turn 0 -37: app taken
@@ -419,7 +419,7 @@ x wm
 until 3000 pm: depth 0
 x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
 until 3000 time/set_local: status=0
-p 249 247
+p 293 247
 wait 60
 r
 wait 1000

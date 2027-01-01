@@ -2,17 +2,18 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * Haptics tests: haptics/play sent through the data center, handled by the real service on the
- * system work queue and played on the real gpio-erm driver, whose output pin on the emulated
- * GPIO is read back (gpio_emul_output_get_dt). Time is virtual on QEMU, so every edge is
+ * Haptics tests: haptics/play and haptics/score sent through the data center, handled by the real
+ * service on the system work queue and played on the real gpio-erm driver, whose output pin on the
+ * emulated GPIO is read back (gpio_emul_output_get_dt). Time is virtual on QEMU, so every edge is
  * checked to the millisecond.
  *
  * The service's calls into its backend go through wrappers (CMakeLists.txt), which note when
  * and on which thread the motor was started and stopped, can make the motor missing or a start
  * or stop fail as the driver would (a failed stop has dropped the driver's time limit and left
- * the output on), and can make a start take time. The service's calls to schedule its one
- * delayed work item are counted the same way. dc_reply() is wrapped too, to count the replies;
- * only haptics/play is called while these groups run.
+ * the output on), and can make a start take time. The service's calls to schedule its two
+ * delayed work items are counted the same way: each is a time the watch wakes. dc_reply() is
+ * wrapped too, to count the replies; only the haptics commands are called while these groups run,
+ * and settings/haptics_set in one of them.
  *
  * No other group publishes system/screen. power/battery is published here by hand with only
  * its level changed, which power's next sample would put back, so the groups check it is still
@@ -26,10 +27,12 @@
 #include "core/svc.h"
 #include "haptics/haptics.h"
 #include "haptics/haptics_hw.h"
+#include "storage/storage.h"
 
 #include "datacenter/fields.h"
 #include "datacenter/topics/haptics.h"
 #include "datacenter/topics/power.h"
+#include "datacenter/topics/settings.h"
 #include "datacenter/topics/system.h"
 
 #include <zephyr/devicetree.h>
@@ -53,15 +56,18 @@ static struct {
 	uint32_t starts, stops;
 	/* osal_time_ms() at the last start and stop */
 	uint32_t start_at, stop_at;
-	/* Times the service scheduled its delayed work item */
-	uint32_t schedules;
+	/* Times the service scheduled the motor's work item, and the score's */
+	uint32_t schedules, beats;
 	/* A start, stop or scheduling ran off the system work queue */
 	bool off_system;
 } hw;
 
-/* The service's delayed work item, noted at the first scheduling that follows a start */
+/* The motor's work item, noted at the first scheduling that follows a start */
 static osal_work_t s_stop_w;
 static bool s_after_start;
+/* The score's, noted at the first other one that follows a score */
+static osal_work_t s_beat_w;
+static bool s_after_score;
 /* The motor reads as absent */
 static bool s_missing;
 /* The next starts and stops that fail */
@@ -144,7 +150,7 @@ int __wrap_haptics_hw_stop(void)
 	return rc;
 }
 
-/* The service's schedulings of its delayed work item, the pulse's end or its start's expiry */
+/* The service's schedulings: a pulse's end or its start's expiry, and a score's next pulse */
 int __wrap_osal_work_schedule(osal_work_t w, uint32_t delay_ms)
 {
 	if (s_after_start) {
@@ -152,8 +158,14 @@ int __wrap_osal_work_schedule(osal_work_t w, uint32_t delay_ms)
 		if (s_stop_w == NULL)
 			s_stop_w = w;
 	}
-	if (w == s_stop_w) {
-		hw.schedules++;
+	/* Not the data center's, which times the call on the caller's thread */
+	if (s_after_score && w != s_stop_w && on_thread("system")) {
+		s_after_score = false;
+		if (s_beat_w == NULL)
+			s_beat_w = w;
+	}
+	if (w == s_stop_w || w == s_beat_w) {
+		(*(w == s_stop_w ? &hw.schedules : &hw.beats))++;
 		if (!on_thread("system"))
 			hw.off_system = true;
 	}
@@ -793,6 +805,64 @@ static void restore(void)
 	enabled(true);
 }
 
+static void setting(uint8_t on)
+{
+	struct dc_settings_haptics_set a = { .mask = 1u << DC_HAPTICS_ON, .v = { .on = on } };
+
+	CHECK_EQ(test_call(&dc_settings_haptics_set, &a, sizeof(a)), DC_OK);
+	system_flush();
+}
+
+/* settings/haptics is the switch: off cuts a pulse at once, and nothing starts until it is on but
+ * the search for the watch, which runs to its end whatever happens to the switch and the battery */
+void test_haptics_setting(void)
+{
+	struct dc_settings_haptics s;
+	uint32_t starts, t;
+
+	settle();
+	CHECK_EQ(dc_read(&dc_settings_haptics, &s, sizeof(s)), DC_OK);
+	CHECK_EQ(s.on, 1);
+	t = osal_time_ms();
+	CHECK_EQ(play("alert"), DC_OK);
+	starts = hw.starts;
+	sleep_until(t + INTO_MS);
+	CHECK_EQ(motor(), 1);
+	setting(0);
+	CHECK_EQ(motor(), 0);
+	settle();
+	CHECK_EQ(play("alert"), DC_EBUSY);
+	CHECK_EQ(play("detent"), DC_EBUSY);
+	CHECK_EQ(play("edge"), DC_EBUSY);
+	CHECK_EQ(hw.starts, starts);
+	pulse("search", ALERT_MS);
+	settle();
+	t = osal_time_ms();
+	CHECK_EQ(play("search"), DC_OK);
+	sleep_until(t + INTO_MS);
+	battery_level(DC_BATTERY_LOW);
+	CHECK_EQ(motor(), 1);
+	setting(1);
+	setting(0);
+	CHECK_EQ(motor(), 1);
+	sleep_until(t + ALERT_MS + 1);
+	CHECK_EQ(motor(), 0);
+	CHECK_EQ(hw.stop_at, t + ALERT_MS);
+	/* The other two reasons not to start hold for it too */
+	settle();
+	battery_level(DC_BATTERY_CRITICAL);
+	CHECK_EQ(play("search"), DC_EBUSY);
+	battery_level(DC_BATTERY_OK);
+	screen(DC_SCREEN_OFF);
+	CHECK_EQ(play("search"), DC_EBUSY);
+	screen(DC_SCREEN_ON);
+	CHECK_EQ(motor(), 0);
+	setting(1);
+	CHECK_EQ(motor(), 0);
+	pulse("edge", EDGE_MS);
+	CHECK_EQ(sto_kv_flush(), STO_OK);
+}
+
 /*
  * While the motor runs, a request is dropped even when its stamp and the interval allow it:
  * the system work queue is held from inside the pulse until an interval after its start, so a
@@ -1124,6 +1194,462 @@ void test_haptics_stop_retry(void)
 	pulse("edge", EDGE_MS);
 }
 
+/* The status of a score, handled and answered once, in the millisecond sent */
+static int score_args(const struct dc_haptics_score *a)
+{
+	uint32_t replies = s_replies;
+	uint32_t sent = osal_time_ms();
+	int status;
+
+	s_after_score = true;
+	CHECK_EQ(dc_call(&dc_haptics_score, a, sizeof(*a), s_ex, on_done, NULL, 1000, NULL), DC_OK);
+	status = wait_reply();
+	s_after_score = false;
+	CHECK_EQ(s_done_at, sent);
+	CHECK_EQ(s_replies, replies + 1);
+	return status;
+}
+
+/* Rounds of a second from start_ms, with pulses of 20, 35 and 50 ms in it */
+static struct dc_haptics_score rhythm(uint32_t start_ms, uint8_t rounds)
+{
+	return (struct dc_haptics_score){
+		.start_ms = start_ms,
+		.round_ms = 1000,
+		.rounds = rounds,
+		.count = 3,
+		.pulse = { { 0, 20 }, { 300, 35 }, { 600, 50 } },
+	};
+}
+
+static int score(uint32_t start_ms, uint8_t rounds)
+{
+	struct dc_haptics_score a = rhythm(start_ms, rounds);
+
+	return score_args(&a);
+}
+
+static int score_end(void)
+{
+	/* The rest is not looked at */
+	static const struct dc_haptics_score none = { .round_ms = 1, .pulse = { { 7, 9999 } } };
+
+	return score_args(&none);
+}
+
+/* Nothing starts before t, where a pulse of on_ms does: the only one until it is over */
+static void beat_at(uint32_t t, uint32_t on_ms)
+{
+	uint32_t starts = hw.starts, stops = hw.stops;
+
+	sleep_until(t - 1);
+	CHECK_EQ(motor(), 0);
+	CHECK_EQ(hw.starts, starts);
+	sleep_until(t + 1);
+	CHECK_EQ(motor(), 1);
+	CHECK_EQ(hw.starts, starts + 1);
+	CHECK_EQ(hw.start_at, t);
+	sleep_until(t + on_ms - 1);
+	CHECK_EQ(motor(), 1);
+	sleep_until(t + on_ms + 1);
+	CHECK_EQ(motor(), 0);
+	CHECK_EQ(hw.stops, stops + 1);
+	CHECK_EQ(hw.stop_at, t + on_ms);
+	CHECK(!hw.off_system);
+}
+
+/* No pulse until t */
+static void silent_until(uint32_t t)
+{
+	uint32_t starts = hw.starts;
+
+	sleep_until(t);
+	CHECK_EQ(hw.starts, starts);
+	CHECK_EQ(motor(), 0);
+}
+
+void test_haptics_score_topic(void)
+{
+	CHECK(dc_topic_find("haptics/score") == &dc_haptics_score);
+	CHECK_EQ(dc_haptics_score.kind, DC_COMMAND);
+	CHECK_EQ(dc_haptics_score.size, sizeof(struct dc_haptics_score));
+	CHECK_EQ(dc_haptics_score.reply_size, 0);
+}
+
+/*
+ * Two rounds, each pulse to the millisecond, with the screen off: a wake for the start of each and
+ * one for its end, one more to forget the last start, and none once it is over.
+ */
+void test_haptics_score_plays(void)
+{
+	uint32_t t, schedules, beats, starts;
+
+	settle();
+	screen(DC_SCREEN_OFF);
+	starts = hw.starts;
+	schedules = hw.schedules;
+	beats = hw.beats;
+	t = osal_time_ms() + 50;
+	CHECK_EQ(score(t, 2), DC_OK);
+	CHECK(s_beat_w != NULL);
+	for (uint32_t round = t; round != t + 2000; round += 1000) {
+		beat_at(round, 20);
+		beat_at(round + 300, 35);
+		beat_at(round + 600, 50);
+	}
+	silent_until(t + 8000);
+	CHECK_EQ(hw.starts, starts + 6);
+	CHECK_EQ(hw.beats, beats + 6);
+	CHECK_EQ(hw.schedules, schedules + 7);
+
+	/* It is over already, or was before it came: nothing plays and nothing is scheduled */
+	CHECK_EQ(score(t, 2), DC_OK);
+	silent_until(t + 9000);
+	CHECK_EQ(hw.beats, beats + 6);
+	screen(DC_SCREEN_ON);
+	/* The start of its last pulse was forgotten */
+	pulse("detent", DETENT_MS);
+}
+
+/* A start in the past goes on where it is, and one before the uptime's wrap as well */
+void test_haptics_score_past(void)
+{
+	uint32_t t, wrap;
+
+	settle();
+	t = osal_time_ms() - 1200;
+	CHECK_EQ(score(t, 3), DC_OK);
+	beat_at(t + 1300, 35);
+	beat_at(t + 1600, 50);
+	beat_at(t + 2000, 20);
+	CHECK_EQ(score_end(), DC_OK);
+	settle();
+
+	wrap = 0u - osal_time_ms() - 700;
+	uptime_move((int32_t)wrap);
+	t = osal_time_ms();
+	CHECK_EQ(t, 0u - 700);
+	CHECK_EQ(score(t + 1, 2), DC_OK);
+	beat_at(t + 1, 20);
+	beat_at(t + 301, 35);
+	beat_at(t + 601, 50);
+	beat_at(t + 1001, 20);
+	CHECK_EQ(osal_time_ms(), 322);
+	CHECK_EQ(score_end(), DC_OK);
+	settle();
+	uptime_move(-(int32_t)wrap);
+}
+
+/* A new score takes the place of the one that plays, one without pulses ends it, and either stops
+ * the pulse it finds. A pulse that haptics/play started is none of theirs */
+void test_haptics_score_replaced(void)
+{
+	struct dc_haptics_score other;
+	uint32_t t, beats;
+
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 9), DC_OK);
+	sleep_until(t + 600 + INTO_MS);
+	CHECK_EQ(motor(), 1);
+	other = rhythm(t + 700, 9);
+	other.count = 1;
+	other.pulse[0].on_ms = 70;
+	CHECK_EQ(score_args(&other), DC_OK);
+	CHECK_EQ(motor(), 0);
+	CHECK_EQ(hw.stop_at, t + 600 + INTO_MS);
+	beat_at(t + 700, 70);
+	beat_at(t + 1700, 70);
+
+	sleep_until(t + 2700 + INTO_MS);
+	CHECK_EQ(motor(), 1);
+	beats = hw.beats;
+	CHECK_EQ(score_end(), DC_OK);
+	CHECK_EQ(motor(), 0);
+	silent_until(t + 5000);
+	CHECK_EQ(hw.beats, beats);
+	/* Nothing to end */
+	CHECK_EQ(score_end(), DC_OK);
+
+	t = osal_time_ms();
+	CHECK_EQ(play("alert"), DC_OK);
+	CHECK_EQ(score_end(), DC_OK);
+	CHECK_EQ(motor(), 1);
+	sleep_until(t + ALERT_MS + 1);
+	CHECK_EQ(hw.stop_at, t + ALERT_MS);
+
+	/* Ended between two pulses, the start of the last one is forgotten: two intervals after it,
+	 * or at once if that is over */
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 9), DC_OK);
+	beat_at(t, 20);
+	CHECK_EQ(score_end(), DC_OK);
+	CHECK(remembered(t));
+	sleep_until(t + 2 * IV + 1);
+	system_flush();
+	CHECK(!remembered(t));
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 9), DC_OK);
+	beat_at(t, 20);
+	sleep_until(t + 2 * IV + 1);
+	CHECK_EQ(score_end(), DC_OK);
+	CHECK(!remembered(t));
+}
+
+/* What is no score is refused, and the one that plays goes on */
+void test_haptics_score_invalid(void)
+{
+	struct dc_haptics_score bad;
+	uint32_t t;
+
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 2), DC_OK);
+	bad = rhythm(t, 0);
+	CHECK_EQ(score_args(&bad), DC_EINVAL);
+	bad = rhythm(t, 1);
+	bad.pulse[1].at_ms = 10;
+	CHECK_EQ(score_args(&bad), DC_EINVAL);
+	bad = rhythm(t, 1);
+	bad.pulse[2].on_ms = ALERT_MS + 1;
+	CHECK_EQ(score_args(&bad), DC_EINVAL);
+	beat_at(t, 20);
+	beat_at(t + 300, 35);
+	CHECK_EQ(score_end(), DC_OK);
+}
+
+/* The system work queue held over a pulse: 40 ms late it still plays, later it is left out */
+void test_haptics_score_late(void)
+{
+	uint32_t t;
+
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 2), DC_OK);
+	block();
+	sleep_until(t + 40);
+	unblock();
+	sleep_until(t + 40 + 1);
+	CHECK_EQ(motor(), 1);
+	CHECK_EQ(hw.start_at, t + 40);
+	sleep_until(t + 40 + 20 + 1);
+	CHECK_EQ(motor(), 0);
+	CHECK_EQ(hw.stop_at, t + 60);
+	block();
+	sleep_until(t + 300 + 41);
+	unblock();
+	silent_until(t + 599);
+	beat_at(t + 600, 50);
+	CHECK_EQ(score_end(), DC_OK);
+}
+
+/* haptics/play while a score plays: refused during a pulse, and for the interval from its start as
+ * after any other; between two it plays, and a pulse it is in the way of is left out */
+void test_haptics_score_and_play(void)
+{
+	uint32_t t;
+
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 3), DC_OK);
+	sleep_until(t + INTO_MS);
+	CHECK_EQ(play("detent"), DC_EBUSY);
+	sleep_until(t + 20 + 1);
+	CHECK_EQ(motor(), 0);
+	CHECK_EQ(play("detent"), DC_EBUSY);
+	sleep_until(t + IV);
+	CHECK_EQ(pulse("detent", DETENT_MS), t + IV);
+
+	sleep_until(t + 550);
+	CHECK_EQ(play("alert"), DC_OK);
+	sleep_until(t + 550 + ALERT_MS + 1);
+	CHECK_EQ(hw.start_at, t + 550);
+	CHECK_EQ(hw.stop_at, t + 550 + ALERT_MS);
+	beat_at(t + 1000, 20);
+	CHECK_EQ(score_end(), DC_OK);
+}
+
+/* A pulse that begins in the ms the one ahead ends in, in the round and from one to the next */
+void test_haptics_score_touching(void)
+{
+	struct dc_haptics_score a = {
+		.round_ms = 1000,
+		.rounds = 2,
+		.count = 3,
+		.pulse = { { 0, 100 }, { 100, 200 }, { 700, 300 } },
+	};
+	uint32_t starts, stops, t;
+
+	settle();
+	starts = hw.starts;
+	stops = hw.stops;
+	t = a.start_ms = osal_time_ms() + 10;
+	CHECK_EQ(score_args(&a), DC_OK);
+	sleep_until(t + 101);
+	CHECK_EQ(hw.starts, starts + 2);
+	CHECK_EQ(hw.start_at, t + 100);
+	sleep_until(t + 301);
+	CHECK_EQ(motor(), 0);
+	sleep_until(t + 1001);
+	CHECK_EQ(hw.starts, starts + 4);
+	CHECK_EQ(hw.start_at, t + 1000);
+	sleep_until(t + 2001);
+	CHECK_EQ(hw.starts, starts + 6);
+	CHECK_EQ(hw.stops, stops + 6);
+	CHECK_EQ(motor(), 0);
+
+	/* The first one comes late, and makes room for the one after it, which is in time */
+	settle();
+	starts = hw.starts;
+	stops = hw.stops;
+	a.rounds = 1;
+	t = a.start_ms = osal_time_ms() + 10;
+	CHECK_EQ(score_args(&a), DC_OK);
+	block();
+	sleep_until(t + 30);
+	unblock();
+	sleep_until(t + 99);
+	CHECK_EQ(motor(), 1);
+	CHECK_EQ(hw.start_at, t + 30);
+	CHECK_EQ(hw.stops, stops);
+	sleep_until(t + 101);
+	CHECK_EQ(motor(), 1);
+	CHECK_EQ(hw.stop_at, t + 100);
+	CHECK_EQ(hw.starts, starts + 2);
+	CHECK_EQ(hw.start_at, t + 100);
+	sleep_until(t + 301);
+	CHECK_EQ(motor(), 0);
+	CHECK_EQ(hw.stop_at, t + 300);
+	CHECK_EQ(hw.stops, stops + 2);
+	CHECK_EQ(score_end(), DC_OK);
+}
+
+/* The screen has no say: it goes off in a pulse, and on again */
+void test_haptics_score_screen(void)
+{
+	uint32_t t;
+
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 2), DC_OK);
+	sleep_until(t + INTO_MS);
+	screen(DC_SCREEN_OFF);
+	CHECK_EQ(motor(), 1);
+	sleep_until(t + 21);
+	CHECK_EQ(hw.stop_at, t + 20);
+	beat_at(t + 300, 35);
+	sleep_until(t + 600 + INTO_MS);
+	screen(DC_SCREEN_ON);
+	CHECK_EQ(motor(), 1);
+	sleep_until(t + 651);
+	CHECK_EQ(hw.stop_at, t + 650);
+	/* A pulse of haptics/play while a score plays still minds it */
+	sleep_until(t + 700);
+	CHECK_EQ(play("alert"), DC_OK);
+	screen(DC_SCREEN_OFF);
+	CHECK_EQ(motor(), 0);
+	beat_at(t + 1000, 20);
+	CHECK_EQ(score_end(), DC_OK);
+	screen(DC_SCREEN_ON);
+}
+
+/* A critical battery stops the pulse, and nothing wakes for the others; then it goes on in time */
+void test_haptics_score_battery(void)
+{
+	uint32_t t, beats;
+
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 3), DC_OK);
+	sleep_until(t + 300 + INTO_MS);
+	CHECK_EQ(motor(), 1);
+	beats = hw.beats;
+	battery_level(DC_BATTERY_CRITICAL);
+	CHECK_EQ(motor(), 0);
+	silent_until(t + 1500);
+	CHECK_EQ(hw.beats, beats);
+	check_level(DC_BATTERY_CRITICAL);
+	battery_level(DC_BATTERY_LOW);
+	beat_at(t + 1600, 50);
+	battery_level(DC_BATTERY_OK);
+	CHECK_EQ(score_end(), DC_OK);
+}
+
+static void vibration(bool on)
+{
+	struct dc_settings_haptics_set a = { .mask = 1u << DC_HAPTICS_ON, .v = { .on = on } };
+	struct dc_settings_haptics v;
+
+	CHECK_EQ(dc_call(&dc_settings_haptics_set, &a, sizeof(a), s_ex, on_done, NULL, 1000, NULL),
+		 DC_OK);
+	CHECK_EQ(osal_sem_wait(s_done, 1000), OSAL_OK);
+	CHECK_EQ(s_status, DC_OK);
+	system_flush();
+	CHECK_EQ(dc_read(&dc_settings_haptics, &v, sizeof(v)), DC_OK);
+	CHECK_EQ(v.on, on);
+}
+
+/* settings/haptics, the wearer's switch: silent at once and not over, and on again in time. A
+ * score that comes meanwhile is taken, and one that ends meanwhile is over */
+void test_haptics_score_silenced(void)
+{
+	uint32_t t, beats;
+
+	settle();
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 3), DC_OK);
+	sleep_until(t + 300 + INTO_MS);
+	CHECK_EQ(motor(), 1);
+	beats = hw.beats;
+	vibration(false);
+	CHECK_EQ(motor(), 0);
+	sleep_until(t + 450);
+	CHECK_EQ(play("detent"), DC_EBUSY);
+	silent_until(t + 1200);
+	CHECK_EQ(hw.beats, beats);
+	vibration(true);
+	beat_at(t + 1300, 35);
+
+	vibration(false);
+	t = osal_time_ms();
+	CHECK_EQ(score(t, 2), DC_OK);
+	silent_until(t + 800);
+	vibration(true);
+	beat_at(t + 1000, 20);
+	vibration(false);
+	silent_until(t + 2500);
+	beats = hw.beats;
+	vibration(true);
+	silent_until(t + 4000);
+	CHECK_EQ(hw.beats, beats);
+	pulse("detent", DETENT_MS);
+}
+
+/* No motor to play it on; ending one needs none. One that does not start is left out, no more */
+void test_haptics_score_missing(void)
+{
+	uint32_t t, starts;
+
+	settle();
+	s_missing = true;
+	starts = hw.starts;
+	CHECK_EQ(score(osal_time_ms(), 1), DC_ENOENT);
+	CHECK_EQ(score_end(), DC_OK);
+	CHECK_EQ(hw.starts, starts);
+	s_missing = false;
+
+	t = osal_time_ms() + 10;
+	CHECK_EQ(score(t, 1), DC_OK);
+	s_fail_starts = 1;
+	sleep_until(t + 1);
+	CHECK_EQ(hw.starts, starts + 1);
+	CHECK_EQ(motor(), 0);
+	beat_at(t + 300, 35);
+	beat_at(t + 600, 50);
+}
+
 /*
  * Last: a stop that fails twice leaves the motor as the driver left it, and no start follows
  * until a restart. The test then switches the output off itself.
@@ -1145,6 +1671,7 @@ void test_haptics_stop_fault(void)
 	CHECK_EQ(play("detent"), DC_ENOENT);
 	osal_sleep_ms(2 * IV);
 	CHECK_EQ(play("edge"), DC_ENOENT);
+	CHECK_EQ(score(osal_time_ms(), 1), DC_ENOENT);
 	CHECK_EQ(hw.starts, starts);
 	CHECK_EQ(hw.stops, stops + 2);
 	CHECK(!hw.off_system);

@@ -28,6 +28,11 @@ tests:
   # Storage left alone until attached, as on a trial run of Janus
   janus.services.user_later:
     extra_args: EXTRA_CFLAGS=-DTEST_USER_LATER
+  # The same in a build that reads resources on /user, as one with the resource editor does
+  janus.services.user_later_overrides:
+    extra_args: EXTRA_CFLAGS=-DTEST_USER_LATER
+    extra_configs:
+      - CONFIG_JANUS_TEST_OVERRIDES=y
   # As with Bluetooth's bonds: what Zephyr's own subsystems save goes through the storage thread
   janus.services.zephyr_settings:
     timeout: 300

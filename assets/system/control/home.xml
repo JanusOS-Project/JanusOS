@@ -1,0 +1,69 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The buttons of the control center (docs/architecture/control-center.md). The ground behind them is
+  the host's: wm/control/control.c. wm/control/home.c fills a button that is on with its color, and
+  shows quiet_small with quiet_when below it in the place of quiet_icon when there is a time to tell.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" backgroundOpacity="0" borderWidth="0"
+    padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="icon" family="material-symbols" size="44"/>
+    <Font id="small" family="material-symbols" size="40"/>
+    <Font id="cell" family="material-symbols" size="28"/>
+    <Font id="level" textStyle="headline" size="24"/>
+    <Font id="when" textStyle="footnote" size="19"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"/>
+    <Style id="button" backgroundOpacity="38" background="0xffffff" borderWidth="0" padding="0"
+        radius="50" textColor="0xffffff"/>
+    <!-- The light on a button's upper edge. As a border it has LVGL mask half of the button -->
+    <Style id="edge" backgroundOpacity="82" background="0xffffff" borderWidth="0" padding="0"
+        radius="1"/>
+  </Resources>
+  <Scroll id="list" width="100%" height="100%" crown="true" style="bare" paddingBottom="52">
+    <Label id="cell" text="&#xEBD4;" x="54" y="33" font="cell" textColor="0x30d158"
+        checkedTextColor="0xffd60a"/>
+    <Label id="level" text="{power/battery.percent}%" x="84" y="34" font="level" textColor="0x30d158"
+        checkedTextColor="0xffd60a"/>
+    <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"
+        textColor="0xffffff"/>
+    <Container id="quiet" x="38" y="86" width="160" height="100" scrollable="false" clickable="true"
+        style="button" pressedScale="94">
+      <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
+      <Label id="quiet_icon" text="&#xE51C;" align="center" font="icon"/>
+      <Label id="quiet_small" text="&#xE51C;" align="center" y="-13" font="small"/>
+      <Label id="quiet_when" text="" align="top" y="62" font="when"/>
+    </Container>
+    <Container id="vibration" x="212" y="86" width="160" height="100" scrollable="false"
+        clickable="true" style="button" pressedScale="94">
+      <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
+      <Label text="&#xE62D;" align="center" font="icon"/>
+    </Container>
+    <Container id="saver" x="38" y="200" width="160" height="100" scrollable="false" clickable="true"
+        style="button" pressedScale="94">
+      <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
+      <Label text="&#xEFDE;" align="center" font="icon"/>
+    </Container>
+    <Container id="light" x="212" y="200" width="160" height="100" scrollable="false" clickable="true"
+        style="button" pressedScale="94">
+      <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
+      <Label text="&#xF00B;" align="center" font="icon"/>
+    </Container>
+    <Container id="find" x="38" y="314" width="160" height="100" scrollable="false" clickable="true"
+        style="button" pressedScale="94">
+      <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
+      <Label text="&#xE0DD;" align="center" font="icon"/>
+    </Container>
+    <Container id="brightness" x="212" y="314" width="160" height="100" scrollable="false"
+        clickable="true" style="button" pressedScale="94">
+      <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
+      <Label text="&#xE518;" align="center" font="icon"/>
+    </Container>
+    <Container id="settings" x="38" y="428" width="160" height="100" scrollable="false"
+        clickable="true" style="button" pressedScale="94">
+      <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
+      <Label text="&#xE8B8;" align="center" font="icon"/>
+    </Container>
+  </Scroll>
+</Page>

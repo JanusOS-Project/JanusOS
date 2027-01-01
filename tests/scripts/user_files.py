@@ -148,8 +148,8 @@ def table(a, name):
         return f.read()
 
 
-def make(a):
-    """The flash as JBM leaves it to the first start of the program."""
+def installed(a, *more):
+    """The flash as JBM leaves it to the first start of the program: on trial, and more records."""
     flash = a.flash
     simnand.new(flash.path)
     with flash.nand() as n:
@@ -158,12 +158,16 @@ def make(a):
     flash.write(chain.BLOCK, table(a, 'ftab_sim_backup.bin'))
     records = b''
     for seq, (kind, target) in enumerate(((chain.PREPARED, JANUS_A), (chain.IMAGE_OK, JANUS_A),
-                                          (USER_READY, NONE)), 1):
+                                          *more), 1):
         page = chain.RECORD.pack(chain.RECORD_MAGIC, chain.RECORD_VERSION, kind, seq, target,
                                  0, 0, 1, 4096, 0x1234, 0, 0, 0, b'0.0.1', 0)[:-4]
         records += (page + struct.pack('<I', zlib.crc32(page))).ljust(chain.PAGE, b'\xff')
     flash.write(flash.record_off, records)
 
+
+def make(a):
+    """A watch that JanusOS has run on before, with the files on its /user."""
+    installed(a, (USER_READY, NONE))
     user, fs = volume(a)
     fs.format()
     fs.mount()

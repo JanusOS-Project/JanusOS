@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The control center over an application: hello0, which counts the taps on its button and begins at 0
+# as it is started. It is opened and closed over its home page on the strip and over its second page,
+# by the side key, the crown and a pull. Each time the application is where it was, with what it had
+# counted, and draws the same frame.
+
+wait 550
+x monitors hide
+wait 100
+x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=9
+until 3000 time/set_local: status=0
+p 300 250
+wait 16
+m 270 250
+wait 16
+m 240 250
+wait 16
+m 210 250
+wait 16
+m 180 250
+wait 16
+m 150 250
+wait 16
+m 120 250
+wait 16
+m 90 250
+r
+wait 1500
+p 150 372
+wait 60
+r
+wait 200
+p 150 372
+wait 60
+r
+wait 300
+x dc get hello0/main
+until 3000 hello0/main: count=2
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot control_app_home.png
+x clock run
+until 3000 clock running
+x side press
+until 3000 side press: root taken
+until 3000 control center opens
+wait 600
+x side press
+until 3000 side press: control taken
+until 3000 control center closed
+wait 300
+x side press
+until 3000 side press: root taken
+until 3000 control center opens
+wait 600
+x crown press
+until 3000 crown press: control taken
+until 3000 control center closed
+wait 300
+x side press
+until 3000 side press: root taken
+until 3000 control center opens
+wait 600
+p 205 60
+wait 30
+m 205 100
+wait 30
+m 205 140
+wait 30
+m 205 180
+wait 30
+m 205 220
+wait 30
+m 205 260
+wait 30
+m 205 300
+wait 30
+m 205 340
+wait 30
+m 205 380
+wait 30
+m 205 420
+r
+until 3000 control center closed
+wait 300
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot control_app_home_back.png
+x clock run
+until 3000 clock running
+x dc get hello0/main
+until 3000 hello0/main: count=2
+x wm
+until 3000 pm: depth
+
+p 254 372
+wait 60
+r
+wait 1500
+x echo control app second
+until 3000 control app second
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot control_app_second.png
+x clock run
+until 3000 clock running
+x side press
+until 3000 side press: app taken
+until 3000 control center opens
+wait 600
+x side press
+until 3000 side press: control taken
+until 3000 control center closed
+wait 300
+x side press
+until 3000 side press: app taken
+until 3000 control center opens
+wait 600
+x crown press
+until 3000 crown press: control taken
+until 3000 control center closed
+wait 300
+x side press
+until 3000 side press: app taken
+until 3000 control center opens
+wait 600
+p 205 60
+wait 30
+m 205 100
+wait 30
+m 205 140
+wait 30
+m 205 180
+wait 30
+m 205 220
+wait 30
+m 205 260
+wait 30
+m 205 300
+wait 30
+m 205 340
+wait 30
+m 205 380
+wait 30
+m 205 420
+r
+until 3000 control center closed
+wait 300
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot control_app_second_back.png
+x clock run
+until 3000 clock running
+x wm
+until 3000 pm: depth
+x dc get hello0/main
+until 3000 hello0/main: count=2
+x echo control app done
+until 3000 control app done

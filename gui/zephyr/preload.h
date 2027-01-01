@@ -21,14 +21,14 @@ bool stage_font_layout(const uint8_t *p, unsigned n);
  * stage_close():
  *
  * - A request lease, from stage_open() and stage_document(), holds one
- *   request and the shared file. The request keeps its document, its
- *   outline pins and its slot until the last of its leases closes, even
- *   after its owner releases or cancels it.
+ *   request and the shared file. The request keeps its document, the
+ *   outline sets its text needs and its slot until the last of its leases
+ *   closes, even after its owner releases or cancels it.
  * - An entry lease, from stage_open_entry() and stage_promote(), holds
  *   the staged file revision only: its prefix, its handle and whatever
- *   outlines live requests pin or the recent list holds. It keeps no
- *   request, no document and no slot. Outlines no live request pins are
- *   read through stage_glyph() like any dynamic text. Font backings use
+ *   outlines its sets and the recent list have. It keeps no request, no
+ *   document, no slot and no set. An outline in none of them is read
+ *   through stage_glyph() like any dynamic text. Font backings use
  *   it, so a shared font face can outlive the page that staged its file.
  *
  * Leases on the same path and revision share the bytes behind them.
@@ -49,16 +49,20 @@ uint32_t stage_delay(uint32_t idle);
 /*
  * GUI thread. Register what releases memory staged outside requests, and
  * get the previous callback back. A request that fails only because a
- * staging reservation did not fit the budget is submitted again on the
+ * staging reservation did not fit the budget or the heap is submitted again on the
  * owner's next poll if another request has made room meanwhile. If none
  * has, the GUI thread calls this, once for a request, and submits it
  * again if it returns true, as something was released. The owner sees
  * GUI_LOADING until the last try ends, and a failure of that is reported
  * with the "staging budget exceeded" diagnostic. The font manager
- * registers the trimming of idle faces.
+ * registers the trimming of idle faces and of outline sets nobody uses.
  */
 typedef bool (*stage_reclaim_fn)(void);
 stage_reclaim_fn stage_set_reclaim(stage_reclaim_fn fn);
+/* GUI thread. Let go of the outline sets that no request uses, which are kept
+ * for the pages to come, and of the files that nothing else keeps: true if there
+ * was one. The next page that needs one reads it from the flash again. */
+bool stage_trim(void);
 /* GUI thread. A request lease on a ready request's file, or NULL. A
  * missing optional file sets *length to -ENOENT. Any request staging the
  * file at that revision serves, whatever its language. */

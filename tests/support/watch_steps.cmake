@@ -12,6 +12,16 @@ target_sources(app PRIVATE ${CMAKE_CURRENT_LIST_DIR}/watch_steps.c
 get_filename_component(main_c ${CMAKE_CURRENT_LIST_DIR}/../../main/main.c ABSOLUTE)
 set_source_files_properties(${main_c} PROPERTIES COMPILE_DEFINITIONS JANUS_TEST_RAM_STEPS=1)
 
+# The language of a speed table (main/CMakeLists.txt), for the runner, which sets it, and for the
+# table, whose texts are in it
+if(NOT JANUS_TEST_STEPS_LANGUAGE STREQUAL "")
+    string(COMPARE EQUAL "${JANUS_TEST_STEPS_LANGUAGE}" zh steps_chinese)
+    set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/watch_steps.c
+                                ${CMAKE_CURRENT_LIST_DIR}/steps/${JANUS_TEST_RAM_STEPS}.c
+                                PROPERTIES COMPILE_DEFINITIONS
+                                "JANUS_TEST_LANGUAGE=\"${JANUS_TEST_STEPS_LANGUAGE}\";JANUS_TEST_CHINESE=${steps_chinese}")
+endif()
+
 # The one table that sets the watch's clock, settings_time_set, does so only in an image configured
 # with how far that clock is off, the host's time less the watch's in seconds, to put it right
 # afterwards; the time of the configuration tells it a correction that cannot be right
@@ -30,6 +40,17 @@ if(NOT JANUS_TEST_RTC_CORRECTION STREQUAL "")
     set_source_files_properties(
         ${CMAKE_CURRENT_LIST_DIR}/steps/settings_time_set.c PROPERTIES COMPILE_DEFINITIONS
         "JANUS_TEST_RTC_CORRECTION=(${JANUS_TEST_RTC_CORRECTION});JANUS_TEST_CONFIGURED=${configured}u")
+endif()
+
+# The one table that plays the phone, music, has the covers of the simulator's, and a Chinese title
+# only in an image with the font for it. The table cannot look for the font's files itself: those of
+# the flash are found too, and not used (docs/development/ram-image.md)
+if(JANUS_TEST_RAM_STEPS STREQUAL "music")
+    target_sources(app PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../main/sim/fake_cover.c)
+    if("noto-sans-sc" IN_LIST JANUS_RAM_IMAGE_SKIP_FONTS)
+        set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/steps/music.c PROPERTIES
+                                    COMPILE_DEFINITIONS JANUS_TEST_WITHOUT_HAN=1)
+    endif()
 endif()
 
 # Every call the haptics service makes into its backend, and every event wm_input() hands on to the

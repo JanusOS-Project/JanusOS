@@ -148,6 +148,13 @@ draws it: `gui_after_frame` then runs in that same turn.
 `gui_motion_to` takes a value to a target. A spring or a coast that its owner
 works out step by step runs with `gui_motion_run` instead of a timer of its own,
 so that a frame shows it where it is, too, and `gui_motion_busy` knows of it.
+A motion that goes on for minutes would keep work that waits for rest from ever running. While it
+moves so slowly that a late frame shows nowhere its owner says so with `gui_motion_calm`, and
+`gui_motion_busy` leaves it out.
+What is about to cover a page needs pictures of it, and would have to draw them again after each
+frame of a motion on it. `gui_motion_hold` has all motions stand still for the tens of milliseconds
+until then, and a line of text that runs with them; the clock goes on, so that each is where it
+belongs once it is let go.
 
 - Advance `gui_capture_step` in row bands. On interruption cancel the capture
   job and discard completions that no longer match the view. A page that has a
@@ -169,7 +176,8 @@ so that a frame shows it where it is, too, and `gui_motion_busy` knows of it.
   the last frame takes longer than a scan.
 - Draw a scene on a plain ground with `gui_scene_compose`. Without one draw
   it with `gui_scene_draw`. Do not fade a ground in or out over the whole
-  screen.
+  screen. A picture may fade to black where the pass has a device that
+  [darkens as it copies](#one-pass-over-a-scene), as the screen under a sheet does.
 
 ### Drags and presses
 
@@ -193,7 +201,9 @@ While the page follows the finger on trial already, the widget waits on: nothing
 is seen. A drag that is taken it never hears of. So nothing on the page changes its look
 under a swipe back, nor has the swipe to wait until a `Picker` that was touched has been
 drawn. The receiver says whether a drag from that edge could be its, `GESTURE_PRESS`;
-everywhere else a press shows in the next frame.
+everywhere else a press shows in the next frame. What the drag would move can be made
+ready from then on: the receiver hears once that none comes any more, `GESTURE_GONE`, as
+the finger lets go or stays until it is a hold.
 
 A page that slides by itself, after a tap or once the finger has let go, starts with speed, at
 least half as fast again as its average. After a tap it does so as if it had started a frame
@@ -217,9 +227,34 @@ holds. The pictures have to cover the screen in every frame: a strip that would 
 than a page behind, or has no picture for a page in sight, goes on from nearer its
 place.
 
+### A sheet
+
+`tr_sheet` has one screen of LVGL's come up over another and go down again, on a spring that ends
+as it arrives. It moves pictures as a slide does: the stills of both screens, of which the
+one below stays where it is and gets dark. That goes by the sheet's place alone, so it is the same up
+and down, on the spring and under a finger: black while 24 px or less of it are free, all its light
+with half of the screen free, and in between by the pixel. All of the screen is drawn again when
+that takes one of its 32 steps, else only the rows the sheet has moved over, in the same pass. Its
+upper corners are round on the way, as the panel's are, and square once they
+are behind those. The screen it leads to is loaded at once and takes the input from then on; under a
+finger, as that lets go. A sheet that is asked for while it is on its way turns
+round from where it is, with the speed it has. Without memory for the pictures the screen changes
+without a motion.
+
 A drag nobody takes stays LVGL's, for whatever uses the movement itself: a list scrolls, a
 `Picker` turns and a widget that follows the finger goes on getting `LV_EVENT_PRESSING` and
-`LV_EVENT_RELEASED`.
+`LV_EVENT_RELEASED`. A widget that goes along with the finger one way, as a `Slider` does, says so with
+`gui_target_follows()`. A drag that way which begins on it is its own, and no receiver is asked, neither
+on trial nor for the drag. From an edge the receiver comes first all the same, as the widget has not
+heard of the press yet.
+
+An element under a finger can be [smaller](ui-format.md#values-and-interactions)
+(`gui/loader/press.c`). Its size is a spring, 0.16 s down without going past it and 0.4 s back with
+a little of that. Scaling what it shows needs a layer of its size in ARGB8888 in each frame, which LVGL
+draws and then samples. On QEMU a card of 176 x 96 px with a symbol and two lines takes 5 times as
+long to draw that way as without, with 68 KB for the layer. With its box alone drawn smaller it takes 4
+percent longer and no memory. A symbol of 72 x 72 px takes 21 KB, and 0.6 ms in the place of 0.1. So a box is what
+gets smaller where there is one, and only a symbol that has none is scaled.
 
 What moves must follow a finger at once, but a finger that taps moves, too: the tip rolls by up
 to 1.5 mm as it presses and lifts. One distance cannot tell the two apart. So there are two, and
@@ -364,7 +399,8 @@ of pages needed less. The one of a page being opened is needed now and displaces
 other. Those a slide moves are the slide's until it ends. A still is drawn ahead only
 where three times its size stays free in the heap, as much as the launcher's standby
 asks for, and is given up when that is no longer so (`gui_still_trim`), as after an app
-has started.
+has started. One that is made ready for a motion, step by step, stays for a second all the same:
+given up, it would be drawn again before the motion, and the two of a sheet or a slide in turns.
 
 At 410 by 494 px a still takes 396 KiB. A nested page at rest holds two of them, 791 KiB, the
 strip up to three. LVGL has no such facility: its snapshots are one of a kind, drawn whole.
@@ -397,9 +433,24 @@ next, so the layer is written once. The CPU copies a band whose transfer
 failed, which is still whole. Without such memory the pass is composed in the
 layer.
 
+In each band, and in 32 rows at a time without them, the pass begins with the last picture that is on all of
+it: what that hides is not read. A picture that fades over a black ground may be such a
+one, too. If it is alone in the band the CPU copies it as it is, and the device darkens it
+on the way to the layer (`gui_bands.dim`), with nothing more to read or to write. With another picture on
+it, as at the sheet's edge, without such a device or after a failed copy the CPU does.
+Both leave as many 32nds of the light; the device may round the last bit of a channel
+another way.
+
+A picture that is worked out pixel by pixel, such as the [flower](breathing.md#drawn-in-one-pass)
+of `Breath`, goes the same way with `gui_rows_draw`: its painter is asked for a band of rows at a
+time and writes each pixel once. It hides what is below it, and it is a task among the others
+too.
+
 The firmware composes in the EPIC scratch memory and has EPIC copy
 (`epic_bands_open`): two bands of 39 rows on a 410 pixel wide screen. The draw
-unit's own transfer is finished first.
+unit's own transfer is finished first. EPIC darkens a band (`epic_band_dim`) by mixing it
+with the color of its canvas, as it fills with a translucent color, and reads nothing
+of the frame buffer for it.
 
 ### Lists on a picture
 
@@ -434,7 +485,9 @@ LVGL still scrolls it, and it still takes the finger and the crown.
   up as soon as a slide needs it.
 
 The list needs one plain color behind it, its own or that of what it lies on, and
-has to lie on the display whole. Any other list, one with a floating child, a
+has to lie on the display whole. A widget before it in the page that it covers by a
+single row is behind it, too, such as a title whose line is higher than its letters:
+write that one after the list. Any other list, one with a floating child, a
 layer of its own or partial opacity among them, is drawn as LVGL does it. LVGL
 9.6 has no such mode itself. Its layers and snapshots hold an object as it is
 at one moment and are drawn anew, whole, after each change.
@@ -523,7 +576,8 @@ every 17.5 ms. The frame buffers are in PSRAM, whose bandwidth bounds whatever
 touches all of the screen: a fill takes about 3 ms, a blend by the CPU 7 ms and
 a copy by EPIC 11 ms, or 8 ms from SRAM. The launcher's grid takes 10 ms in
 bands, 13 ms while the panel is written at the same time, and more than a scan
-one icon after another. Compare input dispatch,
+one icon after another. A blend of all of it on top of that would not fit, which is why EPIC
+[darkens a band](#one-pass-over-a-scene) that it copies anyway. Compare input dispatch,
 resource readiness, layout, capture, drawing and the previous display transfer.
 Separate cold opens from warm returns. Record missed intervals and peak memory
 alongside average throughput. Accelerating an image cannot remove time spent

@@ -44,8 +44,11 @@ target_sources(app PRIVATE
     test_health.c
     test_history.c
     test_activity.c
+    test_sit.c
     test_trial.c
     test_haptics.c
+    test_score.c
+    test_quiet.c
     test_device.c
     ../common/exit.c
     # The fake sensor health reads, as in the simulator's firmware
@@ -74,7 +77,8 @@ endif()
 # The layers' warnings: the variable is the module's, not seen here
 get_property(warnings GLOBAL PROPERTY JANUS_C_WARNINGS)
 target_compile_options(app PRIVATE ${warnings})
-target_link_libraries(app PRIVATE janus_services janus_datacenter janus_osal janus_drivers)
+target_link_libraries(app PRIVATE janus_services janus_datacenter janus_osal janus_drivers
+                      janus_resources)
 # The version system/device publishes, which test_device.c checks
 include(${CMAKE_CURRENT_LIST_DIR}/../common/version.cmake)
 # Private to the services: the tests call storage and core directly
@@ -83,7 +87,7 @@ target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../service
 # Storage's calls into its backend go through the tests' wrappers (main.c), which count them,
 # make them fail or slow them down, and otherwise call the real backend; so do the time service's
 # calls into its RTC, and everyone's osal_time_ms(), through test_time.c's; the haptics service's
-# calls into its backend, the service's schedulings of its delayed work item, and everyone's
+# calls into its backend, the service's schedulings of its delayed work items, and everyone's
 # dc_reply(), through test_haptics.c's; and the system service's reading of the device ID,
 # through test_device.c's, which fakes one
 foreach(fn sto_be_init sto_be_load sto_be_save sto_be_delete sto_be_erase sto_be_format

@@ -212,6 +212,74 @@ void test_activity_history(void)
 	check_page(&p, 1, T_10H + HOUR, 6900, 0);
 }
 
+/* What health/goal said, and how often */
+static uint32_t s_goals, s_goal_steps;
+
+static void on_goal(const struct dc_topic *t, const void *data, void *user)
+{
+	(void)t;
+	(void)user;
+	s_goals++;
+	s_goal_steps = ((const struct dc_health_goal *)data)->steps;
+}
+
+static void watch_goal(void)
+{
+	osal_workq_t q = osal_workq_create("goal", STACK_SIZE, RUNNER_PRIO + 1);
+
+	CHECK(dc_subscribe(&dc_health_goal, dc_exec_create_workq(q), on_goal, NULL) != NULL);
+}
+
+static void set_goal(uint32_t steps)
+{
+	const struct dc_settings_health_set a = {
+		.mask = 1u << DC_HEALTH_STEP_GOAL,
+		.v.step_goal = steps,
+	};
+
+	CHECK_EQ(test_call(&dc_settings_health_set, &a, sizeof(a)), DC_OK);
+	osal_sleep_ms(10);
+}
+
+/* Once a day, by the step that reaches it and by nothing else */
+void test_activity_goal_reached(void)
+{
+	watch_goal();
+	set_clock(T_10H + 10 * DAY);
+	set_goal(1000);
+	walk(999);
+	CHECK_EQ(s_goals, 0);
+	walk(1);
+	CHECK_EQ(s_goals, 1);
+	CHECK_EQ(s_goal_steps, 1000);
+	walk(500);
+	/* Another goal, and reached as well: this day had its turn */
+	set_goal(2000);
+	walk(700);
+	CHECK_EQ(steps_now().steps, 2200);
+	CHECK_EQ(s_goals, 1);
+
+	/* The next day. A goal lowered below the total is not reached, by the next step neither */
+	set_clock(T_10H + 11 * DAY);
+	walk(1500);
+	set_goal(1200);
+	walk(10);
+	CHECK_EQ(s_goals, 1);
+	/* But one raised again is, and with more steps at once than it takes */
+	set_goal(1600);
+	walk(400);
+	CHECK_EQ(s_goals, 2);
+	CHECK_EQ(s_goal_steps, 1600);
+	/* Nor by a clock that moves the steps of a day, back to one that has them */
+	set_clock(T_10H + 12 * DAY);
+	walk(100);
+	set_clock(T_10H + 11 * DAY + HOUR);
+	osal_sleep_ms(POLL_MS);
+	CHECK_EQ(steps_now().steps, 1910);
+	CHECK_EQ(s_goals, 2);
+	set_goal(CONFIG_JANUS_HEALTH_STEP_GOAL);
+}
+
 /* What the query does not answer */
 void test_activity_query(void)
 {
@@ -358,8 +426,12 @@ static void test_saves(void)
 
 static void test_restart_on_time(void)
 {
-	/* What is not stored yet has to be there afterwards */
+	/* What is not stored yet has to be there afterwards, and that the goal was reached */
+	watch_goal();
+	set_goal(steps_now().steps + 7);
 	walk(7);
+	CHECK_EQ(s_goals, 1);
+	osal_sleep_ms(CONFIG_JANUS_STORAGE_SAVE_DELAY_MS + 100);
 	/* Half a day has passed since test_first_start() set the clock, and it is 23:00 */
 	restart(T_10H + 13 * HOUR);
 }
@@ -377,9 +449,13 @@ static void test_day_is_back(void)
 	CHECK_EQ(p.head.id, s_kept.id);
 	CHECK(p.head.count >= 2);
 	check_page(&p, 0, T_10H, PRESET + 68, 0);
+	watch_goal();
 	osal_sleep_ms(POLL_MS);
+	/* It is the same day, for the goal too */
+	set_goal(s_kept.today + 2);
 	walk(3);
 	CHECK_EQ(steps_now().steps, s_kept.today + 3);
+	CHECK_EQ(s_goals, 0);
 	/* The next day has its own */
 	set_clock(T_10H + DAY);
 	walk(12);
@@ -442,6 +518,11 @@ static void test_no_volume(void)
 	CHECK_EQ(read_page(0, &p), DC_OK);
 	CHECK(p.head.id != s_kept.id);
 	CHECK_EQ(p.head.count, 1);
+	/* Nor is there a day that the goal was reached on */
+	watch_goal();
+	set_goal(PRESET + 5);
+	walk(5);
+	CHECK_EQ(s_goals, 1);
 	t0 = test_next_tick();
 	services_stopping();
 	CHECK(osal_time_ms() - t0 <= 1);

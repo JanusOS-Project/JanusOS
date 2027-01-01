@@ -17,10 +17,9 @@
  * that it stays inside the round corners. honey_cell_at() has the result, for painting and for
  * hit testing alike.
  *
- * A group that is seen whole at the normal size, clear of that lens, stands in the middle of the
- * screen as a group, however many icons it has, and always comes back there: up to seven icons on
- * the watch's screen. A larger one has its first place in the middle and is panned. x = y = 0 is
- * the home place of both.
+ * Place 0 is in the middle of the screen, however many icons there are: x = y = 0 is the home place
+ * of every grid. A group that is seen whole from there at the normal size, clear of that lens,
+ * always comes back to it: up to seven icons on the watch's screen. A larger one is panned.
  */
 #ifndef GUI_HONEYCOMB_H
 #define GUI_HONEYCOMB_H
@@ -47,7 +46,7 @@ struct honey_cell {
 	int32_t x, y, r;
 };
 
-/** A grid, made by honey_init(). x and y may be set to a place kept from another one. */
+/** A grid, made by honey_init(). x and y may be set to another place. */
 struct honeycomb {
 	/** The screen's size, then where the lattice's middle is from the screen's, all in px. */
 	int32_t width, height, x, y, zoom;
@@ -63,7 +62,7 @@ struct honeycomb {
 };
 
 /**
- * @brief Make a grid at its home place: place 0, and the others in rings around it.
+ * @brief Make a grid at its home place: place 0 in the middle, and the others in rings around it.
  *
  * Each ring starts at the right and goes clockwise, so that two icons stand side by side.
  *

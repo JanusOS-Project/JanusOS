@@ -195,6 +195,12 @@ MESSAGES = [
       'device': {'model': 'QEMU MPS2-AN521', 'firmware': '0.0.1-1a2b3c4', 'name': 'Janus Watch'},
       'services': [{'id': 1, 'version': 1, 'features': 1}, {'id': 2, 'version': 1},
                    {'id': 3, 'version': 1}, {'id': 4, 'version': 1}]}),
+    ('Hello answered, the watch knows its JBM', A, 0, S.CORE, 1, 2, 'HelloResponse',
+     {'major': 1, 'limits': {'max_message': 2048, 'window': 8, 'max_requests': 4},
+      'device': {'model': 'QEMU MPS2-AN521', 'firmware': '0.0.2', 'name': 'Janus Watch',
+                 'boot_manager': '0.0.1-1a2b3c4+debug'},
+      'services': [{'id': 1, 'version': 1, 'features': 1}, {'id': 2, 'version': 1},
+                   {'id': 3, 'version': 1}, {'id': 4, 'version': 1}]}),
     ('Subscribe', R, 0, S.CORE, 2, 2, 'SubscribeRequest',
      {'subscriptions': [{'service': 1, 'min_interval_ms': 60000},
                         {'service': 3, 'min_interval_ms': 1000}]}),
@@ -333,11 +339,16 @@ def computer():
 
 # A phone's Hello, and the features that a watch has of this phone then
 RING = {'id': 5, 'version': 1}
+MEDIA = {'id': 0x11, 'version': 1}
 HELLOS = [
-    # Byte for byte, but for the phone's name
+    # Byte for byte, but for the phone's name; the one after it too
     ('the released app 0.0.1',
      hello([RING], phone={'platform': 'PLATFORM_ANDROID', 'name': 'Pixel 10', 'app': 'Janus',
                           'app_version': '0.0.1'}), ['ring']),
+    ('the released app 0.0.2',
+     hello([RING, MEDIA], phone={'platform': 'PLATFORM_ANDROID', 'name': 'Pixel 10',
+                                 'app': 'Janus', 'app_version': '0.0.2'}), ['ring', 'media']),
+    ('an app that serves nothing but media', hello([MEDIA]), ['media']),
     ('a phone that lists nothing', hello([]), []),
     ('an app of a high version that lists nothing',
      hello([], minor=9, phone={'platform': 'PLATFORM_ANDROID', 'name': 'Pixel 10', 'app': 'Janus',

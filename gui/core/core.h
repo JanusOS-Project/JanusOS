@@ -13,6 +13,13 @@
 lv_display_t *gui_display(void);
 
 void snapshot_init(void);
+/* Elements of pages: a picture that code makes (gui/picture.h), something that comes and goes, and
+ * a line of text that runs (widgets/). Each 0, or -1 */
+int picture_init(void);
+int fade_init(void);
+int marquee_init(void);
+/* The Breath element of pages (widgets/flower.c). 0, or -1 */
+int flower_init(void);
 /* Follow what disp is to draw again, for the picture of a list that scrolls (gui/scroll.h) */
 void scroll_init(lv_display_t *disp);
 
@@ -21,6 +28,9 @@ void still_init(lv_display_t *disp);
 
 /* How many motions are under way, each an animation of LVGL's (gui/motion.h) */
 unsigned int motion_count(void);
+
+/* Whether they stand still, by gui_motion_hold(). What has an animation of its own does, too */
+bool motion_held(void);
 
 /* Whether the screen is off, or shows the time alone: nothing of the pages is seen */
 bool gui_dark(void);

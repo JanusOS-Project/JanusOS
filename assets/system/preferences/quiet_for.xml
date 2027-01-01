@@ -1,0 +1,70 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The ways to turn Do Not Disturb on, of which preferences/quiet says which there are
+  (docs/architecture/quiet.md) and until when it would then really be on. Until the morning is there
+  also while nobody has set the clock, to say that it needs that. The page closes once it is on.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="0xffffff"/>
+    <Style id="row" background="0x181818" pressedBackground="0x282828" backgroundOpacity="255"
+        radius="22" paddingX="24"/>
+    <Style id="sub" textStyle="body" textColor="0x8e8e93"/>
+  </Resources>
+  <Row id="back" close="true" x="22" y="23" width="content" height="56" main="start" gap="10"
+      textColor="0x30d158">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="@settings.quiet" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <!-- The room at the end keeps the last row clear of the panel's rounded corners -->
+  <Scroll id="list" y="84" width="100%" height="410" crown="true" direction="column" gap="10"
+      style="bare" paddingX="22" paddingBottom="40" textColor="0xffffff">
+    <Row id="hour" height="96" style="row" onTap="quietSet" data="hour">
+      <Stack width="100%" height="content" direction="column" gap="0" style="bare"
+          scrollable="false">
+        <Label text="@quiet.for.hour" textStyle="headline"/>
+        <Label id="hour_end" text="{quiet.hour}" width="100%" style="sub"/>
+      </Stack>
+    </Row>
+    <Row id="morning" height="96" style="row" onTap="quietSet" data="morning">
+      <When bind="quiet.period" equals="1" hidden="true"/>
+      <When bind="quiet.clock" equals="0" hidden="true"/>
+      <Stack width="100%" height="content" direction="column" gap="0" style="bare"
+          scrollable="false">
+        <Label text="@quiet.for.morning" textStyle="headline"/>
+        <Label id="morning_end" text="{quiet.morning}" width="100%" style="sub"/>
+      </Stack>
+    </Row>
+    <Row id="morning_not" height="96" style="row" clickable="false">
+      <When bind="quiet.period" equals="1" hidden="true"/>
+      <When bind="quiet.clock" equals="1" hidden="true"/>
+      <Stack width="100%" height="content" direction="column" gap="0" style="bare"
+          scrollable="false">
+        <Label text="@quiet.for.morning" textStyle="headline" textColor="0x8e8e93"/>
+        <Label text="@quiet.no_clock" width="100%" style="sub"/>
+      </Stack>
+    </Row>
+    <Row id="good" height="96" style="row" onTap="quietSet" data="good">
+      <When bind="quiet.period" equals="1" hidden="true"/>
+      <Stack width="100%" height="content" direction="column" gap="0" style="bare"
+          scrollable="false">
+        <Label text="@quiet.for.good" textStyle="headline"/>
+        <Label id="good_end" text="@quiet.until.never" width="100%" style="sub"/>
+      </Stack>
+    </Row>
+    <Row id="period" height="96" style="row" onTap="quietSet" data="period">
+      <When bind="quiet.period" equals="0" hidden="true"/>
+      <Stack width="100%" height="content" direction="column" gap="0" style="bare"
+          scrollable="false">
+        <Label text="@quiet.for.period" textStyle="headline"/>
+        <Label id="period_end" text="{quiet.ends}" width="100%" style="sub"/>
+      </Stack>
+    </Row>
+  </Scroll>
+</Page>

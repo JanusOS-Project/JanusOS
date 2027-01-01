@@ -49,6 +49,15 @@ const struct device *screen_display(void);
 lv_display_t *screen_start(const struct device *dev);
 
 /**
+ * @brief The devicetree's touch panel as the input of a display screen_start() did not make.
+ *
+ * For a port that draws its screen itself, on the gui thread. Without a touch panel, nothing.
+ *
+ * @param disp The port's display.
+ */
+void screen_touch(lv_display_t *disp);
+
+/**
  * @brief Attach a brightness change to the next visible frame on the GUI thread.
  * @param disp LVGL display.
  * @param percent Brightness from 0 to 100. Zero selects the lowest visible level.

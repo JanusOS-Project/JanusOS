@@ -21,3 +21,12 @@ tests:
   janus.charger.setup:
     extra_configs:
       - CONFIG_CHARGER_ETA4662_SETUP=y
+  # Held as it was found until the test has it set up (CONFIG_CHARGER_ETA4662_AS_FOUND), and then
+  # all that the two above have
+  janus.charger.as_found:
+    extra_configs:
+      - CONFIG_CHARGER_ETA4662_AS_FOUND=y
+  janus.charger.as_found.setup:
+    extra_configs:
+      - CONFIG_CHARGER_ETA4662_AS_FOUND=y
+      - CONFIG_CHARGER_ETA4662_SETUP=y

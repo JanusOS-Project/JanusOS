@@ -23,7 +23,7 @@ struct crown_state;
 /**
  * @brief Whether an element declares a crown target: crown="true".
  * @param node The element.
- * @return True for a target, which is a Scroll or a Picker.
+ * @return True for a target, which is a Scroll, a Picker or a Slider.
  */
 bool crown_declared(const struct ui_node *node);
 

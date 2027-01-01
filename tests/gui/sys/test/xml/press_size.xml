@@ -1,0 +1,24 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: elements that are smaller under a finger: with a ground, a symbol without one, one that
+  is too large for the picture that takes, and one that is a page (test_press.c).
+-->
+<Page version="2" width="100%" height="100%" padding="0" borderWidth="0" background="0x000000">
+  <Container id="ground" width="100%" height="100%" borderWidth="0" clickable="true"
+      pressedScale="80"/>
+  <Container id="large" width="200" height="140" y="100" borderWidth="0" backgroundOpacity="0"
+      clickable="true" pressedScale="80"/>
+  <Container id="box" x="10" y="10" width="100" height="60" padding="0" borderWidth="0" radius="10"
+      background="0x303030" clickable="true" pressedScale="80">
+    <Container id="inside" x="10" y="10" width="20" height="20" background="0xffffff"/>
+  </Container>
+  <Button id="button" x="10" y="80" width="100" height="16" pressedScale="80"/>
+  <Container id="bare" x="130" y="10" width="40" height="40" padding="0" borderWidth="0"
+      backgroundOpacity="0" clickable="true" pressedScale="80">
+    <Container id="symbol" x="0" y="10" width="40" height="20" background="0xffffff"/>
+  </Container>
+  <Container id="colored" x="180" y="10" width="40" height="40" background="0x303030"
+      clickable="true" pressedScale="90" pressedBackground="0x505050"/>
+</Page>

@@ -8,10 +8,12 @@
  * back as it was, field by field. Tables that must not be written are turned down and leave
  * the flash as it was. The table at 0x0 is the original's for good: the fake NAND is opened for the
  * test to put one there, and refuses its block otherwise, unlocked in the flash device or not.
- * And the slots' places, the devicetree's or the old ones, by the table at 0x0 (boot/layout.h).
+ * And the slots' places, the devicetree's or the old ones, by the table at 0x0 (boot/layout.h),
+ * and the version of the JBM the table in effect runs, from its slot there (boot/jbm.h).
  */
 
 #include "boot/ftab.h"
+#include "boot/jbm.h"
 #include "boot/layout.h"
 #include "janus/drivers/nand.h"
 #include "janus/drivers/nand_bbm.h"
@@ -779,6 +781,200 @@ static void test_install_old(void)
 	put_main(&s_vendor);
 }
 
+/*
+ * A JBM as the reader sees one, some pages long with an end inside the last, and what lies past it
+ * in the slot: here so small that a slot takes two blocks
+ */
+#define JBM_PAGES 6
+#define JBM_LEN	  (JBM_PAGES * sizeof(s_buf) - 100)
+#define JBM_ROOM  (2 * SIM_NAND_PAGE_SIZE * SIM_NAND_PAGES_PER_BLOCK)
+#define NAME	  "Janus Boot Manager "
+/* Over the end of a page, as text falls anywhere in a program */
+#define TEXT_AT (3 * sizeof(s_buf) - 10)
+
+static uint8_t s_jbm[JBM_PAGES * SIM_NAND_PAGE_SIZE];
+
+/* The program: bytes that are no text, then text at TEXT_AT, and erased bytes past its end */
+static void make_jbm(const char *text, size_t text_len)
+{
+	memset(s_jbm, 0xff, sizeof(s_jbm));
+	for (size_t i = 0; i < JBM_LEN; i++)
+		s_jbm[i] = (uint8_t)(i * 7 + 1);
+	memcpy(s_jbm + TEXT_AT, text, text_len);
+}
+
+/* s_jbm at page of the slot at off, whose first two blocks are erased for its page 0 */
+static void put_program(uint32_t off, uint32_t page)
+{
+	const struct flash_area *fa;
+
+	CHECK_EQ(flash_area_open(PARTITION_ID(jbm_a_partition), &fa), 0);
+	if (page == 0)
+		CHECK_EQ(flash_erase(fa->fa_dev, off, JBM_ROOM), 0);
+	CHECK_EQ(flash_write(fa->fa_dev, off + page * sizeof(s_buf), s_jbm, sizeof(s_jbm)), 0);
+	flash_area_close(fa);
+}
+
+/* A JBM of this version in the slot at off, or the slot empty for NULL */
+static void put_jbm(uint32_t off, const char *version)
+{
+	const struct flash_area *fa;
+	char text[64];
+
+	if (version == NULL) {
+		CHECK_EQ(flash_area_open(PARTITION_ID(jbm_a_partition), &fa), 0);
+		CHECK_EQ(flash_erase(fa->fa_dev, off, JBM_ROOM), 0);
+		flash_area_close(fa);
+		return;
+	}
+	snprintf(text, sizeof(text), NAME "%s", version);
+	make_jbm(text, strlen(text) + 1);
+	put_program(off, 0);
+}
+
+/* A watch of the new places or the old ones, the backup running slot, or none for a slot of -1 */
+static void put_tables(bool old, int slot)
+{
+	if (old)
+		make_old(&s_vendor);
+	else
+		make_vendor(&s_vendor);
+	put_main(&s_vendor);
+	layout_choose(FTAB_MAIN, &s_vendor);
+	test_erased_backup();
+	if (slot >= 0)
+		CHECK_EQ(ftab_install((enum ftab_slot)slot, SIZE(jbm_a_partition)), 0);
+}
+
+/* What the reader says, whichever places were looked at before: the version, or "" and why */
+static void check_version(bool old, int rc, const char *want)
+{
+	char version[BOOT_VERSION_LEN + 1];
+
+	make_old(&s_tab);
+	layout_choose(FTAB_MAIN, old ? NULL : &s_tab);
+	CHECK_EQ(layout_is_old(), !old);
+	memset(version, 'x', sizeof(version));
+	CHECK_EQ(boot_jbm_version(&s_back, version), rc);
+	version[sizeof(version) - 1] = '\0';
+	if (strcmp(version, want) != 0) {
+		printf("  FAIL %s:%d: \"%s\", not \"%s\"\n", __FILE__, __LINE__, version, want);
+		s_failures++;
+	}
+}
+
+/* The slot that the table in effect runs, A or B, in the devicetree's places */
+static void test_jbm_version(void)
+{
+	struct sim_nand_stats a, b;
+
+	put_jbm(0x2c0000, "0.0.2");
+	put_jbm(0x4c0000, "0.0.1-1a2b3c4+debug");
+	put_tables(false, FTAB_SLOT_A);
+	check_version(false, 0, "0.0.2");
+	put_tables(false, FTAB_SLOT_B);
+	check_version(false, 0, "0.0.1-1a2b3c4+debug");
+	/* As long as one gets, and not with its end cut off */
+	put_jbm(0x4c0000, "10.10.10-1a2b3c4-dirty+trace");
+	sim_nand_stats(s_nand, &a);
+	check_version(false, 0, "10.10.10-1a2b3c4-dirty+trace");
+	/* It only reads */
+	sim_nand_stats(s_nand, &b);
+	CHECK_EQ(a.writes, b.writes);
+	CHECK_EQ(a.erases, b.erases);
+}
+
+/* On a watch of the old places, where the devicetree's have a program too, no JBM any more */
+static void test_jbm_version_old(void)
+{
+	const uint32_t backup = DT_REG_ADDR(PART(ftab_backup_partition)) /
+				(SIM_NAND_PAGE_SIZE * SIM_NAND_PAGES_PER_BLOCK);
+
+	put_jbm(0x2c0000, "7.7.7");
+	put_jbm(0x4c0000, "8.8.8");
+	put_jbm(OLD_JBM_A, "0.0.2");
+	put_jbm(OLD_JBM_B, "0.0.3");
+	put_tables(true, FTAB_SLOT_A);
+	check_version(true, 0, "0.0.2");
+	put_tables(true, FTAB_SLOT_B);
+	check_version(true, 0, "0.0.3");
+	/*
+	 * That backup torn, in the table or in its state: the boot loader may go by it all the
+	 * same, or by the one at 0x0, which runs slot A. Neither slot's is said
+	 */
+	CHECK_EQ(sim_nand_flip(s_nand, backup, 1, 0, 9), 0);
+	check_version(true, -EFAULT, "");
+	put_tables(true, FTAB_SLOT_B);
+	CHECK_EQ(sim_nand_flip(s_nand, backup, FTAB_INFO_OFFSET / SIM_NAND_PAGE_SIZE, 0, 9), 0);
+	check_version(true, -EFAULT, "");
+	/* None there, which reads: the one at 0x0 it is */
+	put_tables(true, -1);
+	check_version(true, 0, "0.0.2");
+}
+
+/* No table, or one that runs none of JBM's slots, whatever is in them */
+static void test_jbm_version_no_table(void)
+{
+	put_jbm(0x2c0000, "0.0.2");
+	put_jbm(0x4c0000, "0.0.3");
+	/* The watch's own firmware's, in the place of JBM's slot A */
+	put_tables(false, -1);
+	check_version(false, -ENOENT, "");
+	/* A backup, and none at 0x0: the watch starts nothing by it */
+	put_tables(false, FTAB_SLOT_A);
+	check_version(false, 0, "0.0.2");
+	put_main(NULL);
+	check_version(false, -EBADMSG, "");
+	test_erased_backup();
+	check_version(false, -EBADMSG, "");
+}
+
+/* A slot without a whole JBM's version in it: nothing, and not the other slot's */
+static void test_jbm_version_none(void)
+{
+	const uint32_t slot_b = 0x4c0000 / (SIM_NAND_PAGE_SIZE * SIM_NAND_PAGES_PER_BLOCK);
+	static const char endless[] = NAME "0.0.4";
+
+	put_jbm(0x2c0000, "0.0.2");
+	put_tables(false, FTAB_SLOT_B);
+	/* Empty */
+	put_jbm(0x4c0000, NULL);
+	check_version(false, -ENOEXEC, "");
+	/* A page that does not read, before the version or with it */
+	for (uint32_t page = 0; page <= TEXT_AT / sizeof(s_buf) + 1; page++) {
+		put_jbm(0x4c0000, "0.0.3");
+		check_version(false, 0, "0.0.3");
+		CHECK_EQ(sim_nand_flip(s_nand, slot_b, page, 2, 9), 0);
+		check_version(false, -EFAULT, "");
+	}
+	/* A program of another name, and the name alone */
+	make_jbm("JanusOS 0.0.3", sizeof("JanusOS 0.0.3"));
+	put_program(0x4c0000, 0);
+	check_version(false, -ENODATA, "");
+	make_jbm(NAME "%s", sizeof(NAME "%s"));
+	put_program(0x4c0000, 0);
+	check_version(false, -ENODATA, "");
+	/* Text without its end: where the program goes on, and where it is over */
+	make_jbm(endless, sizeof(endless) - 1);
+	s_jbm[TEXT_AT + sizeof(endless) - 1] = 0xff;
+	put_program(0x4c0000, 0);
+	check_version(false, -ENODATA, "");
+	make_jbm(endless, sizeof(endless) - 1);
+	memset(s_jbm + TEXT_AT + sizeof(endless) - 1, 0xff,
+	       sizeof(s_jbm) - TEXT_AT - sizeof(endless) + 1);
+	put_program(0x4c0000, 0);
+	check_version(false, -ENODATA, "");
+	/* Longer than a version gets */
+	put_jbm(0x4c0000, "10.10.10-1a2b3c4-dirty+traces");
+	check_version(false, -ENODATA, "");
+	/* What an earlier, longer program left past the end of the one there is not its version */
+	make_jbm("", 1);
+	put_program(0x4c0000, 0);
+	make_jbm(NAME "0.0.3", sizeof(NAME "0.0.3"));
+	put_program(0x4c0000, SIM_NAND_PAGES_PER_BLOCK);
+	check_version(false, -ENODATA, "");
+}
+
 int main(void)
 {
 	run("layout", test_layout);
@@ -797,6 +993,10 @@ int main(void)
 	run("effective", test_effective);
 	run("install refused", test_install_refused);
 	run("install old", test_install_old);
+	run("jbm version", test_jbm_version);
+	run("jbm version, old places", test_jbm_version_old);
+	run("jbm version, no table", test_jbm_version_no_table);
+	run("jbm version, none", test_jbm_version_none);
 	printf("%d failure(s)\n", s_failures);
 	exit(s_failures == 0 ? 0 : 1);
 	return 0;

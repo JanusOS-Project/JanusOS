@@ -60,26 +60,33 @@ static const char *full_name(const char *key)
 }
 
 /*
- * Resources on /user that this build does not read (resources/path.h) are said once: another build
- * put them there, and there they stay. The root's entries alone are looked at, not what is in them.
+ * Resources on the volume just mounted stand in for the system's, if this build reads them
+ * (resources/path.h): what was read before is stale. One that does not read them says so once:
+ * another build put them there, and there they stay. Without any, as after a format, nothing has
+ * changed, and nobody is told: the GUI would load a second copy of all it has, for which there is
+ * no room. The root's entries alone are looked at, not what is in them; one that cannot be read
+ * may have some.
  */
-static void tell_overrides(const char *mnt)
+static void tell_resources(const char *mnt)
 {
 	struct fs_dirent entry;
 	struct fs_dir_t dir;
+	int rc;
 
-	if (resource_overrides())
-		return;
 	fs_dir_t_init(&dir);
-	if (fs_opendir(&dir, mnt) != 0)
-		return;
-	while (fs_readdir(&dir, &entry) == 0 && entry.name[0] != '\0') {
-		if (entry.type == FS_DIR_ENTRY_DIR && resource_root(entry.name)) {
-			LOG_INF("resources on %s are passed over: this build reads /sys", mnt);
-			break;
-		}
+	rc = fs_opendir(&dir, mnt);
+	if (rc == 0) {
+		do {
+			rc = fs_readdir(&dir, &entry);
+		} while (rc == 0 && entry.name[0] != '\0' && !resource_root(entry.name));
+		(void)fs_closedir(&dir);
 	}
-	(void)fs_closedir(&dir);
+	if (rc == 0 && entry.name[0] == '\0')
+		return;
+	if (resource_overrides())
+		resource_changed();
+	else if (rc == 0)
+		LOG_INF("resources on %s are passed over: this build reads /sys", mnt);
 }
 
 /*
@@ -96,9 +103,7 @@ int sto_be_init(void)
 		LOG_ERR("cannot mount %s (%d)", mp->mnt_point, rc);
 		return -1;
 	}
-	/* Its files stand in for the system's, if they are read: what was read before is stale */
-	resource_changed();
-	tell_overrides(mp->mnt_point);
+	tell_resources(mp->mnt_point);
 	rc = settings_subsys_init();
 	if (rc != 0) {
 		LOG_ERR("cannot start the settings (%d)", rc);
@@ -333,6 +338,8 @@ int sto_be_erase(void)
 		LOG_ERR("cannot mount %s (%d)", mp->mnt_point, rc);
 		return -1;
 	}
-	resource_changed();
+	/* What stood in for the system's resources is gone, if this build read it */
+	if (resource_overrides())
+		resource_changed();
 	return make_settings_dirs();
 }

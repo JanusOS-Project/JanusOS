@@ -68,8 +68,8 @@ target_link_libraries(app PRIVATE janus_screen janus_link janus_dfu janus_shell 
 # at every build (cmake/janus_version.cmake)
 set(version_dir ${ZEPHYR_BINARY_DIR}/include/generated/jbm)
 add_custom_target(janus_jbm_version
-    COMMAND ${CMAKE_COMMAND} -DVERSION=${CONFIG_JBM_VERSION} -DVARIANT=${CONFIG_JBM_VARIANT}
-            -DMACRO=JBM_VERSION_FULL -DROOT=${janus_root}
+    COMMAND ${CMAKE_COMMAND} -DPROGRAM=jbm -DVERSION=${CONFIG_JBM_VERSION}
+            -DVARIANT=${CONFIG_JBM_VARIANT} -DMACRO=JBM_VERSION_FULL -DROOT=${janus_root}
             -DOUT=${version_dir}/jbm_version.h
             -P ${janus_root}/cmake/janus_version.cmake
     BYPRODUCTS ${version_dir}/jbm_version.h)
@@ -96,6 +96,7 @@ if(janus_port STREQUAL "mps2")
         sim/board_sim.c
         sim/page.c
         sim/sim_cmd.c
+        sim/touch_sim.c
         ${janus_root}/ports/sim/sim_battery.c
         ${janus_root}/ports/sim/sim_log.c)
     # With a radio (boards/mps2_radio.conf) the link is the watch's own (link/link_bt.c), and the

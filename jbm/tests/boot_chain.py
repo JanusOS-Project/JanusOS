@@ -195,6 +195,15 @@
 #                   does not read; off the charger with the battery empty, twice in a row, and after a
 #                   backup. Nothing is written, and none of JBM's starts is counted any more; the
 #                   next start is as before
+#   charger         whose charger JBM sets up (jbm/start/power.c), over whole starts: that of a watch
+#                   just put on a model it knows, and of one taken over, for certain: also as it
+#                   starts JanusOS without a word, by then; its flash only read; the table at 0x0 or
+#                   both lost, with a record that says so; in the old places, whichever slot 0x0 runs.
+#                   Of a model it does not know, where no table reads and nothing else says that JBM
+#                   was there, or where nothing reads, not one register is written. A watch taken over
+#                   has it set up before the screen, another once its model is known, which is looked
+#                   for once a start, not before the screen, and never by a silent start. No wake-up
+#                   from power-off, whose cause the simulator has none of
 #
 # Prints a line for each start, then "boot_chain: COMMAND passed", or what went wrong; exits 0 or 1.
 
@@ -294,6 +303,7 @@ LEAVE = os.path.join(HERE, 'leave.bridge')
 NO_PAGE = os.path.join(HERE, 'no_page.bridge')
 RAM = os.path.join(HERE, 'ram_any.bridge')
 RAM_BACKUP = os.path.join(HERE, 'ram_backup.bridge')
+CHARGER = os.path.join(HERE, 'charger_regs.bridge')
 
 
 # JBM's slots on a watch that a JBM from before 0.0.1 took over (boot/layout.h)
@@ -1777,6 +1787,120 @@ def case_ram(w):
     on('a flash that does not read', backup=False)
 
 
+# ---- the charger, set up on a watch of JBM's, else left as it was found
+
+# R00 to R0B with the screen lit, but for R08, the input's: as JBM sets them up, and as the chip
+# powers on (tests/charger/main.c)
+CHARGER_SET = 'af 07 00 f5 c8 1a 40 b6 .. 40 e4 00'
+CHARGER_FOUND = '9f ac 0f 91 a3 7a c0 37 .. 00 e0 00'
+
+
+SCREEN_ON = 'jbm: display on'
+SET_UP = 'charger: set up: '
+DARK_MA = 'jbm: charge current set to 96 mA, the screen off'
+LIT_MA = 'jbm: charge current set to 8 mA, the screen on'
+
+
+def in_order(s, lines, what):
+    """The first of each of lines is there, one after the other."""
+    order = [s.text.find(line) for line in lines]
+    s.expect(-1 not in order and order == sorted(order), f'{what}: not in order: {lines}, {order}')
+
+
+def looked_once(s, what, silent=False):
+    """The regions listed once; the model looked for once, the screen on by then: it may take
+    seconds on a watch. And not at all in a silent start."""
+    # A flash only read has no device for them, which is found out once too
+    s.expect(len(re.findall('jbm: (?:region ftab: |no ftab region )', s.text)) == 1,
+             f'{what}: the regions not listed once')
+    # The table at 0x0, read or not, is the first it says something of on every flash
+    looked = s.text.count('jbm: ftab: ')
+    if silent:
+        s.expect(not looked and not s.has('jbm: model ') and not s.has(SCREEN_ON),
+                 f'{what}: not without a word, or the model looked for')
+        return
+    s.expect(looked == 1, f'{what}: the model looked for {looked} times')
+    in_order(s, (SCREEN_ON, 'jbm: ftab: ', 'jbm: model '), what)
+
+
+def charger_is(w, ours, what):
+    """A start to the menu: the charger set up if ours, before the screen on a watch 'taken' over,
+    after the model on one of a 'model' JBM knows; else never written to."""
+    s = w.start(CHARGER)
+    s.expect(s.up(), f'{what}: not up')
+    looked_once(s, what)
+    if ours == 'taken':
+        in_order(s, (SET_UP, DARK_MA, SCREEN_ON, LIT_MA), what)
+    elif ours == 'model':
+        in_order(s, (SCREEN_ON, 'jbm: model ', SET_UP, LIT_MA), what)
+        s.expect(not s.has(DARK_MA), f'{what}: a current set before the charger was')
+    else:
+        s.expect(re.findall(r'the charger is left as it was found: (.*)', s.text) not in ([], ['']),
+                 f'{what}: no reason in the log')
+    regs = re.search(r'^charger: regs ([0-9a-f ]+), (\d+) writes$', s.text, re.M)
+    s.expect(regs, f'{what}: no registers')
+    print(f'{what}: {regs[0]}')
+    s.expect(re.fullmatch(CHARGER_SET if ours else CHARGER_FOUND, regs[1]) and
+             (int(regs[2]) > 0) == bool(ours), f'{what}: the charger is {"not " if ours else ""}set up')
+    s.expect(s.text.count('jbm: the charger is left as it was found: ') == (0 if ours else 1),
+             f'{what}: the log says else')
+    s.expect(ours or not s.has('charge current'), f'{what}: a current said to be set, or not')
+    return s
+
+
+def case_charger(w):
+    taken = Flash(w.a.start_from, w.a.record)
+    state = BLOCK + vendor_watch.INFO_OFFSET
+    for tables in ('promax', 'promaxplus'):
+        just_put(w, 'A', tables, tables)
+        charger_is(w, 'model', f'just put on, {tables}')
+    just_put(w, 'A', 'unknown', 'ultra')
+    charger_is(w, None, 'a model JBM does not know')
+    just_put(w)
+    w.flash.play('unlisted')
+    charger_is(w, None, 'a model JBM knows, the flash only read')
+    # The first page of each, which JBM does not read, and the boot loader does all the same
+    just_put(w)
+    w.flash.tear(0)
+    w.flash.tear(BLOCK)
+    w.first = w.flash.first()
+    charger_is(w, None, 'neither table reads, and nothing else says whose it is')
+    # Nor the boot record: a watch may have been taken over, but nothing says so
+    just_put(w, chip='no-size')
+    charger_is(w, None, 'a flash that does not read')
+
+    # Taken over: without a word, the charger set up before JanusOS is started
+    w.fresh()
+    s = w.start(FULL)
+    s.expect(s.end == JANUS, 'JanusOS not installed')
+    looked_once(s, 'the install')
+    in_order(s, (SET_UP, DARK_MA, SCREEN_ON, LIT_MA), 'the install')
+    s = w.start()
+    s.expect(s.end == JANUS, 'JanusOS not started')
+    looked_once(s, 'a silent start', silent=True)
+    in_order(s, ('charger: found: ', SET_UP, DARK_MA, 'jbm: silent, starting JanusOS'),
+             'a silent start')
+    w.fresh()
+    charger_is(w, 'taken', 'taken over')
+    w.fresh()
+    w.flash.play('unlisted')
+    charger_is(w, 'taken', 'taken over, the flash only read')
+    for off, what in (((0,), 'the table at 0x0'), ((state,), 'the backup'), ((0, state), 'both')):
+        w.fresh()
+        # Read only, so that JBM does not write the backup again first
+        w.flash.play('unlisted')
+        for at in off:
+            w.flash.tear(at)
+        w.first = w.flash.first()
+        charger_is(w, 'taken', f'taken over, {what} lost, with its record')
+    # In the old places; and one that the table at 0x0 runs slot B of, which JBM installs nothing on
+    for jbm, tables, more in (('A', 'old_a', 'erased'), ('B', 'old_b', 'jbm')):
+        just_put(w, jbm, tables, 'none', more=('--other', more))
+        for at in (DEVINFO, w.a.record):
+            w.flash.write(at, taken.read(at, BLOCK))
+        charger_is(w, 'taken', f'in the old places, {tables}')
+
+
 # ---- the takeover, the table at 0x0 the watch's own for good
 
 # The watches: the tables, and the slot the watch's own update put JBM into
@@ -2497,6 +2621,7 @@ CASES = {'self': case_self, 'self_back': case_self_back,
          'torn_vendor': case_torn_vendor, 'torn_menu': case_torn_menu,
          'no_page': case_no_page, 'not_back': case_not_back, 'no_table': case_no_table,
          'strange': case_strange, 'not_offered': case_not_offered, 'ram': case_ram,
+         'charger': case_charger,
          **{f'{name}_{kind}': functools.partial(case, kind=kind)
             for name, case in STAY_CASES.items() for kind in STAYERS},
          'stay_not': case_stay_not,

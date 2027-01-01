@@ -309,19 +309,54 @@ static int read_record_raw(uint32_t off, void *buf, size_t len)
 	return chip_read_at(region_record_offset() + off, buf, len);
 }
 
-bool takeover_begun_raw(void)
+/* What the flash says of a takeover: UNSURE where nothing that reads says it either way */
+enum taken {
+	TAKEN_NO,
+	TAKEN_YES,
+	TAKEN_UNSURE
+};
+
+/*
+ * Whether JBM has begun to take the watch over, the tables and the record read from the chip.
+ * *old_b is set on a watch that a JBM from before 0.0.1 left to run its slot B by the table at 0x0
+ * too, which is TAKEN_NO: this JBM does not know that table (ftab_main_known()), though the backup
+ * says who had the watch
+ */
+static enum taken taken_raw(bool *old_b)
 {
 	static struct boot_rec_state rec;
 	enum ftab_slot s;
 	bool main = chip_read_table(FTAB_MAIN, &s_main) == 0;
 
+	*old_b = false;
 	/* Where there is no flash device region_init() could not tell the places */
 	if (layout_is_old() || (main && layout_table_old(FTAB_MAIN, &s_main)))
-		return true;
-	if (chip_read_table(FTAB_BACKUP, &s_t) == 0)
-		return ftab_running(&s_t, &s) == 0 ||
-		       (!main && layout_table_old(FTAB_BACKUP, &s_t));
-	return !main || boot_rec_scan_raw(read_record_raw, &rec) != 0 || begun(&rec);
+		return TAKEN_YES;
+	if (chip_read_table(FTAB_BACKUP, &s_t) == 0) {
+		bool old = layout_table_old(FTAB_BACKUP, &s_t);
+
+		*old_b = main && old;
+		return ftab_running(&s_t, &s) == 0 || (!main && old) ? TAKEN_YES : TAKEN_NO;
+	}
+	if (boot_rec_scan_raw(read_record_raw, &rec) != 0)
+		return TAKEN_UNSURE;
+	if (begun(&rec))
+		return TAKEN_YES;
+	return main ? TAKEN_NO : TAKEN_UNSURE;
+}
+
+bool takeover_begun_raw(void)
+{
+	bool old_b;
+
+	return taken_raw(&old_b) != TAKEN_NO;
+}
+
+bool takeover_certain_raw(void)
+{
+	bool old_b;
+
+	return taken_raw(&old_b) == TAKEN_YES || old_b;
 }
 
 bool takeover_foreign(void)

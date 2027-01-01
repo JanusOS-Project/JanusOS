@@ -5,13 +5,13 @@
  * The watch test of Settings' pages for a new date and a new time, docs/architecture/
  * system-surfaces.md, "Watch test", for the development RAM image of the HK10 Pro Max+ only
  * (-DJANUS_TEST_RAM_STEPS=settings_datetime), as steps of the watch step runner (watch_steps.h).
- * That image has no companion and so knows no phone: Date & Time has a row for each of the two,
- * whoever sets the clock of the watch otherwise. Each page is opened by its row and must show the
- * watch's clock. The test then gives the edit a value of its own, as the pages' Pickers would, so
- * that every window after it has one value to show: each field chosen by a tap and turned, round
- * both of its ends or past one, and the day brought down to the last of a February. Cancel, the
- * chevron, an edge swipe and a crown press leave the pages, each with a changed edit, and the next
- * must open on the clock again. Nothing here sets the clock: Set is not tapped.
+ * That image starts without the phones the watch is paired with: Date & Time has a row for each of
+ * the two, whoever sets the clock of the watch otherwise. Each page is opened by its row and must
+ * show the watch's clock. The test then gives the edit a value of its own, as the pages' Pickers
+ * would, so that every window after it has one value to show: each field chosen by a tap and
+ * turned, round both of its ends or past one, and the day brought down to the last of a February.
+ * Cancel, the chevron, an edge swipe and a crown press leave the pages, each with a changed edit,
+ * and the next must open on the clock again. Nothing here sets the clock: Set is not tapped.
  */
 #include "../watch_steps.h"
 
@@ -257,6 +257,7 @@ static const struct ws_step s_steps[] = {
 	  .at = settings_cell,
 	  .layer = "launched",
 	  .front = "preferences",
+	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
 	/* 3: Date & Time, by its row */

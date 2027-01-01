@@ -28,7 +28,7 @@ flowchart TB
         DC[Data center topics and services]
     end
     subgraph companion [companion/]
-        F["Features: time, activity, settings, device, find"]
+        F["Features: time, activity, settings, device, find, media"]
         H["Host: sessions, one thread, which protocol"]
         J["janus/: our protocol"]
         G["gadgetbridge/: later"]
@@ -229,8 +229,20 @@ What a protocol has the phone do goes through one function of the host, `host_as
 finds the question's [feature](phone-features.md), refuses with `-ENOTSUP` what the phone
 did not list, keeps the question under a token and has the protocol send it. The
 protocol says how it went with `companion_session_answered()`, after 10 s at the latest,
-and the host answers for it when the session ends. At most four questions wait. More get
-`-EBUSY`.
+and the host answers for it when the session ends. So a question that was taken has
+exactly one answer, which never comes from inside `host_ask()`.
+
+| Question | Has the phone |
+| --- | --- |
+| `COMPANION_RING` | Ring, or stop |
+| `COMPANION_MEDIA` | Play, pause, go to another track, set its volume |
+| `COMPANION_FOLLOW` | Tell more of what it plays, or no longer |
+| `COMPANION_COVER` | Give a piece of a cover, straight into the memory that the feature has for it |
+
+At most `COMPANION_REQUESTS_MAX` questions wait, which is room for all that the features can
+have under way together. More get `-EBUSY`. How many the phone takes at a time is the protocol's to keep.
+Ours asks for the pieces of a cover on the slower channel, and when the phone takes only one
+more, a question of the user's goes before a piece.
 
 ## Features
 
@@ -240,11 +252,12 @@ value, and end in a data center command, state or query.
 
 | Feature | Offers | Topics |
 | --- | --- | --- |
-| Device | Identity, battery, draw attention | `system/device`, `power/battery`, `phone/locate` |
+| Device | Identity, battery, draw attention | `system/device`, [`system/boot_manager`](device-info.md#systemboot_manager), `power/battery`, `phone/locate` |
 | Time | Set clock and zone together, to the full second, if the user leaves it to the phone | `time/set`, `time/clock`, `time/zone`, `settings/time`, `settings/time_set` |
 | Activity | Today, history from a moment on, the daily goal | `health/steps`, `health/hr`, `health/history`, `settings/health` |
 | Settings | Read all, change some, hear of changes; [the phone's own language](#whose-language-the-watch-speaks), if the user leaves it to the phone | `settings/*` |
 | Phone | Who is connected, [what they can do](phone-features.md), ring the phone | `phone/link`, `phone/features`, `phone/find` |
+| Media | What the phone plays with its cover, commands to it ([Now Playing](now-playing.md)) | `phone/music`, `phone/cover`, `phone/cover_read`, `phone/music_ctl`, `phone/music_follow` |
 
 The limits of a protocol stay in the protocol: how many buckets fit a message is
 no business of the activity feature, which hands out one bucket at a time.
@@ -482,16 +495,18 @@ written one by one into the message instead.
 | Stack, `CONFIG_JANUS_COMPANION_STACK_SIZE` | 5 KB |
 | Queue, `CONFIG_JANUS_COMPANION_WINDOW` packets of `CONFIG_JANUS_COMPANION_PACKET_MAX` | 2.4 KB |
 | Session, two messages in and one and a half out of `CONFIG_JANUS_COMPANION_MESSAGE_MAX` | 8 KB |
+| Covers, the one shown and the one that comes, of `DC_COVER_MAX` each, in PSRAM on a watch | 64 KB |
 
 ## Power
 
 An idle session costs what its connection costs. The link asks for long intervals
 with peripheral latency when no packet has moved for 2 s and the screen is off. The
-companion never polls. Events wait for the shortest time the phone asked for,
-`CONFIG_JANUS_COMPANION_EVENT_MIN_MS` at least. While nobody is connected, no
-protocol runs, and only three topics are subscribed to, `phone/link`, `settings/time` and
-`settings/locale`, for [a watch without a phone](#without-a-phone). They change when a
-user does something.
+companion never polls. It asks for more of what the phone plays
+[only while somebody looks](now-playing.md#from-the-player-to-the-topics). Events wait for
+the shortest time the phone asked for, `CONFIG_JANUS_COMPANION_EVENT_MIN_MS` at least.
+While nobody is connected, no protocol runs, and only three topics are subscribed to,
+`phone/link`, `settings/time` and `settings/locale`, for
+[a watch without a phone](#without-a-phone). They change when a user does something.
 
 ## Add Gadgetbridge
 
@@ -509,11 +524,13 @@ answers, no versions and no flow control.
 | `{"t":"act","stp":12,...}` and its interval | `changed()` with `COMPANION_TODAY`. Today's steps, less those told before |
 | `{"t":"actfetch","ts":...}` | Activity feature, history from a moment on |
 | `{"t":"find","n":true}` | Device feature, draw attention |
-| `{"t":"findPhone","n":true}` | `ask()` with `COMPANION_RING`, for `phone/find` |
-| `{"t":"notify"}`, `call`, `musicinfo`, `weather` | Features that our protocol has as drafts. The feature comes first, then both adapters |
+| `{"t":"findPhone","n":true}` | `ask()` with `COMPANION_RING`, for `phone/find`. No answer comes, so it is answered once it is sent |
+| `{"t":"musicinfo"}`, `musicstate` | Media feature, with the last of each put together into one state |
+| `{"t":"music","n":"next"}` | `ask()` with `COMPANION_MEDIA` |
+| `{"t":"notify"}`, `call`, `weather` | Features that our protocol has as drafts. The feature comes first, then both adapters |
 
 [`tests/companion/lines.c`](../../tests/companion/lines.c) is a second, tiny protocol of
-text lines that uses three features, on an endpoint beside ours. It exists to keep this
+text lines that uses four features, on an endpoint beside ours. It exists to keep this
 door open: a change that ties features or host to our format breaks it.
 
 ## Alternatives not taken

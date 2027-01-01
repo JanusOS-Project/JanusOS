@@ -1,0 +1,61 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Settings' page for how long somebody sits before the watch says so
+  (docs/architecture/system-surfaces.md): the lengths there are, in minutes. The mark follows
+  settings/sit; a length that a phone has set and that is not here has none.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Font id="check" family="material-symbols" size="40"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"/>
+    <Style id="row" background="0x181818" pressedBackground="0x282828" backgroundOpacity="255"
+        radius="22" paddingX="24"/>
+    <Style id="mark" font="check" textColor="0x30d158"/>
+    <Style id="hidden" opacity="0"/>
+    <Style id="shown" opacity="255"/>
+  </Resources>
+  <Row id="back" close="true" x="22" y="23" width="content" height="56" main="start" gap="10"
+      textColor="0x30d158">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="@settings.interval" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <!-- The room at the end keeps the last row clear of the panel's rounded corners -->
+  <Scroll id="list" y="84" width="100%" height="410" crown="true" direction="column" gap="10"
+      style="bare" paddingX="22" paddingBottom="40" textColor="0xffffff">
+    <Row id="c30" height="84" style="row" onTap="interval" data="30">
+      <Label text="@settings.interval.30" textStyle="headline"/>
+      <Label text="&#xE5CA;" style="mark hidden">
+        <When bind="settings/sit.interval_min" equals="30" style="shown"/>
+      </Label>
+    </Row>
+    <Row id="c45" height="84" style="row" onTap="interval" data="45">
+      <Label text="@settings.interval.45" textStyle="headline"/>
+      <Label text="&#xE5CA;" style="mark hidden">
+        <When bind="settings/sit.interval_min" equals="45" style="shown"/>
+      </Label>
+    </Row>
+    <Row id="c60" height="84" style="row" onTap="interval" data="60">
+      <Label text="@settings.interval.60" textStyle="headline"/>
+      <Label text="&#xE5CA;" style="mark hidden">
+        <When bind="settings/sit.interval_min" equals="60" style="shown"/>
+      </Label>
+    </Row>
+    <Row id="c90" height="84" style="row" onTap="interval" data="90">
+      <Label text="@settings.interval.90" textStyle="headline"/>
+      <Label text="&#xE5CA;" style="mark hidden">
+        <When bind="settings/sit.interval_min" equals="90" style="shown"/>
+      </Label>
+    </Row>
+    <Row id="c120" height="84" style="row" onTap="interval" data="120">
+      <Label text="@settings.interval.120" textStyle="headline"/>
+      <Label text="&#xE5CA;" style="mark hidden">
+        <When bind="settings/sit.interval_min" equals="120" style="shown"/>
+      </Label>
+    </Row>
+  </Scroll>
+</Page>

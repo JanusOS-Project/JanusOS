@@ -19,6 +19,8 @@ objects. Keep app admission and launcher gestures outside this layer.
 - A press on a control that opens a page prepares the page and nothing else: nothing visible,
   nothing published, `pm_open_pending()` false. It becomes the opening only with the click. Any other
   end drops the page with `pm_page_drop()`, untold, as it was never opened.
+- Give no page up in silence. Set `s_why` where one fails; the log has its name and the reason
+  once for each time it is asked for, and nothing for a press.
 
 ## Verification
 

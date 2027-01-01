@@ -16,6 +16,7 @@
 
 #include "osal/osal.h"
 #include "osal/log.h"
+#include "signs.h"
 #include "wm/input.h"
 
 #include <stdio.h>
@@ -25,7 +26,8 @@ LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 /*
  * The face page, while it is built: its box; the view, a plain box filling it, which create()
  * returns and the page manager hands back to destroy(); and the face in the view. Another face
- * put on is built into the same view, so the view the page manager holds stays the page's.
+ * put on is built into the same view, so the view the page manager holds stays the page's. The
+ * system's signs (signs.h) lie over any of them.
  */
 static lv_obj_t *s_host;
 static lv_obj_t *s_view;
@@ -48,6 +50,7 @@ static lv_obj_t *face_create(lv_obj_t *host)
 	}
 	s_host = host;
 	s_view = view;
+	signs_show(view);
 	return view;
 }
 
@@ -60,6 +63,7 @@ static void face_destroy(lv_obj_t *view)
 		LOG_INF("face: asked to delete a view that is not the face page's");
 		return;
 	}
+	signs_drop();
 	gui_face_delete(s_face);
 	lv_obj_delete(view);
 	s_host = NULL;
@@ -113,6 +117,7 @@ static void face_changed(void *user)
 	s_face = gui_face_create(s_view);
 	if (s_face == NULL)
 		LOG_INF("face: the new face does not build");
+	signs_raise();
 }
 
 static uint32_t validation_begin;

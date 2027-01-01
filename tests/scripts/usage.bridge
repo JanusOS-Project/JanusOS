@@ -8,7 +8,7 @@ wait 550
 x crown press
 until 3000 crown press: root taken
 wait 500
-p 249 247
+p 293 247
 wait 60
 r
 wait 1000

@@ -16,6 +16,8 @@
 #include "datacenter/fields.h"
 #include "datacenter/topics/phone.h"
 #include "gui/gui.h"
+#include "gui/transition.h"
+#include "music/music.h"
 #include "need/need.h"
 #include "overlay/phone.h"
 #include "runtime/abi.h"
@@ -63,7 +65,12 @@ static void app_run(void *arg)
 	} while (rc >= 0 || rc == RTM_ETIMEOUT);
 }
 
-static int s_enters, s_leaves, s_answer;
+static int s_prepares, s_enters, s_leaves, s_answer;
+
+static void prepare(void)
+{
+	s_prepares++;
+}
 
 static int enter(void)
 {
@@ -76,7 +83,7 @@ static void leave(void)
 	s_leaves++;
 }
 
-static const struct apps_system controller = { .enter = enter, .leave = leave };
+static const struct apps_system controller = { .prepare = prepare, .enter = enter, .leave = leave };
 
 static const struct apps_page surface_pages[] = {
 	{ "root", "S:system/needsys/root.xml" },
@@ -117,6 +124,8 @@ static const struct am_app *s_surface, *s_app;
 /* ---------------------------------------------------------------- the launch and its owner */
 
 static nav_token_t s_token;
+/* The layer it is under, which a visit has of its own */
+static const char *s_layer = "launched";
 static unsigned int s_backs;
 
 static bool menu_open(void)
@@ -132,7 +141,7 @@ static bool menu_back(void)
 	return true;
 }
 
-static const struct nav_menu_ops s_ops = { menu_open, menu_back };
+static const struct nav_menu_ops s_ops = { .open = menu_open, .back = menu_back };
 
 static void offers(uint8_t ring)
 {
@@ -221,7 +230,7 @@ static void look(void)
 	lv_obj_t *host = nav_host(s_token);
 	const struct am_app *front = am_foreground();
 
-	if (!host || !on_top("launched"))
+	if (!host || !on_top(s_layer))
 		return;
 	if (lv_obj_get_child_count(host) != 1 || waits() != (am_state(front) == AM_HELD))
 		s_wrong++;
@@ -308,7 +317,7 @@ static void says(const char *title, const char *name, const char *text, unsigned
 static void held(const struct am_app *a, bool yes, unsigned int line)
 {
 	if (am_foreground() != a || am_state(a) != (yes ? AM_HELD : AM_FOREGROUND) ||
-	    waits() != yes || !on_top("launched")) {
+	    waits() != yes || !on_top(s_layer)) {
 		printf("  FAIL %s:%u: %s is in state %d, with %s\n", __FILE__, line,
 		       am_desc(a)->name, (int)am_state(a), waits() ? "the line" : "its own page");
 		test_failures++;
@@ -334,7 +343,7 @@ static void back(const struct am_app *before, unsigned int line)
 static bool binds_phone(const char *path)
 {
 	static const char *const free_to_all[] = { "phone/link", "phone/features" };
-	static char text[8192];
+	static char text[16384];
 	uint32_t n = 0;
 	lv_fs_file_t file;
 	bool found = false;
@@ -386,6 +395,8 @@ static void catalog(void)
 	for (size_t i = 0; i < all->count; i++)
 		CHECK_EQ(unsaid(all->items[i]), 0);
 	CHECK_EQ(unsaid(&settings_desc), 0);
+	CHECK_EQ(unsaid(&music_desc), 0);
+	CHECK(music_desc.needs && !strcmp(music_desc.needs, "media"));
 
 	CHECK(apps_validate(&one, NULL));
 	d.needs = NULL;
@@ -637,11 +648,16 @@ static void changes_back(void)
 	unsigned int n = starts(), backs = s_backs;
 
 	offers(DC_FEATURE_UNPAIRED);
+	s_prepares = 0;
 	if (!open(&test_need_surface))
 		return;
 	for (int i = 0; i < 3; i++) {
+		/* It has nothing to say while its page is not wanted, and says it before the page
+		 * is built */
+		CHECK_EQ(s_prepares, i);
 		offers(DC_FEATURE_READY);
 		nav_follow();
+		CHECK_EQ(s_prepares, i + 1);
 		run_for(5 * i);
 		offers(DC_FEATURE_UNPAIRED);
 		turn(120);
@@ -755,6 +771,77 @@ static void refuses(void)
 	s_enters = 0;
 }
 
+/* Opened over the root's page and left to it, with no menu in between, at rest or on its way in */
+static bool visit(bool rest)
+{
+	/* The launch that a visit opens is the next one */
+	s_token = nav_predict("needsys");
+	CHECK(s_token != 0);
+	nav_cancel(s_token++);
+	CHECK_EQ(nav_visit("needsys"), 0);
+	for (int i = 0; i < 400 && !tr_busy(); i++)
+		run_for(5);
+	CHECK(tr_busy());
+	if (rest)
+		turn(CONFIG_JANUS_TR_SLIDE_MS + 100);
+	return nav_host(s_token) != NULL;
+}
+
+static void visit_over(unsigned int line)
+{
+	turn(CONFIG_JANUS_TR_SLIDE_MS + 100);
+	if (!on_top("root") || nav_busy() || tr_busy() || am_foreground() != NULL) {
+		printf("  FAIL %s:%u: not back from the visit\n", __FILE__, line);
+		test_failures++;
+	}
+}
+
+/* A visit waits for the phone as any launch does, and goes back to the page it came from */
+static void visited(void)
+{
+	unsigned int backs = s_backs;
+
+	s_layer = "visited";
+	offers(DC_FEATURE_READY);
+	if (!visit(true))
+		return;
+	held(s_surface, false, __LINE__);
+	CHECK_EQ(s_enters, 1);
+	offers(DC_FEATURE_AWAY);
+	turn(PATIENCE_MS - 1000);
+	held(s_surface, false, __LINE__);
+	turn(1600);
+	held(s_surface, true, __LINE__);
+	CHECK_EQ(s_leaves, 1);
+	says("Need surface", "away", "Your phone is not nearby", __LINE__);
+	offers(DC_FEATURE_READY);
+	turn(400);
+	held(s_surface, false, __LINE__);
+	offers(DC_FEATURE_MISSING);
+	turn(400);
+	held(s_surface, true, __LINE__);
+	CHECK(s_enters == 2 && s_leaves == 2);
+	crown();
+	visit_over(__LINE__);
+	/* Gone for certain while it slides in: the line is there once it has arrived */
+	offers(DC_FEATURE_READY);
+	if (!visit(false))
+		return;
+	offers(DC_FEATURE_UNPAIRED);
+	turn(CONFIG_JANUS_TR_SLIDE_MS + 600);
+	held(s_surface, true, __LINE__);
+	says("Need surface", "unpaired", "Open Janus on\nyour phone to pair", __LINE__);
+	/* It refuses to go on as the phone comes: that ends it */
+	s_answer = -1;
+	offers(DC_FEATURE_READY);
+	turn(400);
+	visit_over(__LINE__);
+	s_answer = 0;
+	CHECK_EQ(s_backs, backs);
+	s_enters = s_leaves = 0;
+	s_layer = "launched";
+}
+
 /* Opened again while its last instance is still ending: it is not taken for one that has ended */
 static void reclaimed(void)
 {
@@ -831,6 +918,7 @@ void test_need(void)
 	changes_back();
 	dark();
 	refuses();
+	visited();
 	reclaimed();
 	memory();
 	frame_hook = NULL;

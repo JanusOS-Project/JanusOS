@@ -43,6 +43,10 @@ Only the reusable parser and its random salt provider are built. The
 Janus GUI reader owns the page vocabulary and the file worker owns the
 parser allocator. Disable DTDs and general entities in every build.
 
+[TJpgDec](../../cmake/tjpgd.cmake), LVGL's copy of it, is built as a library of its own for
+`gui/core/jpeg.c`. LVGL's option for it stays off: it adds an image decoder that is asked about every
+picture LVGL opens and decodes on the GUI thread.
+
 West fetches the pinned Espruino project by name. Only
 `libs/misc/stepcount.c` enters `janus_motion_algorithms`. Services and the
 motion test have private access to its header. Do not add that firmware's build

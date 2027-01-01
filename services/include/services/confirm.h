@@ -9,13 +9,14 @@
  * or on trial (boot). On trial, until a JanusOS was confirmed once, /user still holds the original
  * data and is left alone; once JanusOS is up, it confirms its slot in the boot record, then, the
  * first time, erases the crash record and the log and formats /user, and records that in the boot
- * record. Built with CONFIG_JANUS_BOOT; used by main.c only, which calls the three below in order.
+ * record. The same thread finds the version of the JBM beside this JanusOS, system/boot_manager.
+ * Built with CONFIG_JANUS_BOOT; used by main.c only, which calls the three below in order.
  *
  * The crash record and the log lie over the original sys volume: like /user, nothing may write
  * them before USER_READY, which is when /user is attached (services_attach_user()).
  *
  * A RAM image (CONFIG_JANUS_RAM_IMAGE) runs from no slot and has /user in RAM. There the calls do
- * nothing of this, and confirm_boot() is false.
+ * nothing of this: the version of JBM is published as not known, and confirm_boot() is false.
  */
 #ifndef SERVICES_CONFIRM_H
 #define SERVICES_CONFIRM_H
@@ -38,7 +39,8 @@ bool confirm_boot(void);
 
 /**
  * @brief On the boot thread, before it waits for the services: what this boot does about /user.
- * Start the thread that says JanusOS is up once the UI is, and confirms a trial; confirmed without
+ * Start the thread that says JanusOS is up once the UI is, and confirms a trial, and that publishes
+ * system/boot_manager after the first frame, or some seconds later without one; confirmed without
  * /user formatted, as when the power went in the middle of a confirmation, erase the crash record
  * and the log and format /user now.
  */

@@ -19,6 +19,10 @@ typed data center topics. Keep presentation outside services.
   of it, for good: do nothing in there that needs a phone.
 - Count steps into `health/activity.h` only. Today's total is the sum of its
   buckets, never a counter beside them.
+- Leave to `wm/overlay/alert.c` whether and when the user hears of something. A service
+  publishes an event, and knows nothing of a screen, a motor or Do Not Disturb.
+- Look at what goes by the minute in `time/clock`, which wakes the watch anyway. Take the time
+  that passed from the uptime: a minute may be late, missing or there twice.
 - Check free text settings, such as the device name, as UTF-8 without control
   characters. A stored value that fails the check takes the default on load.
 
@@ -29,6 +33,13 @@ and interleaved streams with `tests/motion/` when updating a detector.
 Keep whatever decides on movement in portable files of `health/`, which
 [the host's build](../tools/replay/) takes along, and compare both with
 [a replay](../docs/development/testing.md#replayed-movement).
+
+The rules of the reminder to get up are in `health/sit.c`, without a clock, a sensor or a topic.
+`health/sitting.c` hands them what the motion stream has left. Neither may ask for samples, a
+timer or a wake-up of its own.
+
+Whether anything may disturb the user is `quiet/now`. Read it at that moment, and never
+store or work it out a second time: the rules are [quiet/](quiet/AGENTS.md)'s.
 
 Only the steps of a recognized walk count. `health/walk.c` decides that and is
 JanusOS's own: change it directly, with the reason in how arms and feet move, and
@@ -57,6 +68,7 @@ volume (`janus.services.user_later`), and with `janus.services.zephyr_settings*`
 Zephyr's own subsystems save.
 The scenarios `janus.services.usage*` run the usage service over two restarts,
 `janus.services.history` the history of steps.
+Run `tests/quiet/` after a change to the rules of Do Not Disturb.
 Run `tests/motion_record/` after a change to the recorder or to `trace/record.c`.
 Run `tests/storage_log/` after a change to the logs. A change to their files
 needs a new format number.

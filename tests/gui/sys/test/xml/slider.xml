@@ -1,0 +1,19 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: a page of the app "tapp" with Sliders in a list that scrolls, one the crown turns, one
+  that fills from the bottom, and one whose maximum is edit.max_day (test_slider.c).
+-->
+<Page version="2" width="100%" height="100%" padding="0" borderWidth="0">
+  <Container id="list" scrollable="true" width="100%" height="100%"
+      padding="0" borderWidth="0">
+    <Slider id="level" x="20" y="20" width="200" height="40" bind="main.count" crown="true" step="5"
+        color="0xffffff" trackColor="0x303030" onChange="level"/>
+    <Slider id="up" x="20" y="80" width="40" height="120" min="-60" max="60" direction="column"
+        bind="main.count" onChange="up"/>
+    <Slider id="most" x="80" y="80" width="100" height="40" maxBind="edit.max_day" bind="edit.day"
+        onChange="most"/>
+    <Spacer y="400" width="10" height="100"/>
+  </Container>
+</Page>

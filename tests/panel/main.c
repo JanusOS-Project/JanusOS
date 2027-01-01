@@ -264,6 +264,43 @@ static uint32_t shown(void)
 	return crc32_ieee((const uint8_t *)memory, sizeof(memory));
 }
 
+/*
+ * A board on which no display starts draws into what a watch draws into: whole frames of whole
+ * cache lines, which the drawing engine works in, though there is nothing to send and so no second
+ * one. What is measured there says something of a watch
+ */
+static void test_no_display(void)
+{
+	size_t rows = IS_ENABLED(CONFIG_JANUS_SCREEN_FRAME_BUFFER) ? HEIGHT : HEIGHT / 10;
+	size_t row = WIDTH * sizeof(uint16_t);
+	struct osal_heap_stats before = { 0 }, after = { 0 };
+	lv_display_t *disp;
+	lv_draw_buf_t *buf;
+	void *pixels;
+
+	(void)osal_heap_stats(&before);
+	disp = screen_start(NULL);
+	(void)osal_heap_stats(&after);
+	buf = disp ? lv_display_get_buf_active(disp) : NULL;
+	pixels = buf ? buf->data : NULL;
+	if (pixels == NULL || buf->data_size / row != rows ||
+	    after.used - before.used > (rows + 1) * row) {
+		printf("without a display LVGL draws into %u bytes, %u of the heap\n",
+		       buf ? (unsigned int)buf->data_size : 0,
+		       (unsigned int)(after.used - before.used));
+		failures++;
+	}
+	lit = false;
+	run_gui();
+	if (lit) {
+		printf("a panel is lit that nobody has started\n");
+		failures++;
+	}
+	if (disp)
+		lv_display_delete(disp);
+	osal_free(pixels);
+}
+
 /* As JBM's menu and JanusOS's pages have it: dark with nobody there, lit again by a key */
 static void test_screen(void)
 {
@@ -273,8 +310,6 @@ static void test_screen(void)
 
 	noise();
 	lit = false;
-	lv_init();
-	lv_tick_set_cb(k_uptime_get_32);
 	disp = screen_start(screen_display());
 	if (disp == NULL) {
 		printf("no display for LVGL\n");
@@ -320,6 +355,9 @@ static void runner(void *arg)
 	test_driver(DEVICE_DT_GET(FT2308));
 	test_driver(DEVICE_DT_GET(ILI8688F));
 	(void)display_blanking_on(DEVICE_DT_GET(ILI8688F));
+	lv_init();
+	lv_tick_set_cb(k_uptime_get_32);
+	test_no_display();
 	test_screen();
 	printf("%d failure(s)\n", failures);
 	exit(failures != 0);

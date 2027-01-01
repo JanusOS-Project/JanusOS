@@ -1068,8 +1068,17 @@ static struct {
 	unsigned to_stride, from_stride, width, height;
 	/* Opened, copies started; the copies to refuse and to break half-way, from 1, 0 for none */
 	unsigned opened, copies, refuse, fail;
+	/* Copies started that darken, and by how much the one under way does */
+	unsigned dimmed, light;
 	bool pending;
 } band;
+
+/* So many 32nds of a pixel's light */
+static uint16_t darker(uint16_t px, unsigned light)
+{
+	return (uint16_t)(((px >> 11) * light / 32) << 11 | ((px >> 5 & 63) * light / 32) << 5 |
+			  (px & 31) * light / 32);
+}
 
 static void *band_open(const lv_draw_buf_t *to, size_t *size)
 {
@@ -1095,8 +1104,20 @@ static int band_copy(uint16_t *to, unsigned to_stride, const uint16_t *from, uns
 	band.from_stride = from_stride;
 	band.width = width;
 	band.height = height;
+	band.light = 32;
 	band.pending = true;
 	return 0;
+}
+
+static int band_dim(uint16_t *to, unsigned to_stride, const uint16_t *from, unsigned from_stride,
+		    unsigned width, unsigned height, unsigned light)
+{
+	int rc = band_copy(to, to_stride, from, from_stride, width, height);
+
+	CHECK(light > 0 && light < 32);
+	band.dimmed++;
+	band.light = light;
+	return rc;
 }
 
 static int band_wait(void)
@@ -1108,7 +1129,8 @@ static int band_wait(void)
 	for (unsigned y = 0; y < band.height; y++)
 		for (unsigned x = 0; x < band.width; x++)
 			band.to[y * band.to_stride + x] =
-				broken ? 0xdead : band.from[y * band.from_stride + x];
+				broken ? 0xdead :
+					 darker(band.from[y * band.from_stride + x], band.light);
 	return broken ? -1 : 0;
 }
 
@@ -1145,9 +1167,9 @@ static int list_listed(struct gui_tile *out, unsigned max, const lv_area_t *clip
 	return l->count;
 }
 
-/* The scene on a colored ground, in the clip only, by plane or in one pass */
-static void draw_composed(lv_obj_t *canvas, uint16_t *pixels, const struct gui_scene *scene,
-			  const lv_area_t *clip, bool one_pass)
+/* The scene on a plain ground, in the clip only, by plane or in one pass */
+static void draw_on(lv_color_t ground, lv_obj_t *canvas, uint16_t *pixels,
+		    const struct gui_scene *scene, const lv_area_t *clip, bool one_pass)
 {
 	lv_layer_t layer;
 
@@ -1157,12 +1179,18 @@ static void draw_composed(lv_obj_t *canvas, uint16_t *pixels, const struct gui_s
 	lv_canvas_init_layer(canvas, &layer);
 	layer._clip_area = *clip;
 	if (one_pass) {
-		gui_scene_compose(scene, &layer, lv_color_hex(0x204060));
+		gui_scene_compose(scene, &layer, ground);
 	} else {
-		gui_scene_backdrop(scene, &layer, lv_color_hex(0x204060));
+		gui_scene_backdrop(scene, &layer, ground);
 		gui_scene_draw(scene, &layer);
 	}
 	lv_canvas_finish_layer(canvas, &layer);
+}
+
+static void draw_composed(lv_obj_t *canvas, uint16_t *pixels, const struct gui_scene *scene,
+			  const lv_area_t *clip, bool one_pass)
+{
+	draw_on(lv_color_hex(0x204060), canvas, pixels, scene, clip, one_pass);
 }
 
 static unsigned roll(uint32_t *seed, unsigned range)
@@ -1175,7 +1203,7 @@ static unsigned roll(uint32_t *seed, unsigned range)
  * opacity and shape of the pictures, in bands of any height, and when a copy fails */
 static void check_composed(void)
 {
-	static const struct gui_bands with = { band_open, band_copy, band_wait };
+	static const struct gui_bands with = { band_open, band_copy, band_wait, band_dim };
 	static uint16_t plain[COMPOSED_W * COMPOSED_H], once[COMPOSED_W * COMPOSED_H];
 	static struct listed l;
 	struct gui_scene scene = { 0 };
@@ -1272,6 +1300,9 @@ static void check_composed(void)
 	band.refuse = band.fail = band.opened = 0;
 	gui_scene_remove(&scene, 1);
 
+	/* It darkens to black alone, not to another ground */
+	CHECK_EQ(band.dimmed, 0);
+
 	/* As many as there is room for, and one more: plane by plane then */
 	l.count = GUI_SCENE_TILES;
 	for (unsigned i = 0; i < l.count + 1; i++) {
@@ -1332,11 +1363,101 @@ static void check_composed(void)
 	lv_draw_buf_destroy(src);
 }
 
+/* A picture that gets dark under another one, as the screen below a sheet does: every pixel has so
+ * many 32nds of its light, at its own size or not, whoever darkens it, in bands of any height and
+ * when a copy fails. The device darkens each band the picture is alone in, and no other */
+static void check_dimmed(void)
+{
+	static const struct gui_bands with[] = {
+		{ .open = band_open, .copy = band_copy, .wait = band_wait },
+		{ .open = band_open, .copy = band_copy, .wait = band_wait, .dim = band_dim }
+	};
+	static uint16_t plain[COMPOSED_W * COMPOSED_H], once[COMPOSED_W * COMPOSED_H];
+	static struct listed l;
+	struct gui_scene scene = { 0 };
+	struct gui_transform all = { .bounds = { 0, 0, COMPOSED_W - 1, COMPOSED_H - 1 },
+				     .opacity = LV_OPA_COVER };
+	lv_obj_t *canvas = lv_canvas_create(lv_screen_active());
+	lv_draw_buf_t *bright[2], *dark[2];
+	uint32_t seed = 5;
+	unsigned seen = 0;
+
+	for (int i = 0; i < 2; i++) {
+		int w = i ? 23 : COMPOSED_W, h = i ? 19 : COMPOSED_H;
+
+		bright[i] = lv_draw_buf_create(w, h, LV_COLOR_FORMAT_RGB565, 0);
+		dark[i] = lv_draw_buf_create(w, h, LV_COLOR_FORMAT_RGB565, 0);
+		CHECK(bright[i] != NULL && dark[i] != NULL);
+		if (!bright[i] || !dark[i])
+			return;
+		for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++)
+				*(uint16_t *)lv_draw_buf_goto_xy(bright[i], x, y) =
+					(uint16_t)((y * w + x + i) * 7919);
+	}
+	CHECK(gui_scene_live(&scene, 0, paint_listed, &l));
+	CHECK(gui_scene_tiles(&scene, 0, list_listed));
+	CHECK(gui_scene_move(&scene, 0, &all));
+	for (unsigned round = 0; round < 400; round++) {
+		bool device = round & 1, small = roll(&seed, 2);
+		/* All of them, and those next to none and to all */
+		unsigned opacity = round < 256 ? round : roll(&seed, 256);
+		unsigned light = (opacity + 4) / 8, rows, alone = 0;
+		int top = (int)roll(&seed, COMPOSED_H + 20);
+		lv_area_t clip = all.bounds;
+
+		for (int y = 0; y < (int)dark[small]->header.h; y++)
+			for (int x = 0; x < (int)dark[small]->header.w; x++)
+				*(uint16_t *)lv_draw_buf_goto_xy(dark[small], x, y) =
+					darker(pixel(bright[small], x, y), light);
+		if (roll(&seed, 2)) {
+			clip.x1 = roll(&seed, COMPOSED_W);
+			clip.y1 = roll(&seed, COMPOSED_H);
+			clip.x2 = clip.x1 + roll(&seed, COMPOSED_W - clip.x1);
+			clip.y2 = clip.y1 + roll(&seed, COMPOSED_H - clip.y1);
+		}
+		l.count = 2;
+		l.tiles[1] = (struct gui_tile){ bright[0], all };
+		lv_area_move(&l.tiles[1].to.bounds, 0, top);
+		l.tiles[1].to.radius = roll(&seed, 24);
+		gui_scene_bands(NULL);
+		l.tiles[0] = (struct gui_tile){ dark[small], all };
+		draw_on(lv_color_black(), canvas, plain, &scene, &clip, false);
+
+		gui_scene_bands(&with[device]);
+		band.size = roll(&seed, 8) ? 4 * (1 + roll(&seed, 512)) : 0;
+		band.opened = band.copies = band.dimmed = 0;
+		band.refuse = roll(&seed, 4) ? 0 : 1 + roll(&seed, 6);
+		band.fail = roll(&seed, 4) ? 0 : 1 + roll(&seed, 6);
+		l.tiles[0] = (struct gui_tile){ bright[small], all };
+		l.tiles[0].to.opacity = opacity;
+		draw_on(lv_color_black(), canvas, once, &scene, &clip, true);
+		CHECK(!band.pending);
+		CHECK_EQ(band.opened, 1);
+		CHECK_EQ(memcmp(plain, once, sizeof(plain)) ? (int)round : -1, -1);
+		rows = band.size / 2 / LV_ALIGN_UP(lv_area_get_width(&clip) * 2, 4);
+		for (int y = clip.y1; rows && y <= clip.y2; y += rows)
+			alone += LV_MIN(clip.y2, y + (int)rows - 1) < top;
+		CHECK_EQ(band.dimmed, device && light && light < 32 ? alone : 0);
+		seen += band.dimmed;
+	}
+	CHECK(seen > 100);
+	band.size = sizeof(band.memory);
+	band.refuse = band.fail = 0;
+	gui_scene_clear(&scene);
+	gui_scene_bands(NULL);
+	lv_obj_delete(canvas);
+	for (int i = 0; i < 2; i++) {
+		lv_draw_buf_destroy(bright[i]);
+		lv_draw_buf_destroy(dark[i]);
+	}
+}
+
 /* A picture at its own size is copied row by row: every pixel, and none beside it, wherever the row
  * starts in the picture and in what it is drawn to, and however short it is */
 static void check_copied(void)
 {
-	static const struct gui_bands with = { band_open, band_copy, band_wait };
+	static const struct gui_bands with = { band_open, band_copy, band_wait, NULL };
 	static uint16_t out[COMPOSED_W * COMPOSED_H];
 	static struct listed l;
 	struct gui_scene scene = { 0 };
@@ -1887,6 +2008,7 @@ void test_transition(void)
 	check_scene(b);
 	check_backdrop();
 	check_composed();
+	check_dimmed();
 	check_copied();
 	check_motion();
 	lv_obj_delete(a);

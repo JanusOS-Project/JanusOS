@@ -21,7 +21,9 @@
 extern "C" {
 #endif
 
+struct gesture;
 struct pm_sys_page;
+struct tr_run;
 struct wm_input;
 
 /** Immutable placement in the horizontal strip. Exactly one member is set. */
@@ -79,6 +81,13 @@ struct root_ops {
 	 * advance. It stays in its cell until its successor is ready.
 	 */
 	bool (*stale)(struct root_view view);
+	/**
+	 * Optional: a finger is down within reach of the lower edge, @p down, or that is over.
+	 * Returns whether a drag up from there could be taken with that place in the middle.
+	 */
+	bool (*near)(const struct root_entry *place, bool down);
+	/** Optional: such a drag, with that place in the middle, as struct layer_rule's begin. */
+	struct tr_run *(*rise)(const struct root_entry *place, const struct gesture *g);
 };
 
 /**

@@ -15,6 +15,16 @@ bool test_takeover_allowed(void)
 	return !IS_ENABLED(CONFIG_JBM_TEST_NO_TAKEOVER);
 }
 
+bool test_charger_as_found(void)
+{
+	return IS_ENABLED(CONFIG_JBM_TEST_CHARGER_AS_FOUND);
+}
+
+bool test_touch_unseen(void)
+{
+	return IS_ENABLED(CONFIG_JBM_TEST_TOUCH_UNSEEN);
+}
+
 bool test_stall_start(void)
 {
 	return IS_ENABLED(CONFIG_JBM_TEST_STALL);

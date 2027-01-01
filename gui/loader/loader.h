@@ -32,6 +32,9 @@ lv_subject_t *loader_subject_find(const char *component, const char *name);
 int loader_app_events(const char *component, const struct dc_topic *events);
 void loader_app_events_drop(const char *component);
 int loader_action(const char *name, lv_event_cb_t callback);
+/* What a Switch, a Slider or a Picker shows, as its onChange tells it: a state, a value, the index
+ * of an option or the number a range Picker's option stands for. False for any other object */
+bool loader_value(lv_obj_t *obj, int32_t *value);
 
 /* Register before parsing. The name and NULL-terminated attribute list
  * have static lifetime. Invoke attr in declaration order. */
@@ -39,6 +42,10 @@ int loader_add_widget(const char *name, lv_obj_t *(*create)(lv_obj_t *parent),
 		      const char *const *attrs,
 		      void (*attr)(lv_obj_t *obj, const char *name, const char *value));
 bool loader_is_widget(lv_obj_t *obj, const char *name);
+/* The subject that an attribute of a registered widget names as bind does: one of the page's own
+ * component, or a system one. From within attr only. NULL if there is none, with a warning that
+ * fails the page. */
+lv_subject_t *loader_attr_subject(const char *name);
 
 /*
  * Each font face (loader/fonts.h) remembers what a character followed by another is, kerning

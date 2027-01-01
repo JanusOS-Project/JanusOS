@@ -43,6 +43,9 @@
  *             and has less now, which charges. JanusOS reads both at once
  *             (services_read_battery()), and JBM within 2 s
  *   charger   "charger: plugged in|unplugged, N mA", the fast charge current last set
+ *   charger regs
+ *             "charger: regs XX ... XX, N writes", the charger's registers R00 to R0B in hex, and
+ *             how many register writes it was sent since the board started
  *   charger off|charging|full
  *             the fake charger alone, the charge as it is, but 100 with "full"
  *   health BPM [STEPS]
@@ -61,6 +64,7 @@
  *   idle on|off
  *             whether the screen goes dark after CONFIG_JANUS_SCREEN_IDLE_MS without a touch or
  *             a key, as on a watch: off for a script, on once a web page is served
+ *   light     light a dark screen, as what comes from outside does; a lit one stays as it is
  *   erase_user
  *             erase what the services keep on /user, the settings among them, as on a new
  *             watch, and drop what waits to be written; the services keep the values they have

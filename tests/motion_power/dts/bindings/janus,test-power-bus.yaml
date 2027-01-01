@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# An I2C bus whose devices are switched on and off, and which the test can leave taken.
+
+description: I2C bus of the accelerometer's power-on tests
+
+compatible: "janus,test-power-bus"
+
+include: [i2c-controller.yaml]

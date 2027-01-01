@@ -5,8 +5,11 @@
  * Build one Janus control from a validated plan on the GUI thread.
  */
 #include "loader/plan.h"
+#include "loader/bars.h"
+#include "loader/gauge.h"
 #include "loader/indicator.h"
 #include "loader/scroller.h"
+#include "loader/slider.h"
 #include "loader/wheel.h"
 #include "gui/scroll.h"
 #include "gui/target.h"
@@ -57,7 +60,8 @@ static void geometry(lv_obj_t *obj, const struct ui_node *n)
 	const struct ui_field *w = ui_field(n, UI_WIDTH);
 	const struct ui_field *h = ui_field(n, UI_HEIGHT);
 	const struct ui_field *a = ui_field(n, UI_ALIGN);
-	const struct ui_field *s = ui_field(n, UI_SNAP_X);
+	const struct ui_field *across = ui_field(n, UI_SNAP_X);
+	const struct ui_field *down = ui_field(n, UI_SNAP_Y);
 
 	if (w)
 		lv_obj_set_width(obj, dimension(w));
@@ -69,8 +73,10 @@ static void geometry(lv_obj_t *obj, const struct ui_node *n)
 		lv_obj_set_x(obj, number(n, UI_X, 0));
 	if (ui_field(n, UI_Y))
 		lv_obj_set_y(obj, number(n, UI_Y, 0));
-	if (s)
-		lv_obj_set_scroll_snap_x(obj, snap[s->number]);
+	if (across)
+		lv_obj_set_scroll_snap_x(obj, snap[across->number]);
+	if (down)
+		lv_obj_set_scroll_snap_y(obj, snap[down->number]);
 	flag(obj, n, UI_ONE_PAGE, lv_obj_set_scroll_one);
 	flag(obj, n, UI_ELASTIC, lv_obj_set_scroll_elastic);
 	flag(obj, n, UI_CLICKABLE, lv_obj_set_clickable);
@@ -375,17 +381,14 @@ static bool bind_options(lv_obj_t *obj, const struct ui_node *n, lv_subject_t *s
  * the limit. Its numbers go with the object. The options are made to the limit the maxBind
  * subject holds when the Picker is built, so a build that cannot make them fails; the
  * maxBind observer then comes before the bind one, as the limit selects what the value may. */
-static bool bind_range(lv_obj_t *obj, const struct ui_node *n, const char *name,
+static bool bind_range(const struct page_plan *plan, lv_obj_t *obj, const struct ui_node *n,
 		       lv_subject_t *subject, lv_roller_mode_t mode)
 {
 	const char *format = ui_text(n, UI_FORMAT);
-	const char *bind_max = ui_text(n, UI_MAX_BIND);
-	lv_subject_t *most = bind_max ? loader_subject_find(name, bind_max) : NULL;
+	lv_subject_t *most = plan_bound(plan, n, UI_MAX_BIND, PLAN_NUMBER);
 	struct picker_range *r;
 
-	if (bind_max && !most)
-		return false;
-	if (most && most->type != LV_SUBJECT_TYPE_INT)
+	if (ui_field(n, UI_MAX_BIND) && !most)
 		return false;
 	if (!format)
 		format = "%d";
@@ -412,16 +415,25 @@ static bool bind_range(lv_obj_t *obj, const struct ui_node *n, const char *name,
 
 /* Controls observe data center subjects. Only an event delivered to the
  * application can change the underlying model. */
-static bool bind_value(lv_obj_t *obj, const struct ui_node *n, const char *name)
+static bool bind_value(const struct page_plan *plan, lv_obj_t *obj, const struct ui_node *n)
 {
-	const char *bind = ui_text(n, UI_BIND);
 	const char *format = ui_text(n, UI_FORMAT);
-	lv_subject_t *subject = bind ? loader_subject_find(name, bind) : NULL;
+	bool numeric = format || n->kind == UI_SWITCH || n->kind == UI_PICKER;
+	lv_subject_t *subject;
 
-	if (bind && !subject)
-		return false;
-	if (subject && subject->type != LV_SUBJECT_TYPE_INT &&
-	    (format || n->kind == UI_SWITCH || n->kind == UI_PICKER))
+	/* Values as shapes find what they show themselves */
+	switch (n->kind) {
+	case UI_GAUGE:
+		return gauge_attach(plan, n, obj);
+	case UI_SLIDER:
+		return slider_attach(plan, n, obj);
+	case UI_BARS:
+		return bars_attach(plan, n, obj);
+	default:
+		break;
+	}
+	subject = plan_bound(plan, n, UI_BIND, numeric ? PLAN_NUMBER : PLAN_TEXT);
+	if (ui_field(n, UI_BIND) && !subject)
 		return false;
 	switch (n->kind) {
 	case UI_SWITCH:
@@ -436,7 +448,7 @@ static bool bind_value(lv_obj_t *obj, const struct ui_node *n, const char *name)
 			return bind_options(obj, n, subject,
 					    number(n, UI_WRAP, 0) ? LV_ROLLER_MODE_INFINITE :
 								    LV_ROLLER_MODE_NORMAL);
-		return bind_range(obj, n, name, subject,
+		return bind_range(plan, obj, n, subject,
 				  number(n, UI_WRAP, 0) ? LV_ROLLER_MODE_INFINITE :
 							  LV_ROLLER_MODE_NORMAL);
 	case UI_LABEL:
@@ -447,7 +459,7 @@ static bool bind_value(lv_obj_t *obj, const struct ui_node *n, const char *name)
 			return text_bind_value(obj, subject, format) == 0 ||
 			       lv_label_bind_text(obj, subject, format) != NULL;
 		return caption(obj, ui_text(n, n->kind == UI_VALUE_ROW ? UI_VALUE : UI_CAPTION),
-			       name);
+			       plan_name(plan));
 	default:
 		return true;
 	}
@@ -555,14 +567,86 @@ static bool make_caption(const struct page_plan *plan, const struct ui_node *n, 
 	       lv_obj_add_event_cb(obj, captioned_event, LV_EVENT_ALL | LV_EVENT_PREPROCESS, box);
 }
 
-/* The roller draws the lines around the selected one in its main part, whose color is also
- * the selected line's: give them theirs as they are drawn, whatever state the Picker is in */
-static void option_drawn(lv_event_t *e)
-{
-	lv_draw_label_dsc_t *text = lv_draw_task_get_label_dsc(lv_event_get_draw_task(e));
+/* No optionTextColor: the options have the Picker's own */
+#define OWN_COLOR UINT32_MAX
 
-	if (text && text->base.part == LV_PART_MAIN)
-		text->color = lv_color_hex((uint32_t)(uintptr_t)lv_event_get_user_data(e));
+/* A roller's text, which draw_options() draws in place of LVGL */
+static void leave_text(lv_event_t *e)
+{
+	lv_event_stop_processing(e);
+}
+
+/*
+ * Draw the options of a Picker with a look of its own, each of them whole and in one text style:
+ * the Picker's own for the one within half a row of the middle, and the options' for the others.
+ * LVGL draws the options' and over it, in a band in the middle, the Picker's, which cuts the
+ * figures of both as they turn: leave_text() and a transparent selected line keep it from that.
+ * The color goes over from one to the other on the way to half a row. Where a page has left room
+ * behind the options at rest, one that leaves is gone before the Picker's edge cuts it. At rest
+ * nothing of this shows.
+ */
+static void draw_options(lv_event_t *e)
+{
+	lv_obj_t *obj = lv_event_get_current_target(e), *label = lv_obj_get_child(obj, 0);
+	uint32_t named = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+	lv_layer_t *layer = lv_event_get_layer(e);
+	int32_t border = lv_obj_get_style_border_width(obj, LV_PART_MAIN);
+	int32_t small, large, row, middle, half, edge, y;
+	const char *line = lv_label_get_text(label);
+	lv_draw_label_dsc_t value, option;
+	lv_area_t area, lines;
+	lv_opa_t opa;
+
+	lv_draw_label_dsc_init(&option);
+	option.base.layer = layer;
+	lv_obj_init_draw_label_dsc(obj, LV_PART_MAIN, &option);
+	option.flag |= LV_TEXT_FLAG_EXPAND;
+	opa = option.opa;
+	/* A caption is in the place of the options */
+	if (opa <= LV_OPA_MIN)
+		return;
+	value = option;
+	value.font = lv_obj_get_style_text_font(obj, LV_PART_SELECTED);
+	value.letter_space = lv_obj_get_style_text_letter_space(obj, LV_PART_SELECTED);
+	value.color = lv_obj_get_style_text_color(obj, LV_PART_SELECTED);
+	if (named != OWN_COLOR)
+		option.color = lv_color_hex(named);
+	small = lv_font_get_line_height(option.font);
+	large = lv_font_get_line_height(value.font);
+	row = small + option.line_space;
+	lv_obj_get_coords(obj, &area);
+	lv_obj_get_coords(label, &lines);
+	half = lv_area_get_height(&area) / 2;
+	middle = area.y1 + half;
+	/* As far from the middle as an option gets whole: figures are half as high as their line */
+	edge = half - border - small / 4;
+	area.x1 += lv_obj_get_style_pad_left(obj, LV_PART_MAIN) + border;
+	area.x2 -= lv_obj_get_style_pad_right(obj, LV_PART_MAIN) + border;
+	y = lines.y1 + small / 2;
+	for (; row > 0 && line && y - middle < half + small; y += row) {
+		uint32_t length = (uint32_t)strcspn(line, "\n");
+		int32_t away = LV_ABS(y - middle);
+		bool own = 2 * away < row;
+		lv_draw_label_dsc_t *look = own ? &value : &option;
+		lv_color_t color = look->color;
+
+		if (own)
+			look->color = lv_color_mix(option.color, color,
+						   (uint8_t)(2 * away * LV_OPA_COVER / row));
+		else if (away > row && edge > row)
+			look->opa = away < edge ? opa * (edge - away) / (edge - row) : 0;
+		else
+			look->opa = opa;
+		if (length && away < half + small) {
+			area.y1 = y - (own ? large : small) / 2;
+			area.y2 = area.y1 + (own ? large : small) - 1;
+			look->text = line;
+			look->text_length = length;
+			lv_draw_label(layer, look, &area);
+		}
+		look->color = color;
+		line = line[length] ? line + length + 1 : NULL;
+	}
 }
 
 /*
@@ -592,21 +676,21 @@ static bool picker_look(const struct page_plan *plan, const struct ui_node *n, l
 		lv_obj_set_style_text_font(obj, text.view, 0);
 		lv_obj_set_style_text_letter_space(obj, text.letter_spacing, 0);
 	}
-	if (color) {
-		lv_obj_set_send_draw_task_events(obj, true);
-		if (!lv_obj_add_event_cb(obj, option_drawn, LV_EVENT_DRAW_TASK_ADDED,
-					 (void *)(uintptr_t)color->number))
-			return false;
-	}
+	lv_obj_set_style_text_opa(obj, LV_OPA_TRANSP, LV_PART_SELECTED);
+	if (!lv_obj_add_event_cb(lv_obj_get_child(obj, 0), leave_text,
+				 LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, NULL) ||
+	    !lv_obj_add_event_cb(obj, draw_options, LV_EVENT_DRAW_POST,
+				 (void *)(uintptr_t)(color ? (uint32_t)color->number : OWN_COLOR)))
+		return false;
 	return !captioned || make_caption(plan, n, obj);
 }
 
-static bool make_row(lv_obj_t *obj, const struct ui_node *node, const char *name)
+static bool make_row(const struct page_plan *plan, lv_obj_t *obj, const struct ui_node *node)
 {
 	lv_obj_t *label = make_label(obj);
 	lv_obj_t *value = make_label(obj);
 
-	if (!label || !value || !caption(label, ui_text(node, UI_CAPTION), name))
+	if (!label || !value || !caption(label, ui_text(node, UI_CAPTION), plan_name(plan)))
 		return false;
 	lv_obj_set_name(label, "caption");
 	lv_obj_set_flex_grow(label, 1);
@@ -617,7 +701,7 @@ static bool make_row(lv_obj_t *obj, const struct ui_node *node, const char *name
 		lv_label_set_text_static(value, LV_SYMBOL_RIGHT);
 	} else {
 		lv_obj_set_name(value, "value");
-		if (!bind_value(value, node, name))
+		if (!bind_value(plan, value, node))
 			return false;
 	}
 	return true;
@@ -654,7 +738,19 @@ lv_obj_t *plan_control(const struct page_plan *plan, const struct ui_node *node,
 	case UI_CUSTOM:
 		return plan_widget(node->custom, parent);
 	case UI_BUTTON:
-		return lv_button_create(parent);
+		obj = lv_button_create(parent);
+		/* The theme's look of a finger makes room for the size */
+		if (obj && ui_field(node, UI_PRESSED_SCALE))
+			lv_obj_remove_style(obj, NULL, LV_PART_MAIN | LV_STATE_PRESSED);
+		return obj;
+	case UI_GAUGE:
+	case UI_BARS:
+		obj = node->kind == UI_GAUGE ? gauge_create(parent) : bars_create(parent);
+		if (obj)
+			lv_obj_set_clickable(obj, ui_takes_taps(node));
+		return obj;
+	case UI_SLIDER:
+		return slider_create(parent);
 	case UI_LABEL:
 	case UI_HEADER:
 		return make_label(parent);
@@ -696,7 +792,7 @@ static void touch(const struct ui_node *n, lv_obj_t *obj)
 {
 	const lv_obj_t *around = lv_obj_get_parent(obj);
 
-	if (plan_takes_taps(n)) {
+	if (ui_takes_taps(n)) {
 		gui_target_set(obj, true);
 		return;
 	}
@@ -759,13 +855,13 @@ bool plan_apply(const struct page_plan *plan, const struct ui_node *n, lv_obj_t 
 		if (!lv_image_get_src(obj))
 			return false;
 	} else if (n->kind == UI_NAVIGATION_ROW || n->kind == UI_VALUE_ROW) {
-		if (!make_row(obj, n, name))
+		if (!make_row(plan, obj, n))
 			return false;
 	} else if (n->kind == UI_CUSTOM) {
-		if (!plan_apply_widget(n, obj))
+		if (!plan_apply_widget(n, obj, name))
 			return false;
 	} else if ((n->kind == UI_PICKER && !wheel_attach(obj, n)) || !picker_look(plan, n, obj) ||
-		   !bind_value(obj, n, name)) {
+		   !bind_value(plan, obj, n)) {
 		return false;
 	}
 	/* The close after the actions, so that a click publishes them first (plan_close()) */

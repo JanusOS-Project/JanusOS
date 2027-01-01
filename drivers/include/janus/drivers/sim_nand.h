@@ -157,7 +157,8 @@ struct sim_nand_stats {
 	uint32_t marked;
 	/** Pages that read with bits wrong, or were cut off as they were written. */
 	uint32_t odd;
-	/** Writes and erases since the board started. */
+	/** Pages read, or parts of them, and writes and erases since the board started. */
+	uint32_t reads;
 	uint32_t writes;
 	uint32_t erases;
 	/** Writes and erases from now to the power cut, 0 for none. */

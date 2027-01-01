@@ -30,18 +30,22 @@ static void launcher_press(void);
 static void launcher_rotate(int steps, int phases);
 
 /* The crown while the menu is on top: a press is the menu's press and a turn its rotation. The
- * menu takes both, whatever its state makes of them. */
+ * menu takes both, whatever its state makes of them. The side key has no meaning here. */
 static bool input(const struct layer *layer, const struct wm_input *ev)
 {
 	(void)layer;
 	if (ev->kind == WM_INPUT_CROWN_PRESS)
 		crown_press();
-	else
+	else if (ev->kind == WM_INPUT_CROWN_TURN)
 		launcher_rotate(ev->steps, ev->phases);
+	else
+		return false;
 	return true;
 }
 
-static const struct layer menu = { .name = "launcher", .input = input };
+static void uncovered(void);
+
+static const struct layer menu = { .name = "launcher", .input = input, .uncovered = uncovered };
 static struct launcher_model model;
 static struct honey_motion pan;
 static lv_obj_t *canvas;
@@ -74,8 +78,15 @@ static struct gui_motion reveal, expand, recenter, gliding;
 static lv_point_t pan_from, pan_to;
 /* The zoom at both ends of a slide: a press takes the grid back to its resting size on the way */
 static int zoom_from, zoom_to;
-static lv_point_t face_return;
 static bool open_after_pan, dial_launch;
+/* The app that menu_launch() launches, which nobody sees, and what it found for one that comes to
+ * nothing: whether the menu was open, with its grid where, and the app that was launched from it */
+static const char *unseen;
+static struct {
+	bool open;
+	lv_point_t place;
+	const char *app;
+} found;
 static unsigned selection;
 static struct gui_scene scene;
 /* The grid is painted as while it moves: its icons may be shrunk from their tiles */
@@ -371,6 +382,13 @@ static void expect_target(bool soon)
 	gui_still_next(!i ? nav_menu_face_host() : app ? nav_resident_host(app->name) : NULL, soon);
 }
 
+/* What was over the grid may have had the pictures of its own made in the place of that one */
+static void uncovered(void)
+{
+	if (!launcher_animating() && !opening && !gliding.active)
+		expect_target(false);
+}
+
 static void app_frame(void *user, int32_t value, bool done)
 {
 	int p = LV_CLAMP(0, value, TR_ONE);
@@ -403,11 +421,6 @@ static void app_frame(void *user, int32_t value, bool done)
 	if (expanding_face) {
 		expanding_face = false;
 		if (p && layer_top() == &menu && !nav_menu_home() && !nav_menu_exit()) {
-			rest_grid();
-			/* A clock tap exits the menu. Preserve the user's last
-			 * viewport, not the temporary slide into the clock. */
-			model.grid.x = dial_launch ? 0 : face_return.x;
-			model.grid.y = dial_launch ? 0 : face_return.y;
 			gui_motion_set(&expand, 0, 0);
 			destroy();
 			standby_warm();
@@ -626,11 +639,11 @@ static void expand_preview(void)
 
 static void return_home(void)
 {
-	/* Even without snapshot memory the hidden root must stay covered. */
+	/* Even without snapshot memory the hidden root must stay covered. The slide to the clock
+	 * has ended, or ends here. */
 	if (!dial_launch) {
 		gui_motion_stop(&recenter);
-		model.grid.x = face_return.x;
-		model.grid.y = face_return.y;
+		model.grid.x = model.grid.y = 0;
 	}
 	opening = false;
 	returning_home = true;
@@ -741,7 +754,14 @@ static void advance(void *unused)
 	predicted = -1;
 	opening = false;
 	(void)hold_grid(selection);
-	animate_app(true);
+	if (!unseen) {
+		animate_app(true);
+		return;
+	}
+	gui_motion_set(&expand, TR_ONE, 0);
+	app_frame(NULL, TR_ONE, true);
+	if (committed)
+		unseen = NULL;
 }
 
 /* To tell what a page that was seen late has waited for */
@@ -760,8 +780,9 @@ static void launch(unsigned index, bool dial)
 		return;
 	selection = index;
 	dial_launch = dial;
-	if (!index && !dial)
-		face_return = resting_place();
+	/* Another one after it is seen again */
+	if (unseen && (!target || strcmp(target->name, unseen)))
+		unseen = NULL;
 	if ((int)index == candidate) {
 		/* Continue the exact capture started on contact. Its final
 		 * callback owns the handoff if the surface is still pending. */
@@ -1073,8 +1094,10 @@ static void menu_frame(void *user, int32_t value, bool done)
 		    nav_menu_exit()) {
 			returning_home = false;
 			gui_motion_to(&reveal, TR_ONE, 170, menu_frame, NULL);
-		} else
+		} else {
 			destroy();
+			standby_warm();
+		}
 	}
 }
 
@@ -1140,7 +1163,7 @@ static void freeze_grid(bool show)
 	/* The grid stays hidden during a cold capture. Keep the previous
 	 * page visible, but never let a new press reach its controls. */
 	if (show) {
-		shield = lv_obj_create(lv_screen_active());
+		shield = lv_obj_create(layer_screen());
 		if (!shield) {
 			start_grid(true, 0);
 			return;
@@ -1171,7 +1194,7 @@ static void show(void)
 	}
 	/* The page below stays as it is */
 	gui_still_quiet(true);
-	canvas = lv_obj_create(lv_screen_active());
+	canvas = lv_obj_create(layer_screen());
 	if (canvas)
 		lv_obj_set_hidden(canvas, true);
 	gui_still_quiet(false);
@@ -1227,7 +1250,126 @@ static bool menu_back(void)
 	return true;
 }
 
-static const struct nav_menu_ops s_menu_ops = { menu_open, menu_back };
+/* Whatever the menu waits for or moves, one after the other: where one ends another may begin, as
+ * the grid goes back to its size after a launch that was given up. False if it is at rest */
+static bool settle_once(void)
+{
+	int show = pending == SHOW_GRID, open = pending == SHOW_APP;
+
+	if (pending == SHOW_GRID || pending == HIDE_GRID) {
+		cancel_capture();
+		start_grid(show, 0);
+		gui_motion_finish(&reveal);
+	} else if (pending) {
+		cancel_capture();
+		gui_motion_set(&expand, open ? TR_ONE : 0, 0);
+		lv_obj_set_hidden(canvas, false);
+		app_frame(NULL, expand.value, true);
+	} else if (reveal.active) {
+		gui_motion_finish(&reveal);
+	} else if (expand.active) {
+		gui_motion_finish(&expand);
+	} else if (recenter.active) {
+		gui_motion_finish(&recenter);
+	} else if (opening && !candidate) {
+		drop_preview();
+		return_home();
+	} else if (opening || candidate >= 0 || prediction) {
+		cancel_hint();
+	} else if (gliding.active) {
+		glide_step(pan.last + 2000);
+	} else {
+		return false;
+	}
+	return true;
+}
+
+void launcher_settle(void)
+{
+	/* A handful of ends in a row at most. One that the application manager does not let end
+	 * would go on without this */
+	for (int i = 0; canvas && i < 8 && settle_once(); i++) {
+	}
+}
+
+/* The application's place in the grid, 0 for none: that is the clock's */
+static unsigned slot_of(const char *name)
+{
+	for (unsigned i = 1; i < model.grid.count; i++) {
+		const struct apps_desc *app = launcher_target(&model, i);
+
+		if (app && !strcmp(app->name, name))
+			return i;
+	}
+	return 0;
+}
+
+static int menu_launch(const char *name);
+
+/* The launch comes to nothing: all is as it was before it */
+static int undo_launch(void)
+{
+	const char *app = found.app;
+
+	unseen = NULL;
+	cancel_hint();
+	launcher_settle();
+	if (!canvas)
+		return -1;
+	if (!found.open) {
+		if (!nav_menu_exit()) {
+			destroy();
+			standby_warm();
+		}
+		return -1;
+	}
+	model.grid.x = found.place.x;
+	model.grid.y = found.place.y;
+	lv_obj_invalidate(canvas);
+	expect_target(false);
+	if (app)
+		(void)menu_launch(app);
+	return -1;
+}
+
+static int menu_launch(const char *name)
+{
+	const struct apps_desc *app;
+	unsigned slot;
+
+	if (!name)
+		return unseen ? undo_launch() : 0;
+	/* Asked before: it is on its way, or has come to nothing. Launched is below */
+	if (unseen && !strcmp(unseen, name))
+		return canvas && opening ? 0 : undo_launch();
+	unseen = NULL;
+	launcher_settle();
+	app = committed ? launcher_target(&model, selection) : NULL;
+	if (app && !strcmp(app->name, name))
+		return 1;
+	found.open = canvas != NULL;
+	found.place = (lv_point_t){ model.grid.x, model.grid.y };
+	found.app = app ? app->name : NULL;
+	if (committed) {
+		gui_motion_set(&expand, 0, 0);
+		lv_obj_set_hidden(canvas, false);
+		app_frame(NULL, 0, true);
+	}
+	if (!canvas) {
+		show();
+		launcher_settle();
+	}
+	slot = canvas && !current && layer_top() == &menu ? slot_of(name) : 0;
+	if (!slot)
+		return undo_launch();
+	launcher_settle();
+	honey_center(&model.grid, slot);
+	unseen = launcher_target(&model, slot)->name;
+	launch(slot, false);
+	return menu_launch(name);
+}
+
+static const struct nav_menu_ops s_menu_ops = { menu_open, menu_back, menu_launch };
 
 void launcher_prepare(void)
 {
@@ -1240,8 +1382,6 @@ void launcher_reclaim(void)
 	standby_cancel();
 	standby_clear();
 	gui_still_next(NULL, false);
-	if (!canvas)
-		model.grid = (struct honeycomb){ 0 };
 }
 
 /* Only while the menu is on top: no other layer passes a turn down to it. */

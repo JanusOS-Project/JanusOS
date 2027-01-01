@@ -1,0 +1,23 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The system's signs over every watch face (docs/architecture/window-management.md, "Signs on the
+  face"), side by side at the top of the panel, where no face has anything. One shows while what it
+  stands for goes on, and a tap opens the destination it names. One that is hidden takes no room.
+  Each is as large as a finger needs, and its symbol in the upper part of that.
+-->
+<Page version="2" as="Row" width="content" height="72" align="top" main="center" cross="center"
+    gap="0" clickable="false" scrollable="false" backgroundOpacity="0" borderWidth="0" padding="0"
+    radius="0">
+  <Resources>
+    <Font id="sign" family="material-symbols" size="30"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"/>
+  </Resources>
+  <!-- The phone plays -->
+  <Container id="music" width="72" height="72" scrollable="false" style="bare" pressedScale="86"
+      page="music">
+    <When bind="phone/music.playing" equals="0" hidden="true"/>
+    <Label text="&#xE405;" align="top" y="5" font="sign" textColor="0xfa2d55"/>
+  </Container>
+</Page>

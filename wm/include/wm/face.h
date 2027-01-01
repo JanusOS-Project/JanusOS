@@ -73,6 +73,12 @@ void picker_hint(bool active);
  */
 void picker_close(void);
 
+/**
+ * @brief Give up pictures of faces kept for the next time the picker opens, the oldest first,
+ *        while memory is short. For the GUI's loop.
+ */
+void picker_trim(void);
+
 #ifdef __cplusplus
 }
 #endif

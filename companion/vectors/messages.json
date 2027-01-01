@@ -73,6 +73,49 @@
    "hex": "010000000100010008011a0708801010081804222d0a0f51454d55204d5053322d414e353231120d302e302e312d31613262336334220b4a616e75732057617463682a060801100118012a04080210012a04080310012a0408041001"
   },
   {
+   "name": "Hello answered, the watch knows its JBM",
+   "kind": "RESPONSE",
+   "status": "OK",
+   "service": 0,
+   "method": 1,
+   "id": 2,
+   "type": "HelloResponse",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 2048,
+     "window": 8,
+     "max_requests": 4
+    },
+    "device": {
+     "model": "QEMU MPS2-AN521",
+     "firmware": "0.0.2",
+     "name": "Janus Watch",
+     "boot_manager": "0.0.1-1a2b3c4+debug"
+    },
+    "services": [
+     {
+      "id": 1,
+      "version": 1,
+      "features": 1
+     },
+     {
+      "id": 2,
+      "version": 1
+     },
+     {
+      "id": 3,
+      "version": 1
+     },
+     {
+      "id": 4,
+      "version": 1
+     }
+    ]
+   },
+   "hex": "010000000100020008011a0708801010081804223a0a0f51454d55204d5053322d414e3532311205302e302e32220b4a616e75732057617463682a13302e302e312d316132623363342b64656275672a060801100118012a04080210012a04080310012a0408041001"
+  },
+  {
    "name": "Subscribe",
    "kind": "REQUEST",
    "status": "OK",

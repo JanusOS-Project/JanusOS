@@ -970,6 +970,44 @@ static void test_exec_delete(void)
 	CHECK_EQ(r.calls, 0);
 }
 
+static void test_series(void)
+{
+	struct row {
+		uint8_t first;
+		uint16_t days[3];
+	} v = { .days = { 0, 65535, 7 } };
+	struct dc_field f = DC_FIELD(struct row, days, DC_U16S);
+	const struct dc_topic *table[1];
+	struct dc_topic t = t_state;
+	char text[16];
+	int64_t i;
+
+	CHECK_EQ(dc_field_format(&f, &v, text, sizeof(text)), DC_OK);
+	CHECK(strcmp(text, "0,65535,7") == 0);
+	/* The text and its terminator fit exactly, and one less does not */
+	CHECK_EQ(dc_field_format(&f, &v, text, 10), DC_OK);
+	CHECK_EQ(dc_field_format(&f, &v, text, 9), DC_ENOMEM);
+	CHECK(strcmp(text, "0,65535,") == 0);
+	CHECK_EQ(dc_field_format(&f, &v, text, 3), DC_ENOMEM);
+	CHECK(strcmp(text, "0,") == 0);
+	CHECK_EQ(dc_field_get_int(&f, &v, &i), DC_EINVAL);
+	CHECK_EQ(dc_field_set_int(&f, &v, 1), DC_EINVAL);
+	CHECK_EQ(dc_field_set_str(&f, &v, "1"), DC_EINVAL);
+	CHECK_EQ(dc_field_parse(&f, &v, "1"), DC_EINVAL);
+	CHECK(v.days[0] == 0 && v.days[1] == 65535 && v.days[2] == 7);
+
+	/* A topic takes one of whole values only */
+	t.size = sizeof(v);
+	t.fields = &f;
+	t.nfields = 1;
+	table[0] = &t;
+	CHECK_EQ(dc_table_check(table, 1), DC_OK);
+	f.size = 5;
+	CHECK_EQ(dc_table_check(table, 1), DC_EINVAL);
+	f.size = 0;
+	CHECK_EQ(dc_table_check(table, 1), DC_EINVAL);
+}
+
 static void test_fields(void)
 {
 	struct t_val v = { 0 };
@@ -1086,6 +1124,7 @@ static void runner(void *arg)
 	run("command", test_command);
 	run("deleting executors", test_exec_delete);
 	run("fields", test_fields);
+	run("series", test_series);
 	run("foreach", test_foreach);
 
 	printf("%d failure(s)\n", s_failures);

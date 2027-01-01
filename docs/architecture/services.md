@@ -3,7 +3,7 @@
 [Service startup](../../services/core/start.c) creates storage, a system work
 queue and a data center executor. It then publishes the device's
 [identity](device-info.md) and starts time, settings, power, the power
-profile, haptics, health, reboot handling, and with their options the phone
+profile, haptics, Do Not Disturb, health, reboot handling, and with their options the phone
 service, the [companion](companion.md) and the web link.
 The confirmation service coordinates trial boot with startup and storage.
 Services can outlive every visible page.
@@ -13,7 +13,8 @@ Services can outlive every visible page.
 | Time | [time](../../services/time/) | Translate the clock source into published time |
 | Settings | [settings](../../services/settings/) | Publish initial values and serialize changes |
 | Power | [power](../../services/power/) | Interpret samples, charge state and alerts |
-| Haptics | [haptics](../../services/haptics/) | Apply the [pulse and suppression rules](input.md#haptics-service) to system requests |
+| Haptics | [haptics](../../services/haptics/) | Apply the [pulse and suppression rules](input.md#haptics-service) to system requests. `settings/haptics` turns off all of it but the search for the watch |
+| Do Not Disturb | [quiet](../../services/quiet/) | Say whether anything may [disturb the user](quiet.md) now. The rules are pure C, with a second implementation against them in the tests |
 | Health | [health](../../services/health/) | Convert sensor readings to topic payloads. Keep the [steps of the last days](#activity-history) |
 | Persistence | [storage](../../services/storage/) | Queue work, isolate the settings backend and measure `/user` on its own thread |
 | Boot confirmation | [confirm](../../services/confirm/) | Coordinate UI readiness and the boot record |
@@ -138,6 +139,17 @@ battery measurement cannot delay a FIFO read until the buffer overflows.
 A gap starts a fresh stream. Unavailable hardware leaves the rest of the
 service running. See [the FIFO contract](drivers.md#wrist-accelerometer).
 
+On the Max+ the [overlay](../../main/boards/hk10promax_sf32lb525uc6_plus.overlay)
+defers the sensor's driver, and the collector's thread brings it up. A bus
+that hangs keeps the CPU, so the thread does this at a priority below the GUI
+and the boot thread, and goes up to its own before the stream starts. A sensor
+that does not come up is tried again about 1, 5 and 30 s after the start. Then
+the collector logs `accelerometer unavailable` once and ends. Between the
+tries the supply is off and the thread sleeps without a power request, so they
+cost three short wakes. Steps, gestures and the wake pin begin with the first
+batch, whenever it comes. Until then `health/steps` is not published, and the
+[history](#activity-history) keeps what it has.
+
 With `CONFIG_JANUS_MOTION_IDLE`, four seconds of four-frame averages within
 40 mg per axis of a fixed pose parks the stream. The collector waits indefinitely on a
 motion interrupt. The first two seconds use four frames per interrupt for
@@ -167,7 +179,8 @@ strokes in their magnitude and reports them from the sixth regular one on. The
 [gate](../../services/health/walk.c) sees the same readings and decides whether these strokes
 are steps: only those that belong to a walk count. They go into the
 [activity history](#activity-history), whose sum for the local day is the `health/steps` state
-of the watch face's Steps complication. There is no storage write per step.
+of the watch face's Steps complication. There is no storage write per step. How long there was
+a walk is what the [reminder to get up](alerts.md#the-reminder-to-get-up) goes by.
 
 ### What a walk is
 
@@ -238,7 +251,7 @@ what they say, not that the rules are right.
 
 ### What it costs
 
-The state of the stream takes 192 bytes, the gate has 1.2 KB of code and needs 472 bytes of the
+The state of the stream takes 200 bytes, the gate has 1.2 KB of code and needs 472 bytes of the
 collector's stack while it looks. On QEMU's Cortex-M33 without DSP instructions a second of
 samples takes 8700 instructions at rest and up to 16 300 in motion, of which the counter and the
 averaging need 6000. That is about 0.7 ms at 24 MHz with one instruction per cycle. Cycles on the
@@ -274,7 +287,8 @@ takes no room, so a watch that is taken off at night keeps more days than that. 
 oldest bucket makes room for a new one.
 
 The daily goal in `health/steps` is the stored setting `settings/health`,
-`CONFIG_JANUS_HEALTH_STEP_GOAL` until somebody changes it.
+`CONFIG_JANUS_HEALTH_STEP_GOAL` until somebody changes it. The step that makes the day's
+total reach it is told of by [`health/goal`](alerts.md#the-step-goal), once a day.
 
 ### A clock that is set
 

@@ -1,0 +1,112 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Now Playing (docs/architecture/now-playing.md). What it shows of a track is phone/music's own: 0 no
+  phone, 1 not allowed, 2 nothing plays, 3 a track. It says itself that the phone has gone only for
+  the seconds until need.xml does, with the same words, and nothing of one that is there and has not
+  told yet. The controller, wm/music/, adds player: what
+  the position is now, and what the user has asked for. Its pictures are music.cover and
+  music.ground. The bar of the volume is always what the crown turns, and shows meanwhile. It takes no
+  finger, which would move it unseen.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="skip" family="material-symbols" size="56"/>
+    <Font id="play" family="material-symbols" size="72"/>
+    <Font id="sign" family="material-symbols" size="84"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="0xffffff"/>
+    <Style id="key" backgroundOpacity="0" borderWidth="0" padding="0" radius="48"
+        textColor="0xffffff"/>
+    <Style id="dim" opacity="77"/>
+    <Style id="soft" textColor="0xc7c7cc"/>
+    <Style id="gone" opacity="0"/>
+    <Style id="there" opacity="255"/>
+  </Resources>
+  <Picture id="ground" name="music.ground" width="100%" height="100%"/>
+  <Label id="name" text="@music.title" x="54" y="30" textStyle="title">
+    <When bind="phone/music.state" equals="3" hidden="true"/>
+  </Label>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <Container id="track" width="100%" height="100%" scrollable="false" clickable="false"
+      style="bare">
+    <When bind="phone/music.state" equals="0" hidden="true"/>
+    <When bind="phone/music.state" equals="1" hidden="true"/>
+    <When bind="phone/music.state" equals="2" hidden="true"/>
+    <Picture id="cover" name="music.cover" scaleBind="player.size" x="121" y="82" width="168"
+        height="168"/>
+    <Marquee id="title" bind="phone/music.title" x="40" y="258" width="330" height="40"
+        textStyle="headline"/>
+    <Marquee id="artist" bind="phone/music.artist" x="40" y="294" width="330" height="34"
+        style="soft"/>
+    <!-- A line is sung for some seconds only: a long one goes on sooner -->
+    <Marquee id="line" bind="phone/music.line" wait="500" speed="90" x="40" y="326" width="330"
+        height="34"/>
+    <Gauge id="bar" bind="player.bar" min="0" max="1000" animated="false" color="0xffffff"
+        trackColor="0x5a5a5e" x="40" y="364" width="330" height="6"/>
+    <Label id="passed" bind="player.passed" x="40" y="374" textStyle="footnote" style="soft"/>
+    <Label id="left" bind="player.left" align="topRight" x="-40" y="374" textStyle="footnote"
+        style="soft"/>
+    <Container id="previous" x="52" y="386" width="96" height="96" scrollable="false" style="key"
+        pressedScale="86" onTap="previous">
+      <When bind="phone/music.can_prev" equals="0" style="dim"/>
+      <Label text="&#xE045;" align="center" font="skip"/>
+    </Container>
+    <Container id="toggle" x="157" y="386" width="96" height="96" scrollable="false" style="key"
+        pressedScale="86" onTap="toggle">
+      <Label text="&#xE037;" align="center" font="play" style="there">
+        <When bind="player.playing" equals="1" style="gone"/>
+      </Label>
+      <Label text="&#xE034;" align="center" font="play" style="gone">
+        <When bind="player.playing" equals="1" style="there"/>
+      </Label>
+    </Container>
+    <Container id="next" x="262" y="386" width="96" height="96" scrollable="false" style="key"
+        pressedScale="86" onTap="next">
+      <When bind="phone/music.can_next" equals="0" style="dim"/>
+      <Label text="&#xE044;" align="center" font="skip"/>
+    </Container>
+    <Fade id="volume" bind="player.turning" x="392" y="134" width="8" height="150">
+      <!-- At the phone's volume at once: it is seen only as a turn moves it -->
+      <Slider id="crown" crown="true" step="5" bind="player.volume" onChange="volume" animated="false"
+          direction="column" color="0xffffff" trackColor="0x5a5a5e" clickable="false" width="8"
+          height="150">
+        <When bind="phone/music.can_volume" equals="0" hidden="true"/>
+      </Slider>
+    </Fade>
+  </Container>
+  <!-- Where need.xml has its picture and line, and the title above them: they stay as that takes the
+       place of this -->
+  <Stack id="none" y="84" width="100%" height="370" direction="column" gap="22" main="center"
+      cross="center" trackAlign="center" scrollable="false" clickable="false" style="bare">
+    <When bind="phone/music.state" equals="3" hidden="true"/>
+    <Label text="&#xE16F;" font="sign" textColor="0x8e8e93">
+      <When bind="phone/music.state" equals="1" hidden="true"/>
+      <When bind="phone/music.state" equals="2" hidden="true"/>
+      <When bind="phone/features.media" equals="4" hidden="true"/>
+    </Label>
+    <Label text="&#xE88D;" font="sign" textColor="0x8e8e93">
+      <When bind="phone/music.state" equals="0" hidden="true"/>
+      <When bind="phone/music.state" equals="2" hidden="true"/>
+    </Label>
+    <Label text="&#xE405;" font="sign" textColor="0x8e8e93">
+      <When bind="phone/music.state" equals="0" hidden="true"/>
+      <When bind="phone/music.state" equals="1" hidden="true"/>
+    </Label>
+    <Label text="@needs.away" width="362" textStyle="headline" textAlign="center">
+      <When bind="phone/music.state" equals="1" hidden="true"/>
+      <When bind="phone/music.state" equals="2" hidden="true"/>
+      <When bind="phone/features.media" equals="4" hidden="true"/>
+    </Label>
+    <Label text="@music.not_allowed" width="362" textStyle="headline" textAlign="center">
+      <When bind="phone/music.state" equals="0" hidden="true"/>
+      <When bind="phone/music.state" equals="2" hidden="true"/>
+    </Label>
+    <Label text="@music.nothing" width="362" textStyle="headline" textAlign="center">
+      <When bind="phone/music.state" equals="0" hidden="true"/>
+      <When bind="phone/music.state" equals="1" hidden="true"/>
+    </Label>
+  </Stack>
+</Page>

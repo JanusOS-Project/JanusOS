@@ -84,7 +84,7 @@ struct sim_nand_data {
 	uint8_t worn[BLOCKS / 8];
 	uint8_t written[SIM_MAX_PAGES / 8];
 	struct sim_nand_odd odd[SIM_NAND_ODD_PAGES];
-	uint32_t writes, erases, broken_rules;
+	uint32_t reads, writes, erases, broken_rules;
 	struct sim_nand_cut cut;
 	/* What sim_nand_count() counts, and how many so far */
 	struct sim_nand_filter count;
@@ -352,6 +352,7 @@ static int read_unlocked(const struct device *dev, uint32_t block, uint32_t page
 	    len > PAGE_SIZE - offset || spare_len > SPARE_SIZE || (data == NULL && len) ||
 	    (spare == NULL && spare_len))
 		return -EINVAL;
+	d->reads++;
 	rc = raw_read(d, n, offset, data, len, spare, spare_len);
 	if (rc)
 		return rc;
@@ -567,6 +568,7 @@ static int stats_unlocked(const struct device *dev, struct sim_nand_stats *st)
 		st->marked += is_bad_unlocked(dev, b) == 1;
 	}
 	st->odd = d->head.odd_count;
+	st->reads = d->reads;
 	st->writes = d->writes;
 	st->erases = d->erases;
 	st->cut_in = d->cut.n;

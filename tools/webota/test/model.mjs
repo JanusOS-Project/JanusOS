@@ -51,14 +51,14 @@ export const DEVICE = {
   flags: 1,
 };
 
-// DEVICE_INFO_RSP as dfu/info.c sends it, version 6: the chip's geometry past the ftab,
+// DEVICE_INFO_RSP as dfu/info.c sends it, version 7: the chip's geometry past the ftab,
 // then the flags, the whole version, and what JBM read of the watch's own firmware, its
 // name, number and version and its partitions (vendor: { name, typeId, version, parts }), none
-// in tests/dfu's
-export function deviceInfoMessage(ready = true, janus = false, vendor = null) {
-  const b = new Uint8Array(962);
+// in tests/dfu's; and past version 6's 962 bytes the version of the JBM beside a JanusOS
+export function deviceInfoMessage(ready = true, janus = false, vendor = null, bootManager = '') {
+  const b = new Uint8Array(1010);
   const text = (at, t) => { for (let i = 0; i < t.length; i++) b[at + i] = t.charCodeAt(i); };
-  put16(b, 0, ready ? ERR.NONE : ERR.NOT_READY); put16(b, 2, 6);
+  put16(b, 0, ready ? ERR.NONE : ERR.NOT_READY); put16(b, 2, 7);
   if (ready) {
     text(4, DEVICE.model);
     text(28, DEVICE.version.slice(0, 31));
@@ -68,6 +68,7 @@ export function deviceInfoMessage(ready = true, janus = false, vendor = null) {
       b[449] = vendor.parts.length;
       vendor.parts.forEach((p, i) => { text(450 + 32 * i, p.name); put32(b, 474 + 32 * i, p.base); put32(b, 478 + 32 * i, p.size); });
     }
+    text(962, bootManager);
     b[60] = DEVICE.nandId.length; b.set(DEVICE.nandId, 61);
     b[69] = janus ? 1 : 0;
     put16(b, 70, DEVICE.ftab.length); b.set(DEVICE.ftab, 72);

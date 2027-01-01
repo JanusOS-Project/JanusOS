@@ -23,6 +23,7 @@
 #include "osal/osal.h"
 #include "port.h"
 
+#include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -37,10 +38,45 @@ static struct dfu_device_info s_info;
 BUILD_ASSERT(BOOT_VERSION_NAME + 1 + BOOT_VERSION_LEN < sizeof(s_info.version),
 	     "a version as long as one gets is cut short");
 
+/* As screen/screen.c has it: a build may leave the touch panel out, and its driver with it */
+#if DT_HAS_CHOSEN(zephyr_touch) && defined(CONFIG_JANUS_SCREEN_TOUCH)
+const struct device *const start_touch = DEVICE_DT_GET(DT_CHOSEN(zephyr_touch));
+#else
+const struct device *const start_touch;
+#endif
+
+/*
+ * Its driver waits for nothing here: it finds out later whether a controller answers, tries again
+ * by itself, and says so once
+ */
+void touch_start(void)
+{
+	int rc = device_init(start_touch);
+
+	if (rc == 0)
+		LOG_INF("touch panel on");
+	else
+		LOG_WRN("the touch panel does not start (%d)", rc);
+}
+
+bool touch_stop(void)
+{
+	int rc;
+
+	if (start_touch == NULL || !device_is_ready(start_touch))
+		return false;
+	rc = device_deinit(start_touch);
+	if (rc == 0)
+		LOG_INF("touch panel off");
+	else
+		LOG_WRN("the touch panel does not stop (%d)", rc);
+	return rc == 0;
+}
+
 /*
  * The screen up, Checking on it, once: true if it came up. Without a screen the gui thread runs
  * all the same, drawing to nowhere (port_default_gui()): JBM's screens are as ever, for
- * the web page to show.
+ * the web page to show; but no touch panel, as nobody sees what there is to press.
  */
 static bool screen_up(void)
 {
@@ -50,16 +86,15 @@ static bool screen_up(void)
 	if (up >= 0)
 		return up;
 	LOG_INF("display on");
-#if DT_HAS_CHOSEN(zephyr_display)
 	/* The board's display, deferred: the silent start never brings it up */
 	rc = port_display() != NULL ? 0 : -ENODEV;
-#else
-	/* The port draws its own screen (mps2's bridge) */
-	rc = 0;
-#endif
 	up = rc == 0;
 	if (!up)
 		LOG_WRN("no screen (%d), going on without it", rc);
+	if (start_touch != NULL && (up || test_touch_unseen()))
+		touch_start();
+	else if (start_touch != NULL)
+		LOG_INF("no screen, the touch panel stays off");
 	if (ui_thread_start() != 0)
 		up = false;
 	power_screen(up);
@@ -156,6 +191,8 @@ const char *wake(bool menu)
 	screen_up();
 	session_battery(&pct, &plugged);
 	m = model_detect(&unknown);
+	/* Not before the screen: the model may take seconds to find */
+	charger_if_known(model_installable(m), unknown);
 	/* The tables read from the chip itself: there may be no flash device */
 	s_only_backed_up = !model_installable(m) && !takeover_begun_raw();
 	model_device_info(m, &s_info);

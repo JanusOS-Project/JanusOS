@@ -77,34 +77,25 @@ static void spacing(struct honeycomb *h, int zoom)
 	h->pitch = rounded(min(h->width, h->height) * (h->zoom + 2 * extra), 1024);
 }
 
-/* A group that is seen whole at the normal size, clear of the lens at the edge, is centered as a
- * group, and stays there. A larger one keeps its first place in the middle and is panned. */
-static void place_group(struct honeycomb *h, struct honey_node *nodes)
+/* The first place is in the middle, whatever is around it. A group that is seen whole from there at
+ * the normal size, clear of the lens at the edge, stays there. A larger one is panned. */
+static void measure_group(struct honeycomb *h)
 {
-	int lo[2] = { 0 }, hi[2] = { 0 };
+	int far[2] = { 0 };
 	int normal = normal_pitch(h);
 
 	for (unsigned i = 0; i < h->count; i++) {
-		lo[0] = min(lo[0], nodes[i].x);
-		lo[1] = min(lo[1], nodes[i].y);
-		hi[0] = LV_MAX(hi[0], nodes[i].x);
-		hi[1] = LV_MAX(hi[1], nodes[i].y);
-	}
-	h->fits = rounded((hi[0] - lo[0]) * normal, 512) <= h->width / 2 - normal &&
-		  rounded((hi[1] - lo[1]) * normal, 512) <= h->height / 2 - normal;
-	for (unsigned i = 0; i < h->count; i++) {
-		int x = nodes[i].x, y = nodes[i].y;
+		int x = h->nodes[i].x, y = h->nodes[i].y;
 
-		if (h->fits) {
-			x -= (lo[0] + hi[0]) / 2;
-			y -= (lo[1] + hi[1]) / 2;
-			nodes[i] = (struct honey_node){ x, y };
-		}
+		far[0] = LV_MAX(far[0], abs(x));
+		far[1] = LV_MAX(far[1], abs(y));
 		project(h, 0, x);
 		project(h, 1, y);
 		project(h, 2, x * 222 + y * 128);
 		project(h, 3, x * 222 - y * 128);
 	}
+	h->fits = rounded(far[0] * normal, 256) <= h->width / 2 - normal &&
+		  rounded(far[1] * normal, 256) <= h->height / 2 - normal;
 }
 
 bool honey_init(struct honeycomb *h, int width, int height, int zoom, struct honey_node *nodes,
@@ -137,7 +128,7 @@ bool honey_init(struct honeycomb *h, int width, int height, int zoom, struct hon
 				r += dirs[d][1];
 			}
 	}
-	place_group(h, nodes);
+	measure_group(h);
 	return true;
 }
 

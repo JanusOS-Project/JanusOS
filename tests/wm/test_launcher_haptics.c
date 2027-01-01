@@ -24,7 +24,7 @@
 #include <string.h>
 
 /* Those of the groups after this one too, as the spy stays for good */
-#define PLAYS_MAX 128
+#define PLAYS_MAX 192
 
 /* A check of the test that failed, said at the test's line, as the checks of the harness say
  * theirs, with what was found */
@@ -99,6 +99,18 @@ int __wrap_dc_call(const struct dc_topic *c, const void *args, size_t size, dc_e
 }
 
 unsigned int test_alerts;
+unsigned int test_searches;
+int test_alert_status = DC_OK;
+
+void test_plays_forget(void)
+{
+	s_play.count = 0;
+}
+
+unsigned int test_plays(void)
+{
+	return s_play.count;
+}
 
 static void on_play(dc_call_t call, const void *args, void *user)
 {
@@ -106,9 +118,14 @@ static void on_play(dc_call_t call, const void *args, void *user)
 	unsigned i;
 
 	(void)user;
-	/* None of the crown's: test_phone.c's, which has no handler of its own */
+	/* None of the crown's: those of test_phone.c and test_alert.c, which have no handler */
 	if (!strncmp(a->pattern, "alert", sizeof(a->pattern))) {
 		test_alerts++;
+		dc_reply(call, test_alert_status, NULL);
+		return;
+	}
+	if (!strncmp(a->pattern, "search", sizeof(a->pattern))) {
+		test_searches++;
 		dc_reply(call, DC_OK, NULL);
 		return;
 	}
@@ -696,14 +713,18 @@ void test_launcher_haptics(void)
 	no_stray_plays(__LINE__);
 }
 
-/* ms in which the grid keeps its size, which a turn of the crown would change at once */
+/* ms in which the grid keeps its size, which a turn of the crown would change at once. A closed
+ * menu has none. */
 static void unzoomed_for(uint32_t ms, unsigned line)
 {
 	unsigned zoomed = 0;
 
 	for (uint32_t t = 0; t < ms; t += 5) {
+		int zoom;
+
 		run_for(5);
-		zoomed += launcher_viewport().zoom != HONEY_NORMAL_ZOOM;
+		zoom = launcher_viewport().zoom;
+		zoomed += zoom && zoom != HONEY_NORMAL_ZOOM;
 	}
 	if (zoomed)
 		fail_at(line, "the grid zoomed in %u turns of the gui", zoomed);
@@ -750,7 +771,6 @@ void test_launcher_press(void)
 		{ 0, 0, 1, 0 },	 { 0, 0, 0, -1 },  { 1, 1, -1, -1 },
 		{ -2, 5, 1, 1 }, { 3, -9, 2, -3 }, { -3, 28, -3, 1 },
 	};
-	int x = launcher_viewport().x;
 
 	settle();
 	for (unsigned i = 0; i < sizeof(jitters) / sizeof(jitters[0]); i++) {
@@ -795,15 +815,6 @@ void test_launcher_press(void)
 	run_for(500);
 	finger(0, 110, 120, false);
 	run_for(100);
-	at_root(__LINE__);
-	/* The grid where the tests after this one know it */
-	press();
-	run_for(450);
-	launcher_at_rest(__LINE__);
-	forget_plays();
-	drag(x - launcher_viewport().x, __LINE__);
-	press();
-	run_for(500);
 	at_root(__LINE__);
 	forget_plays();
 }

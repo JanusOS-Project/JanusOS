@@ -261,6 +261,48 @@ static void test_gap(void)
 	CHECK(r.stream.total >= before + 34 && r.stream.total <= before + 36);
 }
 
+/* How long a walk was, for the reminder to get up: within a few seconds, whatever it is like */
+static void test_walked(void)
+{
+	struct run r = { 0 };
+	uint32_t before;
+
+	rest(&r, 10);
+	for (unsigned i = 0; i < 5 * HZ; i++) {
+		struct motion_sample s = gait(&r, 1800, 700);
+
+		feed(&r, &s, false);
+	}
+	/* Not before it is sure to be one, and then from its beginning */
+	CHECK(r.stream.walked_ms == 0);
+	walk(&r, 55, 1800, 700);
+	CHECK(r.stream.walked_ms >= 57000 && r.stream.walked_ms <= 61000);
+	/* A door belongs to it once the walk goes on; what is no more than its end does not */
+	before = r.stream.walked_ms;
+	rest(&r, 5);
+	walk(&r, 10, 1800, 700);
+	CHECK(r.stream.walked_ms >= before + 13000 && r.stream.walked_ms <= before + 16000);
+	before = r.stream.walked_ms;
+	rest(&r, 60);
+	CHECK(r.stream.walked_ms <= before + 4000);
+	/* Two walks are two: the minute between them is not one */
+	before = r.stream.walked_ms;
+	walk(&r, 20, 1800, 700);
+	CHECK(r.stream.walked_ms >= before + 17000 && r.stream.walked_ms <= before + 21000);
+
+	/* What is no walk has no time, and a gap takes none away */
+	r = (struct run){ 0 };
+	work(&r, 120, 3);
+	CHECK(r.stream.walked_ms == 0);
+	walk(&r, 20, 1800, 700);
+	before = r.stream.walked_ms;
+	CHECK(before != 0);
+	rest(&r, 2);
+	feed(&r, &(struct motion_sample){ .z = 1000 }, true);
+	rest(&r, 20);
+	CHECK(r.stream.walked_ms >= before && r.stream.walked_ms <= before + 2000);
+}
+
 static void test_batches(void)
 {
 	static const unsigned sizes[] = { 1, 3, 4, 10, 13, 32 };
@@ -322,6 +364,7 @@ void test_steps(void)
 	test_confirmation();
 	test_pauses();
 	test_gap();
+	test_walked();
 	test_batches();
 	test_extremes();
 }

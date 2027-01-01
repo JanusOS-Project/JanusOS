@@ -45,6 +45,17 @@ uint8_t emul_eta4662_get(const struct emul *target, uint8_t reg);
  */
 int emul_eta4662_long_reads(const struct emul *target);
 
+/**
+ * @brief The register writes sent to it so far, since the board started: also those that change
+ * nothing, that go to read-only bits, or that a silent chip did not take. What emul_eta4662_set()
+ * and emul_eta4662_input() do is none.
+ *
+ * @param target The emulated chip.
+ *
+ * @return How many.
+ */
+int emul_eta4662_writes(const struct emul *target);
+
 /** R08's CHG_STAT, the charge's state on an input. */
 enum emul_eta4662_charge {
 	/* Not charging: a fault, or CEB, stopped it */

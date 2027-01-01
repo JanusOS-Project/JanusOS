@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * Program one RGB565 canvas, an optional RGB565 base, and a transformed
+ * Program one RGB565 canvas, a plain or an RGB565 base, and a transformed
  * foreground with optional destination-space coverage. Only called while
  * the composition clock is owned and the engine is idle.
  */
@@ -124,12 +124,17 @@ static inline void configure_canvas(EPIC_TypeDef *e, const struct blit_job *j,
 		return;
 	}
 
-	e->L0_TL_POS = 0;
-	e->L0_BR_POS = end;
-	e->L0_SRC = j->bg ? (uintptr_t)(j->bg + clip->y * j->bg_stride + clip->x) : (uintptr_t)out;
-	e->L0_CFG = EPIC_L0_CFG_ACTIVE | EPIC_L0_CFG_ALPHA_SEL | EPIC_L0_CFG_FMT_RGB565 |
-		    FIELD_PREP(EPIC_L0_CFG_ALPHA, 255) |
-		    FIELD_PREP(EPIC_L0_CFG_WIDTH, 2U * (j->bg ? j->bg_stride : j->stride));
+	if (j->plain) {
+		e->CANVAS_BG = expand(j->color);
+	} else {
+		e->L0_TL_POS = 0;
+		e->L0_BR_POS = end;
+		e->L0_SRC = j->bg ? (uintptr_t)(j->bg + clip->y * j->bg_stride + clip->x) :
+				    (uintptr_t)out;
+		e->L0_CFG = EPIC_L0_CFG_ACTIVE | EPIC_L0_CFG_ALPHA_SEL | EPIC_L0_CFG_FMT_RGB565 |
+			    FIELD_PREP(EPIC_L0_CFG_ALPHA, 255) |
+			    FIELD_PREP(EPIC_L0_CFG_WIDTH, 2U * (j->bg ? j->bg_stride : j->stride));
+	}
 
 	if (!win->visible)
 		return;

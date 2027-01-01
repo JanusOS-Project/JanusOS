@@ -4,20 +4,21 @@
  *
  * The crown targets of a tree the loader builds: which one the crown turns, choosing it by
  * touch, and which attributes say how it is turned. What moves, and is felt, is up to the
- * scroller of a Scroll (scroller.c) and the wheel of a Picker (wheel.c).
+ * scroller of a Scroll (scroller.c), the wheel of a Picker (wheel.c) and the Slider (slider.c).
  */
 #include "gui/crown.h"
 #include "loader/crown.h"
 #include "loader/scroller.h"
+#include "loader/slider.h"
 #include "loader/wheel.h"
 
 /* The step of a Scroll that names none, in px per detent */
 #define DEFAULT_STEP 56
 
-/* One target of a tree: a Scroll, or a Picker */
+/* One target of a tree: a Scroll, a Picker or a Slider, and what turns it by so many contacts */
 struct crown_target {
 	lv_obj_t *obj;
-	bool is_picker;
+	void (*turn)(lv_obj_t *obj, int phases);
 	bool is_default;
 };
 
@@ -178,9 +179,11 @@ bool crown_register(struct crown_state **state, const struct ui_node *node, lv_o
 	}
 	t = &s->targets[s->count];
 	t->obj = obj;
-	t->is_picker = node->kind == UI_PICKER;
+	t->turn = node->kind == UI_PICKER ? wheel_turn :
+		  node->kind == UI_SLIDER ? slider_turn :
+					    scroller_turn;
 	t->is_default = is_default && is_default->number;
-	if (!t->is_picker)
+	if (node->kind == UI_SCROLL)
 		scroller_set_turns(obj, &turns);
 	d = lv_obj_add_event_cb(obj, target_event, LV_EVENT_PRESSED, s);
 	if (d)
@@ -232,10 +235,7 @@ bool gui_crown_turn(lv_obj_t *page, int steps, int phases)
 	/* A default shown in place of the one in use, which is hidden, becomes the one in use:
 	 * the turn is what makes the change, which the query leaves to it */
 	choose(s, (unsigned)(t - s->targets));
-	/* Both go by the contacts, and are felt as what they move passes */
-	if (t->is_picker)
-		wheel_turn(t->obj, phases);
-	else
-		scroller_turn(t->obj, phases);
+	/* All go by the contacts, and are felt as what they move passes */
+	t->turn(t->obj, phases);
 	return true;
 }

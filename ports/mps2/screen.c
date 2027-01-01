@@ -39,6 +39,7 @@
  */
 #include "screen.h"
 
+#include "janus/drivers/emul_ft3168.h"
 #include "finger.h"
 #include "keys.h"
 #include "sim_cmd.h"
@@ -68,7 +69,9 @@ LOG_MODULE_REGISTER(sim_screen, CONFIG_JANUS_SIM_SCREEN_LOG_LEVEL);
 #define SCREEN_H 494
 /* Long enough for a bridge that is busy; after it the bridge is taken to be gone */
 #define ACK_TIMEOUT_MS 1000
-#define LINE_LEN       SCREEN_LINE_LEN
+/* Longer than a touch panel's driver takes from one read of the panel to the next */
+#define PANEL_READ_MS 20
+#define LINE_LEN      SCREEN_LINE_LEN
 
 /* In the RAM the bridge maps: the board puts all of its data there */
 static uint16_t s_fb[SCREEN_W * SCREEN_H] __aligned(64);
@@ -103,12 +106,37 @@ static struct {
 	unsigned int moves;
 	/* It came down on the dark screen, and does nothing but light it until it is lifted */
 	bool ignored;
+	/* When it was put there */
+	uint32_t at;
 } s_finger;
+
+#if DT_HAS_CHOSEN(zephyr_touch)
+/* A board with a touch panel, as JBM's: the finger is on its emulated controller */
+#define PANEL true
+
+void screen_finger(int32_t x, int32_t y, bool pressed)
+{
+	const struct emul_ft3168_contact none = { .id = -1 }, at = {
+		.x = CLAMP(x, 0, SCREEN_W - 1),
+		.y = CLAMP(y, 0, SCREEN_H - 1),
+	};
+
+	emul_ft3168_contacts(EMUL_DT_GET(DT_CHOSEN(zephyr_touch)), pressed ? at : none, none);
+}
+#else
+#define PANEL false
+
+void screen_finger(int32_t x, int32_t y, bool pressed)
+{
+	gui_pointer_report(s_ptr, x, y, pressed);
+}
+#endif
 
 /*
  * Every point goes to LVGL, in order: they are taken many at a time, between LVGL's reads. That a
  * finger comes down or is lifted is an event of Zephyr's too, as a touch panel's driver reports it,
  * and on the dark screen the one its driver wakes the watch with (drivers/input/input_ft3168.c).
+ * On a board with a touch panel its driver does all that (screen/screen.c).
  */
 static void finger(int32_t x, int32_t y, bool pressed)
 {
@@ -117,6 +145,11 @@ static void finger(int32_t x, int32_t y, bool pressed)
 	s_finger.x = x;
 	s_finger.y = y;
 	s_finger.pressed = pressed;
+	s_finger.at = osal_time_ms();
+	if (PANEL) {
+		screen_finger(x, y, pressed);
+		return;
+	}
 	if (!moved && pressed)
 		s_finger.ignored = s_dark;
 	if (!moved)
@@ -124,11 +157,6 @@ static void finger(int32_t x, int32_t y, bool pressed)
 				       pressed, true, K_NO_WAIT);
 	if (!s_finger.ignored)
 		gui_pointer_report(s_ptr, x, y, pressed);
-}
-
-void screen_finger(int32_t x, int32_t y, bool pressed)
-{
-	gui_pointer_report(s_ptr, x, y, pressed);
 }
 
 static __printf_like(1, 2) void send_line(const char *fmt, ...)
@@ -268,8 +296,15 @@ static void take_points(void)
 	uint32_t head = __atomic_load_n(&s_link->head, __ATOMIC_ACQUIRE);
 	uint32_t tail = s_link->tail;
 
-	for (; tail != head; tail++)
-		take_point(&s_link->points[tail % SCREEN_LINK_POINTS]);
+	for (; tail != head; tail++) {
+		const struct screen_point *pt = &s_link->points[tail % SCREEN_LINK_POINTS];
+
+		/* On a touch panel only once the point before was read: a click may be shorter */
+		if (PANEL && pt->kind != SCREEN_POINT_MOVE &&
+		    osal_time_ms() - s_finger.at < PANEL_READ_MS)
+			break;
+		take_point(pt);
+	}
 	__atomic_store_n(&s_link->tail, tail, __ATOMIC_RELEASE);
 }
 
@@ -406,8 +441,11 @@ lv_display_t *screen_create(void)
 	lv_display_set_flush_cb(s_disp, flush);
 	screen_port_blank(blank);
 
-	s_ptr = gui_pointer_create(s_disp);
-	if (s_ptr == NULL)
+	if (PANEL)
+		screen_touch(s_disp);
+	else
+		s_ptr = gui_pointer_create(s_disp);
+	if (!PANEL && s_ptr == NULL)
 		LOG_ERR("no memory for the pointer");
 
 	s_answers = semihost_open(SCREEN_ANSWERS, SEMIHOST_OPEN_RB);

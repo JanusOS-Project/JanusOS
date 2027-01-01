@@ -4,7 +4,8 @@
  *
  * The combined sensor provides heart rate and, on simulator boards, steps. With a dedicated motion
  * stream that one alone counts them. Either way they go to activity.c, which publishes
- * health/steps. Heart rate reads and measurements remain on the system queue.
+ * health/steps, and to sitting.c, which reminds the wearer to get up. Heart rate reads and
+ * measurements remain on the system queue.
  *
  * health/hr_start measures once: health/hr_measure says MEASURING, and
  * CONFIG_JANUS_HEALTH_MEASURE_MS later the sensor is read; health/hr is published with what it
@@ -15,6 +16,7 @@
 #include "health/activity.h"
 #include "health/health_hw.h"
 #include "health/motion.h"
+#include "health/sitting.h"
 #ifdef CONFIG_JANUS_MOTION_OUTCOME
 #include "health/outcome.h"
 #endif
@@ -59,6 +61,7 @@ static void publish(const struct health_sample *s)
 		dc_publish(&dc_health_hr, &hr, sizeof(hr));
 #ifndef CONFIG_JANUS_MOTION
 	activity_counter(s->steps);
+	sitting_counter(s->steps);
 #endif
 }
 
@@ -131,7 +134,7 @@ int health_start(void)
 		return -1;
 	}
 	measure_state(DC_HR_IDLE);
-	if (activity_start() != 0)
+	if (activity_start() != 0 || sitting_start() != 0)
 		return -1;
 #ifdef CONFIG_JANUS_MOTION_REPLAY
 	replay_start();

@@ -7,6 +7,7 @@
 #include "gui/gui.h"
 #include "loader/loader.h"
 #include "loader/plan.h"
+#include "loader/slider.h"
 #include "runtime/abi.h"
 
 #include <string.h>
@@ -69,6 +70,15 @@ void loader_app_events_drop(const char *component)
 	}
 }
 
+bool loader_value(lv_obj_t *obj, int32_t *value)
+{
+	if (lv_obj_check_type(obj, &lv_switch_class)) {
+		*value = lv_obj_has_state(obj, LV_STATE_CHECKED);
+		return true;
+	}
+	return slider_value(obj, value) || plan_picker_value(obj, value);
+}
+
 /* On the gui thread, as LVGL sends the widget the event */
 static void send(lv_event_t *e)
 {
@@ -76,15 +86,9 @@ static void send(lv_event_t *e)
 
 #if CONFIG_JANUS_APP_EVENT_DATA_MAX >= 6
 	if (s->ev.code == RTM_EVENT_VALUE_CHANGED) {
-		lv_obj_t *obj = lv_event_get_current_target(e);
 		int32_t value = 0;
 
-		/* A Switch tells its state, a Picker its value: an option's index, or the number a
-		 * range Picker's option stands for (plan_picker_value) */
-		if (lv_obj_check_type(obj, &lv_switch_class))
-			value = lv_obj_has_state(obj, LV_STATE_CHECKED);
-		else
-			plan_picker_value(obj, &value);
+		(void)loader_value(lv_event_get_current_target(e), &value);
 		lv_snprintf(s->ev.user_data, sizeof(s->ev.user_data), "%d", value);
 	}
 #endif

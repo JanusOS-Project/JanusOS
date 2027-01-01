@@ -9,3 +9,4 @@ jcp.DeviceInfo.model max_length:31
 jcp.DeviceInfo.firmware max_length:31
 jcp.DeviceInfo.serial max_length:23
 jcp.DeviceInfo.name max_length:31
+jcp.DeviceInfo.boot_manager max_length:31

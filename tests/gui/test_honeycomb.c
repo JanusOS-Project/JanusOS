@@ -3,9 +3,9 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * gui tests: the menu's honeycomb grid, arithmetic only, with nothing drawn. Where the cells are
- * and which one a point hits, that a small group stands in the middle of the screen and a large one
- * is panned, that all of them stay inside the rounded screen, how a pan or a throw ends at the
- * edges, and how the focus and a crown turn move.
+ * and which one a point hits, that the first icon is in the middle of the screen, that a small
+ * group stays there and a large one is panned, that all of them stay inside the rounded screen, how
+ * a pan or a throw ends at the edges, and how the focus and a crown turn move.
  */
 
 #include "harness.h"
@@ -70,9 +70,9 @@ static void check_edges(void)
 	CHECK(abs(h.x) <= 1 && abs(h.y) <= 1);
 }
 
-/* The icons of a group that is seen whole: of one size, as far from the screen's left edge as from
- * its right and from the top as from the bottom, whatever a finger does and at any smaller size. A
- * larger group has its first icon in the middle. */
+/* The first icon is in the middle of the screen for any number of them, and the others are where
+ * they are with fewer. A group that is seen whole from there has icons of one size, and stays
+ * there, whatever a finger does and at any smaller size; a larger one can be panned. */
 static void check_group(void)
 {
 	static const struct {
@@ -80,23 +80,29 @@ static void check_group(void)
 		unsigned most;
 	} screens[] = { { 410, 494, 7 }, { 240, 240, 7 }, { 480, 480, 7 } };
 	struct honeycomb h;
-	struct honey_cell c;
+	struct honey_cell c, last = { 0 };
 
 	for (unsigned k = 0; k < DC_ARRAY_SIZE(screens); k++) {
-		for (unsigned n = 1; n <= screens[k].most; n++) {
-			int x1 = INT32_MAX, y1 = INT32_MAX, x2 = 0, y2 = 0;
+		for (unsigned n = 1; n <= 61; n++) {
+			struct honey_cell now;
 
 			CHECK(honey_init(&h, screens[k].width, screens[k].height, HONEY_NORMAL_ZOOM,
 					 nodes, n));
+			CHECK_EQ(h.fits, n <= screens[k].most);
+			CHECK(honey_cell_at(&h, 0, &c));
+			CHECK(c.x == h.width / 2 && c.y == h.height / 2);
+			CHECK_EQ(c.r, honey_max_radius(&h));
+			/* The last of the group before is where it was */
+			CHECK(n < 2 || !last.r || honey_cell_at(&h, n - 2, &now));
+			CHECK(n < 2 || !last.r || (now.x == last.x && now.y == last.y));
+			if (!honey_cell_at(&h, n - 1, &last))
+				last.r = 0;
+			if (n > screens[k].most)
+				continue;
 			for (unsigned i = 0; i < n; i++) {
 				CHECK(honey_cell_at(&h, i, &c));
 				CHECK_EQ(c.r, honey_max_radius(&h));
-				x1 = LV_MIN(x1, c.x);
-				y1 = LV_MIN(y1, c.y);
-				x2 = LV_MAX(x2, c.x);
-				y2 = LV_MAX(y2, c.y);
 			}
-			CHECK(abs(x1 + x2 - h.width) <= 1 && abs(y1 + y2 - h.height) <= 1);
 			for (int zoom = HONEY_OVERVIEW_ZOOM; zoom <= HONEY_NORMAL_ZOOM; zoom += 8) {
 				honey_set_zoom(&h, zoom);
 				h.x = 60;
@@ -115,23 +121,21 @@ static void check_group(void)
 	}
 	/* Two stand side by side, the first one left; three with the third below them */
 	CHECK(honey_init(&h, 410, 494, HONEY_NORMAL_ZOOM, nodes, 2));
-	CHECK(honey_cell_at(&h, 0, &c));
-	CHECK(c.x == 161 && c.y == 247);
 	CHECK(honey_cell_at(&h, 1, &c));
-	CHECK(c.x == 249 && c.y == 247);
+	CHECK(c.x == 293 && c.y == 247);
 	CHECK(honey_init(&h, 410, 494, HONEY_NORMAL_ZOOM, nodes, 3));
 	CHECK(honey_cell_at(&h, 2, &c));
-	CHECK(c.x == 205 && c.y > 247);
+	CHECK(c.x == 249 && c.y == 323);
 }
 
-/* A finger that pulls such a group lets it go back, and a crown turn opens its first icon: that
- * goes to the middle as its page grows, without a jump, and the same way back when the turn is */
+/* A finger that pulls such a group lets it go back, and a crown turn opens its first icon, which
+ * stays in the middle for it, there and back when the turn is taken back */
 static void check_group_motion(void)
 {
 	struct honeycomb h;
 	struct honey_motion m = { 0 };
 	struct honey_cell c;
-	int there[HONEY_MAX_ZOOM + 1], last = -44;
+	int last;
 
 	CHECK(honey_init(&h, 410, 494, HONEY_NORMAL_ZOOM, nodes, 2));
 	honey_grab(&h, &m, 0);
@@ -153,28 +157,19 @@ static void check_group_motion(void)
 	CHECK(honey_resting(&h) && !h.x && !h.y);
 
 	m = (struct honey_motion){ 0 };
-	for (int i = 0; i <= HONEY_MAX_ZOOM; i++)
-		there[i] = INT32_MIN;
 	honey_crown(&h, &m, 7, 205, 247, 0);
 	CHECK_EQ(honey_focus(&m), 0);
-	CHECK(honey_cell_at(&h, 0, &c));
-	last = c.x;
 	for (uint32_t t = 4; honey_tick(&h, &m, t) && t < 1400; t += 4) {
 		CHECK(honey_cell_at(&h, 0, &c));
-		CHECK(abs(c.x - last) <= 6 && c.y == 247 && c.x <= 205);
-		last = c.x;
-		there[h.zoom] = c.x;
+		CHECK(c.x == 205 && c.y == 247);
 	}
 	CHECK_EQ(h.zoom, HONEY_MAX_ZOOM);
-	CHECK_EQ(last, 205);
 	honey_restore(&h, &m, 2000);
 	for (uint32_t t = 2004; honey_tick(&h, &m, t) && t < 3400; t += 4) {
 		CHECK(honey_cell_at(&h, 0, &c));
-		CHECK(there[h.zoom] == INT32_MIN || there[h.zoom] == c.x);
+		CHECK(c.x == 205 && c.y == 247);
 	}
 	CHECK(honey_resting(&h));
-	CHECK(honey_cell_at(&h, 0, &c));
-	CHECK_EQ(c.x, 161);
 
 	/* A larger group panned to another icon: that one opens, and a turn taken back halfway
 	 * leaves the grid where it was, also once the zoom has turned round by itself */
@@ -201,7 +196,7 @@ static void check_group_motion(void)
 	CHECK(honey_init(&h, 410, 494, HONEY_NORMAL_ZOOM, nodes, 2));
 	m = (struct honey_motion){ 0 };
 	honey_center(&h, 1);
-	CHECK_EQ(h.x, -44);
+	CHECK_EQ(h.x, -88);
 	CHECK(!honey_resting(&h));
 	honey_restore(&h, &m, 0);
 	last = h.x;

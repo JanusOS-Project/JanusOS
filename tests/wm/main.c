@@ -15,9 +15,12 @@
 #include "gui/face.h"
 #include "gui/gui.h"
 #include "gui/preload.h"
+#include "music/music.h"
 #include "osal/log.h"
 #include "runtime/app.h"
+#include "breathe/breathe.h"
 #include "settings/settings.h"
+#include "steps/steps.h"
 
 #include "datacenter/datacenter.h"
 #include "datacenter/topics/topics.h"
@@ -152,11 +155,14 @@ static void run(const char *name, void (*fn)(void))
 }
 
 static const char *const fixtures[] = {
-	"S:test/tpm/p1.xml",	    "S:test/tpm/p2.xml",      "S:test/tpm/p3.xml",
-	"S:test/tpm/p4.xml",	    "S:apps/hello0/main.xml", "S:apps/hello0/second.xml",
-	"S:apps/hello1/main.xml",   "S:apps/hello2/main.xml", "S:apps/hello3/main.xml",
-	"S:apps/hello3/second.xml", TEST_SURFACE_ROOT,	      TEST_SURFACE_UNDER,
-	TEST_SETTINGS_ROOT,
+	"S:test/tpm/p1.xml",	  "S:test/tpm/p2.xml",
+	"S:test/tpm/p3.xml",	  "S:test/tpm/p4.xml",
+	"S:apps/hello0/main.xml", "S:apps/hello0/second.xml",
+	"S:apps/hello1/main.xml", "S:apps/hello2/main.xml",
+	"S:apps/hello3/main.xml", "S:apps/hello3/second.xml",
+	TEST_SURFACE_ROOT,	  TEST_SURFACE_UNDER,
+	TEST_SETTINGS_ROOT,	  TEST_STEPS_ROOT,
+	TEST_BREATHE_ROOT,	  TEST_MUSIC_ROOT,
 };
 
 static __maybe_unused void stage_fixtures(unsigned first, unsigned end, bool release)
@@ -208,7 +214,7 @@ static void runner(void *arg)
 	lv_init();
 	lv_tick_set_cb(osal_time_ms);
 	lv_delay_set_cb(osal_sleep_ms);
-#ifdef TEST_TURN
+#if defined(TEST_TURN) || defined(TEST_CONTROL)
 	if (gui_face_prepare_settings() != 0) {
 		printf("cannot load the face settings\n");
 		exit(1);
@@ -233,6 +239,8 @@ static void runner(void *arg)
 
 #ifdef TEST_TURN
 		run("launcher turn", test_launcher_turn);
+#elif defined(TEST_CONTROL)
+		run("control center", test_control);
 #else
 		run("layer", test_layer);
 		run("crown guard", test_crown_guard);
@@ -270,6 +278,7 @@ static void runner(void *arg)
 		run("system surface", test_surface);
 		stage_fixtures(10, 11, true);
 		check_fixtures(10, 11, false);
+		run("a visit", test_visit);
 		/* The surface's page a stack starts from, which the page manager builds at once;
 		 * the pages over it are staged as they open */
 		stage_fixtures(11, 12, false);
@@ -277,7 +286,9 @@ static void runner(void *arg)
 		run("system notice", test_notice);
 		stage_fixtures(11, 12, true);
 		check_fixtures(11, 12, false);
+		run("moments", test_moment);
 		run("date limits", test_datemath);
+		run("steps by hour and day", test_buckets);
 		/* Settings' root; the pages over it are staged as they open */
 		lv_display_set_resolution(lv_display_get_default(), PANEL_W, PANEL_H);
 		stage_fixtures(12, 13, false);
@@ -285,8 +296,23 @@ static void runner(void *arg)
 		run("pictures of pages at rest", test_still_pages);
 		run("settings", test_settings);
 		run("phone", test_phone);
+		run("alerts", test_alert);
+		run("preferences", test_preferences);
 		stage_fixtures(12, 13, true);
 		check_fixtures(12, 13, false);
+		stage_fixtures(13, 14, false);
+		run("steps", test_steps);
+		stage_fixtures(13, 14, true);
+		check_fixtures(13, 14, false);
+		stage_fixtures(14, 15, false);
+		run("breathe", test_breathe);
+		stage_fixtures(14, 15, true);
+		check_fixtures(14, 15, false);
+		run("music: the position", test_music_position);
+		stage_fixtures(15, 16, false);
+		run("music", test_music);
+		stage_fixtures(15, 16, true);
+		check_fixtures(15, 16, false);
 		/* The app the launcher opens */
 		stage_fixtures(4, 9, false);
 		run("launcher clock", test_launcher_clock);
@@ -300,14 +326,32 @@ static void runner(void *arg)
 	exit(test_failures == 0 ? 0 : 1);
 }
 
+#ifndef TEST_CONTROL
+/* Steps and Now Playing, which are launched as well (test_steps.c, test_music.c), but hidden: the
+ * tests count on the launcher's cells */
+static struct apps_desc hidden_steps, hidden_music;
+#endif
+
 /* The apps for tests, then destinations of these alone; before the topic table, which has theirs */
 static int register_catalog(void)
 {
+#ifdef TEST_CONTROL
+	/* What the center opens, and what it lies over */
+	static const struct apps_desc *const own[] = { &settings_desc, &steps_desc, &breathe_desc };
+#else
 	static const struct apps_desc *const own[] = { &test_surface_desc, &test_need_surface,
-						       &test_need_app };
+						       &test_need_app, &hidden_steps,
+						       &hidden_music };
+#endif
 	static const struct apps_desc *catalog[12];
 	size_t n = 0;
 
+#ifndef TEST_CONTROL
+	hidden_steps = steps_desc;
+	hidden_steps.flags |= APP_HIDDEN;
+	hidden_music = music_desc;
+	hidden_music.flags |= APP_HIDDEN;
+#endif
 	if (apps_builtin_count + DC_ARRAY_SIZE(own) > DC_ARRAY_SIZE(catalog))
 		return -1;
 	for (size_t i = 0; i < apps_builtin_count; i++)
@@ -317,22 +361,33 @@ static int register_catalog(void)
 	return apps_register(catalog, n);
 }
 
-/* The catalog's topics and those of Settings, whose controller and pages are tested without it in
- * the catalog, where it would take a cell from the launcher the tests count on */
+/* The catalog's topics and those of the firmware's surfaces, whose controllers and pages are tested
+ * without them in the catalog, where they would take cells from the launcher the tests count on */
 static const struct dc_topic **topic_table(size_t *n)
 {
+#ifdef TEST_CONTROL
+	return apps_topic_table(n);
+#else
+	static const struct apps_desc *const surfaces[] = { &settings_desc, &breathe_desc };
 	const struct dc_topic **catalog = apps_topic_table(n), **table = NULL;
+	size_t more = 0;
 
+	for (size_t i = 0; i < DC_ARRAY_SIZE(surfaces); i++)
+		more += surfaces[i]->ntopics + 1;
 	if (catalog)
-		table = osal_malloc((*n + settings_desc.ntopics + 1) * sizeof(*table));
+		table = osal_malloc((*n + more) * sizeof(*table));
 	if (table) {
 		memcpy(table, catalog, *n * sizeof(*table));
-		for (size_t i = 0; i < settings_desc.ntopics; i++)
-			table[(*n)++] = settings_desc.topics[i];
-		table[(*n)++] = settings_desc.events;
+		for (size_t i = 0; i < DC_ARRAY_SIZE(surfaces); i++) {
+			for (size_t k = 0; k < surfaces[i]->ntopics; k++)
+				table[(*n)++] = surfaces[i]->topics[k];
+			if (surfaces[i]->events)
+				table[(*n)++] = surfaces[i]->events;
+		}
 	}
 	osal_free(catalog);
 	return table;
+#endif
 }
 
 int main(void)

@@ -45,8 +45,8 @@ elseif(CONFIG_JANUS_COMPANION AND NOT CONFIG_JANUS_COMPANION_HOST)
 elseif(CONFIG_JANUS_COMPANION)
     # JanusOS as it is. The phone reads the messages with the schemas as protoc describes them, and
     # not with code made from them, which would have to fit that Python's version of protobuf
-    set(link_scenarios whole whole_console whole_automatic whole_language whole_features
-        whole_forget whole_update)
+    set(link_scenarios whole whole_console whole_music whole_automatic whole_language
+        whole_features whole_forget whole_update)
     set(proto_dir ${janus_root}/companion/proto)
     set(proto_desc ${CMAKE_BINARY_DIR}/companion.desc)
     file(GLOB protos CONFIGURE_DEPENDS ${proto_dir}/janus/companion/v1/*.proto)
@@ -61,6 +61,22 @@ else()
     # The web page's link as it is without the companion
     set(link_scenarios page_alone page_asked page_panel page_untrusted page_phy page_flood page_deaf
         page_gone)
+    # Which JBM is beside it: one of the boot chain's tests, which takes the watch over and updates
+    # itself on the same flash (docs/development/testing.md, "A phone for QEMU")
+    set(JANUS_CHAIN_JBM_BUILD "" CACHE PATH
+        "Build directory of a JBM of the boot chain's tests, for the page that is told its version")
+    if(JANUS_CHAIN_JBM_BUILD)
+        dt_nodelabel(link_record NODELABEL boot_record_partition)
+        dt_reg_addr(link_record_at PATH ${link_record})
+        add_test(NAME qemu_link_page_jbm
+                 COMMAND ${JANUS_BUMBLE_PYTHON} ${janus_root}/tests/scripts/jbm_version_link.py
+                         --bridge ${bridge} --jbm ${JANUS_CHAIN_JBM_BUILD} --firmware ${fw}
+                         --dir ${CMAKE_BINARY_DIR} --record ${link_record_at})
+        set_tests_properties(qemu_link_page_jbm PROPERTIES
+            LABELS companion TIMEOUT 240 SKIP_RETURN_CODE 77)
+    else()
+        message(STATUS "web page: no JANUS_CHAIN_JBM_BUILD: no test of the version of JBM")
+    endif()
 endif()
 foreach(scenario IN LISTS link_scenarios)
     add_test(NAME qemu_link_${scenario}

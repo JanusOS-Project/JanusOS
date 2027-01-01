@@ -25,7 +25,7 @@ tests:
       - CONFIG_JANUS_GUI_PROFILE=y
       # DejaVu Sans (~740 KiB, staged whole: its table order cannot stream) fits this budget once
       # and not twice (test_xml.c)
-      - CONFIG_JANUS_PRELOAD_KB=1024
+      - CONFIG_JANUS_PRELOAD_KB=1280
       - CONFIG_JANUS_SCREEN=y
       # Two images of the screen, one per page in a slide, and two more that test_transition.c
       # compares them with, between the blocks that the groups before it leave

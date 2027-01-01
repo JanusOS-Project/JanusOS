@@ -5,15 +5,21 @@
  * Storage left alone, as on a trial run of Janus (janus.services.user_later): the services start
  * on a /user that holds someone else's data, the watch's own firmware on a watch, here a pattern
  * main.c writes over its first blocks. Until it is attached nothing may touch it, and the
- * services must run all the same; once attached it is Janus's, with what was saved meanwhile.
+ * services must run all the same; once attached it is Janus's, with what was saved meanwhile. The
+ * resources hear of it only where a file on /user can stand in for one of /sys
+ * (janus.services.user_later_overrides).
  */
 #include "harness.h"
 
 #include "services/services.h"
+#include "storage/kv_backend.h"
 #include "storage/storage.h"
 
 #include "datacenter/topics/system.h"
+#include "resources/path.h"
 
+#include <zephyr/devicetree.h>
+#include <zephyr/fs/fs.h>
 #include <zephyr/storage/flash_map.h>
 
 #include <stdarg.h>
@@ -22,6 +28,8 @@
 #define DELAY_MS CONFIG_JANUS_STORAGE_SAVE_DELAY_MS
 #define PENDING	 CONFIG_JANUS_STORAGE_PENDING_MAX
 #define POSTED	 CONFIG_JANUS_STORAGE_POST_MAX
+
+FS_FSTAB_DECLARE_ENTRY(DT_NODELABEL(user_fs));
 
 /* storage's lines saying a write failed and is tried again, as printed */
 static unsigned int s_retries;
@@ -220,6 +228,7 @@ void test_trial_attach(void)
 {
 	struct done d = { 0 };
 	struct dc_system_storage st;
+	unsigned int revision = resource_revision();
 
 	d.sem = osal_sem_create(0, 1);
 	CHECK_EQ(sto_user_attach(note_done, &d), STO_OK);
@@ -237,6 +246,8 @@ void test_trial_attach(void)
 	CHECK(!vendor_kept(1u << 0));
 	CHECK(!vendor_kept(1u << 1));
 	CHECK_EQ(sto_user_attach(note_done, &d), STO_EINVAL);
+	/* An empty /user stands in for nothing: what is loaded of /sys is as good as before */
+	CHECK_EQ(resource_revision(), revision);
 	/* Measured as it is formatted, before done is called: the whole partition */
 	CHECK_EQ(be.usages, 1);
 	st = storage_now();
@@ -309,4 +320,47 @@ void test_trial_posts_after(void)
 	CHECK_EQ(d.count, POSTED + 1);
 	CHECK_EQ(d.val, 100);
 	CHECK_EQ(s_retries, 0);
+}
+
+/* On the storage thread, as at a boot: /user mounted once more */
+static void mount_again(int status, void *user)
+{
+	struct done *d = user;
+
+	(void)status;
+	CHECK_EQ(fs_unmount(&FS_FSTAB_ENTRY(DT_NODELABEL(user_fs))), 0);
+	d->status = sto_be_init();
+	osal_sem_post(d->sem);
+}
+
+/* How many revisions of the resources a mount of /user, as it is now, counts */
+static unsigned int mounted(void)
+{
+	struct done d = { .status = -100 };
+	unsigned int before = resource_revision();
+
+	d.sem = osal_sem_create(0, 1);
+	CHECK_EQ(sto_kv_load("t5", NULL, mount_again, &d), STO_OK);
+	osal_sem_wait(d.sem, OSAL_WAIT_FOREVER);
+	osal_sem_delete(d.sem);
+	CHECK_EQ(d.status, 0);
+	return resource_revision() - before;
+}
+
+/*
+ * What is loaded of the resources goes stale only with what can change them: files on /user, in a
+ * build that reads them there, as it is mounted and as it is erased. The settings are no such file
+ */
+void test_trial_resources(void)
+{
+	unsigned int read = resource_overrides() ? 1 : 0;
+	unsigned int before;
+
+	CHECK_EQ(mounted(), 0);
+	CHECK_EQ(fs_mkdir("/user/lang"), 0);
+	CHECK_EQ(mounted(), read);
+	before = resource_revision();
+	CHECK_EQ(services_erase_storage(), 0);
+	CHECK_EQ(resource_revision() - before, read);
+	CHECK_EQ(mounted(), 0);
 }

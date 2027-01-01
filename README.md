@@ -47,9 +47,15 @@ watch, and pair it with your Android phone. The same code runs in a simulator, s
   each step.
 - **Made to last on a battery.** Deep sleep with the memory kept, a [processor clock](docs/architecture/power-management.md)
   that follows the load, and a Low Power Mode.
-- **Steps and raise to wake**, tuned on [recorded movement](docs/architecture/motion-recording.md).
+- **Steps and raise to wake**, tuned on [recorded movement](docs/architecture/motion-recording.md). A
+  [reminder to get up](docs/architecture/alerts.md), if you want one.
+- **Close at hand.** The side key, or a swipe up on the watch face, opens the
+  [control center](docs/architecture/control-center.md): flashlight, brightness, vibration,
+  [Do Not Disturb](docs/architecture/quiet.md) and more.
+- **A minute to breathe.** [Breathe](docs/architecture/breathing.md) leads you by the motor, with your eyes closed.
 - **Your phone.** The [Android app](https://github.com/JanusOS-Project/Janus-App) sets the time and the language, copies
-  the steps, and each finds the other. It has no permission to use the network.
+  the steps, and each finds the other. The watch shows [what the phone plays](docs/architecture/now-playing.md) and
+  controls it. The app goes online only to look for new versions, and only if you let it.
 - **Nobody connects without you.** The watch and the other side show the same [six digits](docs/architecture/link-session.md),
   and everything after your yes is encrypted.
 - **Updates with a way out.** A new system is on trial until it has come up. If it does not, the
@@ -76,7 +82,8 @@ You need an HK10 Pro Max+, its charger, and Chrome or Edge on a computer or an A
 2. Open **[janusos-project.github.io/Janus-WebOTA](https://janusos-project.github.io/Janus-WebOTA/)** and follow the steps.
 
 The same page updates JanusOS and repairs a watch on which it does not start.
-All files are in the [releases](https://github.com/JanusOS-Project/JanusOS/releases), and
+All files are in the [releases](https://github.com/JanusOS-Project/JanusOS/releases). JanusOS and the boot
+manager, JBM, each have their own, and
 [which file is for what](docs/development/release.md#which-file-for-which-watch) says what each is.
 
 ## Try it without a watch

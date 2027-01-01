@@ -11,7 +11,7 @@ describes devices and wiring. Kconfig controls features and policy.
 | --- | --- |
 | [JanusOS watch defaults](../../main/boards/hk10promax.conf) | Enables userspace, display idle, power-off and EPIC |
 | [JanusOS bench fragment](../../main/boards/hk10promax-dev.conf) | Assumes a bench supply and treats the watch as charging |
-| [JBM bench fragment](../../jbm/boards/hk10promax-dev.conf) | Assumes a bench supply, restarts instead of powering off and changes touch configuration |
+| [JBM bench fragment](../../jbm/boards/hk10promax-dev.conf) | Assumes a bench supply, restarts instead of powering off and leaves the touch panel and its driver out |
 | [Companion fragment](../../main/companion.conf) | JanusOS with the [link to a phone](../architecture/companion.md): pairing, bonds and the companion's service. Off on the watch by default |
 | `-DJANUS_RAM_IMAGE=ON`, a CMake option | JanusOS to [run from RAM](ram-image.md) without writing the flash. It adds [`ram_image.conf`](../../main/ram_image.conf) after all other fragments, and [`ram_image.overlay`](../../main/ram_image.overlay). `CONFIG_JANUS_RAM_IMAGE` cannot be set without it |
 | [Trace fragment](../../main/usage.conf) | JanusOS that keeps the [power diary](../architecture/power-usage.md). A release's trace variant, after the companion fragment |

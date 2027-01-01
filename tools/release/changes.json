@@ -1,14 +1,68 @@
 {
-  "0.0.1": {
-    "en": [
-      "New watch face: steps and battery stand out",
-      "Pairs with an Android phone, and helps you find it",
-      "A number guards each connection from strangers"
-    ],
-    "zh": [
-      "新表盘：步数和电量更醒目",
-      "和安卓手机配对，能帮你找手机",
-      "连接网页先对数字，别人连不上"
-    ]
+  "jbm": {
+    "0.0.2": {
+      "en": [
+        "The touch screen always answers after a start",
+        "A watch it does not know keeps its own charging settings"
+      ],
+      "zh": [
+        "每次启动后，触摸屏都有反应",
+        "遇到不认识的手表，不改动它的充电设置"
+      ]
+    },
+    "0.0.1": {
+      "en": [
+        "New watch face: steps and battery stand out",
+        "Pairs with an Android phone, and helps you find it",
+        "A number guards each connection from strangers"
+      ],
+      "zh": [
+        "新表盘：步数和电量更醒目",
+        "和安卓手机配对，能帮你找手机",
+        "连接网页先对数字，别人连不上"
+      ]
+    }
+  },
+  "janusos": {
+    "0.0.2": {
+      "en": [
+        "Now Playing: the music on your phone, seen and controlled from the watch, with Janus App 0.0.3",
+        "A control center, by the side key or a swipe up on the watch face: flashlight, brightness, find my phone and more",
+        "Do Not Disturb, by hand or every day at your times, and a switch for vibration",
+        "Steps: today, hour by hour, and the last 7 days",
+        "Breathe: a calm minute or more that you feel on the wrist",
+        "A reminder to get up, off until you turn it on",
+        "The phone stays connected while the screen is dark",
+        "Pages open without the wait, most of all in Chinese",
+        "Steps and wrist wake work again after the battery ran empty or the watch was off",
+        "The pages of Settings open from the first start on",
+        "The phone and the install page can see which boot manager the watch has"
+      ],
+      "zh": [
+        "正在播放：在手表上看和控制手机放的音乐，需要 Janus App 0.0.3",
+        "按侧键，或在表盘上往上滑，打开控制中心：手电筒、亮度、找手机等",
+        "勿扰：手动打开，或每天定时；振动可以单独关闭",
+        "步数：今天、每小时、最近 7 天",
+        "呼吸：跟着手腕上的轻轻振动，放松一会儿",
+        "久坐提醒，默认关闭",
+        "屏幕熄灭后，手机保持连接",
+        "打开页面不用再等，中文下最明显",
+        "电量耗尽或关机之后，计步和抬腕唤醒照常工作",
+        "第一次启动就能打开设置里的各个页面",
+        "手机和安装网页能看到手表上引导器（Janus Boot Manager）的版本"
+      ]
+    },
+    "0.0.1": {
+      "en": [
+        "New watch face: steps and battery stand out",
+        "Pairs with an Android phone, and helps you find it",
+        "A number guards each connection from strangers"
+      ],
+      "zh": [
+        "新表盘：步数和电量更醒目",
+        "和安卓手机配对，能帮你找手机",
+        "连接网页先对数字，别人连不上"
+      ]
+    }
   }
 }

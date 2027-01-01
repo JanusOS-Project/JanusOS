@@ -87,8 +87,7 @@ static void draw_view(lv_event_t *e)
 static lv_obj_t *view(struct tr_run *r)
 {
 	lv_obj_t *parent = lv_obj_get_parent(r->obj[IN]);
-	lv_area_t in, out;
-	lv_obj_t *v;
+	lv_area_t in, out, there;
 
 	lv_obj_get_coords(r->obj[IN], &in);
 	lv_obj_get_coords(r->obj[OUT], &out);
@@ -99,18 +98,11 @@ static lv_obj_t *view(struct tr_run *r)
 		if (gui_surface_image(r->snap[i])->header.cf != LV_COLOR_FORMAT_RGB565)
 			return NULL;
 	}
-	v = lv_obj_create(parent);
-	if (!v)
-		return NULL;
-	lv_obj_remove_style_all(v);
-	lv_obj_set_ignore_layout(v, true);
-	lv_obj_set_clickable(v, false);
-	/* So that LVGL draws nothing behind it */
-	lv_obj_set_style_bg_opa(v, LV_OPA_COVER, 0);
-	lv_obj_set_size(v, lv_area_get_width(&in), lv_area_get_height(&in));
-	lv_obj_set_pos(v, lv_obj_get_x(r->obj[IN]), lv_obj_get_y(r->obj[IN]));
-	lv_obj_add_event_cb(v, draw_view, LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, r);
-	return v;
+	there.x1 = lv_obj_get_x(r->obj[IN]);
+	there.y1 = lv_obj_get_y(r->obj[IN]);
+	there.x2 = there.x1 + lv_area_get_width(&in) - 1;
+	there.y2 = there.y1 + lv_area_get_height(&in) - 1;
+	return tr_view(parent, &there, draw_view, r);
 }
 
 /* The time from when a frame is drawn until it is seen, about a refresh */
@@ -449,9 +441,17 @@ struct tr_run *tr_start(lv_obj_t *in, lv_obj_t *out, enum tr_from from, unsigned
 	return r->active && r->kind == TR_KIND_SLIDE ? r : NULL;
 }
 
+/* Whether a finger still has it, and what it is a transition of */
+static bool dragged(const struct tr_run *r, enum tr_kind kind)
+{
+	return r != NULL && r->active && r->kind == kind && !r->sliding;
+}
+
 void tr_drag(struct tr_run *r, int32_t p)
 {
-	if (r == NULL || !r->active || r->kind != TR_KIND_SLIDE || r->sliding)
+	if (dragged(r, TR_KIND_SHEET))
+		tr_sheet_drag(r, LV_CLAMP(0, p, TR_ONE));
+	if (!dragged(r, TR_KIND_SLIDE))
 		return;
 	r->p = LV_CLAMP(0, p, TR_ONE);
 	place(r);
@@ -464,9 +464,10 @@ void tr_release(struct tr_run *r, bool complete)
 
 void tr_fling(struct tr_run *r, bool complete, int32_t velocity)
 {
-	if (r == NULL || !r->active || r->kind != TR_KIND_SLIDE || r->sliding)
-		return;
-	slide(r, complete ? TR_ONE : 0, velocity);
+	if (dragged(r, TR_KIND_SHEET))
+		tr_sheet_fling(r, complete, velocity);
+	else if (dragged(r, TR_KIND_SLIDE))
+		slide(r, complete ? TR_ONE : 0, velocity);
 }
 
 void tr_finish(struct tr_run *r)
@@ -485,6 +486,10 @@ void tr_finish(struct tr_run *r)
 		tr_zoom_finish(r);
 		return;
 	}
+	if (r->kind == TR_KIND_SHEET) {
+		tr_sheet_finish(r);
+		return;
+	}
 	gui_motion_stop(&r->motion);
 	gui_motion_stop(&r->rest);
 	r->off = 0;
@@ -497,8 +502,12 @@ void tr_settle(struct tr_run *r)
 {
 	int32_t velocity;
 
-	if (!r || !r->active || r->kind == TR_KIND_REST)
+	if (!r || !r->active || !r->serial)
 		return;
+	if (r->kind == TR_KIND_SHEET && r->sliding) {
+		tr_sheet_settle(r);
+		return;
+	}
 	/* Only pictures can go on without their pages */
 	if (r->kind != TR_KIND_SLIDE || !r->sliding || !r->view) {
 		tr_finish(r);

@@ -621,7 +621,7 @@ class Link extends ModelLink {
   info() {
     const w = this.w;
     const b = deviceInfoMessage(true, w.program === 'janus', w.program === 'janus' ? null :
-      { ...VENDOR, parts: w.takenOver ? [] : VENDOR.parts }).slice(4);
+      { ...VENDOR, parts: w.takenOver ? [] : VENDOR.parts }, w.program === 'janus' ? w.version : '').slice(4);
     const str = (o, n, t) => { b.fill(0, o, o + n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
     const version = w.program === 'janus' ? `JanusOS ${w.janusVersion}${w.fromRam ? '+ram' : ''}` : `Janus Boot Manager ${w.version}`;
     str(4, 24, w.model);

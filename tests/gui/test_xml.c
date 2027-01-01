@@ -562,7 +562,7 @@ static void check_preload(lv_obj_t *scr)
 	CHECK(b.peak <= CONFIG_JANUS_PRELOAD_KB * 1024u);
 
 	/* Preload budget exhaustion: staging two copies of the ~740 KiB non-streamable
-	 * DejaVu font exceeds CONFIG_JANUS_PRELOAD_KB (1024 KiB) and fails cleanly. */
+	 * DejaVu font exceeds CONFIG_JANUS_PRELOAD_KB (1280 KiB) and fails cleanly. */
 	CHECK_EQ(wait_ready(&one, "S:fonts/test/DejaVuSans.ttf"), GUI_READY);
 	CHECK_EQ(wait_ready(&two, "S:fonts/test/DejaVuSans.ttf"), GUI_LOAD_FAILED);
 	CHECK(gui_preload_error(&two, NULL) != NULL);

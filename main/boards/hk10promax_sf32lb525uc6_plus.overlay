@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * JanusOS on the HK10 Pro Max+: what both variants have, and the accelerometer
+ */
+
+#include "hk10promax.overlay"
+
+/* After a power-off it has to be waited for, and one that is missing costs up to 130 ms. The motion
+ * service brings it up and tries again, below the GUI (services/health/zephyr/motion.c). */
+&accel {
+	zephyr,deferred-init;
+};

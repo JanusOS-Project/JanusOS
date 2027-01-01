@@ -69,15 +69,15 @@ static void keep(const struct jcp_in *in)
 	CHECK(in->len >= 8);
 	if (in->len < 8)
 		return;
-	for (size_t i = 0; i < INBOX; i++) {
-		if (!s_inbox[i].used) {
-			at = i;
-			break;
-		}
-		if (s_inbox[i].order < s_inbox[at].order)
+	/*
+	 * One that somebody has asked for, of those the one that was so the longest ago: a test may
+	 * still look at the others. The oldest one goes if nobody has asked for any of them
+	 */
+	for (size_t i = 1; i < INBOX; i++) {
+		if (s_inbox[i].used != s_inbox[at].used ? !s_inbox[i].used :
+							  s_inbox[i].order < s_inbox[at].order)
 			at = i;
 	}
-	/* The oldest one goes if nobody has asked for any of them */
 	m = &s_inbox[at].m;
 	s_inbox[at].used = true;
 	s_inbox[at].order = ++s_order;
@@ -185,7 +185,7 @@ void phone_send(unsigned int channel, const struct vector_header *h, const void 
 		if (n == 0) {
 			/* Without credit in time, the watch is stuck */
 			if (!take(5000)) {
-				CHECK(false);
+				CHECK(!link_is_open(&link_janus));
 				return;
 			}
 		} else if (!link_put(&link_janus, packet, n)) {
@@ -304,11 +304,12 @@ jcp_HelloRequest phone_hello_request(void)
 	r.phone.platform = phone.platform;
 	snprintf(r.phone.name, sizeof(r.phone.name), "%s", phone.name);
 	snprintf(r.phone.app, sizeof(r.phone.app), "tests");
-	if (phone.can_ring) {
-		r.services_count = 1;
-		r.services[0].id = 5;
-		r.services[0].version = 1;
-	}
+	if (phone.can_ring)
+		r.services[r.services_count++].id = 5;
+	if (phone.has_media)
+		r.services[r.services_count++].id = 0x11;
+	for (pb_size_t i = 0; i < r.services_count; i++)
+		r.services[i].version = 1;
 	return r;
 }
 

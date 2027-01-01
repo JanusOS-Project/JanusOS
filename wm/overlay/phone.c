@@ -11,8 +11,8 @@
 
 #include "phone.h"
 
+#include "alert.h"
 #include "battery.h"
-#include "datacenter/topics/haptics.h"
 #include "datacenter/topics/phone.h"
 #include "datacenter/topics/system.h"
 #include "gui/crown.h"
@@ -23,8 +23,8 @@
 #include "notice.h"
 #include "osal/log.h"
 #include "osal/time.h"
+#include "panel.h"
 #include "wm/display.h"
-#include "wm/launcher.h"
 #include "wm/layer.h"
 
 #include <stdio.h>
@@ -78,22 +78,6 @@ static lv_timer_t *waves;
 /* The ring of the time left on the pairing panel, and what counts it down */
 static lv_obj_t *left_ring;
 static lv_timer_t *left_timer;
-
-static bool interactive(void)
-{
-	struct dc_system_screen screen;
-
-	return dc_read(&dc_system_screen, &screen, sizeof(screen)) == DC_OK &&
-	       screen.state == DC_SCREEN_ON;
-}
-
-static bool occupied(void)
-{
-	const struct layer *top = layer_top();
-
-	return !top || top->keep_visible || layer_modal() || launcher_animating() ||
-	       gui_frame_busy() || gui_pressed();
-}
 
 /* The panel there should be. A pairing is before a search, which goes on after it */
 static enum panel wanted(void)
@@ -229,14 +213,6 @@ static lv_obj_t *label(const char *name)
 	return obj && lv_obj_has_class(obj, &lv_label_class) ? obj : NULL;
 }
 
-static void alert(void)
-{
-	struct dc_haptics_play play = { .pattern = "alert", .at_ms = osal_time_ms() };
-
-	/* Nobody waits for the reply: without a motor there is the screen */
-	(void)dc_call(&dc_haptics_play, &play, sizeof(play), NULL, NULL, NULL, DC_NO_TIMEOUT, NULL);
-}
-
 /*
  * The seconds left for an answer, in the ring and as much of it; then again as they change. At 0
  * the link takes it for a no, and the topic says so
@@ -303,7 +279,8 @@ static void next_wave(lv_timer_t *timer)
 {
 	lv_obj_t *ring = lv_timer_get_user_data(timer);
 
-	alert();
+	/* To be felt with vibration off too: whoever looks for the watch has asked for it */
+	panel_vibrate("search");
 	gui_motion_set(&wave, 0, 0);
 	gui_motion_to(&wave, 1000, WAVE_MS - 200, wave_step, ring);
 }
@@ -341,7 +318,7 @@ static int build_pairing(void)
 	    !lv_obj_add_event_cb(yes, allow_clicked, LV_EVENT_CLICKED, NULL) ||
 	    !lv_obj_add_event_cb(no, dismiss_clicked, LV_EVENT_CLICKED, NULL))
 		return -1;
-	alert();
+	panel_vibrate("alert");
 	return 0;
 }
 
@@ -378,7 +355,7 @@ static void prepare(void *unused)
 	int rc;
 
 	(void)unused;
-	if (!interactive() || power_preparing()) {
+	if (!panel_lit() || power_preparing()) {
 		/* phone_panel_poll() starts again */
 		close_panel();
 		return;
@@ -386,7 +363,7 @@ static void prepare(void *unused)
 	rc = gui_preload(&view, pages[panel].xml);
 	if (rc == GUI_READY)
 		rc = gui_component_prepare(pages[panel].name, pages[panel].xml);
-	if (rc == 1 && !occupied()) {
+	if (rc == 1 && !panel_occupied()) {
 		if (!present())
 			return;
 	} else if (rc >= 0 && !gui_schedule(prepare, &view, true)) {
@@ -410,7 +387,7 @@ static void update(void)
 		close_panel();
 	if (want == NONE || panel == want)
 		return;
-	if (!interactive()) {
+	if (!panel_lit()) {
 		/* "system/screen" brings the next update */
 		wm_display_light();
 		return;
@@ -418,6 +395,7 @@ static void update(void)
 	if (power_preparing())
 		return;
 	battery_close();
+	alert_yield();
 	panel = want;
 	if (gui_schedule(prepare, &view, true))
 		close_panel();
@@ -425,13 +403,18 @@ static void update(void)
 
 void phone_panel_poll(void)
 {
-	if (panel == NONE && wanted() != NONE && !occupied())
+	if (panel == NONE && wanted() != NONE && !panel_occupied())
 		update();
 }
 
 bool phone_panel_active(void)
 {
 	return panel != NONE;
+}
+
+bool phone_panel_wanted(void)
+{
+	return wanted() != NONE;
 }
 
 void phone_panel_yield(void)

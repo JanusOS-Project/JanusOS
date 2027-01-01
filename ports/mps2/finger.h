@@ -13,8 +13,9 @@
 #include <stdbool.h>
 
 /*
- * "finger drag X0 Y0 X1 Y1 SPEED", in px and px/s, or "finger tap X Y MS", with what follows
- * "finger" in args. False if it is neither, or one is still under way
+ * "finger drag X0 Y0 X1 Y1 SPEED", in px and px/s, "finger tap X Y MS", or "finger none MS" to look
+ * at the frames alone, with what follows "finger" in args. False if it is none of them, or one is
+ * still under way
  */
 bool finger_cmd(const char *args);
 /* A frame has gone to the bridge */

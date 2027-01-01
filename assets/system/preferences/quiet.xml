@@ -1,0 +1,75 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Settings' Do Not Disturb page (docs/architecture/quiet.md): whether it is on and until when, by
+  preferences/quiet, and the period of every day, settings/quiet. The first row is there twice, of
+  which one shows: while it is on a tap turns it off, and while it is off it opens the ways to turn
+  it on. The two times have one page. A press on a row, which comes before the tap that opens
+  its page, tells the controller what that is for.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Font id="more" family="material-symbols" size="42"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="0xffffff"/>
+    <Style id="row" background="0x181818" pressedBackground="0x282828" backgroundOpacity="255"
+        radius="22" paddingX="24"/>
+    <Style id="value" textStyle="body" textColor="0x8e8e93"/>
+    <!-- chevron_right, its drawing about 13 px wide in the middle of a square glyph -->
+    <Style id="open" font="more" textColor="0x8e8e93" textAlign="center"/>
+    <Style id="sub" textStyle="body" textColor="0x8e8e93"/>
+  </Resources>
+  <Row id="back" close="true" x="22" y="23" width="content" height="56" main="start" gap="10"
+      textColor="0x30d158">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="@settings.quiet" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <!-- The room at the end keeps the last row clear of the panel's rounded corners -->
+  <Scroll id="list" y="84" width="100%" height="410" crown="true" direction="column" gap="10"
+      style="bare" paddingX="22" paddingBottom="40" textColor="0xffffff">
+    <Row id="now_on" height="content" paddingY="5" style="row" onTap="quietSet" data="off">
+      <When bind="quiet.on" equals="0" hidden="true"/>
+      <Stack width="222" height="content" direction="column" gap="0" style="bare"
+          scrollable="false">
+        <Label text="@settings.quiet" textStyle="headline"/>
+        <Label id="now_on_state" text="{quiet.state}" width="100%" style="sub"/>
+      </Stack>
+      <Switch id="now_on_switch" width="72" height="44" clickable="false" bind="quiet.on"/>
+    </Row>
+    <Row id="now_off" height="content" paddingY="5" style="row" page="quiet_for" onPress="quietChoices">
+      <When bind="quiet.on" equals="1" hidden="true"/>
+      <Stack width="222" height="content" direction="column" gap="0" style="bare"
+          scrollable="false">
+        <Label text="@settings.quiet" textStyle="headline"/>
+        <Label id="now_off_state" text="{quiet.state}" width="100%" style="sub"/>
+      </Stack>
+      <Switch id="now_off_switch" width="72" height="44" clickable="false" bind="quiet.on"/>
+    </Row>
+    <Label id="note" text="@settings.quiet_note" width="100%" paddingX="24" textStyle="footnote"
+        textColor="0x8e8e93"/>
+    <Row id="daily" height="84" style="row" onTap="daily">
+      <Label text="@settings.daily" textStyle="headline"/>
+      <Switch id="daily_switch" width="72" height="44" clickable="false" bind="switches.daily"/>
+    </Row>
+    <Row id="from" page="daytime" height="84" style="row" onPress="daytime"
+        data="quietFrom">
+      <Label text="@settings.end.0" textStyle="headline"/>
+      <Row width="content" gap="12">
+        <Label id="from_value" text="{settings/quiet.from_min|clock}" style="value"/>
+        <Label text="&#xE5CC;" width="16" style="open"/>
+      </Row>
+    </Row>
+    <Row id="to" page="daytime" height="84" style="row" onPress="daytime"
+        data="quietTo">
+      <Label text="@settings.end.1" textStyle="headline"/>
+      <Row width="content" gap="12">
+        <Label id="to_value" text="{settings/quiet.to_min|clock}" style="value"/>
+        <Label text="&#xE5CC;" width="16" style="open"/>
+      </Row>
+    </Row>
+  </Scroll>
+</Page>

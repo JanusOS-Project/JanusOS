@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The controller as JBM has it, on top of touch_wake.overlay: started when asked, and with a
+ * supply that is no regulator (jbm/boards/hk10promax.overlay).
+ */
+&test_touch {
+	zephyr,deferred-init;
+	/delete-property/ zephyr,pm-device-runtime-auto;
+	/delete-property/ vin-supply;
+};

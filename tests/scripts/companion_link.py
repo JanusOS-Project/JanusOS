@@ -1208,14 +1208,15 @@ class Companion:
             raise AssertionError(f'{service.name}.{method}: {got.status!r}, not {status!r}')
         return self.message(answer).FromString(got.payload) if answer else None
 
-    async def open(self):
-        """The session, greeted."""
+    async def open(self, *services):
+        """The session, greeted by a phone that can be asked to ring, and for these services."""
         self.session = await phone.Session(self.link).open()
         hello = self.message('HelloRequest')(major=1, minor=0)
         hello.limits.max_message, hello.limits.window, hello.limits.max_requests = 4096, 8, 4
         hello.phone.platform, hello.phone.name = 1, 'Phone of the tests'
         hello.phone.app, hello.phone.app_version = 'Test', '1.0'
-        hello.services.add(id=self.Service.PHONE, version=1)
+        for service in (self.Service.PHONE, *services):
+            hello.services.add(id=service, version=1)
         self.hello = await self.ask(self.Service.CORE, 1, hello, 'HelloResponse')
         self.session.limits(self.hello.limits.window, self.hello.limits.max_message)
         await self.rig.watch.until('phone/link: state=3 platform=1 name=Phone of the')
@@ -1255,10 +1256,10 @@ class Companion:
         return end.reason
 
 
-async def companion(rig, link):
+async def companion(rig, link, *services):
     await rig.watch.send('dc watch phone/link')
     await rig.watch.until('phone/link: state=')
-    return await Companion(rig, link).open()
+    return await Companion(rig, link).open(*services)
 
 
 @scenario
@@ -1269,7 +1270,7 @@ async def whole(rig):
     on = app.Service
     check('the version', (app.hello.major, app.hello.minor), (1, 0))
     check('the services', [s.id for s in app.hello.services],
-          [on.DEVICE, on.TIME, on.ACTIVITY, on.SETTINGS, on.UPDATE])
+          [on.DEVICE, on.TIME, on.ACTIVITY, on.SETTINGS, on.MEDIA, on.UPDATE])
     # Noon in London on 15 January 2027, so that no midnight comes in between
     noon = 1800014400
     answer = await app.set_time(noon, 'Antarctica/Troll', 120)
@@ -1365,6 +1366,105 @@ async def whole_console(rig):
 
 
 @scenario
+async def whole_music(rig):
+    """What the phone plays: seen and controlled on the watch, with the cover while it looks."""
+    async def ctl(action, value=0):
+        await rig.watch.send(f'dc call phone/music_ctl action={action} value={value}')
+
+    async def plays(app, tracks, covers):
+        """A player that is served, until the scenario ends."""
+        player = phone.Player(app.session, app.message, tracks, covers, piece=1500)
+        tasks.append(asyncio.create_task(player.serve()))
+        return player
+
+    async def follow(player, on):
+        await rig.watch.send(f'dc call phone/music_follow on={on}')
+        check('phone/music_follow', await rig.watch.outcome('phone/music_follow'), OK)
+        if player:
+            check('the phone hears of it', (await within(player.follows.get(), 'Follow')).on,
+                  bool(on))
+
+    # The watch's actions (datacenter/include/datacenter/topics/phone.h)
+    play, pause, following, previous, volume = range(5)
+    tasks = []
+    covers = {7: bytes(i * 7 & 0xff for i in range(20000)), 8: bytes(range(256)) * 128, 9: b'9' * 9}
+    tracks = [{'title': 'Wind by the Sea', 'artist': 'Sam Lee', 'duration_ms': 238000, 'cover': 7,
+               'volume': 40, 'line': 'And the tide'},
+              {'title': 'Night Radio', 'artist': '', 'duration_ms': 0, 'cover': 8, 'volume': 40,
+               'line': ''}]
+    p, link = await rig.paired()
+    await rig.watch.send('dc watch phone/music')
+    await rig.watch.until('phone/music: state=0 ')
+    await rig.watch.send('dc watch phone/cover')
+    await rig.watch.until('phone/cover: id=0 ')
+    await ctl(play)
+    check('a command without a phone', await rig.watch.outcome('phone/music_ctl'), ENODATA)
+    # Somebody looks already as the phone comes
+    await follow(None, 1)
+    try:
+        app = await companion(rig, link, phone.jcp.Service.MEDIA)
+        player = await plays(app, tracks, covers)
+        wish = await within(player.follows.get(), 'Follow')
+        check('it follows', (wish.on, wish.cover_edge, wish.cover_bytes), (True, 200, 32768))
+        check('a track', await player.track(0), app.Status.OK)
+        await rig.watch.until('phone/music: state=3 playing=1 can_next=1 can_prev=1 can_volume=1 '
+                              'volume=40 .* title=Wind by the Sea artist=Sam Lee .*line=And the')
+        await rig.watch.until('phone/cover: id=7 size=20000')
+        check('each piece from where the one before ended',
+              [offset for _, offset, _ in player.reads], list(range(0, 20000, 1500)))
+        # A command passes a cover: this piece of it is not answered before the pause is
+        player.gives.clear()
+        await ctl(following)
+        check('phone/music_ctl', await rig.watch.outcome('phone/music_ctl'), OK)
+        await rig.watch.until('phone/music: .* title=Night Radio ')
+        await ctl(pause)
+        check('a pause while a cover comes', await rig.watch.outcome('phone/music_ctl'), OK)
+        await rig.watch.until('phone/music: state=3 playing=0 .* title=Night Radio ')
+        check('the cover waits', player.reads[-1][:2], (8, 0))
+        player.gives.set()
+        await rig.watch.until('phone/cover: id=8 size=32768')
+        await ctl(volume, 55)
+        check('the volume', await rig.watch.outcome('phone/music_ctl'), OK)
+        await rig.watch.until('phone/music: .* volume=55 ')
+        check('what the phone was asked for', [player.commands.get_nowait() for _ in range(3)],
+              [(player.NEXT, 0), (player.PAUSE, 0), (player.VOLUME, 55)])
+        # Nobody looks: no line, and no cover
+        await player.set(line='The last bus')
+        await rig.watch.until('phone/music: .*line=The last bus')
+        # The line goes before the command is answered
+        await rig.watch.send('dc call phone/music_follow on=0')
+        await rig.watch.until('phone/music: .*line=$')
+        check('phone/music_follow', await rig.watch.outcome('phone/music_follow'), OK)
+        check('the phone hears of it', (await within(player.follows.get(), 'Follow')).on, False)
+        read = len(player.reads)
+        await player.set(cover=9, line='And nobody on it')
+        await rig.watch.until('phone/music: .* cover=9 .*line=$')
+        await follow(player, 1)
+        await rig.watch.until('phone/cover: id=9 size=9')
+        check('the cover once somebody looks', player.reads[read:], [(9, 0, player.reads[0][2])])
+        # The phone goes, and what it plays with it
+        await app.session.close()
+        await rig.watch.until('phone/music: state=0 ')
+        await rig.watch.until('phone/cover: id=0 ')
+        app = await Companion(rig, await rig.back(p)).open(app.Service.MEDIA)
+        player = await plays(app, tracks, covers)
+        check('it still follows', (await within(player.follows.get(), 'Follow')).on, True)
+        await player.set(status=1)
+        await rig.watch.until('phone/music: state=1 ')
+        await app.session.close()
+        # A phone that cannot be asked
+        app = await Companion(rig, await rig.back(p)).open()
+        await ctl(play)
+        check('a phone without media', await rig.watch.outcome('phone/music_ctl'), ENODATA)
+    finally:
+        for task in tasks:
+            task.cancel()
+        served = await asyncio.gather(*tasks, return_exceptions=True)
+    check('the player has served to the end',
+          [e for e in served if not isinstance(e, asyncio.CancelledError)], [])
+
+
+@scenario
 async def whole_automatic(rig):
     """Who sets the clock: the switch from both sides, over a restart, and without a phone."""
     watch, denied = rig.watch, phone.jcp.Status.DENIED
@@ -1423,7 +1523,7 @@ async def whole_automatic(rig):
     await watch.send('crown press')
     await watch.until('crown press: root taken')
     await asyncio.sleep(1)
-    await tap(249, 247)
+    await tap(293, 247)
     await tap(205, 220)
     await switch(True)
     await heard(True)
@@ -1490,7 +1590,7 @@ async def whole_language(rig):
             await rig.watch.send('crown press')
             taken = (await rig.watch.until('crown press: (.*)$'))[1]
         await asyncio.sleep(1)
-        await tap(249, 247)
+        await tap(293, 247)
         await tap(205, 314)
 
     def locale(language, automatic):
@@ -1611,7 +1711,7 @@ async def whole_language(rig):
 @scenario
 async def whole_features(rig):
     """What a phone can do goes by the services in its Hello, and Settings' Phone page by that: with
-    the released app, one that lists nothing and a computer, each gone again, and forgotten."""
+    the released apps, one that lists nothing and a computer, each gone again, and forgotten."""
     watch, on = rig.watch, Companion.Service
     vectors = json.loads((ROOT / 'companion' / 'vectors' / 'features.json').read_text())
     hellos = {hello['name']: phone.jcp.decode_message(bytes.fromhex(hello['hex']))
@@ -1624,8 +1724,8 @@ async def whole_features(rig):
         await watch.send(f'finger tap {x} {y} 80')
         await watch.until('finger: tap')
 
-    async def features(ring, update=0):
-        await watch.until(f'phone/features: ring={ring} update={update}$')
+    async def features(ring, media, update=0):
+        await watch.until(f'phone/features: ring={ring} media={media} update={update}$')
 
     async def says(picture, *expected):
         """Of those words the page has these, and no others."""
@@ -1642,26 +1742,30 @@ async def whole_features(rig):
     # Until then the panel that says so is over everything, and has the crown
     await watch.pairing(phone.IDLE)
     await watch.send('dc watch phone/features')
-    await features(2)
+    await features(2, 2)
     await watch.send('crown press')
     await watch.until('crown press: root taken')
     await asyncio.sleep(1)
-    await tap(249, 247)
+    await tap(293, 247)
     await tap(205, 408)
-    for picture, name, ring, update, page in (
-            ('released', 'the released app 0.0.1', 4, 0, ('Connected', 'Ring Phone')),
-            ('nothing', 'a phone that lists nothing', 3, 1,
+    for picture, name, ring, media, update, page in (
+            ('released', 'the released app 0.0.2', 4, 4, 0, ('Connected', 'Ring Phone')),
+            ('older', 'the released app 0.0.1', 4, 3, 1,
+             ('Connected', 'Update Janus on your phone', 'Ring Phone')),
+            ('nothing', 'a phone that lists nothing', 3, 3, 1,
              ('Connected', 'Update Janus on your phone')),
-            ('computer', 'a computer that lists nothing', 5, 0, ('Connected',))):
+            ('computer', 'a computer that lists nothing', 5, 3, 1,
+             ('Connected', 'Update Janus on your phone'))):
         print(f'  {name}')
         app = Companion(rig, link)
         app.session = await phone.Session(link).open()
         got = await app.session.request(on.CORE, 1, hellos[name].payload)
         check('its Hello', got.status, phone.jcp.Status.OK)
-        await features(ring, update)
+        await features(ring, media, update)
         await says(picture, *page, 'Unpair Phone')
         if ring == 4:
-            await tap(205, 242)
+            # The line about the update moves the row down
+            await tap(205, 290 if update else 242)
             request = await within(app.session.requests.get(), 'the request to ring')
             check('it is to ring', (request.service, request.method), (on.PHONE, 1))
             await app.session.respond(request)
@@ -1669,11 +1773,11 @@ async def whole_features(rig):
             check('phone/find', await watch.call('phone/find', 'seconds=5'), ENODATA)
             check('a word of it to the phone', app.session.requests.empty(), True)
         await app.session.close()
-        await features(2)
+        await features(2, 2)
         await says('away', 'Your phone is not nearby', 'Unpair Phone')
         link = await rig.back(p)
     await watch.send('dc call phone/forget')
-    await features(1)
+    await features(1, 1)
     await says('none', 'No Phone', 'Open Janus on your phone to pair')
 
 

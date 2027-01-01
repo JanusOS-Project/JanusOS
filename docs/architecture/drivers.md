@@ -154,7 +154,9 @@ A canvas targets the first clipped output pixel. A base layer supplies
 the original background and a video layer blends RGB565, ARGB8888 or
 colored A8 pixels. An optional destination-space A8 mask modulates the
 video layer. For a translucent fill, the engine samples the previous
-destination over a solid color with complementary coverage.
+destination over a solid color with complementary coverage. In the same way it lays an
+RGB565 or ARGB8888 foreground over a `plain` background, the job's color, and leaves the
+destination unread.
 
 [Transform setup](../../drivers/graphics/transform.c) places rotated
 input and pivot in a positive coordinate space. Each sampling axis
@@ -212,7 +214,16 @@ instead would make the touch jump across the screen when the hand beside
 the finger is seen too, or a second finger comes down as the first lifts.
 Once the followed contact is gone the touch is released, and another that is still
 there is a new press. Two contacts are not an error; only a frame
-that makes no sense three times in a row resets the controller.
+that makes no sense three times in a row resets the controller. The log says that
+once. The driver tries again at once, then every second for half a minute, and then twice a
+minute until the controller answers: a bus held low takes the system work queue some 90 ms each
+time. A suspend and a resume start afresh. The
+[emulated FT3168](../../drivers/input/emul_ft3168.c) has the supply and the reset
+as the chip does: it answers `0xFE` until it was reset with its supply on.
+
+JBM has the controller without device power management and without a regulator, as its
+supply is the panel's. It starts the device once the panel is up, and takes it down with
+`device_deinit()` before it starts another program.
 
 A contact that is there as the driver resumes lay on the glass while the screen was
 dark. It is not reported until it lifts, as it is no one's answer to what the screen
@@ -334,7 +345,44 @@ on I2C2. Its bus needs LDO3 even when both panel supply switches are
 off. The sensor takes its own regulator reference before probing and
 releases it on probe failure. The panel can release its reference without
 disabling motion detection. The sensor driver checks both identity registers before accessing
-configuration. Zephyr owns the bus, pin control and GPIO interrupt. One
+configuration.
+
+A power-off switches LDO3 off, so after it the bus comes up together with the
+driver. A restart leaves LDO3 on and can cut a read off in the middle. Two
+things then stand before the first read:
+
+- The chip needs time. The driver waits 5 ms after `regulator_enable()`. The
+  data sheet gives no time. 5 ms is what Zephyr gives the LIS2DH, whose
+  registers this chip has, and [some eight times what a board
+  needed](../hardware/hk10promax.md#the-accelerometer-after-a-power-off). It
+  is a constant of the driver because `regulator_enable()` does not wait out a
+  `startup-delay-us`.
+- The bus has to be freed. Its lines are low while LDO3 is off. The controller
+  takes that for a bus in use and goes on so when the lines are up. Waiting
+  does not help: every transfer fails until `i2c_recover_bus()`, which the
+  driver calls after the wait. It takes less than 0.2 ms.
+
+The recovery also ends a read that a restart cut off. The chip keeps its place
+in the byte and may hold SDA, [also without
+LDO3](../hardware/hk10promax.md#a-read-that-is-cut-off). The board gives I2C2
+`scl-gpios` and `sda-gpios`, and with them the bus driver moves the lines by
+hand ([patch 0082](../../zephyr/patches/zephyr/0082-drivers-i2c-sf32lb-recover-the-bus-by-GPIO.patch)):
+no clock while SDA is up, else one at a time until it is, nine at most, then a
+START and a STOP. The touch panel's and the charger's buses have no such pins
+and keep the controller's own reset of the bus, ten clocks and no STOP.
+
+A first read that still ends in `-EIO`, `-EBUSY` or `-ETIMEDOUT` gets one more
+recovery, another 5 ms and one more read. A warning says so: an ordinary start
+has none. A chip that does not acknowledge costs some 11 ms. Lines that stay
+down end the start with `-EBUSY` after the first wait. A bus that hangs after
+its recovery costs at most 130 ms: two waits and 60 ms for each read, which is
+the bus driver's limit.
+The log tells `does not answer` from `answers with ID`, which is another chip.
+In JanusOS this is not on the way to the first picture, and is
+[tried again](services.md#motion-sampling). JBM has no use for the sensor. It
+starts the driver with the others, once, and pays this time before its menu.
+
+Zephyr owns the bus, pin control and GPIO interrupt. One
 consumer serializes configuration, fetch and channel reads. A 50 Hz request
 starts the ±4 g stream and a zero rate stops it. The driver reads short FIFO
 bursts and exposes the oldest remaining XYZ frame per fetch in SI units.

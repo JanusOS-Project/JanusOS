@@ -63,6 +63,8 @@ extern uint32_t be_fail_writes;
 extern uint32_t be_load_delay_ms;
 /* Loads of "power" find "saver/on" = 1 first, as if it was kept */
 extern bool be_seed_saver_on;
+/* The next load of "quiet" finds a state that is on for good, as if it was kept */
+extern bool be_seed_quiet_on;
 
 /* Whether the calling thread is named name */
 bool on_thread(const char *name);
@@ -106,6 +108,13 @@ void test_time_set_dst(void);
 void test_time_set_local(void);
 void test_time_zone_change(void);
 void test_time_uptime_wrap(void);
+void test_quiet_early(void);
+void test_quiet_no_clock(void);
+void test_quiet_set(void);
+void test_quiet_minutes(void);
+void test_quiet_clock(void);
+void test_quiet_period(void);
+void test_quiet_stored(void);
 void test_power_watch(void);
 void test_health_watch(void);
 void test_health_boot(void);
@@ -124,6 +133,11 @@ void test_history_bad_blocks(void);
 void test_activity_goal(void);
 void test_activity_history(void);
 void test_activity_query(void);
+void test_activity_goal_reached(void);
+void test_sit_rules(void);
+void test_sitting_steps(void);
+void test_sitting_still(void);
+void test_sitting_charger(void);
 #ifdef CONFIG_JANUS_HEALTH_HISTORY_SAVE
 /* The groups of the stored history, each through run (test_activity.c), which restart the board */
 void test_activity(void (*run)(const char *name, void (*fn)(void)));
@@ -185,12 +199,15 @@ void test_settings_automatic(void);
 void test_settings_locale(void);
 void test_settings_locale_automatic(void);
 void test_settings_device(void);
+void test_settings_sit(void);
+void test_settings_periods(void);
 void test_device_boot(void);
 void test_device_serial(void);
 void test_trial_boot(void);
 void test_trial_saves_wait(void);
 void test_trial_full(void);
 void test_trial_attach(void);
+void test_trial_resources(void);
 void test_trial_posts(void);
 void test_trial_posts_after(void);
 void test_trial_any_boot(void);
@@ -214,6 +231,7 @@ void test_haptics_invalid(void);
 void test_haptics_battery(void);
 void test_haptics_screen(void);
 void test_haptics_switch(void);
+void test_haptics_setting(void);
 void test_haptics_running(void);
 void test_haptics_switch_order(void);
 void test_haptics_expiry(void);
@@ -223,7 +241,22 @@ void test_haptics_no_callback(void);
 void test_haptics_missing(void);
 void test_haptics_start_fails(void);
 void test_haptics_stop_retry(void);
+void test_haptics_score_topic(void);
+void test_haptics_score_plays(void);
+void test_haptics_score_past(void);
+void test_haptics_score_replaced(void);
+void test_haptics_score_invalid(void);
+void test_haptics_score_late(void);
+void test_haptics_score_and_play(void);
+void test_haptics_score_touching(void);
+void test_haptics_score_screen(void);
+void test_haptics_score_battery(void);
+void test_haptics_score_silenced(void);
+void test_haptics_score_missing(void);
 void test_haptics_stop_fault(void);
+void test_score_valid(void);
+void test_score_next(void);
+void test_score_longest(void);
 
 /*
  * Someone else's data on /user, for janus.services.user_later: TEST_VENDOR_SPAN bytes at the

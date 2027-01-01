@@ -13,6 +13,7 @@ described in [launcher destinations and system surfaces](system-surfaces.md).
 | Version | `JANUS_VERSION_FULL` from [janus_version.cmake](../../cmake/janus_version.cmake) | System service |
 | Model | Devicetree root `model` (`"HK10 Pro Max+"`) | System service |
 | Serial number | Zephyr `hwinfo_get_device_id`, already used by [Bluetooth](../../link/link_bt.c) | System service |
+| Version of JBM | Its program in the flash, [boot/jbm.h](../../boot/include/boot/jbm.h) | [Confirmation](../../services/confirm/confirm.c) of the start |
 | Storage | The volume mounted at `/user` | Storage service |
 | Name | The stored `settings/device/name`, `CONFIG_JANUS_DEVICE_NAME` until one is set | Settings service |
 
@@ -46,6 +47,34 @@ is `janus,mps2-an521`, named "QEMU MPS2-AN521". The serial number is the
 first 10 bytes of the ID: on the watches, of the chip's 16-byte unique ID
 in eFuse, read through Zephyr's `zephyr,hwinfo-nvmem`. Builds without
 `CONFIG_HWINFO` have no device ID.
+
+### `system/boot_manager`
+
+Which JBM is beside this JanusOS. Published once per start; never changes while
+the system runs, as only JBM changes JBM, and a restart follows.
+
+| Field | Type | Content |
+| --- | --- | --- |
+| `version` | `DC_STR`, 32 | The version alone, as `system/device` has JanusOS's; "" where it is [not known](boot-manager.md#jbms-update-and-the-partition-tables) |
+
+It is for whoever compares it with the newest one: the web page hears it in
+[DEVICE_INFO](link-session.md#device_info), the phone in
+[Hello](companion-protocol.md#deviceinfo). No page of the watch shows it.
+
+JBM says nothing of itself to the JanusOS it starts, so the version is read
+from JBM's program in the flash, some hundred KB. The way to the first picture
+needs the flash for itself. So the confirmation's thread reads it after the
+UI's first frame, before it waits for the trial to settle. That thread is below
+the GUI, the file worker and the link, and it takes one page of 2 KB at a time
+and holds no lock in between. The flash is as it was after that: nothing is
+kept open or awake. The recovery view has no first frame to wait for. There,
+and on a start that takes as long, it is read after 10 s.
+
+Until then the topic has no value. That is different from "", which says that
+JanusOS has looked. A [RAM image](../development/ram-image.md) publishes "" as it
+starts. It does not read the tables of a flash that may be another vendor's. The
+simulator has no table in a new flash file and so no JBM. On a flash that has
+one, it reads the version as a watch does.
 
 ### `system/storage`
 
@@ -132,6 +161,9 @@ unknown, so that a new call shows there for review.
 
 - System service: `system/device` is published before the GUI starts, with
   the version and model of the build, and "—" for the serial in QEMU.
+- The version of JBM: `tests/ftab` on made up flashes, `qemu_link_page_jbm`
+  with a JBM that takes a watch over and then updates itself, with and without
+  a first frame.
 - Storage service: sizes after mount and after a write of known size, a
   refresh inside 5 s does not measure, and an unattached volume gives
   state 2.

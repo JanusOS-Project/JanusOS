@@ -47,11 +47,21 @@ int power_battery(int *pct, bool *plugged);
 bool power_charger_online(void);
 
 /**
+ * @brief Set the charger up, which is only read until then (CONFIG_CHARGER_ETA4662_AS_FOUND), with
+ * the limits of the watches JBM knows: for one of those only, or one JBM has taken over. By the
+ * start alone. power_charge_ma() may be called meanwhile, and is refused until it is set up, which
+ * leaves 8 mA: the current is to be set after it.
+ *
+ * @return 0, also if it is set up already, or a negative errno (eta4662_set_up()).
+ */
+int power_charger_set_up(void);
+
+/**
  * @brief Set the charger's current, in mA: 0, or a negative errno.
  *
  * @param ma The current, in mA.
  *
- * @return 0, or a negative errno.
+ * @return 0, or a negative errno: -EACCES for a charger left as it was found, which is no fault.
  */
 int power_charge_ma(unsigned int ma);
 

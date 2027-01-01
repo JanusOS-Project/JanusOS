@@ -68,7 +68,7 @@ tests/scripts/sim_page.mjs holds every control to that, and the firmware to ever
 		</div>
 		<div class="call">
 			<h2 data-t="side"></h2>
-			<button class="act" data-send="k side down; k side up"><kbd>S</kbd><span data-t="press"></span><small data-t="wakes"></small></button>
+			<button class="act" data-send="k side down; k side up"><kbd>S</kbd><span data-t="press"></span><small data-in="janus" data-t="side_does"></small><small data-in="jbm" data-t="wakes" hidden></small></button>
 			<button class="act" id="hold" data-in="janus" data-send="k side down; wait 3500; k side up"><kbd>P</kbd><span data-t="hold"></span><small data-t="hold_does"></small><span class="bar"></span></button>
 			<button class="act" id="both" data-in="jbm" data-send="k crown down; k side down; wait 1300; k side up; k crown up" hidden><kbd>C+S</kbd><span data-t="both"></span><small data-t="both_does"></small></button>
 		</div>
@@ -84,10 +84,10 @@ tests/scripts/sim_page.mjs holds every control to that, and the firmware to ever
 	<div id="bad" hidden><span class="i"></span><div><b></b><span class="note"></span></div></div>
 	<section data-in="janus">
 		<h2 data-t="watch"></h2>
-		<!-- The dark watch puts a face on once it is lit: the side key lights it, and does nothing else -->
+		<!-- The dark watch puts a face on once it is lit -->
 		<div class="row"><span data-t="face"></span><div class="seg" role="radiogroup" data-label="face">
-			<label><input type="radio" name="face" value="modular" data-from="face/watchface.name" data-send="k side down; k side up; x dc call face/watchface_set name={}"><span data-t="face_modular"></span></label>
-			<label><input type="radio" name="face" value="minimal" data-from="face/watchface.name" data-send="k side down; k side up; x dc call face/watchface_set name={}"><span data-t="face_minimal"></span></label></div></div>
+			<label><input type="radio" name="face" value="modular" data-from="face/watchface.name" data-send="x light; x dc call face/watchface_set name={}"><span data-t="face_modular"></span></label>
+			<label><input type="radio" name="face" value="minimal" data-from="face/watchface.name" data-send="x light; x dc call face/watchface_set name={}"><span data-t="face_minimal"></span></label></div></div>
 		<div class="row"><span data-t="watch_lang"></span><div class="seg" role="radiogroup" data-label="watch_lang">
 			<label><input type="radio" name="lang" value="en" data-from="settings/locale.language" data-send="x dc call settings/locale_set language={}"><span lang="en">English</span></label>
 			<label><input type="radio" name="lang" value="zh" data-from="settings/locale.language" data-send="x dc call settings/locale_set language={}"><span lang="zh">简体中文</span></label></div></div>

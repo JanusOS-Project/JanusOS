@@ -19,6 +19,7 @@
 #include "wm/root.h"
 #include "wm/face.h"
 #include "../need/need.h"
+#include "visit.h"
 #include <string.h>
 
 LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
@@ -30,6 +31,8 @@ struct launch {
 	struct pm_page *page;
 	bool borrowed;
 	lv_obj_t *covered;
+	/* What it is committed under */
+	const struct layer *layer;
 	bool hidden;
 	bool committed;
 	bool ready;
@@ -44,8 +47,15 @@ struct launch {
 static nav_token_t s_generation;
 static struct launch s_launch;
 
-/* A crown press on a launched app returns to the menu; a turn is its page's. */
-static bool launched_input(const struct layer *layer, const struct wm_input *ev)
+/* The page that nav_ahead() builds for a launch to come, and has as long as there is one */
+static struct {
+	const struct apps_desc *app;
+	struct pm_page *page;
+	bool ready;
+} s_ahead;
+
+/* A crown press on a launched app returns to where it was opened; a turn is its page's. */
+bool launch_input(const struct layer *layer, const struct wm_input *ev)
 {
 	(void)layer;
 	if (ev->kind == WM_INPUT_CROWN_PRESS)
@@ -62,12 +72,19 @@ static void launched_alone(void)
 }
 
 static const struct layer launched = { .name = "launched",
-				       .input = launched_input,
+				       .input = launch_input,
 				       .uncovered = launched_alone };
 
 bool nav_busy(void)
 {
 	return s_launch.token != 0;
+}
+
+/* A page that is only being prepared, for a finger that may tap, does not hold the strip: the same
+ * finger may swipe it */
+static bool blocked(void)
+{
+	return nav_busy() && !visit_expected();
 }
 
 static struct root_view build(const struct root_entry *place)
@@ -128,6 +145,26 @@ static bool stale(struct root_view view)
 	return pm_page_stale(view.handle);
 }
 
+static const struct nav_rise_ops *s_rise;
+
+void nav_rise_register(const struct nav_rise_ops *ops)
+{
+	s_rise = ops;
+}
+
+static bool near(const struct root_entry *place, bool down)
+{
+	if (!s_rise || (down && place->sys != &face_page))
+		return false;
+	s_rise->ready(down);
+	return true;
+}
+
+static struct tr_run *rise(const struct root_entry *place, const struct gesture *g)
+{
+	return s_rise && place->sys == &face_page ? s_rise->begin(g) : NULL;
+}
+
 static void on_language(lv_observer_t *observer, lv_subject_t *subject)
 {
 	(void)observer;
@@ -144,8 +181,8 @@ static void hold_hint(bool active)
 
 int nav_start(const struct root_entry *strip, size_t count, size_t center)
 {
-	static const struct root_ops ops = { build,   drop,	     activate, hold, nav_busy,
-					     advance, nav_menu_open, turn,     stale };
+	static const struct root_ops ops = { build,	    drop, activate, hold, blocked, advance,
+					     nav_menu_open, turn, stale,    near, rise };
 	lv_subject_t *changes = gui_language_changes();
 
 	if (!strip || center >= count)
@@ -164,6 +201,7 @@ int nav_start(const struct root_entry *strip, size_t count, size_t center)
 	gesture_hold_hint(hold_hint);
 	/* A nested page's crown press is the menu's back, as a launched app's is. */
 	pm_set_press(nav_menu_back);
+	pm_set_destinations((struct pm_destinations){ nav_visit_expect, nav_visit });
 	return 0;
 }
 
@@ -174,6 +212,7 @@ int nav_menu_enter(void)
 {
 	lv_obj_t *host = root_host(root_index());
 
+	visit_end();
 	tr_finish(tr_for(host));
 	host = root_host(root_index());
 	if (!host || nav_busy() || s_menu || tr_for(host))
@@ -229,7 +268,59 @@ bool nav_menu_open(void)
 
 bool nav_menu_back(void)
 {
-	return s_menu_ops && s_menu_ops->back && s_menu_ops->back();
+	return visit_back() || (s_menu_ops && s_menu_ops->back && s_menu_ops->back());
+}
+
+int nav_menu_launch(const char *name)
+{
+	return s_menu_ops && s_menu_ops->launch ? s_menu_ops->launch(name) : -1;
+}
+
+/* The app's own page is built next, for a launch: a surface says what is to be in it. The pictures
+ * of the launch are of that page, and it is entered only at their end */
+static void tell(const struct apps_desc *app)
+{
+	if (app->system && app->system->prepare)
+		app->system->prepare();
+}
+
+void nav_ahead_end(void)
+{
+	pm_page_drop(s_ahead.page);
+	s_ahead.page = NULL;
+	s_ahead.app = NULL;
+	s_ahead.ready = false;
+}
+
+int nav_ahead(const char *name)
+{
+	const struct apps_desc *d = apps_lookup(name);
+	const struct apps_page *home = apps_resolve(d, 0);
+	int rc;
+
+	if (s_ahead.page && (s_ahead.app != d || (s_ahead.ready && pm_page_stale(s_ahead.page))))
+		nav_ahead_end();
+	if (!home || !am_find(name))
+		return -1;
+	/* It is there, or a line of the system's is to be there first */
+	if (s_ahead.ready || (s_launch.committed && am_desc(s_launch.target) == d) ||
+	    need_waits(d, false))
+		return 1;
+	if (!s_ahead.page) {
+		tell(d);
+		s_ahead.app = d;
+		s_ahead.page = pm_acquire(d, home->path);
+		s_ahead.ready = s_ahead.page && !pm_page_stale(s_ahead.page);
+		if (s_ahead.ready)
+			return 1;
+		pm_page_drop(s_ahead.page);
+		s_ahead.page = pm_page_request(d, home->name);
+	}
+	rc = s_ahead.page ? pm_page_continue(s_ahead.page) : -1;
+	s_ahead.ready = rc == 1;
+	if (rc < 0)
+		nav_ahead_end();
+	return rc;
 }
 
 static nav_token_t reserve(const char *name, bool async)
@@ -242,6 +333,9 @@ static nav_token_t reserve(const char *name, bool async)
 	if (nav_busy() || !r.target || !home || pm_depth() || tr_for(root_host(root_index())))
 		return 0;
 	r.waits = instead != NULL;
+	/* That of nav_ahead() has been told, and built since */
+	if (!r.waits && !(s_ahead.ready && s_ahead.app == d))
+		tell(d);
 	r.page = r.waits ? NULL : pm_acquire(d, home->path);
 	/* A page of the language before stays the strip's: the launch builds its own */
 	if (pm_page_stale(r.page)) {
@@ -305,11 +399,16 @@ lv_obj_t *nav_host(nav_token_t token)
 								    NULL;
 }
 
+const char *launch_name(void)
+{
+	return nav_busy() ? am_desc(s_launch.target)->name : NULL;
+}
+
 bool nav_on_top(nav_token_t token)
 {
 	const struct layer *top = layer_top();
 	return nav_host(token) && s_launch.committed && top &&
-	       (top == &launched || !strcmp(top->name, "app"));
+	       (top == s_launch.layer || !strcmp(top->name, "app"));
 }
 
 lv_obj_t *nav_resident_host(const char *name)
@@ -373,27 +472,35 @@ void nav_cancel(nav_token_t token)
 
 int nav_commit(nav_token_t token)
 {
+	if (launch_commit(token, &launched))
+		return -1;
+	if (s_launch.covered)
+		lv_obj_set_hidden(s_launch.covered, true);
+	pm_page_show(s_launch.page);
+	launched_alone();
+	return 0;
+}
+
+int launch_commit(nav_token_t token, const struct layer *layer)
+{
 	const struct apps_desc *app = am_desc(s_launch.target);
 	lv_obj_t *base;
 
-	if (!nav_host(token) || s_launch.committed || pm_depth() || layer_push(&launched))
+	if (!nav_host(token) || s_launch.committed || pm_depth() || layer_push(layer))
 		return -1;
 	/* A phone may be long gone since the page was asked for: nav_follow() changes that then */
 	if (s_launch.waits || need_waits(app, true) ? am_hold(s_launch.target) :
 						      am_activate(s_launch.target)) {
-		layer_remove(&launched);
+		layer_remove(layer);
 		return -1;
 	}
+	s_launch.layer = layer;
 	base = root_host(root_index());
-	if (base && base != nav_host(token) && !lv_obj_is_hidden(base)) {
+	if (base && base != nav_host(token) && !lv_obj_is_hidden(base))
 		s_launch.covered = base;
-		lv_obj_set_hidden(base, true);
-	}
 	s_launch.committed = true;
 	if (s_launch.waits)
 		need_show(pm_page_host(s_launch.page), app);
-	pm_page_show(s_launch.page);
-	launched_alone();
 	return 0;
 }
 
@@ -405,7 +512,7 @@ int nav_leave(nav_token_t token)
 	if (am_activate(s_launch.previous))
 		return -1;
 	pm_unwind();
-	layer_remove(&launched);
+	layer_remove(s_launch.layer);
 	release();
 	return 0;
 }
@@ -481,6 +588,8 @@ void nav_follow(void)
 	}
 	if (!s_launch.changing) {
 		s_launch.changing = true;
+		if (s_launch.waits)
+			tell(app);
 		if (pm_swap_request(s_launch.page, s_launch.waits ? NULL : NEED_XML) ||
 		    gui_defer(build_content, &s_launch))
 			give_up();
@@ -536,7 +645,7 @@ bool nav_poll(void)
 	if (!top || (am_foreground() && !s_launch.failed))
 		return false;
 	if (s_launch.committed)
-		return top == &launched || !strcmp(top->name, "app");
+		return top == s_launch.layer || !strcmp(top->name, "app");
 	if (!s_menu && !nav_busy() && root_current() && !tr_for(root_host(root_index())) &&
 	    (!strcmp(top->name, "root") || !strcmp(top->name, "app"))) {
 		const struct am_app *a = am_find(root_current());

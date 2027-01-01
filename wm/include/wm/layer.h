@@ -68,6 +68,14 @@ struct layer {
 	 */
 	bool (*input)(const struct layer *layer, const struct wm_input *ev);
 	/**
+	 * Optional, for a layer with a rule from an edge: a finger has gone down within reach of
+	 * that edge while this layer is on top, @p down. Returns whether the rule could take a
+	 * drag from there now, for which a widget under the finger has to wait; it could if this is
+	 * NULL. What the drag would move can be made ready: this is called again, without @p down,
+	 * once that press is over, whatever came of it and wherever the layer is by then.
+	 */
+	bool (*near)(enum gesture_edge edge, bool down);
+	/**
 	 * Optional: told that the layer above it was removed and it is on top again. Called from
 	 * layer_remove(), in the middle of what its caller does: only queue work here.
 	 */
@@ -147,6 +155,24 @@ size_t layer_count(void);
  * @return The layer, or NULL if @p i is layer_count() or more.
  */
 const struct layer *layer_at(size_t i);
+
+/**
+ * @brief Set the screen of LVGL's that the pages are on.
+ *
+ * @param screen It stays for good: that of the page manager, which sets it in pm_init().
+ */
+void layer_set_screen(lv_obj_t *screen);
+
+/**
+ * @brief Tell which screen of LVGL's the pages are on, the root's and the menu's among them.
+ *
+ * Something that covers all of them may have a screen of its own loaded in its place: the pages
+ * stay as they are and are not drawn meanwhile. What is built among them goes here, whatever is
+ * loaded.
+ *
+ * @return The screen; before layer_set_screen() the one that is loaded.
+ */
+lv_obj_t *layer_screen(void);
 
 #ifdef __cplusplus
 }

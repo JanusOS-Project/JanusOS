@@ -229,6 +229,22 @@ bool gui_scene_invalidate(struct gui_scene *s, lv_obj_t *host);
  */
 bool gui_paint_clip(const lv_layer_t *layer, lv_area_t *area);
 /**
+ * @brief Paint nothing outside an area from here on, as a shape that another one cuts off.
+ *
+ * @param layer Target supplied to the paint callback.
+ * @param area Inclusive bounds.
+ * @param was Set to the region before, for gui_paint_widen().
+ * @return False if nothing of the area is to be painted; the region is as before then.
+ */
+bool gui_paint_narrow(lv_layer_t *layer, const lv_area_t *area, lv_area_t *was);
+/**
+ * @brief Paint in the region from before gui_paint_narrow() again.
+ *
+ * @param layer The target.
+ * @param was What that call has set.
+ */
+void gui_paint_widen(lv_layer_t *layer, const lv_area_t *was);
+/**
  * @brief Fill what is behind the scene, except below a picture that hides it.
  *
  * Drawn before gui_scene_draw(), as its host's background would be. On the watch a fill of the
@@ -257,8 +273,32 @@ void gui_scene_draw(const struct gui_scene *s, lv_layer_t *layer);
 void gui_scene_compose(const struct gui_scene *s, lv_layer_t *layer, lv_color_t ground);
 
 /**
- * Memory faster than a frame buffer, in which gui_scene_compose() draws one band of rows while
- * the one before is copied to the layer. All are called on the GUI thread.
+ * @brief Write the pixels of a picture that is worked out: every one of an area.
+ *
+ * @param user   The one gui_rows_draw() was given.
+ * @param to     The first pixel, RGB565.
+ * @param stride Pixels from one row to the next.
+ * @param area   Which pixels they are, in the layer's coordinates. A picture is asked for in as
+ *               many parts, from top to bottom, as suits the memory.
+ */
+typedef void (*gui_rows_fn)(void *user, uint16_t *to, unsigned stride, const lv_area_t *area);
+/**
+ * @brief Draw a picture that is worked out, in one pass, as gui_scene_compose() does a scene.
+ *
+ * It hides what is below it. LVGL draws it in its place among the other things of the layer, so
+ * @p user has to stay as it is until the frame has been drawn.
+ * @param layer Target of the current draw callback.
+ * @param area  Where it is; what is outside the layer's clip is not asked for.
+ * @param paint Writes the pixels.
+ * @param user  For @p paint.
+ * @return False if the layer takes none, being faded or of another color format, or if as many as
+ *         there is room for are waiting to be drawn: the caller draws it in some other way.
+ */
+bool gui_rows_draw(lv_layer_t *layer, const lv_area_t *area, gui_rows_fn paint, void *user);
+
+/**
+ * Memory faster than a frame buffer, in which gui_scene_compose() and gui_rows_draw() draw one
+ * band of rows while the one before is copied to the layer. All are called on the GUI thread.
  */
 struct gui_bands {
 	/** Take the memory, word aligned, for what is drawn now; its size in bytes. NULL if it
@@ -272,9 +312,14 @@ struct gui_bands {
 	/** Wait for the copy started last.
 	 * @return Zero, or a negative errno if any of it may be missing. */
 	int (*wait)(void);
+	/** Start to copy as copy() does, darkened: so many 32nds of the light of each pixel, 1 to
+	 * 31, but for a last bit. For a band with one picture that fades to or from black alone in
+	 * it. NULL: the CPU darkens it. */
+	int (*dim)(uint16_t *to, unsigned to_stride, const uint16_t *from, unsigned from_stride,
+		   unsigned width, unsigned height, unsigned light);
 };
 /**
- * @brief Have scenes composed in bands from now on.
+ * @brief Have scenes and pictures that are worked out drawn in bands from now on.
  * @param with What to use, kept by the caller for good; NULL to draw into the layer directly.
  */
 void gui_scene_bands(const struct gui_bands *with);

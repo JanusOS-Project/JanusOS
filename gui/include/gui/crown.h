@@ -28,8 +28,8 @@ extern "C" {
 /**
  * @brief The crown target a turn would move in a page: the one that has the focused state.
  *
- * A page declares its targets with crown="true" on a Scroll or a Picker. One is active: the
- * default (crownDefault="true", or the only target) until a touch selects another. As in
+ * A page declares its targets with crown="true" on a Scroll, a Picker or a Slider. One is active:
+ * the default (crownDefault="true", or the only target) until a touch selects another. As in
  * gui_crown_turn(), a hidden active target gives way to the default when that is visible.
  *
  * This only reports. It changes neither which target is active nor which has the focused
@@ -54,7 +54,7 @@ lv_obj_t *gui_crown_active(lv_obj_t *page);
  * have the same sign. They are not added: a crown without a phase axis sends four phases per
  * detent, so one detent of it comes as steps = 1 and phases = 4.
  *
- * Both kinds of target move by phases alone; steps plays no part.
+ * Every kind of target moves by phases alone; steps plays no part.
  *
  * A Scroll goes toward the end of its content for positive values. Four phases are its step
  * (crownStep, 56 px by default), or with crownSnap="item" the way to the next child, and the child
@@ -66,6 +66,9 @@ lv_obj_t *gui_crown_active(lv_obj_t *page);
  * Of a Picker the options go by, slowly turned one for each CONFIG_JANUS_GUI_WHEEL_PHASES phases,
  * and each that comes to the middle sends one LV_EVENT_VALUE_CHANGED (docs/architecture/input.md).
  * At the end of a range no event is sent.
+ *
+ * The value of a Slider goes up for positive ones, four of them its step, and to a whole step once
+ * the turn is over. While a finger is on it a turn does nothing.
  *
  * A finger that scrolls a Scroll ends its motion and has it until it lifts: a turn does nothing
  * then. A programmatic scroll ends no motion, and selects no target.

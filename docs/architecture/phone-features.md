@@ -28,7 +28,8 @@ of it and the feature bits that each one takes.
 
 | Feature | The watch can |
 | --- | --- |
-| `ring` | Have the phone ring, for Ring Phone in Settings |
+| `ring` | Have the phone ring, for Ring Phone in Settings and the [control center](control-center.md#the-control-center) |
+| `media` | Control [what the phone plays](now-playing.md) and ask for its cover |
 
 The time and the language are no features. The phone sets them of its own accord and
 the watch never asks, so there is nothing that could be missing.
@@ -74,9 +75,10 @@ protocol's table does not either.
 
 3 and 5 are apart because the user can do something about the first one only. 5 comes from
 a table of platforms per feature in `companion/feature/phone.c`: a computer has no ringer.
-It is also what a protocol gets that has no way to ask a phone for anything. The table
-says what to tell the user and never takes something away: a listed service always wins. A
-platform goes into it when it is certain, so one that is not known is not in it.
+The table has none for `media`, as each of them can play something. 5 is also what a protocol
+gets that has no way to ask a phone for anything. The table says what to tell the user and
+never takes something away: a listed service always wins. A platform goes into it when it is
+certain, so one that is not known is not in it.
 
 With several sessions the best answer counts: ready if any of them has it.
 
@@ -222,8 +224,8 @@ There is no field for a feature before the watch has a use for it.
 
 | What | Where |
 | --- | --- |
-| Hello and the features that follow, the released app's among them | `companion/vectors/`, run by `tests/companion/` and the app |
+| Hello and the features that follow, the released apps' among them | `companion/vectors/`, run by `tests/companion/` and the app |
 | Each value of the topic, several sessions, a question that is refused without a word to the phone, a feature for every question | `tests/companion/` |
 | Names in descriptors, pages that bind a phone's topic | `tests/wm/` |
 | A surface and an application with `needs`: each line, no start before the phone is ready, the exchange both ways, a short and a long loss, the dark, a panel above, the language, each way back, memory | `tests/wm/` |
-| Settings > Phone in every state, a phone that lists what the released app does and one that lists nothing | `tests/scripts/`, in QEMU |
+| Settings > Phone in every state, phones that list what the released apps do and one that lists nothing | `tests/scripts/`, in QEMU |

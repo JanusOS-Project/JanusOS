@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Accelerometers behind a supply of their own each, named after what they do once it is on: the
+ * test brings each up (zephyr,deferred-init). The service has the one of accel0.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+
+/ {
+	aliases {
+		accel0 = &served;
+	};
+
+	supplies {
+		compatible = "zephyr,fake-regulator";
+
+		supply_quick: quick {};
+		supply_slow: slow {};
+		supply_late: late {};
+		supply_held: held {};
+		supply_dead: dead {};
+		supply_served: served {};
+	};
+
+	power_bus: i2c-power {
+		compatible = "janus,test-power-bus";
+		clock-frequency = <I2C_BITRATE_FAST>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		quick: accelerometer@10 {
+			compatible = "silan,sc7a20h";
+			reg = <0x10>;
+			vin-supply = <&supply_quick>;
+			int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		slow: accelerometer@11 {
+			compatible = "silan,sc7a20h";
+			reg = <0x11>;
+			vin-supply = <&supply_slow>;
+			int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		late: accelerometer@12 {
+			compatible = "silan,sc7a20h";
+			reg = <0x12>;
+			vin-supply = <&supply_late>;
+			int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		held: accelerometer@13 {
+			compatible = "silan,sc7a20h";
+			reg = <0x13>;
+			vin-supply = <&supply_held>;
+			int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		dead: accelerometer@14 {
+			compatible = "silan,sc7a20h";
+			reg = <0x14>;
+			vin-supply = <&supply_dead>;
+			int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		served: accelerometer@19 {
+			compatible = "silan,sc7a20h";
+			reg = <0x19>;
+			vin-supply = <&supply_served>;
+			int-gpios = <&sim_gpio 5 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+	};
+};

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The charger's registers once a start is in its menu (boot_chain.py, charger): the screen lit.
+
+x screen
+until 30000 screen: menu
+x charger regs
+until 3000 charger: regs
+x echo bridge done
+until 3000 bridge done

@@ -15,11 +15,13 @@
 #define ARG_UNUSED(x) (void)(x)
 #define MIN(a, b)     ((a) < (b) ? (a) : (b))
 #define MAX(a, b)     ((a) > (b) ? (a) : (b))
+#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 
 typedef int64_t k_timeout_t;
-#define K_FOREVER  INT64_C(-1)
-#define K_NO_WAIT  INT64_C(0)
-#define K_MSEC(ms) ((k_timeout_t)(ms))
+#define K_FOREVER    INT64_C(-1)
+#define K_NO_WAIT    INT64_C(0)
+#define K_MSEC(ms)   ((k_timeout_t)(ms))
+#define K_SECONDS(s) K_MSEC((s) * 1000)
 /* A tick is a millisecond here */
 #define k_ms_to_ticks_near32(ms) ((uint32_t)(ms))
 
@@ -45,5 +47,7 @@ struct k_thread *k_thread_create(struct k_thread *thread, k_thread_stack_t *stac
 				 k_thread_entry_t entry, void *a, void *b, void *c, int prio,
 				 uint32_t options, k_timeout_t delay);
 int k_thread_name_set(struct k_thread *thread, const char *name);
+struct k_thread *k_current_get(void);
+void k_thread_priority_set(struct k_thread *thread, int prio);
 
 #endif

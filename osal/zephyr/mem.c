@@ -69,11 +69,52 @@ static struct sys_heap *heap(void)
 	return &s_heap;
 }
 
+/* What sys_heap keeps in front of a block, which itself starts at a multiple of it */
+#define HEADER 8
+/* A block of so many times its alignment is large for it */
+#define LARGE 16
+/* How many of the free places that such a block may fit into are looked at */
+#define PLACES 4
+
+/*
+ * sys_heap looks for an aligned block among those with room to move it to its alignment, which the
+ * place that one of the same size has left is not: pictures of the whole screen, taken and given
+ * back all day, would need the room of one more than there are, and then of another. A large block
+ * is made as long as whole alignments with its header here, so that what is behind it is at the
+ * alignment as it is, and the places with the size alone are tried first.
+ *
+ * One of these that begins off the alignment is good if it has room for the bytes before it. Asked
+ * for a block shorter by the room to move it, sys_heap has that in one, and what is behind is added
+ * to it if it is enough. sys_heap would else take another place and copy the block, so it is cut to
+ * a header's length before. What did not fit is given back, and is the last to be offered again.
+ */
+static void *take_aligned(struct sys_heap *h, size_t align, size_t size)
+{
+	void *p, *longer;
+
+	if (align <= HEADER || size / align < LARGE || size > SIZE_MAX - HEADER - align)
+		return sys_heap_aligned_alloc(h, align, size);
+	size = ROUND_UP(size + HEADER, align) - HEADER;
+	for (int i = 0; i < PLACES; i++) {
+		p = sys_heap_alloc(h, size);
+		if (p == NULL || (uintptr_t)p % align == 0)
+			return p;
+		sys_heap_free(h, p);
+		p = sys_heap_aligned_alloc(h, align, size - (align - HEADER));
+		p = sys_heap_realloc(h, p, HEADER);
+		longer = sys_heap_realloc(h, p, size);
+		if (longer != NULL && (uintptr_t)longer % align == 0)
+			return longer;
+		sys_heap_free(h, longer != NULL ? longer : p);
+	}
+	return sys_heap_aligned_alloc(h, align, size);
+}
+
 void *osal_malloc_aligned(size_t align, size_t size)
 {
 	struct sys_heap *h = heap();
 	k_spinlock_key_t key = k_spin_lock(&s_lock);
-	void *p = align ? sys_heap_aligned_alloc(h, align, size) : sys_heap_alloc(h, size);
+	void *p = align ? take_aligned(h, align, size) : sys_heap_alloc(h, size);
 
 	k_spin_unlock(&s_lock, key);
 	return p;

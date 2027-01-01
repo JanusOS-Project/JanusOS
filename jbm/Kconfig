@@ -7,14 +7,15 @@ menu "Janus Boot Manager"
 
 config JBM_VERSION
 	string "Version JBM shows and prints"
-	default "0.0.1"
+	default "0.0.2"
 	help
 	  Major, minor and patch only. A build of the release's own commit
 	  says just this; any other adds the commit the tree is at, and
 	  "-dirty" if it has changes, as JBM shows it:
-	  0.0.1-1a2b3c4 (cmake/janus_version.cmake). Equal to
-	  CONFIG_JANUS_VERSION. Changed here only, after a release
-	  (docs/development/release.md), never on a build's command line.
+	  0.0.1-1a2b3c4 (cmake/janus_version.cmake). JBM is released by
+	  itself: CONFIG_JANUS_VERSION may be another. Changed here only,
+	  after a release of JBM (docs/development/release.md), never on a
+	  build's command line.
 
 config JBM_VARIANT
 	string "What sets this build apart, at the end of the version"
@@ -175,6 +176,24 @@ config JBM_TEST_STALL
 	  (jbm/start/fallback.h). The way back itself, which comes before,
 	  runs as ever: a hang by time, as CONFIG_JANUS_TEST_FAULT_MS's, would
 	  stop it too. Never in a build given out.
+
+config JBM_TEST_CHARGER_AS_FOUND
+	bool "Leave the charger of every watch as it was found, for a test of that"
+	help
+	  JBM treats every watch, for its charger alone, as one it does not
+	  know (docs/architecture/boot-manager.md, "The charger of a watch
+	  JBM does not know"): it only reads the charger, and never sets it
+	  up. For a test of that on a watch JBM knows, whose battery is then
+	  charged as the program before left the charger, or not at all.
+	  Never in a build given out.
+
+config JBM_TEST_TOUCH_UNSEEN
+	bool "Start the touch panel with no screen up, for a test without one"
+	help
+	  JBM starts the touch panel where it would otherwise leave it off
+	  because no display came up: for a development board, which has
+	  neither, to try JBM on a controller that is not there. Never in a
+	  build given out.
 
 config JBM_TEST_EARLY_FAULT
 	bool "Crash as soon as the start is counted, for a test of the way back"

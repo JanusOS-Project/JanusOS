@@ -1,0 +1,27 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The brightness of the screen (docs/architecture/control-center.md): a tall bar that the crown and
+  a finger set, with a light at its foot that gets dark once the bar is behind it.
+  wm/control/brightness.c hands on what is set.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" backgroundOpacity="0" borderWidth="0"
+    padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Font id="light" family="material-symbols" size="52"/>
+    <Font id="percent" textStyle="title" size="36"/>
+  </Resources>
+  <Row id="back" x="22" y="23" width="content" height="56" main="start" gap="10" clickable="true">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="@control.brightness" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <Label id="percent" text="{settings/display.brightness}%" align="top" y="86" font="percent"/>
+  <Slider id="level" x="140" y="140" width="130" height="300" direction="column" radius="44" min="5"
+      max="100" step="5" color="0xffffff" background="0xffffff" backgroundOpacity="38" crown="true"
+      crownDefault="true" bind="settings/display.brightness"/>
+  <Label id="light" text="&#xE518;" x="179" y="366" font="light" textColor="0xffffff"
+      checkedTextColor="0x1c1c1e"/>
+</Page>

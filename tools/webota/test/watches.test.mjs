@@ -206,9 +206,9 @@ atBoth('the ftab read from JBM, and the picked watch in the file', async (link) 
 atBoth("JBM's own take", async (link) => {
   const d = await askDevice(await link(new ModelLink(244)), 'hk10promax');
   assert.deepEqual(d, { model: DEVICE.model, version: DEVICE.version, nandId: DEVICE.nandId, ftab: DEVICE.ftab,
-    janus: false, info: 6, nand: DEVICE.nand, ramLoad: true, resources: false, gate: false, moves: false, vendor: null, parts: [] });
+    janus: false, info: 7, nand: DEVICE.nand, ramLoad: true, resources: false, gate: false, moves: false, vendor: null, parts: [] });
   const answering = (body) => link(new ModelLink(244, { answers: { [0x88]: () => [{ id: 0x89, size: 0, code: 0, body }] } }));
-  // Version 6: the whole version, past the 31 bytes before, and the watch's own firmware read
+  // From version 6 the whole version, past the 31 bytes before, and the watch's own firmware read
   const full = 'Janus Boot Manager 0.0.1-0123456-dirty';
   const vendor = { name: 'HK10 PRO MAX ', typeId: 6248, version: '3.03', parts: PRO_MAX_FAL };
   const v6 = deviceInfoMessage(true, false, vendor).slice(4);
@@ -217,6 +217,15 @@ atBoth("JBM's own take", async (link) => {
   assert.equal(d6.version, full);
   assert.deepEqual(d6.vendor, { name: 'HK10 PRO MAX ', typeId: 6248, version: '3.03' });
   assert.deepEqual(d6.parts, PRO_MAX_FAL);
+  // A JanusOS of version 7 that says which JBM is beside it, and the same of version 6, which ends
+  // before that: this page takes both for the same watch
+  const v7 = deviceInfoMessage(true, true, vendor, '0.0.1-0123456').slice(4);
+  assert.equal(v7.length, 1010);
+  const d7 = await askDevice(await answering(v7), '');
+  const cut = v7.slice(0, 962);
+  cut[2] = 6;
+  assert.deepEqual({ ...d7, info: 6 }, await askDevice(await answering(cut), ''));
+  assert.deepEqual([d7.version, d7.janus, d7.vendor?.name, d7.parts.length], [DEVICE.version, true, 'HK10 PRO MAX ', PRO_MAX_FAL.length]);
   // Version 5: the version of 32, the watch's own firmware not read
   const v5 = deviceInfoMessage().slice(4, 4 + 349);
   v5[2] = 5;

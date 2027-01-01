@@ -26,11 +26,11 @@ footnote.size = 19
 # Hints, compact labels
 caption.weight = 400
 caption.size = 16
-# Status clock, inline numbers
+# Status clock, inline numbers, values beside the one in an editable field
 numeral.weight = 600
 numeral.size = 26
 numeral.tnum = true
-# Values beside the one in an editable field
+# Small numbers of an application; no system page has any
 numeralSmall.weight = 400
 numeralSmall.size = 18
 numeralSmall.tnum = true

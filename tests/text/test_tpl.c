@@ -45,6 +45,14 @@ void test_tpl(void)
 	}
 	tpl_free(&t);
 
+	/* What it is filled in again for besides: the 12 hour setting */
+	CHECK_EQ(tpl_compile(&t, "{t.num|clock}", NULL, err, sizeof(err)), 0);
+	CHECK_EQ(t.deps, TPL_DEP_HOUR12);
+	tpl_free(&t);
+	CHECK_EQ(tpl_compile(&t, "{t.num|floor:60|mod:24}", NULL, err, sizeof(err)), 0);
+	CHECK_EQ(t.deps, 0);
+	tpl_free(&t);
+
 	CHECK_EQ(tpl_compile(&t, "{no.such.name}", NULL, err, sizeof(err)), -1);
 	CHECK(strstr(err, "unknown name") != NULL);
 	CHECK_EQ(tpl_compile(&t, "{t.num|nofilter}", NULL, err, sizeof(err)), -1);
@@ -122,6 +130,47 @@ void test_filters(void)
 	CHECK_STR(render("{t.num|hour}:{t.num|h12} {t.num|ampm}"), "10:10 PM");
 	lv_subject_set_int(s_hour12, 0);
 	CHECK_STR(render("{t.num|hour}:{t.num|h12}"), "22:10");
+
+	/* A minute of the day: as the clock shows it, and in its parts. The space before an AM that
+	 * is not there goes with it, and what is around the filter stays */
+	lv_subject_set_int(s_num, 1325);
+	CHECK_STR(render("{t.num|clock}"), "22:05");
+	CHECK_STR(render("{t.num|clock} "), "22:05 ");
+	CHECK_STR(render("{t.num:6|clock}"), " 22:05");
+	CHECK_STR(render("{t.num|floor:60}:{t.num:02|mod:60}"), "22:05");
+	lv_subject_set_int(s_hour12, 1);
+	CHECK_STR(render("{t.num|clock}"), "10:05 PM");
+	text_set_language("zh");
+	CHECK_STR(render("{t.num|clock}"), "下午10:05");
+	/* The space before a time goes between two words of Chinese, and only there */
+	CHECK_STR(render("到明天 {t.num|clock} 开启"), "到明天下午10:05 开启");
+	CHECK_STR(render("a {t.num|clock}"), "a 下午10:05");
+	CHECK_STR(render(" {t.num|clock}"), " 下午10:05");
+	CHECK_STR(render("到 {t.num|ampm}"), "到 下午");
+	lv_subject_set_int(s_hour12, 0);
+	CHECK_STR(render("到明天 {t.num|clock} 开启"), "到明天 22:05 开启");
+	lv_subject_set_int(s_hour12, 1);
+	text_set_language("en");
+	lv_subject_set_int(s_num, 0);
+	CHECK_STR(render("{t.num|clock}"), "12:00 AM");
+	lv_subject_set_int(s_hour12, 0);
+	CHECK_STR(render("{t.num|clock}"), "0:00");
+	/* Rounded down, also below 0, and never divided by nothing */
+	lv_subject_set_int(s_num, -61);
+	CHECK_STR(render("{t.num|floor:60} {t.num|mod:60}"), "-2 59");
+	CHECK_STR(render("{t.num|floor:0} {t.num|mod:0}"), "0 0");
+	lv_subject_set_int(s_num, 45);
+	CHECK_STR(render("{t.num|span:ago.now}"), "45 s");
+	lv_subject_set_int(s_num, 90);
+	CHECK_STR(render("{t.num|span:ago.now}"), "90 s");
+	lv_subject_set_int(s_num, 120);
+	CHECK_STR(render("{t.num|span:ago.now}"), "2 min");
+	lv_subject_set_int(s_num, 5400);
+	CHECK_STR(render("{t.num|span:ago.now}"), "90 min");
+	lv_subject_set_int(s_num, 7200);
+	CHECK_STR(render("{t.num|span:ago.now}"), "2 h");
+	lv_subject_set_int(s_num, 0);
+	CHECK_STR(render("{t.num|span:ago.now}"), "now");
 
 	/* Fixed point division, rounded half away from zero */
 	lv_subject_set_int(s_num, 6149);

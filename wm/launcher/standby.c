@@ -18,7 +18,7 @@ static struct launcher_standby_stats stats;
 static gui_surface_t saved;
 static lv_timer_t *watch;
 static struct {
-	int width, height, x, y, zoom;
+	int width, height;
 	unsigned artwork;
 } key;
 
@@ -63,8 +63,13 @@ static bool awake(void)
 	       screen.state == DC_SCREEN_ON;
 }
 
-/* Account for non-compositor allocations too. Discarding the image alone
- * leaves the dormant viewport intact. No timer stays active when dark. */
+/* The grid as every opening of the menu starts with it: at its home place, and at rest */
+static bool at_home(const struct honeycomb *g)
+{
+	return honey_resting(g) && !g->x && !g->y;
+}
+
+/* Account for non-compositor allocations too. No timer stays active when dark. */
 static void trim(lv_timer_t *timer)
 {
 	(void)timer;
@@ -83,9 +88,8 @@ void standby_save(const struct honeycomb *g, unsigned artwork, gui_surface_t id)
 #ifndef CONFIG_JANUS_LAUNCHER_STANDBY
 	return;
 #endif
-	if (!image || image->header.w != g->width || image->header.h != g->height ||
-	    !honey_resting(g) || artwork != launcher_artwork() || !room(g->width, g->height) ||
-	    !gui_surface_offer(id))
+	if (!image || image->header.w != g->width || image->header.h != g->height || !at_home(g) ||
+	    artwork != launcher_artwork() || !room(g->width, g->height) || !gui_surface_offer(id))
 		return;
 	saved = id;
 	if (!watch)
@@ -96,17 +100,14 @@ void standby_save(const struct honeycomb *g, unsigned artwork, gui_surface_t id)
 	}
 	key.width = g->width;
 	key.height = g->height;
-	key.x = g->x;
-	key.y = g->y;
-	key.zoom = g->zoom;
 	key.artwork = artwork;
 }
 
 gui_surface_t standby_take(const struct honeycomb *g)
 {
 	gui_surface_t id = take();
-	if (id && g->width == key.width && g->height == key.height && g->x == key.x &&
-	    g->y == key.y && g->zoom == key.zoom && key.artwork == launcher_artwork()) {
+	if (id && g->width == key.width && g->height == key.height && at_home(g) &&
+	    key.artwork == launcher_artwork()) {
 		stats.hits++;
 		return id;
 	}
@@ -161,10 +162,6 @@ static void prepare(void *unused)
 	if (!wanted || !top || strcmp(top->name, "root") || nav_busy() || !room(w, h) || !awake())
 		goto done;
 	if (!scratch) {
-		struct launcher_view last = launcher_viewport();
-		seed.grid = (struct honeycomb){
-			.width = w, .height = h, .x = last.x, .y = last.y, .zoom = last.zoom
-		};
 		if (!launcher_model_open(&seed, apps_catalog(), w, h))
 			goto done;
 		scratch = lv_obj_create(NULL);
@@ -213,12 +210,7 @@ static void on_screen(const struct dc_topic *topic, const void *data, void *user
 
 void standby_warm(void)
 {
-	struct launcher_view last = launcher_viewport();
-
-	/* The circular handoff bypasses freeze_grid. A snapshot from before
-	 * the last pan must not displace the new resting viewport. */
-	if (saved && (last.x != key.x || last.y != key.y || last.zoom != key.zoom ||
-		      key.artwork != launcher_artwork()))
+	if (saved && key.artwork != launcher_artwork())
 		standby_clear();
 	if (!wanted && !saved && !launcher_animating() && awake()) {
 		wanted = true;
@@ -231,8 +223,8 @@ void standby_prepare(void)
 {
 	const struct dc_system_screen on = { .state = DC_SCREEN_ON };
 
-	/* The WM lasts for the boot. A wake warms the remembered position
-	 * only after the root has presented its first frame. */
+	/* The WM lasts for the boot. A wake warms the picture only after the
+	 * root has presented its first frame. */
 	(void)dc_subscribe(&dc_system_screen, gui_dc_exec(), on_screen, NULL);
 	if (awake())
 		on_screen(NULL, &on, NULL);

@@ -193,6 +193,86 @@ struct dc_settings_health_set {
 	struct dc_settings_health v;
 };
 
+/** Minutes in a day. A moment of the day is a minute of it, from 0 to one less. */
+#define DC_DAY_MIN 1440
+
+/** Fields of struct dc_settings_quiet, by number: bit i of a quiet_set mask is field i. */
+enum {
+	DC_QUIET_AUTOMATIC, /**< automatic */
+	DC_QUIET_FROM_MIN, /**< from_min */
+	DC_QUIET_TO_MIN, /**< to_min */
+};
+
+/** Do Not Disturb by the time of day. Whether it is on now is "quiet/now". */
+struct dc_settings_quiet {
+	/** 1 to have it on every day from from_min until to_min. */
+	uint8_t automatic;
+	/** The local minute of the day it begins at. Not to_min. */
+	uint16_t from_min;
+	/** The local minute of the day it ends at; below from_min on the next day. */
+	uint16_t to_min;
+};
+
+/** Arguments of "settings/quiet_set": only the fields marked in mask change. */
+struct dc_settings_quiet_set {
+	/** Bit i set: field i (DC_QUIET_*) of @c v is the new value. */
+	uint32_t mask;
+	/** The new values of the marked fields. */
+	struct dc_settings_quiet v;
+};
+
+/** Fields of struct dc_settings_haptics, by number: bit i of a haptics_set mask is field i. */
+enum {
+	DC_HAPTICS_ON, /**< on */
+};
+
+/** Whether the watch vibrates. */
+struct dc_settings_haptics {
+	/** 1 to let the motor run, 0 to keep it still whatever asks for it. */
+	uint8_t on;
+};
+
+/** Arguments of "settings/haptics_set": only the fields marked in mask change. */
+struct dc_settings_haptics_set {
+	/** Bit i set: field i (DC_HAPTICS_*) of @c v is the new value. */
+	uint32_t mask;
+	/** The new values of the marked fields. */
+	struct dc_settings_haptics v;
+};
+
+/** Fields of struct dc_settings_sit, by number: bit i of a sit_set mask is field i. */
+enum {
+	DC_SIT_ON, /**< on */
+	DC_SIT_INTERVAL_MIN, /**< interval_min */
+	DC_SIT_FROM_MIN, /**< from_min */
+	DC_SIT_TO_MIN, /**< to_min */
+};
+
+/** Shortest time without a walk before the watch says so, in minutes. */
+#define DC_SIT_INTERVAL_LEAST 15
+/** Longest one. */
+#define DC_SIT_INTERVAL_MOST 240
+
+/** The reminder to get up. */
+struct dc_settings_sit {
+	/** 1 to be reminded. 0 until somebody asks for it. */
+	uint8_t on;
+	/** Minutes without a walk, #DC_SIT_INTERVAL_LEAST to #DC_SIT_INTERVAL_MOST. */
+	uint16_t interval_min;
+	/** The local minute of the day from which on it reminds. Not to_min. */
+	uint16_t from_min;
+	/** The local minute of the day until which it does; below from_min on the next day. */
+	uint16_t to_min;
+};
+
+/** Arguments of "settings/sit_set": only the fields marked in mask change. */
+struct dc_settings_sit_set {
+	/** Bit i set: field i (DC_SIT_*) of @c v is the new value. */
+	uint32_t mask;
+	/** The new values of the marked fields. */
+	struct dc_settings_sit v;
+};
+
 /** State "settings/display". */
 extern const struct dc_topic dc_settings_display;
 /** State "settings/keys". */
@@ -205,6 +285,12 @@ extern const struct dc_topic dc_settings_locale;
 extern const struct dc_topic dc_settings_device;
 /** State "settings/health". */
 extern const struct dc_topic dc_settings_health;
+/** State "settings/quiet". */
+extern const struct dc_topic dc_settings_quiet;
+/** State "settings/haptics". */
+extern const struct dc_topic dc_settings_haptics;
+/** State "settings/sit". */
+extern const struct dc_topic dc_settings_sit;
 /**
  * Command "settings/display_set": change some display settings. Arguments: struct
  * dc_settings_display_set; no result. #DC_EINVAL, changing nothing, for a mask of 0, a bit
@@ -234,6 +320,18 @@ extern const struct dc_topic dc_settings_device_set;
  * Command "settings/health_set": as settings/display_set. Arguments: struct dc_settings_health_set.
  */
 extern const struct dc_topic dc_settings_health_set;
+/**
+ * Command "settings/quiet_set": as settings/display_set; the two moments must differ once both are
+ * as asked. Arguments: struct dc_settings_quiet_set.
+ */
+extern const struct dc_topic dc_settings_quiet_set;
+/**
+ * Command "settings/haptics_set": as settings/display_set. Arguments: struct
+ * dc_settings_haptics_set.
+ */
+extern const struct dc_topic dc_settings_haptics_set;
+/** Command "settings/sit_set": as settings/quiet_set. Arguments: struct dc_settings_sit_set. */
+extern const struct dc_topic dc_settings_sit_set;
 
 #ifdef __cplusplus
 }

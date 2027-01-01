@@ -65,5 +65,7 @@ QEMU has no panel: the reset, the supplies and the brightness need the watch.
 
 The after-frame callback calls `confirm_ui_up`. This is one input to
 [trial confirmation](../../services/confirm/confirm.c). An initialized
-display alone cannot confirm a trial. Test failures with the broken-system
+display alone cannot confirm a trial. The confirmation's thread also reads the
+[version of JBM](device-info.md#systemboot_manager) then, and not before: until the
+first frame the flash belongs to the watch face. Test failures with the broken-system
 resource scenarios in [the test suite](../development/testing.md).

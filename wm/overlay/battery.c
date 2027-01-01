@@ -5,6 +5,7 @@
  * Queue battery warnings while dark and confirm power saving on the GUI executor.
  */
 
+#include "alert.h"
 #include "battery.h"
 #include "datacenter/topics/power.h"
 #include "datacenter/topics/system.h"
@@ -13,10 +14,10 @@
 #include "gui/crown.h"
 #include "gui/text.h"
 #include "osal/log.h"
+#include "panel.h"
 #include "phone.h"
 #include "wm/display.h"
 #include "wm/layer.h"
-#include "wm/launcher.h"
 
 LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 
@@ -176,35 +177,19 @@ static int present(void)
 	return 0;
 }
 
-static bool interactive(void)
-{
-	struct dc_system_screen state;
-
-	return dc_read(&dc_system_screen, &state, sizeof(state)) == DC_OK &&
-	       state.state == DC_SCREEN_ON;
-}
-
-static bool occupied(void)
-{
-	const struct layer *top = layer_top();
-
-	return !top || top->keep_visible || layer_modal() || launcher_animating() ||
-	       gui_frame_busy() || gui_pressed();
-}
-
 static void prepare(void *unused)
 {
 	int rc;
 
 	(void)unused;
-	if (!interactive() || power_preparing()) {
+	if (!panel_lit() || power_preparing()) {
 		battery_close();
 		return;
 	}
 	rc = gui_preload(&view, BATTERY_XML);
 	if (rc == GUI_READY)
 		rc = gui_component_prepare("battery", BATTERY_XML);
-	if (rc == 1 && !occupied()) {
+	if (rc == 1 && !panel_occupied()) {
 		if (!present()) {
 			if (panel != MANUAL) {
 				shown = pending;
@@ -231,14 +216,14 @@ static void open_panel(enum panel which)
 
 void battery_open(void)
 {
-	if (!battery_active() && interactive())
+	if (!battery_active() && panel_lit())
 		open_panel(MANUAL);
 }
 
 void battery_poll(void)
 {
-	if (pending && !battery_active() && !phone_panel_active() && interactive() &&
-	    !power_preparing() && !occupied())
+	if (pending && !battery_active() && !phone_panel_active() && !alert_active() &&
+	    panel_lit() && !power_preparing() && !panel_occupied())
 		open_panel(pending == DC_BATTERY_CRITICAL ? URGENT : OFFER);
 }
 

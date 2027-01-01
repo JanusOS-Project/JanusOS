@@ -64,15 +64,20 @@ the panel's scan or a starved thread cost, so a good time on QEMU proves
 nothing. The count of work is the same on both.
 
 1. On QEMU, assert the count: files read, catalogs parsed, objects built,
-   frames that drew widgets. A second opening of a page prepares nothing that
-   the first one kept. A test of this kind fails when a cache stops working,
-   and does not depend on the speed of the host.
+   pages of the NAND read, frames that drew widgets. A second opening of a page prepares nothing
+   that the first one kept. A test of this kind fails when a cache stops working,
+   and does not depend on the speed of the host. `qemu_page_reads` prints the pages of the NAND
+   that each opening reads, in English and in Chinese: the watch takes 0.35 to 0.44 ms for one.
 2. On the watch, run the [step table](../development/testing.md#step-tables-on-the-watch)
    of the surface with the [performance monitor](#performance-monitor).
    `ws_step.respond_ms` and `ws_step.pace_as` turn the budgets into checks,
-   and the table `ui_speed` checks them for the launcher and Settings, in an
+   and the tables `ui_speed` and `daily_speed` check them, one for the launcher
+   and Settings, the other for the control center, Steps and Breathe, in an
    image with the [tests' applications](../development/testing.md#the-tests-applications):
    the grid of a few icons goes nowhere under a finger, and is no reference.
+   The table `music` has Now Playing's, with the time that a cover takes.
+   A RAM image reads no flash. After a change to what a page reads, run the two tables of
+   speeds [from an installed image](../development/testing.md#speed-tables-from-the-flash), in Chinese.
 3. Compare with the launcher in the same image. Give both numbers in the
    commit message of a change to a surface: the time to the first motion and
    the frames a second.

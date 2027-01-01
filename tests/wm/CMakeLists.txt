@@ -37,11 +37,19 @@ target_sources(app PRIVATE
 	test_surface.c
 	test_close.c
 	test_notice.c
+	test_moment.c
 	test_datemath.c
 	test_datetime.c
 	test_settings.c
+	test_preferences.c
 	test_phone.c
+	test_music.c
+	test_visit.c
+	test_alert.c
 	test_still.c
+	test_buckets.c
+	test_steps.c
+	test_breathe.c
 	sys_page.c
 	../common/exit.c
 )
@@ -61,6 +69,9 @@ zephyr_link_libraries(-Wl,--wrap=tr_start -Wl,--wrap=osal_vlog)
 # And for the step that builds a page and for whether its texts are there, so that
 # test_language.c can fail the one and hold the other back
 zephyr_link_libraries(-Wl,--wrap=gui_page_step -Wl,--wrap=gui_text_settled)
+# And for the clock and the timers, so that test_breathe.c can let minutes pass
+zephyr_link_libraries(-Wl,--wrap=osal_time_ms -Wl,--wrap=osal_timer_create
+                      -Wl,--wrap=osal_timer_delete)
 # The picture a turn of the crown opens, apart from the other groups (testcase.yaml): what the
 # launcher gives the compositor, and the time a page takes the watch to draw, through the linker
 if(TEST_TURN)
@@ -76,6 +87,18 @@ if(TEST_TURN)
 	janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/../face/sys FILES
 		faces/other/face.txt
 		faces/other/face.xml
+	)
+endif()
+# The side key and the control center, and the face picker, apart as well: on all of window
+# management, with a face
+if(TEST_CONTROL)
+	target_compile_definitions(app PRIVATE TEST_CONTROL=${TEST_CONTROL})
+	target_sources(app PRIVATE test_control.c test_picker.c)
+	# So that test_picker.c can have a face take long to build
+	zephyr_link_libraries(-Wl,--wrap=gui_face_live_step)
+	janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
+		faces/tturn/face.txt
+		faces/tturn/face.xml
 	)
 endif()
 # An LVGL assertion fails the test

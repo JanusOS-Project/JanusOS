@@ -7,7 +7,7 @@
  */
 export const TEXT = {
 	title: { zh: "JanusOS 模拟器", en: "JanusOS simulator" },
-	helper: { zh: "安装助手 JBM", en: "Setup helper JBM" },
+	helper: { zh: "引导器 JBM", en: "Boot manager JBM" },
 	uilang: { zh: "网页语言", en: "Page language" },
 	theme: { zh: "网页深浅", en: "Page appearance" },
 	system_theme: { zh: "跟随系统", en: "Same as system" },
@@ -37,6 +37,7 @@ export const TEXT = {
 	press: { zh: "按一下", en: "Press" },
 	press_does: { zh: "应用 / 表盘", en: "apps / watch face" },
 	wakes: { zh: "亮屏", en: "wakes the screen" },
+	side_does: { zh: "控制中心", en: "control center" },
 	up: { zh: "往上转", en: "Turn up" },
 	down: { zh: "往下转", en: "Turn down" },
 	hold: { zh: "按住 3 秒", en: "Hold 3 s" },
@@ -49,8 +50,8 @@ export const TEXT = {
 	saved: { zh: "已存成 ", en: "Saved as " },
 	crown_label: { zh: "表冠：点一下是按，上下拖或滚轮是转",
 		en: "Crown: click to press, drag or scroll to turn" },
-	side_label: { zh: "侧键：点一下亮屏，按住 3 秒打开电源菜单",
-		en: "Side key: click wakes the screen, hold 3 s for the power menu" },
+	side_label: { zh: "侧键：点一下打开控制中心，熄屏时亮屏，按住 3 秒打开电源菜单",
+		en: "Side key: click for the control center or to wake the screen, hold 3 s for the power menu" },
 	side_label_jbm: { zh: "侧键：点一下亮屏", en: "Side key: click wakes the screen" },
 	screen_label: { zh: "手表画面", en: "Watch screen" },
 

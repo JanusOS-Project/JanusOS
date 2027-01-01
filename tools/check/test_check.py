@@ -7,9 +7,9 @@
 # The check tool's own tests (tests/run.sh runs them after the tool): for each rule, a small tree
 # that breaks it, on which check.py must name the rule; a tree that keeps every rule, on which it
 # must print nothing and exit 0, also when given one file of it; a tree whose files no
-# AGENTS.md covers, which it must leave alone; and the fonts rule's cases beyond its broken tree,
-# the repository's own tree among them. Each tree is made in a directory of its own under $TMPDIR
-# and removed after. Prints a line for each test and exits 1 if any failed.
+# AGENTS.md covers, which it must leave alone; and the fonts and legible rules' cases beyond their
+# broken trees, the repository's own tree among them. Each tree is made in a directory of its own
+# under $TMPDIR and removed after. Prints a line for each test and exits 1 if any failed.
 
 import os
 import shutil
@@ -193,6 +193,54 @@ BROKEN['fonts'] = (FONT_TREE, (
     'a font collection'))
 
 
+# A page with, by its lines, a text of a style that is too small, one of a Font that is, an icon and a
+# Picker whose other options are; then a faint text on a ground that a color half covers, one that a
+# When makes faint, and one that is so while it is checked
+LEGIBLE_TREE = {
+    'assets/fonts/styles.txt': SPDX_HASH + '# A test type scale.\nbody.size = 24\n'
+                               'caption.size = 16\nzh.body.size = 25\nnumeral.size = 26\n',
+    'assets/system/page.xml': '<Page version="2" background="0x000000" textColor="0xffffff">\n'
+                              '<Resources><Font id="small" textStyle="body" size="23"/>'
+                              '<Font id="icon" family="material-symbols" size="20"/>'
+                              '<Color id="faint" value="0x555555"/>'
+                              '<Style id="off" textColor="#faint"/></Resources>\n'
+                              '<Label id="ok" text="a"/>\n'
+                              '<Label id="one" text="a" textStyle="caption"/>\n'
+                              '<Row font="small"><Label text="{b}"/></Row>\n'
+                              '<Label text="&#xE5CB;" font="icon"/>\n'
+                              '<Picker id="day" min="1" max="2" textStyle="numeral" '
+                              'optionTextStyle="caption"/>\n'
+                              '<Row background="0xffffff" backgroundOpacity="128">'
+                              '<Label id="half" text="a"/></Row>\n'
+                              '<Row id="row"><When bind="a.b" equals="1" style="off"/>'
+                              '<Label id="when" text="a"/></Row>\n'
+                              '<Label id="state" text="a" checkedTextColor="0x333333"/>\n'
+                              '</Page>\n',
+}
+BROKEN['legible'] = (LEGIBLE_TREE, (
+    'page.xml:4: legible: one is 16 px, less than the 24 of a text to read',
+    'page.xml:5: legible: {b} is 23 px, less than the 24',
+    'page.xml:7: legible: day options is 16 px, less than the 24',
+    'page.xml:8: legible: half has 0xffffff on 0x808080, a contrast of 3.9, less than 4.5',
+    'page.xml:9: legible: when has 0x555555 on 0x000000 (off), a contrast of 2.8, less than 4.5',
+    'page.xml:10: legible: state has 0x333333 on 0x000000 (checked), a contrast of 1.7'))
+
+
+def test_legible():
+    """The legible rule on what is no break: a page without the lines that are, and the tree itself,
+    each of whose exceptions is needed. (name, ok, output) of each."""
+    tree = dict(LEGIBLE_TREE)
+    lines = tree['assets/system/page.xml'].split('\n')
+    tree['assets/system/page.xml'] = '\n'.join(lines[:3] + [lines[5], '</Page>'])
+    d = make(tree)
+    rc, got = run(d, 'legible')
+    shutil.rmtree(d)
+    out = [('legible: a text of 24 px and an icon', rc == 0 and got.strip() == '', got)]
+    rc, got = run(TOOL_ROOT, 'legible')
+    out.append(('legible: the tree passes', rc == 0 and got.strip() == '', got))
+    return out
+
+
 def test_fonts():
     """The fonts rule beyond the broken tree: a failure of the catalog with its line, and the
     tree itself, which passes. (name, ok, output) of each."""
@@ -304,14 +352,14 @@ def main():
         print('  wanted nothing, exit 0; got exit %d:\n%s' % (rc, out))
         failed += 1
 
-    fonts = test_fonts()
-    for what, ok, out in fonts:
+    more = test_fonts() + test_legible()
+    for what, ok, out in more:
         print('%s %s' % ('ok  ' if ok else 'FAIL', what))
         if not ok:
             print('  got:\n%s' % out)
             failed += 1
 
-    print('%d of %d tests failed' % (failed, len(BROKEN) + 3 + len(fonts)))
+    print('%d of %d tests failed' % (failed, len(BROKEN) + 3 + len(more)))
     return 1 if failed else 0
 
 

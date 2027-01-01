@@ -1,0 +1,141 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The steps (docs/architecture/steps.md): three parts of one Scroll under a title bar that stays,
+  which the crown and a finger move freely. Today is the ring for the goal, by health/steps and
+  steps/today. The hours and the days are series of steps/hours and steps/days, whose state is 0
+  without a history, 1 without steps in it and 2 with some. The days are two Bars, one over the
+  other, so that today has a color of its own.
+  A part is 392 high, seven detents of the crown, and the heading of the next one shows below it. The
+  last one is as high as the Scroll, so that it, too, has its heading at the top at the end.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Color id="steps" value="0xffd60a"/>
+    <Color id="quiet" value="0x7d6a08"/>
+    <Color id="grey" value="0x8e8e93"/>
+    <Color id="track" value="0x2c2c2e"/>
+    <Font id="count" textStyle="numeralLarge" size="84"/>
+    <Font id="count_wide" textStyle="numeralLarge" size="72"/>
+    <Font id="check" family="material-symbols" size="30"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="0xffffff"/>
+    <Style id="number" font="count"/>
+    <Style id="wide" font="count_wide"/>
+    <Style id="heading" textStyle="headline"/>
+    <Style id="note" textStyle="body" textColor="#grey"/>
+    <Style id="tick" textStyle="footnote" textColor="#grey"/>
+    <Style id="day" textStyle="footnote" textColor="#grey" textAlign="center"/>
+    <Style id="line" background="#track" backgroundOpacity="255" borderWidth="0" padding="0"
+        radius="0"/>
+    <Style id="foot" background="0x48484a" backgroundOpacity="255" borderWidth="0" padding="0"
+        radius="0"/>
+    <Style id="dash" background="0xffffff" backgroundOpacity="191" borderWidth="0" padding="0"
+        radius="0"/>
+  </Resources>
+  <Scroll id="pages" y="72" width="100%" height="422" crown="true" direction="column" gap="0"
+      style="bare">
+    <Container id="today" width="100%" height="392" scrollable="false" style="bare">
+      <Gauge id="ring" kind="ring" x="31" y="12" width="348" height="348" thickness="30"
+          bind="health/steps.steps" maxBind="health/steps.goal" color="#steps"
+          trackColor="#track"/>
+      <Label id="count" text="{health/steps.steps|group}" align="center" y="-18" style="number">
+        <When bind="today.wide" equals="1" style="wide"/>
+        <When bind="today.counted" equals="0" hidden="true"/>
+      </Label>
+      <!-- In place of both, with a sensor that does not work: as a watch face shows it -->
+      <Label id="nothing" text="@slot.nodata" align="center" y="-18" style="number">
+        <When bind="today.counted" equals="1" hidden="true"/>
+      </Label>
+      <Label id="goal" text="@steps.goal" align="center" y="47" style="note">
+        <When bind="today.counted" equals="0" hidden="true"/>
+        <When bind="today.reached" equals="1" hidden="true"/>
+      </Label>
+      <Row id="reached" align="center" y="47" width="content" height="content" gap="6"
+          style="bare" textColor="#steps">
+        <When bind="today.reached" equals="0" hidden="true"/>
+        <Label text="&#xE5CA;" font="check"/>
+        <Label text="@steps.reached" textStyle="body"/>
+      </Row>
+    </Container>
+    <Container id="hours" width="100%" height="392" scrollable="false" style="bare">
+      <Label text="@steps.hours" x="34" y="0" style="heading"/>
+      <Label id="way" text="@steps.way" align="topRight" x="-34" y="3" style="note">
+        <When bind="health/steps.meters" equals="0" hidden="true"/>
+      </Label>
+      <Label id="most" text="@steps.most" x="34" y="38" style="note">
+        <When bind="hours.state" equals="0" hidden="true"/>
+        <When bind="hours.state" equals="1" hidden="true"/>
+      </Label>
+      <Label id="none" text="@steps.none" x="34" y="38" style="note">
+        <When bind="hours.state" equals="0" hidden="true"/>
+        <When bind="hours.state" equals="2" hidden="true"/>
+      </Label>
+      <Container id="hours_chart" y="70" width="100%" height="290" scrollable="false" style="bare">
+        <When bind="hours.state" equals="0" hidden="true"/>
+        <Container x="34" y="24" width="342" height="1" style="line"/>
+        <Container x="34" y="140" width="342" height="1" style="line"/>
+        <Label text="{hours.full|group}" align="topRight" x="-34" y="0" style="tick"/>
+        <Label text="{hours.half|group}" align="topRight" x="-34" y="116" style="tick"/>
+        <Bars id="hours_bars" x="36" y="24" width="338" height="232" gap="5" radius="4"
+            bind="hours.values" maxBind="hours.full" color="#steps" emptyColor="0x3a3a3c"/>
+        <Container x="34" y="256" width="342" height="1" style="foot"/>
+        <!-- By settings/locale.hour12: the entry steps.h6.0 or steps.h6.1 of the language -->
+        <Label id="h0" text="{settings/locale.hour12|enum:steps.h0}" x="34" y="264" style="tick"/>
+        <Label id="h6" text="{settings/locale.hour12|enum:steps.h6}" x="120" y="264" style="tick"/>
+        <Label id="h12" text="{settings/locale.hour12|enum:steps.h12}" x="205" y="264" style="tick"/>
+        <Label id="h18" text="{settings/locale.hour12|enum:steps.h18}" x="291" y="264" style="tick"/>
+      </Container>
+      <Label id="hours_unset" text="@steps.unset" align="center" width="300" style="note"
+          textAlign="center">
+        <When bind="hours.state" equals="1" hidden="true"/>
+        <When bind="hours.state" equals="2" hidden="true"/>
+      </Label>
+    </Container>
+    <Container id="days" width="100%" height="422" scrollable="false" style="bare">
+      <Label text="@steps.days" x="34" y="0" style="heading"/>
+      <Label id="mean" text="@steps.mean" x="34" y="38" style="note">
+        <When bind="days.state" equals="0" hidden="true"/>
+        <When bind="days.state" equals="1" hidden="true"/>
+      </Label>
+      <Label id="days_none" text="@steps.none" x="34" y="38" style="note">
+        <When bind="days.state" equals="0" hidden="true"/>
+        <When bind="days.state" equals="2" hidden="true"/>
+      </Label>
+      <Row id="legend" align="topRight" x="-34" y="6" width="content" height="content" gap="6"
+          style="bare">
+        <When bind="days.state" equals="0" hidden="true"/>
+        <When bind="today.counted" equals="0" hidden="true"/>
+        <Container width="6" height="2" style="dash"/>
+        <Container width="6" height="2" style="dash"/>
+        <Label text="@steps.goal" style="tick"/>
+      </Row>
+      <Container id="days_chart" y="70" width="100%" height="290" scrollable="false" style="bare">
+        <When bind="days.state" equals="0" hidden="true"/>
+        <Bars x="44" y="24" width="322" height="232" gap="21" radius="6" bind="days.before"
+            maxBind="days.full" color="#quiet"/>
+        <Container x="34" y="256" width="342" height="1" style="foot"/>
+        <Bars id="days_bars" x="44" y="24" width="322" height="232" gap="21" radius="6"
+            bind="days.today" maxBind="days.full" markBind="days.goal" color="#steps"/>
+        <Label id="day0" text="{days.day0|weekday}" x="28" y="264" width="60" style="day"/>
+        <Label id="day1" text="{days.day1|weekday}" x="77" y="264" width="60" style="day"/>
+        <Label id="day2" text="{days.day2|weekday}" x="126" y="264" width="60" style="day"/>
+        <Label id="day3" text="{days.day3|weekday}" x="175" y="264" width="60" style="day"/>
+        <Label id="day4" text="{days.day4|weekday}" x="224" y="264" width="60" style="day"/>
+        <Label id="day5" text="{days.day5|weekday}" x="273" y="264" width="60" style="day"/>
+        <Label id="day6" text="@steps.today" x="322" y="264" width="60" style="day" textColor="0xffffff"/>
+      </Container>
+      <Label id="days_unset" text="@steps.unset" align="center" width="300" style="note"
+          textAlign="center">
+        <When bind="days.state" equals="1" hidden="true"/>
+        <When bind="days.state" equals="2" hidden="true"/>
+      </Label>
+    </Container>
+  </Scroll>
+  <!-- After the Scroll, though they are above it: a line of text is higher than what shows of it,
+       and one that reaches under the Scroll by a row keeps the Scroll from moving as a picture -->
+  <Label id="title" text="@steps.title" x="54" y="30" textStyle="title" textColor="#steps"/>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+</Page>

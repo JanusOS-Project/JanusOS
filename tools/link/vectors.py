@@ -191,9 +191,9 @@ def keys_refused():
 def info_body(flags):
     """DEVICE_INFO_RSP of a JanusOS "test" on an HK10 Pro Max, all else unknown."""
     version = b'JanusOS test'
-    b = struct.pack('<HH', s.OK, 6) + b'hk10promax'.ljust(24, b'\0') + version.ljust(32, b'\0')
+    b = struct.pack('<HH', s.OK, 7) + b'hk10promax'.ljust(24, b'\0') + version.ljust(32, b'\0')
     b += bytes(1 + 8) + b'\x01' + bytes(2 + 260 + 16) + bytes((flags,))
-    return (b + version.ljust(48, b'\0')).ljust(962, b'\0')
+    return (b + version.ljust(48, b'\0')).ljust(1010, b'\0')
 
 
 class Talk:

@@ -42,6 +42,8 @@ struct phone_options {
 	uint16_t packet;
 	uint32_t major, max_message, window, max_requests;
 	bool can_ring;
+	/* It serves media */
+	bool has_media;
 	/* Whether it gives credit */
 	bool credits;
 	const char *name;

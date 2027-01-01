@@ -2,7 +2,8 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # A warning while dark waits for the next interactive screen. Charging cancels
-# the saver, a second warning asks for a charge and a manual exit is explicit.
+# the saver, a second warning asks for a charge and a manual exit is explicit. The side key answers
+# no warning.
 x monitors hide
 wait 300
 x dc call settings/display_set brightness=78 timeout_s=38
@@ -20,6 +21,8 @@ x dc set system/screen state=1
 until 15000 battery panel 2
 wait 300
 shot low.png
+x side press
+until 15000 side press: battery ignored
 x wm
 until 15000 pm: depth
 p 205 305
@@ -62,6 +65,8 @@ x battery 5
 until 15000 battery panel 3
 wait 300
 shot critical.png
+x side press
+until 15000 side press: battery ignored
 p 205 345
 wait 120
 r

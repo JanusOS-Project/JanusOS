@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Fri, 1 Jan 2027 02:00:00 +0000
+Subject: [PATCH] drivers: clock_control: sf32lb_rcc: time the crystal by the
+ clock in use
+
+The PMU counts how long the HXT48 settles in cycles of clk_wdt, which this
+driver takes from the LRC10. The number is in a PMUC register that only a
+loss of power resets, and was left as an earlier firmware had it. SiFli's
+HAL_PMU_Init() writes 63, for 2 ms of the LRC32. On the LRC10 that is more
+than 6 ms.
+
+With the HPSYS in deep sleep nobody else keeps the crystal running, and the
+LCPU woke for each connection event that much later. It missed them all, and
+the connection was gone after the supervision timeout. With the HPSYS awake,
+and on a chip that had been without power, it was not.
+
+Write the number for 2 ms of the LRC10, after that clock is selected.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/clock_control/clock_control_sf32lb_rcc.c b/drivers/clock_control/clock_control_sf32lb_rcc.c
+--- a/drivers/clock_control/clock_control_sf32lb_rcc.c
++++ b/drivers/clock_control/clock_control_sf32lb_rcc.c
+@@ -26,8 +26,12 @@
+ 
+ #define HPSYS_CFG_CAU2_CR offsetof(HPSYS_CFG_TypeDef, CAU2_CR)
+ 
++/* How long the HXT48 settles before the PMU says it is ready, in cycles of the LRC10: 2 ms */
++#define HXT48_SETTLE 20U
++
+ #define PMUC_CR         offsetof(PMUC_TypeDef, CR)
+ #define PMUC_HXT_CR1    offsetof(PMUC_TypeDef, HXT_CR1)
++#define PMUC_HXT_CR3    offsetof(PMUC_TypeDef, HXT_CR3)
+ #define PMUC_HPSYS_VOUT offsetof(PMUC_TypeDef, HPSYS_VOUT)
+ #define PMUC_BUCK_VOUT  offsetof(PMUC_TypeDef, BUCK_VOUT)
+ 
+@@ -690,6 +694,17 @@
+ 	sys_clear_bit(config->pmuc + PMUC_CR, PMUC_CR_SEL_LPCLK_Pos);
+ 
+ 	/*
++	 * The PMU counts with that clock how long the HXT48 settles, for the HPSYS and the LPSYS.
++	 * The registers keep an earlier firmware's number until the power is gone: SiFli's
++	 * HAL_PMU_Init() has 63, 2 ms of the LRC32 but 6 ms or more of the LRC10, and the LCPU,
++	 * which wakes for a connection by itself, is late for each event of it then.
++	 */
++	val = sys_read32(config->pmuc + PMUC_HXT_CR3);
++	val &= ~PMUC_HXT_CR3_DLY_Msk;
++	val |= FIELD_PREP(PMUC_HXT_CR3_DLY_Msk, HXT48_SETTLE);
++	sys_write32(val, config->pmuc + PMUC_HXT_CR3);
++
++	/*
+ 	 * clk_rtc, the clock of the RTC, the LPTIMs, the GTIM and the Bluetooth controller's sleep,
+ 	 * from the LXT32 where the board has the crystal, else from the LRC10: neither is left as an
+ 	 * earlier firmware may have left it, on a crystal there is not. A crystal that does not

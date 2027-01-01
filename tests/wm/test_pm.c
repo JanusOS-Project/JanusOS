@@ -10,6 +10,7 @@
 #include "harness.h"
 
 #include "apps/apps.h"
+#include "gui/preload.h"
 #include "gui/transition.h"
 #include "wm/app_manager.h"
 #include "wm/layer.h"
@@ -51,6 +52,21 @@ static const struct apps_desc s_tpm = {
 	.npages = 4,
 };
 
+/* The same but for the page its p1 calls next, whose file is nowhere */
+static const struct apps_page s_gone_pages[] = {
+	{ "p1", "S:test/tpm/p1.xml" },
+	{ "p2", "S:test/tpm/gone.xml" },
+};
+
+static const struct apps_desc s_gone = {
+	.name = "tgone",
+	.pages = s_gone_pages,
+	.npages = 2,
+};
+
+/* More requests for a file than the gui has slots for */
+#define REQUESTS 32
+
 struct label_find {
 	const char *text;
 	lv_obj_t *found;
@@ -88,8 +104,8 @@ static bool shown(const char *text)
 	return true;
 }
 
-/* A click on the button of this name, on the page the label with text is on */
-static void request(const char *text, const char *button)
+/* The button of this name, on the page the label with text is on */
+static lv_obj_t *button_of(const char *text, const char *button)
 {
 	lv_obj_t *obj = label(text);
 	lv_obj_t *b = NULL;
@@ -99,6 +115,14 @@ static void request(const char *text, const char *button)
 		b = obj != NULL ? lv_obj_find_by_name(obj, button) : NULL;
 	}
 	CHECK(b != NULL);
+	return b;
+}
+
+/* A click on it, without a finger */
+static void request(const char *text, const char *button)
+{
+	lv_obj_t *b = button_of(text, button);
+
 	if (b != NULL)
 		lv_obj_send_event(b, LV_EVENT_CLICKED, NULL);
 }
@@ -227,8 +251,11 @@ static void check_no_layer(void)
 	pm_page_show(p);
 	for (size_t i = 0; i < room; i++)
 		CHECK_EQ(layer_push(&occupied[i]), 0);
+	test_log_watch("pm: tpm: cannot open page p2: no room for its layer");
 	click("p1", "next");
 	run_for(CONFIG_JANUS_TR_SLIDE_MS + SLIDE_MARGIN_MS);
+	CHECK_EQ(test_log_hits, 1);
+	test_log_watch(NULL);
 	CHECK_EQ(pm_depth(), 0);
 	CHECK(shown("p1"));
 	CHECK(!label("p2"));
@@ -236,6 +263,105 @@ static void check_no_layer(void)
 		layer_remove(&occupied[i]);
 	CHECK(layer_top() == &s_below_layer);
 	pm_page_drop(p);
+}
+
+#ifndef TEST_NO_TOUCH
+/* A finger down on the button for as long as a page takes to be prepared, without a word of the
+ * page manager's, then let go: a tap, whose page is to have failed with one line, this one */
+static void tap_fails(const char *text, const char *button, const char *line)
+{
+	lv_obj_t *b = button_of(text, button);
+	lv_area_t at;
+
+	if (b == NULL)
+		return;
+	lv_obj_update_layout(b);
+	lv_obj_get_coords(b, &at);
+	test_log_watch("pm: ");
+	finger(20, (at.x1 + at.x2) / 2, (at.y1 + at.y2) / 2, true);
+	CHECK(lv_obj_has_state(b, LV_STATE_PRESSED));
+	run_for(200);
+	CHECK_EQ(test_log_hits, 0);
+	test_log_watch(line);
+	finger(20, (at.x1 + at.x2) / 2, (at.y1 + at.y2) / 2, false);
+	run_for(200);
+	CHECK(!pm_open_pending());
+	CHECK_EQ(test_log_hits, 1);
+	test_log_watch(NULL);
+}
+#endif
+
+/*
+ * A page that does not open is told of with its name and the reason, once for each time it is asked
+ * for; that a finger's page could not be prepared is told by the click that asks for it
+ */
+static void check_told(void)
+{
+	static const char no_slot[] = "pm: tpm: cannot open page p2: no free staging slot";
+	static const char no_file[] = "pm: tgone: cannot open page p2: resource unavailable";
+	static const char owners[REQUESTS];
+	struct pm_page *base = pm_page_build(&s_tpm, "p1");
+	struct pm_page *p;
+	int n = 0;
+
+	CHECK(base != NULL);
+	pm_page_show(base);
+	/* Every slot for the files of a page is someone else's */
+	while (n < REQUESTS && gui_preload(&owners[n], "S:test/tpm/p4.xml") != GUI_LOAD_FAILED)
+		n++;
+	CHECK(n > 0 && n < REQUESTS);
+	run_for(200);
+	test_log_watch(no_slot);
+	click("p1", "next");
+	CHECK_EQ(test_log_hits, 1);
+#ifndef TEST_NO_TOUCH
+	tap_fails("p1", "next", no_slot);
+	tap_fails("p1", "other", "pm: tpm: cannot open page second: no such page");
+#endif
+	/* Whoever has a page built for a place of its own, not over another, is told the same */
+	test_log_watch(no_slot);
+	CHECK(pm_page_request(&s_tpm, "p2") == NULL);
+	CHECK_EQ(test_log_hits, 1);
+	while (n > 0)
+		gui_preload_release(&owners[--n]);
+	run_for(50);
+	CHECK_EQ(pm_depth(), 0);
+
+	/* And without a word it opens, now that there is room */
+	test_log_watch("page p2");
+	click("p1", "next");
+	run_for(CONFIG_JANUS_TR_SLIDE_MS + SLIDE_MARGIN_MS);
+	CHECK_EQ(pm_depth(), 1);
+	CHECK(shown("p2"));
+	CHECK_EQ(test_log_hits, 0);
+	pm_unwind();
+	pm_page_drop(base);
+
+	/* Its file cannot be read, which a later turn finds */
+	base = pm_page_build(&s_gone, "p1");
+	CHECK(base != NULL);
+	pm_page_show(base);
+	test_log_watch(no_file);
+	click("p1", "next");
+	CHECK_EQ(test_log_hits, 1);
+	click("p1", "next");
+	CHECK_EQ(test_log_hits, 2);
+#ifndef TEST_NO_TOUCH
+	tap_fails("p1", "next", no_file);
+#endif
+	CHECK_EQ(pm_depth(), 0);
+	CHECK(shown("p1"));
+	/* Its owner may go on to look at one that failed */
+	test_log_watch(no_file);
+	p = pm_page_request(&s_gone, "p2");
+	CHECK(p != NULL);
+	for (int i = 0; i < 100 && pm_page_continue(p) == 0; i++)
+		run_for(5);
+	CHECK_EQ(pm_page_continue(p), -1);
+	CHECK_EQ(test_log_hits, 1);
+	pm_page_drop(p);
+	test_log_watch(NULL);
+	pm_page_drop(base);
 }
 
 static void check_deep(void)
@@ -247,13 +373,17 @@ static void check_deep(void)
 	pm_page_show(base);
 
 	/* Not a page of tpm's, whoever else has one of that name */
+	test_log_watch("pm: tpm: cannot open page second: no such page");
 	click("p1", "other");
+	CHECK_EQ(test_log_hits, 1);
+	test_log_watch(NULL);
 	CHECK(!tr_busy());
 	CHECK_EQ(pm_depth(), 0);
 
 	/* A modal layer arriving during either build or motion stays on top. */
 	for (int start = 0; start < 2; start++) {
 		static const struct layer modal = { .name = "test modal" };
+		test_log_watch("pm: tpm: page p2 does not open");
 		if (start)
 			click("p1", "next");
 		else
@@ -263,6 +393,8 @@ static void check_deep(void)
 		run_for(CONFIG_JANUS_TR_SLIDE_MS + SLIDE_MARGIN_MS);
 		CHECK(layer_top() == &modal);
 		CHECK_EQ(pm_depth(), 0);
+		CHECK_EQ(test_log_hits, 1);
+		test_log_watch(NULL);
 		CHECK(shown("p1"));
 		request("p1", "next");
 		CHECK(!pm_open_pending());
@@ -376,6 +508,7 @@ void test_pm(void)
 	CHECK_EQ(layer_push(&s_below_layer), 0);
 	check_hello();
 	check_no_layer();
+	check_told();
 	check_deep();
 	check_sys();
 	layer_remove(&s_below_layer);

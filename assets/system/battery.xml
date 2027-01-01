@@ -14,7 +14,7 @@
   <Label id="level" text="{power/battery.percent}%" textStyle="numeralLarge" textColor="0xffd60a"
       checkedTextColor="0xff453a" disabledTextColor="0x32d74b"/>
   <Label id="title" text="" textStyle="title"/>
-  <Label id="note" text="" width="352" textStyle="footnote" textColor="0xaaaaaf" textAlign="center"
+  <Label id="note" text="" width="352" textStyle="body" textColor="0xaaaaaf" textAlign="center"
       lineSpacing="2"/>
   <Container id="apply" width="342" height="72" scrollable="false" clickable="true"
       background="0xffd60a" pressedBackground="0xcfab00" style="pill">

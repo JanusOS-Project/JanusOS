@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The two lines of the I2C driver's test as GPIOs.
+
+description: GPIO controller of the SF32LB I2C driver's test
+
+compatible: "janus,test-pins"
+
+include: [base.yaml, gpio-controller.yaml]
+
+gpio-cells:
+  - pin
+  - flags

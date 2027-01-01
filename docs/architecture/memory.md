@@ -32,6 +32,11 @@ temporary buffers and retained resources separately. Compare before launch,
 during the largest transition and after eviction. A retained snapshot and
 a live app have different lifetimes. See [Applications](applications.md).
 
+As the panel goes off, `main` logs how little of OSAL's heap was free at the least, if that is
+less than when it last said so: `heap: 3226016 of 7619840 bytes free, 3226016 at least since the
+start`. Read that line first in the log of a watch on which a page was slow or did not open. It costs no
+wakeup of its own. The simulator's `mem` tells the same at any time.
+
 Any code that changes PSRAM availability must account for the active stack,
 instruction fetches, interrupts and DMA. Placing only the entry function in
 SRAM cannot guarantee safe execution while PSRAM is inaccessible.

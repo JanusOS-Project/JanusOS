@@ -9,6 +9,7 @@
 #include "companion/feature/device.h"
 #include "janus/companion/v1/core.pb.h"
 #include "osal/log.h"
+#include "osal/osal.h"
 
 #include <string.h>
 
@@ -26,6 +27,7 @@ static const jcp_ServiceInfo s_services[] = {
 	{ .id = JCP_TIME, .version = 1 },
 	{ .id = JCP_ACTIVITY, .version = 1 },
 	{ .id = JCP_SETTINGS, .version = 1 },
+	{ .id = JCP_MEDIA, .version = 1 },
 	{ .id = JCP_UPDATE, .version = 1 },
 };
 
@@ -35,6 +37,7 @@ static const jcp_ServiceInfo s_services[] = {
  */
 const struct jcp_need jcp_needs[] = {
 	[COMPANION_FEATURE_RING] = { JCP_PHONE, 1, 0 },
+	[COMPANION_FEATURE_MEDIA] = { JCP_MEDIA, 1, 0 },
 };
 _Static_assert(sizeof(jcp_needs) / sizeof(jcp_needs[0]) == COMPANION_FEATURES,
 	       "each feature has its service");
@@ -84,13 +87,22 @@ static enum jcp_status take_hello(struct jcp_session *s, struct jcp_call *call, 
 		if (jcp_is_listed(&jcp_needs[f], request.services, request.services_count))
 			hello->features |= 1U << f;
 	}
-	s->state = JCP_HELLO_SENDING;
 	/*
 	 * There is one major version. A phone that does not speak it is told so by the answer, and
 	 * ends the session itself
 	 */
 	LOG_INF("a phone says hello, version %u.%u", (unsigned int)request.major,
 		(unsigned int)request.minor);
+	/*
+	 * The phone hears which JBM there is with this answer or not at all, and a session may last
+	 * for days. Where the watch has looked already, the change comes at once
+	 */
+	if (companion_session_watch(s->host, COMPANION_BOOT_MANAGER) == 0) {
+		s->state = JCP_HELLO_WAITING;
+		s->hello_ms = osal_time_ms();
+		return JCP_PENDING;
+	}
+	s->state = JCP_HELLO_SENDING;
 	return JCP_OK;
 }
 
@@ -112,13 +124,17 @@ static enum jcp_status give_hello(const struct jcp_call *call, pb_ostream_t *out
 	_Static_assert(sizeof(response.device.model) == sizeof(identity.model) &&
 			       sizeof(response.device.firmware) == sizeof(identity.firmware) &&
 			       sizeof(response.device.serial) == sizeof(identity.serial) &&
-			       sizeof(response.device.name) == sizeof(identity.name),
+			       sizeof(response.device.name) == sizeof(identity.name) &&
+			       sizeof(response.device.boot_manager) ==
+				       sizeof(identity.boot_manager),
 		       "the texts are copied as a whole");
 	memcpy(response.device.model, identity.model, sizeof(identity.model));
 	memcpy(response.device.firmware, identity.firmware, sizeof(identity.firmware));
 	response.device.has_serial = identity.serial[0] != '\0';
 	memcpy(response.device.serial, identity.serial, sizeof(identity.serial));
 	memcpy(response.device.name, identity.name, sizeof(identity.name));
+	response.device.has_boot_manager = identity.boot_manager[0] != '\0';
+	memcpy(response.device.boot_manager, identity.boot_manager, sizeof(identity.boot_manager));
 	response.services_count = sizeof(s_services) / sizeof(s_services[0]);
 	memcpy(response.services, s_services, sizeof(s_services));
 	return jcp_encode(out, jcp_HelloResponse_fields, &response);

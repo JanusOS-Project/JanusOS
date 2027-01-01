@@ -7,7 +7,8 @@
  * @file
  * @brief Navigation: launching an app over the root, and the menu that covers the root.
  *
- * A launch is a transaction. nav_prepare() or nav_predict() opens it and builds the app's home
+ * A visit is a launch without the menu, which navigation owns itself: nav_visit(). Any other launch
+ * is a transaction. nav_prepare() or nav_predict() opens it and builds the app's home
  * page out of sight, nav_commit() puts the app in front, and nav_cancel() before that or
  * nav_leave() after it ends it. There is one at a time. The menu's own state is apart from it:
  * the menu enters, a launch from it commits and leaves, and the menu exits. All of it on the gui
@@ -219,15 +220,17 @@ void nav_menu_expose(bool show);
 int nav_menu_exit(void);
 
 /**
- * @brief What the menu does with a crown press, for the layers that route one to it: open from
- * the root, back from a launched app or a nested page.
+ * @brief What the menu does for others: with a crown press, for the layers that route one to it,
+ * open from the root or back from a launched app or a nested page; and to launch an app.
  *
- * The menu's owner registers it once at start; before that, or when an op leaves the event, both
- * are false.
+ * The menu's owner registers it once at start; before that, or when an op leaves the event, the
+ * first two are false.
  */
 struct nav_menu_ops {
 	bool (*open)(void);
 	bool (*back)(void);
+	/** nav_menu_launch(). */
+	int (*launch)(const char *name);
 };
 
 /**
@@ -236,6 +239,29 @@ struct nav_menu_ops {
  * @param ops The answers, kept until the next call; NULL for no menu.
  */
 void nav_menu_register(const struct nav_menu_ops *ops);
+
+struct gesture;
+struct tr_run;
+
+/** What a finger draws up over the watch face from the lower edge of the screen. */
+struct nav_rise_ops {
+	/**
+	 * A finger is down there, with the face in the middle, @p down: what the drag would bring
+	 * up can be made ready, unseen. Then false, once, as that is over, whatever came of it.
+	 */
+	void (*ready)(bool down);
+	/** The drag, as for struct layer_rule's begin. It may come without a ready before it. */
+	struct tr_run *(*begin)(const struct gesture *g);
+};
+
+/**
+ * @brief Set what a drag up from the lower edge of the watch face brings.
+ *
+ * Nothing does on any other page of the strip, nor with anything over it.
+ *
+ * @param ops What it does, kept for good.
+ */
+void nav_rise_register(const struct nav_rise_ops *ops);
 
 /**
  * @brief Open the menu from the root.
@@ -252,10 +278,67 @@ bool nav_menu_open(void);
 bool nav_menu_back(void);
 
 /**
+ * @brief Launch an app from the menu without a motion, behind something that covers the screen.
+ *
+ * As if it had been opened from its icon: a crown press on it goes back to the menu. The menu is
+ * opened for it, and another app that is launched is left. One that is launched already stays as
+ * it is, with the pages open over it. A launch that comes to nothing leaves all as it was: the menu
+ * open or closed, and what was launched in front. But that one starts anew, on its own page: have
+ * the page of the other built before with nav_ahead(), so that nothing is left to go wrong.
+ *
+ * @param name The app's name, the same one until the launch is over; NULL to give it up.
+ * @retval 1  It is in front.
+ * @retval 0  Not yet: call it again in a later turn of the gui.
+ * @retval -1 There is no menu or no such app in it, or it cannot be opened.
+ */
+int nav_menu_launch(const char *name);
+
+/**
+ * @brief Build an app's page ahead, a step at a time, for a launch that then finds it there.
+ *
+ * It takes as long as its files, and the user sees nothing of it: what is on the screen stays, and
+ * so does an app that is launched. One page at a time; for another app the one before goes.
+ *
+ * @param name The app's name.
+ * @retval 1  A launch of it has nothing to wait for. The page is kept until nav_ahead_end().
+ * @retval 0  Not yet: call it again in a later turn of the gui.
+ * @retval -1 There is no such app, or its page cannot be built. Nothing is kept.
+ */
+int nav_ahead(const char *name);
+
+/** @brief Let go of the page of nav_ahead(). A launch that has it keeps it. */
+void nav_ahead_end(void);
+
+/**
+ * @brief Have a destination ready, as a finger is on what may ask for it.
+ *
+ * Its page is built in steps, as for nav_predict(). Nothing of it is seen, the destination is not
+ * started, and the finger may swipe the strip as ever. Whatever comes before nav_visit() gives it
+ * back.
+ *
+ * @param name The destination's name; NULL once the finger has gone without a tap.
+ */
+void nav_visit_expect(const char *name);
+
+/**
+ * @brief Visit a destination from the root's page: it slides in over that, and is left to it.
+ *
+ * It is a launch without the menu. A crown press goes back, also from a page opened over the
+ * destination's own, and so does a finger from the left edge on its own page. It starts before the
+ * slide, so that the picture that slides in has what it shows at first.
+ *
+ * @param name The destination's name.
+ * @retval 0  It is on its way. What goes wrong from here on is logged, and the root's page stays.
+ * @retval -1 The menu, another launch, a page over another or a modal layer is there, the strip
+ *            slides, or there is no such destination that can be opened.
+ */
+int nav_visit(const char *name);
+
+/**
  * @brief Tell whether a launch is open, committed or not.
  *
  * @return True from nav_prepare() or nav_predict() until nav_cancel() or nav_leave(): so also for
- *         as long as a launched app is in front.
+ *         as long as a launched app is in front, and during a visit.
  */
 bool nav_busy(void);
 

@@ -33,9 +33,13 @@ Read the [development instructions](../AGENTS.md) before changing code.
   [input and haptics](architecture/input.md). Settings is built from
   [system surfaces](architecture/system-surfaces.md) and
   [device information](architecture/device-info.md).
+- See how the system's own interfaces work: the [side key and the control
+  center](architecture/control-center.md), [alerts and reminders](architecture/alerts.md),
+  [steps](architecture/steps.md) and [breathing](architecture/breathing.md).
 - Connect a phone through the [companion link](architecture/companion.md). Its
   [protocol](architecture/companion-protocol.md) is specified for both sides. What depends on the
-  phone at hand goes by [what the phone can do](architecture/phone-features.md).
+  phone at hand goes by [what the phone can do](architecture/phone-features.md). What the phone
+  plays is on the watch in [Now Playing](architecture/now-playing.md).
 - Keep the user interface within its [performance budgets](architecture/performance.md).
 - Inspect [drivers](architecture/drivers.md) and [power management](architecture/power-management.md),
   and find what is worth saving with the [power diary](architecture/power-usage.md).

@@ -50,6 +50,8 @@ enum gesture_dir {
 	GESTURE_HOLD,
 	/** A finger goes down within reach of an edge: whether a drag from there could be taken. */
 	GESTURE_PRESS,
+	/** No drag comes any more of a #GESTURE_PRESS that was taken. The answer is not used. */
+	GESTURE_GONE,
 };
 
 /**
@@ -107,7 +109,7 @@ struct tr_run;
 /**
  * @brief Asked once as a drag starts, unless it answers #GESTURE_LATER, before that whether it can
  *        move something on trial, once as a press becomes a hold, and as a finger goes down at an
- *        edge.
+ *        edge, for which what the drag would move can be made ready until told that it is over.
  *
  * @param g The drag, the hold or the press.
  * @return For a drag, a transition to follow it, started with #TR_DRAG, which the gesture moves
@@ -115,7 +117,9 @@ struct tr_run;
  *         one, as for a hold; #GESTURE_LATER to be asked again. NULL leaves the press to LVGL
  *         and to the widget that uses the movement; a drag clicks nothing. For #GESTURE_PRESS,
  *         #GESTURE_TAKEN if a drag away from that edge could be the receiver's: the widget under
- *         the finger then waits up to CONFIG_JANUS_GESTURE_EDGE_WAIT_MS for the press.
+ *         the finger then waits up to CONFIG_JANUS_GESTURE_EDGE_WAIT_MS for the press, and
+ *         #GESTURE_GONE follows once: as the finger lets go, its hold is taken, or its press ends
+ *         otherwise; for a drag let go of that still waits (#GESTURE_LATER), once that is over.
  */
 typedef struct tr_run *(*gesture_begin_cb)(const struct gesture *g);
 

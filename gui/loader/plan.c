@@ -5,10 +5,15 @@
  * Share immutable page resources between builders and release them with their scope.
  */
 #include "loader/plan.h"
+#include "bind/bind.h"
 #include "loader/fonts.h"
+#include "loader/loader.h"
+#include "osal/log.h"
 #include "zephyr/preload.h"
 
 #include <string.h>
+
+LOG_MODULE_DECLARE(gui, CONFIG_JANUS_GUI_LOG_LEVEL);
 
 struct binding {
 	struct binding *next;
@@ -239,6 +244,28 @@ lv_subject_t *plan_lookup(struct page_plan *p, const char *name)
 	for (struct binding *b = p ? p->subjects : globals; b; b = b->next)
 		if (!strcmp(b->name, name))
 			return b->subject;
+	return NULL;
+}
+
+lv_subject_t *plan_bound(const struct page_plan *p, const struct ui_node *node, enum ui_key key,
+			 enum plan_take take)
+{
+	const char *name = ui_text(node, key), *why = NULL;
+	lv_subject_t *subject = name ? loader_subject_find(p->name, name) : NULL;
+
+	if (!name)
+		return NULL;
+	if (!subject)
+		why = "there is no such value";
+	else if (take != PLAN_SERIES && bind_series(subject))
+		why = "a series, which only Bars show";
+	else if (take == PLAN_SERIES && !bind_series(subject))
+		why = "no series, which Bars show";
+	else if (take == PLAN_NUMBER && subject->type != LV_SUBJECT_TYPE_INT)
+		why = "no number";
+	if (!why)
+		return subject;
+	LOG_ERR("%s line %u: %s: %s", p->name, node->line, name, why);
 	return NULL;
 }
 

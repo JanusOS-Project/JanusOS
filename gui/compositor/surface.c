@@ -168,6 +168,8 @@ static void draw_part(lv_obj_t *obj, lv_draw_buf_t *buffer, const lv_area_t *to,
 	lv_layer_t layer;
 
 	lv_layer_init(&layer);
+	/* What is drawn by way of a layer of its own, as a pressed key, joins the display's */
+	layer.display = display;
 	layer.draw_buf = buffer;
 	layer.color_format = LV_COLOR_FORMAT_RGB565;
 	layer.buf_area = *to;

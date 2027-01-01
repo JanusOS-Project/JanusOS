@@ -8,6 +8,7 @@
 
 #include "companion/feature/activity.h"
 #include "companion/feature/device.h"
+#include "companion/feature/media.h"
 #include "companion/feature/time.h"
 
 #include <errno.h>
@@ -68,6 +69,22 @@ static void tell_steps(struct companion_session *s)
 		say(s, "steps %u %u\n", (unsigned int)t.steps, (unsigned int)t.step_goal);
 }
 
+/* A title, or nothing */
+static void play(struct companion_session *s, const char *title)
+{
+	const struct feature_media media = {
+		.status = *title != '\0' ? FEATURE_MEDIA_TRACK : FEATURE_MEDIA_NOTHING,
+		.playing = true,
+		.can_next = true,
+		.title = title,
+		.artist = "",
+		.player = "",
+		.line = "",
+	};
+
+	say(s, feature_media_set(s, &media) == 0 ? "ok\n" : "error\n");
+}
+
 static void on_line(struct companion_session *s, char *line)
 {
 	static const struct companion_phone phone = { .name = "Lines" };
@@ -80,6 +97,8 @@ static void on_line(struct companion_session *s, char *line)
 		(void)companion_session_watch(s, COMPANION_BATTERY);
 	else if (strcmp(line, "battery off") == 0)
 		(void)companion_session_watch(s, 0);
+	else if (strncmp(line, "play ", 5) == 0)
+		play(s, line + 5);
 	else if (strcmp(line, "steps") == 0)
 		tell_steps(s);
 	else

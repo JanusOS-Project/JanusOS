@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# From the press of the side key to the sheet, and the frames of the sheet, for control_motion.cmake,
+# which holds both against limits and against the launcher in the same run. The key goes down and comes
+# up as a finger has it, but for the one press that gives the center nothing to begin with. It is
+# opened over the face, the launcher and Settings, and over the face by a finger from below, too.
+
+wait 550
+x monitors hide
+wait 3000
+
+x echo control motion 1 launcher opens
+until 3000 control motion 1 launcher opens
+x crown press
+until 3000 crown press: root taken
+x finger none 350
+until 3000 finger: none
+wait 1000
+
+x echo control motion 2 launcher closes
+until 3000 control motion 2 launcher closes
+x crown press
+until 3000 crown press: launcher taken
+x finger none 350
+until 3000 finger: none
+wait 1000
+
+x echo control motion 3 face at once
+until 3000 control motion 3 face at once
+x side press
+until 3000 control center opens
+x finger none 350
+until 3000 finger: none
+wait 700
+
+x echo control motion 4 face goes
+until 3000 control motion 4 face goes
+x side press
+until 3000 side press: control taken
+x finger none 350
+until 3000 finger: none
+until 3000 control center closed
+wait 800
+
+x echo control motion 5 face
+until 3000 control motion 5 face
+x side down
+until 3000 side down
+wait 100
+x side up
+until 3000 control center opens
+x finger none 350
+until 3000 finger: none
+wait 700
+x side press
+until 3000 control center closed
+wait 800
+
+# A finger that draws it up, and has rested before. It moves for longer than is looked at: once it is
+# still the next frame is that of the face's next second
+x echo control motion 6 finger
+until 3000 control motion 6 finger
+p 205 486
+wait 200
+x finger none 700
+m 205 479
+wait 16
+m 205 472
+wait 16
+m 205 465
+wait 16
+m 205 458
+wait 16
+m 205 451
+wait 16
+m 205 444
+wait 16
+m 205 437
+wait 16
+m 205 430
+wait 16
+m 205 423
+wait 16
+m 205 416
+wait 16
+m 205 409
+wait 16
+m 205 402
+wait 16
+m 205 395
+wait 16
+m 205 388
+wait 16
+m 205 381
+wait 16
+m 205 374
+wait 16
+m 205 367
+wait 16
+m 205 360
+wait 16
+m 205 353
+wait 16
+m 205 346
+wait 16
+m 205 339
+wait 16
+m 205 332
+wait 16
+m 205 325
+wait 16
+m 205 318
+wait 16
+m 205 311
+wait 16
+m 205 304
+wait 16
+m 205 297
+wait 16
+m 205 290
+wait 16
+m 205 283
+wait 16
+m 205 276
+wait 16
+m 205 269
+wait 16
+m 205 262
+wait 16
+m 205 255
+wait 16
+m 205 248
+wait 16
+m 205 241
+wait 16
+m 205 234
+wait 16
+m 205 227
+wait 16
+m 205 220
+wait 16
+m 205 213
+wait 16
+m 205 206
+wait 16
+m 205 199
+wait 16
+m 205 192
+wait 16
+m 205 185
+wait 16
+m 205 178
+wait 16
+m 205 171
+wait 16
+m 205 164
+wait 16
+m 205 157
+wait 16
+m 205 150
+wait 16
+r
+wait 700
+x side press
+until 3000 control center closed
+wait 800
+
+x crown press
+wait 1500
+
+x echo control motion 7 launcher
+until 3000 control motion 7 launcher
+x side down
+until 3000 side down
+wait 100
+x side up
+until 3000 control center opens
+x finger none 350
+until 3000 finger: none
+wait 700
+x side press
+until 3000 control center closed
+wait 800
+
+# Settings
+p 293 247
+wait 60
+r
+wait 1800
+x wm
+until 3000 foreground: preferences
+
+x echo control motion 8 settings
+until 3000 control motion 8 settings
+x side down
+until 3000 side down
+wait 100
+x side up
+until 3000 control center opens
+x finger none 350
+until 3000 finger: none
+wait 700
+x side press
+until 3000 control center closed
+x echo control motion done
+until 3000 control motion done

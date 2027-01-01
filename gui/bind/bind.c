@@ -5,8 +5,9 @@
  * The data bridge.
  *
  * Integer fields get an int subject, string fields a string subject with room for the field and
- * a terminator. Each subject, and each buffer of a string subject, is an allocation of its own:
- * LVGL frees them one by one when it drops the scope they are registered in.
+ * a terminator, and series a pointer subject with a copy of the values. Each subject, and each
+ * buffer of one, is an allocation of its own: LVGL frees them one by one when it drops the scope
+ * they are registered in.
  */
 #include "bind/bind.h"
 #include "gui/gui.h"
@@ -54,6 +55,33 @@ void bind_changes(lv_subject_t *subject)
 	}
 }
 
+/* The buffer of a series goes with its subject. That it is this function's says that the subject
+ * is one: LVGL has pointer subjects for anything */
+static void series_free(void *series)
+{
+	lv_free(series);
+}
+
+const struct bind_series *bind_series(lv_subject_t *subject)
+{
+	if (subject->type != LV_SUBJECT_TYPE_POINTER || subject->ext_data.free_cb != series_free)
+		return NULL;
+	return lv_subject_get_pointer(subject);
+}
+
+/* The pointer stays the same, which says nothing to LVGL: whether the values changed shows here */
+static void series_update(lv_subject_t *s, const uint16_t *values)
+{
+	struct bind_series *series = s->ext_data.data;
+	size_t size = series->count * sizeof(series->values[0]);
+
+	if (memcmp(series->values, values, size) == 0)
+		return;
+	bind_changes(s);
+	memcpy(series->values, values, size);
+	lv_subject_notify(s);
+}
+
 /* A value of the topic into its subjects; LVGL only notifies those that changed */
 static void update(struct bind_topic *bt, const void *data)
 {
@@ -70,6 +98,8 @@ static void update(struct bind_topic *bt, const void *data)
 			if (strcmp(lv_subject_get_string(s), bt->scratch))
 				bind_changes(s);
 			lv_subject_set_string(s, bt->scratch);
+		} else if (f->type == DC_U16S) {
+			series_update(s, (const uint16_t *)((const char *)data + f->offset));
 		} else if (dc_field_get_int(f, data, &v) == DC_OK) {
 			if (lv_subject_get_int(s) != clamp_i32(v))
 				bind_changes(s);
@@ -84,12 +114,31 @@ static void on_state(const struct dc_topic *t, const void *data, void *user)
 	update(user, data);
 }
 
+static lv_subject_t *series_create(const struct dc_field *f)
+{
+	lv_subject_t *s = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
+	struct bind_series *series = lv_malloc_zeroed(sizeof(*series) + f->size);
+
+	if (s == NULL || series == NULL) {
+		lv_free(series);
+		if (s != NULL)
+			lv_subject_delete(s);
+		return NULL;
+	}
+	series->count = f->size / sizeof(series->values[0]);
+	lv_subject_set_external_data(s, series, series_free);
+	lv_subject_set_pointer(s, series);
+	return s;
+}
+
 static lv_subject_t *subject_create(const struct dc_field *f)
 {
 	lv_subject_t *s;
 	char *buffers;
 	size_t size = f->size + 1;
 
+	if (f->type == DC_U16S)
+		return series_create(f);
 	if (f->type != DC_STR)
 		return lv_subject_create(LV_SUBJECT_TYPE_INT);
 	s = lv_subject_create(LV_SUBJECT_TYPE_STRING);

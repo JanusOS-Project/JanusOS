@@ -29,20 +29,28 @@ target_sources(app PRIVATE
 	test_bind.c
 	test_text.c
 	test_ticks.c
+	test_jpeg.c
+	test_elements.c
 	test_wheel.c
 	test_wrap.c
 	test_fonts.c
 	test_page_v2.c
 	test_paint.c
+	test_press.c
+	test_shapes.c
+	test_slider.c
 	test_app_page.c
 	test_app_events.c
 	test_page_open.c
 	test_frame.c
 	test_trace.c
 	test_rgb565.c
+	test_blur.c
 	test_follow.c
 	test_honeycomb.c
+	test_breath.c
 	test_transition.c
+	test_sheet.c
 	test_still.c
 	test_gesture.c
 	test_pointer.c
@@ -124,6 +132,8 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	test/xml/fonts_share_b.xml
 	test/xml/fonts_mixed.xml
 	test/xml/wrap.xml
+	test/xml/breath.xml
+	test/xml/breath_bad.xml
 	apps/tapp/main.xml
 	# Only the /user error check stages this page (test_source.c)
 	apps/tuser/main.xml
@@ -152,6 +162,9 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	# The focused state painted, from a Style and from an element (test_paint.c)
 	test/xml/focused.xml
 	test/xml/pressed.xml
+	test/xml/press_size.xml
+	# Fade, Marquee and Picture (test_elements.c)
+	test/xml/elements.xml
 	# The crown targets of a page (test_crown.c)
 	test/xml/crown_scroll.xml
 	test/xml/crown_step.xml
@@ -191,6 +204,18 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	test/xml/indicator_two.xml
 	test/xml/scroller_stiff.xml
 	test/xml/scroller_snap.xml
+	test/xml/scroller_pages.xml
+	# Values as shapes (test_shapes.c, test_slider.c)
+	test/xml/shapes.xml
+	test/xml/slider.xml
+	test/xml/series_label.xml
+	test/xml/series_text.xml
+	test/xml/series_when.xml
+	test/xml/series_gauge.xml
+	test/xml/series_bars.xml
+	test/xml/series_most.xml
+	test/xml/series_mark.xml
+	test/xml/series_none.xml
 	faces/fontface/face.txt
 	faces/fontface/face.xml
 )

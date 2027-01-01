@@ -29,7 +29,9 @@ enum motion_boundary {
 typedef bool (*motion_sink_t)(const struct motion_sample *samples, unsigned count, uint32_t first,
 			      enum motion_boundary boundary);
 
-/* Start once after the data center is ready. Returns a negative errno on failure. */
+/* Start once after the data center is ready. Returns a negative errno when the sensor is there but
+ * does not start. One that is not there yet is brought up on the collector thread, which tries
+ * again for half a minute, and the stream begins then: a sink that hears nothing has no sensor. */
 int motion_hw_start(motion_sink_t sink);
 
 #endif

@@ -7,7 +7,8 @@ The GUI filesystem adapter resolves files.
 - Ask `resource_overrides()` before reading a resource from `/user`: a build
   without it, as a release, goes by `/sys` alone and leaves what is there.
 - Keep private settings and staging paths outside the public namespace.
-- Publish a revision change only when the replacement is visible.
+- Publish a revision change only when the replacement is visible, and none when no
+  resource has changed: all that is staged is then staged a second time.
 
 ## Verification
 

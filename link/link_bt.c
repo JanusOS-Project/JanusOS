@@ -204,10 +204,24 @@ static void traffic(bool active)
 		pm_policy_latency_request_remove(&transfer);
 }
 
+/* Whether the connection has what is asked for, as one of a client that remembers the last one's */
+static bool in_force(struct bt_conn *conn, const struct bt_le_conn_param *want)
+{
+	struct bt_conn_info info;
+	uint32_t interval;
+
+	if (bt_conn_get_info(conn, &info) || info.type != BT_CONN_TYPE_LE)
+		return false;
+	interval = info.le.interval_us / 1250u;
+	return interval >= want->interval_min && interval <= want->interval_max &&
+	       info.le.latency == want->latency && info.le.timeout == want->timeout;
+}
+
 static void parameters(uint32_t generation)
 {
 	static const struct bt_le_conn_param slow = BT_LE_CONN_PARAM_INIT(48, 72, 4, 400);
 	static const struct bt_le_conn_param fast = BT_LE_CONN_PARAM_INIT(6, 12, 0, 400);
+	const struct bt_le_conn_param *want = quiet ? &slow : &fast;
 	struct bt_conn *conn = peer_ref(generation, 0);
 	int rc;
 
@@ -218,7 +232,11 @@ static void parameters(uint32_t generation)
 		return;
 	}
 	atomic_set(&s_asked, 1);
-	rc = bt_conn_le_param_update(conn, quiet ? &slow : &fast);
+	rc = bt_conn_le_param_update(conn, want);
+	/* Zephyr keeps what is asked for in a connection's first seconds, and says nothing when it
+	 * finds nothing to change then: without an answer the watch would not sleep deeply */
+	if (!rc && in_force(conn, want))
+		rc = -EALREADY;
 	if (rc)
 		atomic_clear(&s_asked);
 	if (rc == -EALREADY) {

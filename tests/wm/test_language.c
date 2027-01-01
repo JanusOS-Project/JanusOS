@@ -34,13 +34,19 @@
 static const char en[] = "S:fonts/instrument-sans/";
 static const char zh[] = "S:fonts/noto-sans-sc/";
 
-static bool s_fail, s_reading;
+static bool s_fail;
+bool test_texts_wait;
+int (*page_step_hook)(const char *path);
 
 int __real_gui_page_step(lv_obj_t *parent, const struct gui_app_page *p, lv_obj_t **out);
 int __wrap_gui_page_step(lv_obj_t *parent, const struct gui_app_page *p, lv_obj_t **out);
 
 int __wrap_gui_page_step(lv_obj_t *parent, const struct gui_app_page *p, lv_obj_t **out)
 {
+	int rc = page_step_hook ? page_step_hook(p->path) : 1;
+
+	if (rc != 1)
+		return rc;
 	return s_fail ? -1 : __real_gui_page_step(parent, p, out);
 }
 
@@ -49,7 +55,7 @@ bool __wrap_gui_text_settled(const lv_obj_t *tree);
 
 bool __wrap_gui_text_settled(const lv_obj_t *tree)
 {
-	return !s_reading && __real_gui_text_settled(tree);
+	return !test_texts_wait && __real_gui_text_settled(tree);
 }
 
 struct search {
@@ -262,11 +268,11 @@ static void check_reading(void)
 {
 	lv_obj_t *old = root_host(s_hello0);
 
-	s_reading = true;
+	test_texts_wait = true;
 	publish_language("zh");
 	stays(s_hello0, old, STILL_MS);
 	CHECK(!lv_obj_is_hidden(old));
-	s_reading = false;
+	test_texts_wait = false;
 	renewed(s_hello0, old, zh);
 	old = root_host(s_hello0);
 	publish_language("en");
@@ -313,11 +319,15 @@ static void check_covered(void)
 	renewed(s_hello0, old, en);
 }
 
-/* A page that cannot be built: the old one stays, said once, until something calls for a look */
+/* A page that cannot be built: the old one stays, said once, until something calls for a look. The
+ * page manager has said why, for a launch too */
 static void check_failure(void)
 {
 	static const struct layer cover = { .name = "cover" };
+	static const char why[] = "pm: hello0: cannot open page main: it does not build";
 	lv_obj_t *old = root_host(s_hello0);
+	nav_token_t token;
+	int rc = 0;
 
 	test_log_watch("again, its page stays");
 	s_fail = true;
@@ -325,12 +335,29 @@ static void check_failure(void)
 	stays(s_hello0, old, STILL_MS);
 	CHECK_EQ(test_log_hits, 1);
 	CHECK(in(old, en) && !lv_obj_is_hidden(old));
+	CHECK_EQ(layer_push(&cover), 0);
+	test_log_watch(why);
+	layer_remove(&cover);
+	stays(s_hello0, old, STILL_MS);
+	CHECK_EQ(test_log_hits, 1);
+	token = nav_predict("hello0");
+	CHECK(token != 0);
+	for (int t = 0; t < WAIT_MS && rc == 0; t += 5) {
+		run_for(5);
+		rc = nav_continue(token);
+	}
+	CHECK_EQ(rc, -1);
+	/* The launcher asks once more before it gives up */
+	CHECK_EQ(nav_continue(token), -1);
+	CHECK_EQ(test_log_hits, 2);
+	nav_cancel(token);
+	test_log_watch("again, its page stays");
 	s_fail = false;
 	stays(s_hello0, old, STILL_MS);
 	CHECK_EQ(layer_push(&cover), 0);
 	layer_remove(&cover);
 	renewed(s_hello0, old, zh);
-	CHECK_EQ(test_log_hits, 1);
+	CHECK_EQ(test_log_hits, 0);
 	test_log_watch(NULL);
 	old = root_host(s_hello0);
 	publish_language("en");

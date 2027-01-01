@@ -14,6 +14,7 @@
 #            both ways, and the web page's serial service
 #   Session  the Janus Companion Protocol on a Link, with the reference implementation
 #            (jcp.py): send(), request() and events
+#   Player   what the phone plays, over a Session: tells the watch, and does what it asks for
 #
 # As a program it is a phone at the terminal; see --help.
 
@@ -799,6 +800,84 @@ class Session:
         """Say goodbye, and disconnect."""
         await self.link.write(jcp.close_packet(reason))
         await self.link.disconnect()
+
+
+class Player:
+    """
+    What a phone plays, over a Session whose Hello lists the service media (0x0011). The messages
+    are the caller's: message(name) gives a class of the schemas'. set() tells the watch of a
+    change, and serve() does what the watch asks for, as a task: play, pause, the volume, a
+    track further or back among `tracks`, and the bytes of a cover out of `covers`.
+    """
+
+    PLAY, PAUSE, NEXT, PREVIOUS, VOLUME = range(1, 6)
+
+    def __init__(self, session, message, tracks=(), covers=None, piece=4000):
+        self.session, self.message = session, message
+        # Each a dict of what MediaState has of a track
+        self.tracks, self.at = list(tracks), 0
+        self.covers = covers or {}
+        self.piece = piece
+        self.state = message('MediaState')()
+        # What the watch asked for: (action, value), FollowRequest, and (cover, offset, size)
+        self.commands, self.follows, self.reads = asyncio.Queue(), asyncio.Queue(), []
+        # Cleared, no piece of a cover is answered until it is set again
+        self.gives = asyncio.Event()
+        self.gives.set()
+        # The watch's requests of other services
+        self.others = asyncio.Queue()
+
+    async def set(self, **fields):
+        """Change what plays and tell the watch. The status it answers with."""
+        for name, value in fields.items():
+            setattr(self.state, name, value)
+        answer = await self.session.request(jcp.Service.MEDIA, 1, self.state.SerializeToString())
+        return answer.status
+
+    async def track(self, at):
+        """Play a track from its start."""
+        self.at = at % len(self.tracks)
+        return await self.set(**{'status': 3, 'playing': True, 'position_ms': 0,
+                                 'can_next': True, 'can_previous': True, **self.tracks[self.at]})
+
+    async def _command(self, request):
+        command = self.message('MediaCommand').FromString(request.payload)
+        await self.session.respond(request)
+        if command.action in (self.PLAY, self.PAUSE):
+            await self.set(playing=command.action == self.PLAY)
+        elif command.action == self.VOLUME:
+            await self.set(volume=command.value)
+        else:
+            await self.track(self.at + (1 if command.action == self.NEXT else -1))
+        self.commands.put_nowait((command.action, command.value))
+
+    async def _cover(self, request):
+        wanted = self.message('ReadCoverRequest').FromString(request.payload)
+        self.reads.append((wanted.cover, wanted.offset, wanted.size))
+        await self.gives.wait()
+        if wanted.cover not in self.covers:
+            await self.session.respond(request, status=jcp.Status.NOT_FOUND)
+            return
+        whole = self.covers[wanted.cover]
+        until = wanted.offset + min(wanted.size, self.piece)
+        await self.session.respond(request, self.message('ReadCoverResponse')(
+            total=len(whole), data=whole[wanted.offset:until]).SerializeToString())
+
+    async def serve(self):
+        """Until it is cancelled. A cover that waits holds nothing else up."""
+        async with asyncio.TaskGroup() as doing:
+            while True:
+                request = await self.session.requests.get()
+                if request.service != jcp.Service.MEDIA:
+                    self.others.put_nowait(request)
+                elif request.method == 2:
+                    doing.create_task(self._command(request))
+                elif request.method == 3:
+                    self.follows.put_nowait(
+                        self.message('FollowRequest').FromString(request.payload))
+                    await self.session.respond(request)
+                else:
+                    doing.create_task(self._cover(request))
 
 
 # ---- at the terminal

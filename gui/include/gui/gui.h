@@ -354,7 +354,7 @@ void gui_recovery_show(enum gui_recovery_why why);
  *        build again and again, as the window management's pages put it together.
  *
  * Its elements may be bound to the system's state topics, as an app's page is, but it has no
- * topics or events of its own. Kept for good, at most 8 of them; registering a name again does
+ * topics or events of its own. Kept for good, at most 12 of them; registering a name again does
  * nothing.
  * On the gui thread.
  *
@@ -392,6 +392,19 @@ int gui_component_prepare(const char *name, const char *path);
  * @return Completed tree or NULL on failure.
  */
 lv_obj_t *gui_component_take(lv_obj_t *parent, const char *name, const char *path);
+/**
+ * @brief Tell what a Switch, a Slider or a Picker of a component shows.
+ *
+ * It is the number that the onChange of an app's page carries. A component has no events of its
+ * own: who builds it hears of a change by LV_EVENT_VALUE_CHANGED of the control, and asks for it
+ * then.
+ *
+ * @param control The control.
+ * @param value Set to it. Untouched for any other object.
+ * @return True for such a control.
+ */
+bool gui_component_value(lv_obj_t *control, int32_t *value);
+
 /**
  * @brief Cancel preparation or release an unused component.
  * @param name Identifier of the component whose last view has been deleted.

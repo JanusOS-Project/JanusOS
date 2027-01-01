@@ -57,7 +57,8 @@ const lv_font_t *font_view_face(const lv_font_t *view, unsigned index);
 /* Destroy idle faces of an older resource revision. Cheap while the revision is unchanged:
  * the GUI calls it every turn. */
 void font_collect(void);
-/* Destroy every idle face now, counted as evicted: their caches and staged files go. */
+/* Destroy every idle face now, counted as evicted: their caches and staged files go, with the
+ * outline sets that no page uses. */
 void font_trim(void);
 
 #endif /* GUI_LOADER_FONTS_H */

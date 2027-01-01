@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A session of Breathe among what else the watch does (docs/architecture/breathing.md), on a screen
+# that goes dark by itself after 10 s: not during a session. An alert, a phone that asks, the power
+# menu and a low battery come over it and it goes on under them, with its rhythm. With a critical
+# battery the motor is silent, for more than a whole breath, and the screen goes dark; on the charger
+# the rhythm is there again. After a restart in the middle of it there is no session, and no pulse
+# for more than a breath.
+
+wait 550
+x monitors hide
+wait 100
+x battery 60
+until 15000 battery 60%
+x crown press
+until 3000 crown press: root taken
+wait 600
+p 161 323
+wait 60
+r
+wait 1200
+x crown phase 6
+until 3000 crown turn 0 6: launched taken
+wait 1200
+p 205 430
+wait 60
+r
+until 3000 breathe: 2 min
+x idle on
+wait 13000
+
+x echo among 1 alert
+until 3000 among 1 alert
+x dc set health/sat minutes=60
+until 15000 alert_sat shown
+wait 600
+shot breathe_alert.png
+x crown press
+until 3000 alert_sat closed
+until 3000 crown press: alert taken
+x dc get breathe/session
+until 3000 breathe/session:
+
+x echo among 2 question
+until 3000 among 2 question
+x phone none
+x phone ask 482913 29
+until 15000 phone panel pairing
+wait 600
+x crown press
+until 3000 crown press: phone taken
+x dc get breathe/session
+until 3000 breathe/session:
+
+# The power menu, once the side key has been held for 3 s
+x echo among 3 held
+until 3000 among 3 held
+k side down
+until 4500 power: menu open
+k side up
+wait 600
+x crown press
+until 3000 crown press: power taken
+x dc get breathe/session
+until 3000 breathe/session:
+
+x echo among 4 low
+until 3000 among 4 low
+x battery 20
+until 15000 battery panel 2
+wait 600
+x crown press
+until 3000 crown press: battery taken
+until 15000 play score
+x dc get breathe/session
+until 3000 breathe/session:
+
+x echo among 5 critical
+until 3000 among 5 critical
+x battery 5
+until 15000 battery panel 3
+x crown press
+until 3000 crown press: battery taken
+x echo among 6 silent
+until 3000 among 6 silent
+until 15000 port: panel off
+wait 9000
+x echo among 7 charged
+until 3000 among 7 charged
+x battery 60 charging
+until 15000 play score
+x dc get breathe/session
+until 3000 breathe/session:
+
+x echo among 8 restart
+until 3000 among 8 restart
+x dc call system/reboot recovery=0
+until 15000 Booting Zephyr
+wait 15000
+x dc get breathe/session
+until 15000 breathe/session:
+x wm
+until 3000 pm: depth
+x echo among done
+until 3000 among done

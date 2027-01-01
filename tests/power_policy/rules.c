@@ -98,6 +98,15 @@ static void test_display(void)
 	CHECK(display_decide(&g, &a) == DISPLAY_KEEP);
 	a.interacting = false;
 	CHECK(display_decide(&g, &a) == DISPLAY_TIMEOUT);
+	/* Watched there is no time-out, however long, but the arm that goes down darkens it */
+	a.watched = true;
+	CHECK(display_decide(&g, &a) == DISPLAY_KEEP);
+	a.inactive_ms = 300000;
+	CHECK(display_decide(&g, &a) == DISPLAY_KEEP);
+	g = lower;
+	CHECK(display_decide(&g, &a) == DISPLAY_LOWER);
+	a.watched = false;
+	CHECK(display_decide(&g, &a) == DISPLAY_TIMEOUT);
 	a.timeout_ms = 0;
 	CHECK(display_decide(&g, &a) == DISPLAY_KEEP);
 	a.dark = true;

@@ -13,8 +13,10 @@
 #include "gesture/target.h"
 
 /* Of the bits LVGL keeps for a widget's owner */
-#define TARGET 0
-#define GROUND 1
+#define TARGET	 0
+#define GROUND	 1
+#define FOLLOW_H 2
+#define FOLLOW_V 3
 
 #define REACH CONFIG_JANUS_TARGET_REACH_PX
 
@@ -39,6 +41,18 @@ void gui_target_set(lv_obj_t *obj, bool takes)
 bool gui_target_is(const lv_obj_t *obj)
 {
 	return lv_obj_get_user_flag((lv_obj_t *)obj, TARGET);
+}
+
+void gui_target_follows(lv_obj_t *obj, lv_dir_t way)
+{
+	lv_obj_set_user_flag(obj, FOLLOW_H, way & LV_DIR_HOR);
+	lv_obj_set_user_flag(obj, FOLLOW_V, way & LV_DIR_VER);
+}
+
+bool target_follows(lv_obj_t *obj, lv_dir_t way)
+{
+	return ((way & LV_DIR_HOR) && lv_obj_get_user_flag(obj, FOLLOW_H)) ||
+	       ((way & LV_DIR_VER) && lv_obj_get_user_flag(obj, FOLLOW_V));
 }
 
 lv_obj_t *target_at(lv_display_t *disp, lv_point_t at)

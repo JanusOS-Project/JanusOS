@@ -4,7 +4,7 @@
  *
  * A session of the Janus Companion Protocol (docs/architecture/companion-protocol.md, "Messages"
  * and "Session"), and what each service of it, the other files here, gives to it: a table of its
- * methods, and its events.
+ * methods, its events, and what the watch asks the phone for.
  *
  * A response is written only when its channel is free, straight into the channel's buffer, so that
  * no answer waits in memory: a call keeps only what its answer has to know, and the rest comes from
@@ -39,6 +39,7 @@ enum jcp_service {
 	JCP_ACTIVITY = 0x0003,
 	JCP_SETTINGS = 0x0004,
 	JCP_PHONE = 0x0005,
+	JCP_MEDIA = 0x0011,
 	JCP_UPDATE = 0x0021,
 };
 
@@ -163,11 +164,14 @@ struct jcp_session {
 	struct companion_session *host;
 	enum {
 		JCP_BEFORE_HELLO,
+		JCP_HELLO_WAITING, /* Its answer waits for COMPANION_BOOT_MANAGER, hello_ms */
 		JCP_HELLO_SENDING, /* Its answer is not out yet */
 		JCP_OPEN,
 		JCP_ENDED, /* The host has been told to end it */
 	} state;
 	uint32_t opened_ms;
+	/* Since when Hello's answer waits */
+	uint32_t hello_ms;
 	struct jcp_packets packets;
 	/* The other side's */
 	uint32_t tx_max;
@@ -203,11 +207,18 @@ struct jcp_method {
 	void (*sent)(struct jcp_session *s, const struct jcp_call *call);
 };
 
-/* A method the watch asks the phone for. Its answer has no payload */
+/* A method the watch asks the phone for */
 struct jcp_question {
 	uint16_t service, method;
+	uint8_t channel;
 	/* Write the payload of the request, which is short */
 	enum jcp_status (*give)(const struct companion_request *r, pb_ostream_t *out);
+	/*
+	 * Read the payload of an answer that is JCP_OK. False if it makes no sense. NULL if the
+	 * method answers nothing else
+	 */
+	bool (*take)(const struct companion_request *r, pb_istream_t *in,
+		     struct companion_answer *answer);
 };
 
 /* What a feature takes: a service, at least this version of it, and all of these bits */
@@ -222,6 +233,7 @@ extern const struct jcp_method jcp_device_methods[];
 extern const struct jcp_method jcp_time_methods[];
 extern const struct jcp_method jcp_activity_methods[];
 extern const struct jcp_method jcp_settings_methods[];
+extern const struct jcp_method jcp_media_methods[];
 extern const struct jcp_method jcp_update_methods[];
 
 /* The payload of each event; JCP_NOT_READY while there is no value */
@@ -230,8 +242,8 @@ enum jcp_status jcp_locate_give(pb_ostream_t *out);
 enum jcp_status jcp_today_give(pb_ostream_t *out);
 enum jcp_status jcp_settings_give(pb_ostream_t *out);
 
-/* What the host may ask() for: phone.c */
-extern const struct jcp_question jcp_ring;
+/* What the host may ask() for: phone.c and media.c */
+extern const struct jcp_question jcp_ring, jcp_media_command, jcp_media_follow, jcp_media_cover;
 
 /* core.c: by enum companion_feature. The table of the specification, "Features" */
 extern const struct jcp_need jcp_needs[COMPANION_FEATURES];

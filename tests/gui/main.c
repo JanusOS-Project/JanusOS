@@ -69,6 +69,15 @@ static const struct dc_field edit_fields[] = {
 
 DC_STATE_DEFINE(tapp_edit, "tapp/edit", struct test_edit, edit_fields);
 
+static const struct dc_field shape_fields[] = {
+	DC_FIELD(struct test_shapes, value, DC_S32),
+	DC_FIELD(struct test_shapes, most, DC_S32),
+	DC_FIELD(struct test_shapes, mark, DC_S32),
+	DC_FIELD(struct test_shapes, hours, DC_U16S),
+};
+
+DC_STATE_DEFINE(test_shapes, "test/shapes", struct test_shapes, shape_fields);
+
 static const struct dc_field event_fields[] = {
 	DC_FIELD(struct rtm_event, callback, DC_STR),
 	DC_FIELD(struct rtm_event, user_data, DC_STR),
@@ -78,7 +87,7 @@ static const struct dc_field event_fields[] = {
 DC_EVENT_DEFINE(tapp_ui, "tapp/ui", struct rtm_event, 16, event_fields);
 
 /* The system's topics, then the tests' own */
-static const struct dc_topic *s_table[64];
+static const struct dc_topic **s_table;
 
 static uint16_t s_buf[W * LINES];
 
@@ -183,6 +192,7 @@ static void runner(void *arg)
 	run("staging ledger", test_staging);
 	run("staging: the worker settled", test_staging_settled);
 	run("font faces and views", test_fonts);
+	run("staging: read ahead", test_staging_ahead);
 #else
 #ifdef CONFIG_JANUS_GUI_PROFILE
 	run("UI trace", test_trace);
@@ -199,6 +209,7 @@ static void runner(void *arg)
 	run("page crown targets", test_source_crown);
 	run("Picker ranges and wrapping, as the reader sees them", test_source_picker);
 	run("repeated rows and string When, as the reader sees them", test_source_repeat);
+	run("values as shapes, as the reader sees them", test_source_shapes);
 	/* Before any other group draws with a font view */
 	run("font faces and views", test_fonts);
 	run("xml", test_xml);
@@ -211,10 +222,17 @@ static void runner(void *arg)
 	run("app pages: close", test_page_close);
 	run("after a frame", test_frame);
 	run("rgb565 shrink", test_rgb565);
+	run("a picture made soft", test_blur);
 	run("follow", test_follow);
 	run("ticks", test_ticks);
+	run("jpeg", test_jpeg);
+	run("what comes and goes, runs through, and is a picture", test_elements);
 	run("honeycomb", test_honeycomb);
+	run("breath: time", test_breath);
+	run("breath: picture", test_breath_picture);
+	run("breath: element", test_breath_element);
 	run("transition", test_transition);
+	run("sheet", test_sheet);
 	run("pictures of pages at rest", test_still);
 	run("gesture", test_gesture);
 	run("pointer", test_pointer);
@@ -227,6 +245,9 @@ static void runner(void *arg)
 	run("scroll picture", test_scroll);
 	run("the focused state painted", test_paint);
 	run("the look of a finger on what takes taps", test_press_look);
+	run("the size of what takes taps under a finger", test_press_size);
+	run("values as shapes", test_values_as_shapes);
+	run("a value that is set", test_slider);
 	/* Last before the main loop: it mounts /user for its type scale */
 	run("page version 2: built by the GUI", test_page_v2);
 	/* Last: it leaves the gui's main loop running on a thread of its own */
@@ -242,6 +263,11 @@ int main(void)
 	size_t n = 0;
 
 	osal_kernel_init();
+	s_table = osal_malloc((dc_topic_count + 6) * sizeof(*s_table));
+	if (s_table == NULL) {
+		printf("no memory for the topics\n");
+		return 1;
+	}
 	for (size_t i = 0; i < dc_topic_count; i++)
 		s_table[n++] = dc_topics[i];
 	s_table[n++] = &test_count;
@@ -249,6 +275,7 @@ int main(void)
 	s_table[n++] = &other_main;
 	s_table[n++] = &tapp_edit;
 	s_table[n++] = &tapp_ui;
+	s_table[n++] = &test_shapes;
 	if (dc_init(s_table, n) != DC_OK) {
 		printf("cannot start the data center\n");
 		return 1;

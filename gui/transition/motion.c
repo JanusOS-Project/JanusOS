@@ -11,15 +11,29 @@
 #include "trace/ui.h"
 
 #define ONE 4096
+/* Those under way that are not calm */
 static unsigned running;
+/* Whether they stand still for something that is to come */
+static bool held;
+
 bool gui_motion_busy(void)
 {
-	return running != 0;
+	return running != 0 && !held;
+}
+
+void gui_motion_hold(bool hold)
+{
+	held = hold;
 }
 
 unsigned int motion_count(void)
 {
 	return running;
+}
+
+bool motion_held(void)
+{
+	return held;
 }
 
 /* Cubic Hermite, destination velocity zero. Evaluate against elapsed
@@ -33,7 +47,7 @@ static void apply(void *var, int32_t t)
 	int32_t tangent = (int64_t)t * u * u / (ONE * ONE);
 	int64_t slope = (int64_t)6 * t * u * distance + (int64_t)u * (ONE - 3 * t) * m->tangent;
 
-	if (!m->active || t == ONE)
+	if (!m->active || held || t == ONE)
 		return;
 	m->value = m->start + ((int64_t)distance * smooth + (int64_t)m->tangent * tangent) / ONE;
 	m->velocity = slope * 1000 / ((int64_t)ONE * ONE * m->duration);
@@ -44,7 +58,7 @@ static void step(void *var, int32_t now)
 {
 	struct gui_motion *m = var;
 
-	if (m->active)
+	if (m->active && !held)
 		m->frame(m->owner, now, false);
 }
 
@@ -54,11 +68,32 @@ static int32_t clock_path(const lv_anim_t *a)
 	return (int32_t)lv_tick_get();
 }
 
-static void end(struct gui_motion *m)
+static void begin(struct gui_motion *m)
 {
-	if (m->active)
+	m->active = true;
+	m->calm = false;
+	running++;
+	ui_trace_motion();
+}
+
+static void ended(struct gui_motion *m)
+{
+	if (m->active && !m->calm)
 		running--;
 	m->active = false;
+}
+
+void gui_motion_calm(struct gui_motion *m, bool calm)
+{
+	if (!m->active || m->calm == calm)
+		return;
+	m->calm = calm;
+	running += calm ? -1 : 1;
+}
+
+static void end(struct gui_motion *m)
+{
+	ended(m);
 	m->value = m->target;
 	m->velocity = 0;
 	m->frame(m->owner, m->target, true);
@@ -74,8 +109,7 @@ void gui_motion_stop(struct gui_motion *m)
 	if (m->active) {
 		lv_anim_delete(m, apply);
 		lv_anim_delete(m, step);
-		running--;
-		m->active = false;
+		ended(m);
 	}
 }
 
@@ -112,9 +146,7 @@ void gui_motion_to(struct gui_motion *m, int32_t target, uint32_t ms, gui_motion
 		end(m);
 		return;
 	}
-	m->active = true;
-	running++;
-	ui_trace_motion();
+	begin(m);
 	lv_anim_init(&a);
 	lv_anim_set_var(&a, m);
 	lv_anim_set_user_data(&a, m);
@@ -143,8 +175,6 @@ bool gui_motion_run(struct gui_motion *m, gui_motion_frame_fn frame, void *owner
 	lv_anim_set_early_apply(&a, false);
 	if (!lv_anim_start(&a))
 		return false;
-	ui_trace_motion();
-	m->active = true;
-	running++;
+	begin(m);
 	return true;
 }

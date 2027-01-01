@@ -8,8 +8,13 @@
 # only what is in BEFORE and HOOKS may, each for the reason beside it, and the watchdog first.
 #
 #   start_order.py zephyr.elf
+#   start_order.py --touch zephyr.elf
 #
-# Prints what runs, in its order, then "start order: passed", or what is wrong; exits 0 or 1.
+# Prints what runs, in its order, then "start order: passed", or what is wrong; exits 0 or 1. With
+# --touch, of the touch controller: which driver has it, and that it is left to touch_start()
+# (jbm/start/wake.c), which the screen calls once it is up. Zephyr does not start it before main(),
+# as it is deferred, nor parts_start() with the other deferred parts (jbm/start/power.c), which knows
+# it by start_touch.
 
 import struct
 import sys
@@ -32,9 +37,10 @@ HOOKS = {
 HOOK_NAMES = ('soc_early_reset_hook', 'soc_reset_hook', 'soc_prep_hook', 'soc_per_core_init_hook',
               'soc_early_init_hook', 'board_early_init_hook')
 SHT_PROGBITS, SHT_SYMTAB, SHF_ALLOC = 1, 2, 2
-STT_FUNC = 2
-# struct init_entry, and where struct device has its name and its init function
-ENTRY, DEV_NAME, DEV_INIT = 8, 0, 20
+STT_FUNC, STT_FILE = 2, 4
+# struct init_entry, and where struct device has its name, its init function and, in a build with
+# CONFIG_DEVICE_DEINIT_SUPPORT, the one that undoes it and its flags; DEVICE_FLAG_INIT_DEFERRED
+ENTRY, DEV_NAME, DEV_INIT, DEV_DEINIT, DEV_FLAGS, DEFERRED = 8, 0, 20, 24, 28, 1
 
 
 class Elf:
@@ -48,17 +54,21 @@ class Elf:
         off, = struct.unpack_from('<I', self.b, 32)
         size, count = struct.unpack_from('<2H', self.b, 46)
         self.sections = [struct.unpack_from('<7I', self.b, off + i * size) for i in range(count)]
-        self.symbols, self.functions = {}, {}
+        self.symbols, self.functions, self.files = {}, {}, {}
         for _, kind, _, _, at, length, link in self.sections:
             if kind != SHT_SYMTAB:
                 continue
-            names = self.sections[link][4]
+            names, file = self.sections[link][4], None
             for o in range(at, at + length, 16):
                 name, value, _, info = struct.unpack_from('<3IB', self.b, o)
                 name = self.text(names + name)
                 self.symbols[name] = value
+                # A file's own symbols follow it, those of all files come last
+                if info & 15 == STT_FILE:
+                    file = name
                 if info & 15 == STT_FUNC:
                     self.functions.setdefault(value & ~1, name)
+                    self.files.setdefault(value & ~1, file if info >> 4 == 0 else None)
 
     def text(self, off):
         return self.b[off:self.b.index(b'\0', off)].decode()
@@ -96,9 +106,46 @@ def hooks(elf):
         yield elf.function(elf.word(at))
 
 
+def words(elf, function):
+    """The words of a function, its literals among them, up to the next function."""
+    start = elf.symbols[function] & ~1
+    end = min(at for at in elf.functions if at > start)
+    return [elf.word(at) for at in range(start + 3 & ~3, end - 3, 4)]
+
+
+def touch(elf):
+    bad = []
+    if 'start_touch' not in elf.symbols:
+        # Nothing outside of wake.c looks at it, and the linker has dropped it
+        print('touch: FAILED: parts_start() does not look at start_touch, nor does any other')
+        return 1
+    dev = elf.word(elf.symbols['start_touch'])
+    if dev == 0:
+        print('touch: no driver, none is started')
+    else:
+        init = elf.word(dev + DEV_INIT)
+        print(f'touch: {elf.text(elf.offset(elf.word(dev + DEV_NAME)))}, '
+              f'driver {elf.files.get(init & ~1)}, {elf.function(init)}()')
+        if not elf.word(dev + DEV_FLAGS) & DEFERRED:
+            bad.append('it is not deferred: Zephyr starts it before main()')
+        if elf.word(dev + DEV_DEINIT) == 0:
+            bad.append('its driver does not stop: it goes on into the program JBM starts')
+        # Inlined into its only caller, as the compiler has it now
+        parts = 'parts_start' if 'parts_start' in elf.symbols else 'start_power_on'
+        if elf.symbols['start_touch'] not in words(elf, parts):
+            bad.append(f'{parts}() does not look at start_touch: it starts it with the other parts')
+    for what in bad:
+        print(f'touch: FAILED: {what}')
+    if not bad:
+        print('touch: passed')
+    return 1 if bad else 0
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == '--touch':
+        return touch(Elf(sys.argv[2]))
     if len(sys.argv) != 2:
-        raise SystemExit('usage: start_order.py zephyr.elf')
+        raise SystemExit('usage: start_order.py [--touch] zephyr.elf')
     elf = Elf(sys.argv[1])
     bad = []
     for name in hooks(elf):

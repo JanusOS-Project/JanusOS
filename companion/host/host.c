@@ -265,6 +265,7 @@ void companion_session_phone(struct companion_session *s, const struct companion
 	s->features = s->proto->ask != NULL ? phone->features : 0;
 	s->introduced = true;
 	feature_phone_changed();
+	feature_media_introduced(s);
 }
 
 /* ---------------------------------------------------------------- what the watch asks for */
@@ -275,6 +276,10 @@ enum companion_feature host_feature(enum companion_ask ask)
 	switch (ask) {
 	case COMPANION_RING:
 		return COMPANION_FEATURE_RING;
+	case COMPANION_MEDIA:
+	case COMPANION_FOLLOW:
+	case COMPANION_COVER:
+		return COMPANION_FEATURE_MEDIA;
 	case COMPANION_ASKS:
 		break;
 	}
@@ -385,6 +390,7 @@ static void end(struct companion_session *s)
 		if (s->asked[i].answered != NULL)
 			answer(s, i, &gone);
 	}
+	feature_media_ended(s);
 	LOG_DBG("%s: session closed", s->proto->name);
 	if (introduced)
 		feature_phone_changed();
@@ -476,7 +482,7 @@ static int start_host(void)
 	if (s_known == NULL || s_ex == NULL)
 		return -ENOMEM;
 	if (feature_time_start() != 0 || feature_no_phone_start() != 0 ||
-	    feature_device_start() != 0 || feature_phone_start() != 0)
+	    feature_device_start() != 0 || feature_phone_start() != 0 || feature_media_start() != 0)
 		return -ENOMEM;
 	return 0;
 }

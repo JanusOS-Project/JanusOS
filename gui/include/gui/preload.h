@@ -33,7 +33,9 @@ struct gui_folder {
  * @brief Request a resource or poll an existing request.
  *
  * A request that fails only because the staging budget is full is tried once more, still
- * GUI_LOADING, when memory staged for idle fonts can be released first.
+ * GUI_LOADING, when memory staged for idle fonts or for pages to come can be released first.
+ * What the text of the language needs of a font is read once and shared: a request whose glyphs
+ * are there reads none, and does not wait for one that has some to read.
  * @param owner Stable request identity.
  * @param path Logical S: resource path.
  * @return Loading, ready or failed. Release the request after either result.
@@ -63,6 +65,15 @@ const char *gui_preload_data(const void *owner, size_t *size);
  */
 void gui_preload_release(const void *owner);
 /**
+ * @brief From now on, have the glyphs of the language's packs read before a page needs them.
+ *
+ * GUI thread, once, when the first page is up. The fonts of all text styles are staged with what
+ * the text of the packs needs of them, in the background: now, and again after each change of the
+ * language or of the resources. Pages wait for none of it but what they need themselves, and
+ * nothing is released to make room for it.
+ */
+void gui_preload_ahead(void);
+/**
  * @brief Get the reason for a completed, failed request before releasing it.
  *
  * A request that failed because staging was full, even after memory held elsewhere was
@@ -83,6 +94,11 @@ struct gui_preload_stats {
 	unsigned live, pending;
 	uint32_t queued, hits, cancelled, failures, fallback;
 	uint32_t glyph_reads, glyph_errors, glyph_evictions;
+	/** Outlines read from the flash for the text of pages and packs, which all pages share.
+	 * Opening a page again reads none. */
+	uint32_t outlines_read;
+	/** How often all glyphs of a language have been read ahead, see gui_preload_ahead(). */
+	uint32_t ahead;
 	/** Requests submitted again after a budget failure, as others had made room. */
 	uint32_t retries;
 	/** Font catalogs read from the volumes. Opening a page again reads none. */
@@ -116,7 +132,7 @@ bool gui_preload_settled(void);
 /** Maximum number of staged files one request references. */
 #define GUI_PRELOAD_LEDGER_MAX_FILES 16
 /** Maximum number of concurrent request slots in the preload table. */
-#define GUI_PRELOAD_LEDGER_MAX_SLOTS 12
+#define GUI_PRELOAD_LEDGER_MAX_SLOTS 13
 /** Upper bound on live staged files: every reference of every slot distinct. */
 #define GUI_PRELOAD_LEDGER_MAX_ENTRIES (GUI_PRELOAD_LEDGER_MAX_SLOTS * GUI_PRELOAD_LEDGER_MAX_FILES)
 
@@ -139,7 +155,8 @@ struct gui_preload_ledger_file {
 	char path[GUI_PRELOAD_LEDGER_PATH_MAX];
 	uint32_t length;
 	unsigned revision;
-	/** References held by requests, request leases, entry leases and queued glyph reads. */
+	/** References held by requests, request leases, entry leases, outline sets and queued
+	 * glyph reads. */
 	unsigned refs;
 	/** Entry leases among @c refs: font backings that keep the file without a request. */
 	unsigned leases;
@@ -150,13 +167,14 @@ struct gui_preload_ledger_file {
 	size_t struct_bytes;
 	/** Bytes of the immutable prefix buffer (prefix + 1). */
 	size_t prefix_bytes;
-	/** Bytes of the sorted fixed outline pointer array. */
-	size_t fixed_array_bytes;
-	/** Bytes of fixed outlines, the union of what published requests pin. */
-	size_t fixed_outline_bytes;
+	/** Bytes of its outline sets, the shared outlines of the text of pages and packs. */
+	size_t set_bytes;
 	/** Bytes of dynamic, evictable outlines. */
 	size_t recent_outline_bytes;
-	unsigned fixed_count;
+	/** Its outline sets, and those of them that no request uses. */
+	unsigned set_count, idle_sets;
+	/** The outlines in these sets, and how many of them have been read. */
+	unsigned outlines, loaded;
 	unsigned recent_count;
 };
 
@@ -175,11 +193,8 @@ struct gui_preload_ledger_entry {
 	size_t parser_bytes;
 	/** Bytes held by directory listing entries for this request. */
 	size_t folder_bytes;
-	/** Outlines staged for this request and not yet merged into a shared file. */
-	size_t private_outline_bytes;
-	unsigned private_count;
-	/** Per-file arrays of the outlines this request staged or pins. */
-	size_t pin_array_bytes;
+	/** Bytes of the list of the outlines its text needs, while an outline set is chosen. */
+	size_t wanted_bytes;
 	/** Bytes held by the font catalog being read for this page: 0 once it is read, and kept. */
 	size_t catalog_bytes;
 	/** Bytes of the resolved font lists a version 2 page keeps until it is discarded. */
@@ -219,5 +234,14 @@ struct gui_preload_ledger_summary {
 int gui_preload_ledger(struct gui_preload_ledger_entry *out, size_t max,
 		       struct gui_preload_ledger_file *files, size_t max_files,
 		       struct gui_preload_ledger_summary *summary);
+/**
+ * @brief Take what is left of the budget, for a test of what follows when it is short.
+ *
+ * GUI thread only. The bytes come from the heap as those of staged files do, and count as
+ * unattributed ones. What an earlier call took is given back first.
+ * @param leave Bytes of the budget to leave to the pages, SIZE_MAX for all of them.
+ * @return false when the heap does not have as many, and none are taken.
+ */
+bool gui_preload_hold(size_t leave);
 #endif
 #endif

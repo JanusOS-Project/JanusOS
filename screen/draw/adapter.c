@@ -317,8 +317,8 @@ void *epic_bands_open(const lv_draw_buf_t *to, size_t *size)
 	return draw_band_memory(size);
 }
 
-int epic_band_copy(uint16_t *to, unsigned to_stride, const uint16_t *from, unsigned from_stride,
-		   unsigned width, unsigned height)
+static int send(uint16_t *to, unsigned to_stride, const uint16_t *from, unsigned from_stride,
+		unsigned width, unsigned height, uint8_t alpha)
 {
 	composed = (struct draw_band){
 		.job = { .dst = to,
@@ -330,12 +330,27 @@ int epic_band_copy(uint16_t *to, unsigned to_stride, const uint16_t *from, unsig
 			 .src_w = width,
 			 .src_h = height,
 			 .format = BLIT_FMT_RGB565,
-			 .alpha = 255,
+			 .alpha = alpha,
+			 .plain = alpha != 255,
 			 .scale_x = 256,
 			 .scale_y = 256 },
 		.direct = true,
 	};
 	return draw_band_start(&composed);
+}
+
+int epic_band_copy(uint16_t *to, unsigned to_stride, const uint16_t *from, unsigned from_stride,
+		   unsigned width, unsigned height)
+{
+	return send(to, to_stride, from, from_stride, width, height, 255);
+}
+
+int epic_band_dim(uint16_t *to, unsigned to_stride, const uint16_t *from, unsigned from_stride,
+		  unsigned width, unsigned height, unsigned light)
+{
+	/* The engine multiplies by 256ths */
+	return light < 32 ? send(to, to_stride, from, from_stride, width, height, light * 8) :
+			    -EINVAL;
 }
 
 int epic_band_wait(void)

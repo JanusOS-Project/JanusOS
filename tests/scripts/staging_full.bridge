@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The staging budget used to its last byte, in Chinese, with the most there can be at once: the
+# launcher, a page over a page of Settings and the control center over those. What the heap had to
+# give is told then. In a budget with nothing left the language changes, the center closes and does
+# not open again, a page and a surface stay closed, and the watch goes on. With room again they
+# open. Then all of the budget once more, with the pictures of a cover beside it.
+
+wait 550
+x monitors hide
+wait 100
+x dc set phone/link state=1 name=
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 3000
+x crown press
+until 3000 crown press: root taken
+wait 600
+p 293 247
+wait 60
+r
+wait 1200
+p 205 220
+wait 60
+r
+wait 1200
+p 205 126
+wait 60
+r
+wait 1200
+x side press
+until 5000 control center opens
+wait 800
+x echo staging full
+x gui staging hold 0
+until 3000 staging: held
+x gui staging
+until 15000 staging totals:
+x mem
+until 3000 mem: lvgl:
+
+x echo staging language
+x dc call settings/locale_set language=en
+until 3000 settings/locale_set: status=0
+wait 1500
+x side press
+until 3000 control center closed
+until 5000 control: no page control
+wait 500
+shot staging_full_date.png
+x side press
+until 3000 control center given up
+x wm
+until 3000 pm: depth
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/date.xml
+wait 700
+x gui staging hold 0
+until 3000 staging: held
+p 205 220
+wait 60
+r
+until 5000 cannot open page time
+wait 500
+shot staging_full_datetime.png
+x crown press
+until 3000 crown press: app taken
+wait 1000
+x gui staging hold 0
+until 3000 staging: held
+p 249 323
+wait 60
+r
+wait 1500
+shot staging_full_launcher.png
+x wm
+until 3000 pm: depth
+
+x echo staging room
+x gui staging hold off
+until 3000 staging: held
+x wm
+until 3000 pm: depth
+p 249 323
+wait 60
+r
+wait 1500
+shot staging_room_steps.png
+x wm
+until 3000 pm: depth
+x side press
+until 5000 control center opens
+wait 800
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 3000
+x side press
+until 3000 control center closed
+wait 1000
+x crown press
+until 3000 crown press: launched taken
+wait 1000
+p 293 247
+wait 60
+r
+wait 1200
+p 205 220
+wait 60
+r
+wait 1200
+p 205 220
+wait 60
+r
+wait 1200
+shot staging_room_time.png
+x wm
+until 3000 pm: depth
+x gui staging
+until 15000 staging totals:
+
+# The pictures of a cover beside all of it, and another track while nothing can be staged
+x echo staging cover
+x crown press
+until 3000 crown press: app taken
+wait 1000
+p 117 247
+wait 60
+r
+wait 3000
+x side press
+until 5000 control center opens
+wait 800
+x gui staging hold 0
+until 3000 staging: held
+x mem
+until 3000 mem: lvgl:
+x side press
+until 3000 control center closed
+wait 500
+x dc call phone/music_ctl action=2
+until 3000 phone/music_ctl: status=0
+wait 2000
+shot staging_full_cover.png
+x wm
+until 3000 pm: depth
+x mem
+until 3000 mem: lvgl:
+x gui staging hold off
+until 3000 staging: held
+x echo staging done
+until 3000 staging done

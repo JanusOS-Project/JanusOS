@@ -1401,6 +1401,72 @@ static void check_opened(lv_obj_t *picker, int32_t value)
 	CHECK_EQ(ink(picker, CAPTION_INK).n, 0);
 }
 
+/* The heights of the numbers a Picker draws over black, from the top down: rows that have a color
+ * inside its border, up to one that has none. What has faded to a third is none */
+static unsigned heights(lv_obj_t *picker, int32_t *height, unsigned most)
+{
+	lv_draw_buf_t *shot = lv_snapshot_take(picker, LV_COLOR_FORMAT_ARGB8888);
+	int32_t w = lv_obj_get_width(picker), end = lv_obj_get_height(picker) - 3, from = -1;
+	unsigned n = 0;
+
+	CHECK(shot != NULL);
+	if (!shot)
+		return 0;
+	for (int32_t y = 3; y <= end; y++) {
+		const uint8_t *p = shot->data + (uint32_t)y * shot->header.stride;
+		bool lit = false;
+
+		for (int32_t x = w / 4; y < end && x < w - w / 4; x++)
+			lit |= LV_MAX3(p[4 * x], p[4 * x + 1], p[4 * x + 2]) > 0x55;
+		if (lit && from < 0)
+			from = y;
+		if (lit || from < 0)
+			continue;
+		if (n < most)
+			height[n++] = y - from;
+		from = -1;
+	}
+	lv_draw_buf_destroy(shot);
+	return n;
+}
+
+/* The options are drawn whole all along a turn, each as large as the value or as the others are at
+ * rest: neither cuts the other, nor the Picker's edge one of them */
+static void check_whole(lv_obj_t *page, lv_obj_t *picker)
+{
+	lv_obj_t *lines = lv_obj_get_child(picker, 0);
+	int32_t rest[3] = { 0 }, now[4], at = lv_obj_get_style_y(lines, LV_PART_MAIN);
+	unsigned between = 0;
+
+	CHECK_EQ(heights(picker, rest, 3), 3);
+	CHECK_EQ(rest[0], rest[2]);
+	CHECK(rest[1] > rest[0] + 6);
+	printf("  options %d and %d px high\n", (int)rest[0], (int)rest[1]);
+	CHECK(gui_crown_turn(page, 1, 6));
+	for (unsigned t = 0; t < 3000 && wheel_moving(picker); t += 5) {
+		unsigned n;
+
+		osal_sleep_ms(5);
+		gui_step();
+		if (lv_obj_get_style_y(lines, LV_PART_MAIN) == at)
+			continue;
+		at = lv_obj_get_style_y(lines, LV_PART_MAIN);
+		between++;
+		n = heights(picker, now, 4);
+		CHECK(n >= 2 && n <= 4);
+		for (unsigned i = 0; i < n; i++) {
+			if (LV_ABS(now[i] - rest[0]) <= 2 || LV_ABS(now[i] - rest[1]) <= 2)
+				continue;
+			printf("  FAIL %s:%d: %d px high with the lines at %d, not %d or %d\n",
+			       __FILE__, __LINE__, (int)now[i], (int)at, (int)rest[0],
+			       (int)rest[1]);
+			test_failures++;
+		}
+	}
+	CHECK(between >= 4);
+	CHECK(!wheel_moving(picker));
+}
+
 /* A finger that lifts where it went down, dy below the center of obj */
 static void tap_below(lv_obj_t *obj, int32_t dy, int32_t wobble)
 {
@@ -1461,6 +1527,8 @@ static void check_caption(void)
 	CHECK(ink(plain, OPTION_INK).n > 0);
 	tap(plain);
 	check_opened(plain, 2);
+	check_whole(page, plain);
+	check_opened(plain, 3);
 
 	/* The day at rest: the two lines centered in the field together */
 	check_captioned(days, "31", "Date");

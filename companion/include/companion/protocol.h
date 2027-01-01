@@ -32,6 +32,7 @@ enum companion_change {
 	COMPANION_TODAY = 1 << 1, /**< feature_today() */
 	COMPANION_SETTINGS = 1 << 2, /**< feature_settings() */
 	COMPANION_LOCATE = 1 << 3, /**< feature_locating() */
+	COMPANION_BOOT_MANAGER = 1 << 4, /**< boot_manager of feature_identity() */
 };
 
 /** @brief Why the watch ends a session by itself. */
@@ -46,13 +47,26 @@ enum companion_end {
  */
 enum companion_feature {
 	COMPANION_FEATURE_RING, /**< Ring. */
+	COMPANION_FEATURE_MEDIA, /**< Whatever has to do with what it plays. */
 	COMPANION_FEATURES, /**< How many there are. */
 };
 
 /** @brief What the watch may ask a phone for. Each belongs to a feature, host_feature(). */
 enum companion_ask {
 	COMPANION_RING, /**< Ring. */
+	COMPANION_MEDIA, /**< Do something with what it plays. */
+	COMPANION_FOLLOW, /**< Send all that changes of what it plays, or no longer. */
+	COMPANION_COVER, /**< Give a piece of a cover. */
 	COMPANION_ASKS, /**< How many there are. */
+};
+
+/** @brief What a phone can do with what it plays. */
+enum companion_media_action {
+	COMPANION_MEDIA_PLAY, /**< Play. */
+	COMPANION_MEDIA_PAUSE, /**< Pause. */
+	COMPANION_MEDIA_NEXT, /**< Go to the next track. */
+	COMPANION_MEDIA_PREVIOUS, /**< Go back to the one before. */
+	COMPANION_MEDIA_VOLUME, /**< Set the volume. */
 };
 
 /** @brief A request to the phone. */
@@ -65,20 +79,45 @@ struct companion_request {
 			/** How long, 0 to stop. */
 			uint8_t seconds;
 		} ring;
+		/** #COMPANION_MEDIA */
+		struct {
+			enum companion_media_action action;
+			/** The new volume, 0 to 100. */
+			uint8_t volume;
+		} media;
+		/** #COMPANION_FOLLOW */
+		struct {
+			bool on;
+			/** The longest edge of a cover in pixels, and its most bytes. */
+			uint16_t cover_edge;
+			uint32_t cover_bytes;
+		} follow;
+		/** #COMPANION_COVER */
+		struct {
+			uint32_t cover, offset;
+			/**
+			 * Room for so many bytes from the offset on, which stays until the answer.
+			 * The protocol may ask for fewer.
+			 */
+			uint8_t *into;
+			uint32_t size;
+		} cover;
 	};
 };
 
 /** @brief What became of a request. */
 struct companion_answer {
 	/**
-	 * 0; -ETIMEDOUT if the phone did not answer; -ENOTCONN if its session has ended; another
-	 * negative errno if it refuses.
+	 * 0; -ETIMEDOUT if the phone did not answer; -ENOTCONN if its session has ended; -EBADMSG
+	 * if its answer makes no sense; another negative errno if it refuses.
 	 */
 	int rc;
+	/** #COMPANION_COVER: the size of the whole cover, and how much is at into now. */
+	uint32_t total, len;
 };
 
 /** Requests that wait for their answer at a time in a session. The host asks for no more. */
-#define COMPANION_REQUESTS_MAX 4
+#define COMPANION_REQUESTS_MAX 12
 
 /** @brief A protocol: its functions, and what it needs of the host. */
 struct companion_protocol {

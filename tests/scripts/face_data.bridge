@@ -30,6 +30,10 @@ until 15000 power/saver_set: status=0
 
 x health 72 12345
 until 15000 health/steps: steps=12345 goal=10000
+# Its alert comes over the face, and goes with the crown
+until 8000 alert_goal shown
+x crown press
+until 3000 alert_goal closed
 wait 1200
 x echo face goal
 x tree

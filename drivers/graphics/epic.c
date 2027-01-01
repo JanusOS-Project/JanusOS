@@ -208,7 +208,7 @@ static int submit(const struct device *dev, const struct blit_job *j)
 	d->timing = (struct blit_timing){ 0 };
 	k_sem_reset(&d->done);
 	d->deadline = k_uptime_get() + TIMEOUT_MS;
-	if ((!j->alpha || (j->src && !window.visible)) && !j->bg) {
+	if ((!j->alpha || (j->src && !window.visible)) && !j->bg && !j->plain) {
 		k_sem_give(&d->done);
 		return 0;
 	}

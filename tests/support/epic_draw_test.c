@@ -218,6 +218,64 @@ static bool band(const lv_draw_buf_t *to, const lv_area_t *part, bool fails)
 	return failed == fails;
 }
 
+/* Bands of every color darkened by each step, against what the CPU makes of them (sample_dim()):
+ * one step of a channel apart at most, nothing beside it changed, and the band still whole. Reports
+ * how many pixels differ and how long one of all the output takes, beside a copy */
+static unsigned dimmed(const lv_draw_buf_t *to)
+{
+	unsigned wrong = 0, apart = 0, peak = 0;
+	uint32_t us[2];
+
+	for (unsigned light = 1; light < 32; light++) {
+		unsigned w = MAX_SIDE - 7, h, differ = 0;
+		size_t size = 0;
+		uint16_t *memory = epic_bands_open(to, &size);
+
+		if (!memory)
+			return 1;
+		h = MIN(MAX_SIDE - 1, size / (MAX_SIDE * 2));
+		memset(output, 0x55, sizeof(output));
+		for (unsigned i = 0; i < MAX_SIDE * h; i++)
+			memory[i] = (i + light * 2048) * 7919;
+		if (epic_band_dim(output + MAX_SIDE + 3, MAX_SIDE, memory, MAX_SIDE, w, h, light) ||
+		    epic_band_wait())
+			wrong++;
+		for (unsigned i = 0; i < PIXELS; i++) {
+			unsigned x = i % MAX_SIDE - 3, y = i / MAX_SIDE - 1;
+			uint16_t px = (y * MAX_SIDE + x + light * 2048) * 7919;
+			unsigned d;
+
+			if (x >= w || y >= h) {
+				wrong += output[i] != 0x5555;
+				continue;
+			}
+			px = ((px >> 11) * light / 32) << 11 | ((px >> 5 & 63) * light / 32) << 5 |
+			     (px & 31) * light / 32;
+			d = delta(output[i], px);
+			differ += d != 0;
+			peak = MAX(peak, d);
+		}
+		for (unsigned i = 0; i < MAX_SIDE * h; i++)
+			wrong += memory[i] != (uint16_t)((i + light * 2048) * 7919);
+		apart = MAX(apart, differ);
+	}
+	for (unsigned dims = 0; dims < 2; dims++) {
+		size_t size = 0;
+		uint16_t *memory = epic_bands_open(to, &size);
+		unsigned h = MIN(MAX_SIDE, size / (MAX_SIDE * 2));
+		uint32_t stamp = k_cycle_get_32();
+
+		wrong +=
+			(dims ? epic_band_dim(output, MAX_SIDE, memory, MAX_SIDE, MAX_SIDE, h, 16) :
+				epic_band_copy(output, MAX_SIDE, memory, MAX_SIDE, MAX_SIDE, h)) ||
+			epic_band_wait();
+		us[dims] = k_cyc_to_us_floor32(k_cycle_get_32() - stamp);
+	}
+	LOG_INF("dimmed wrong %u, %u steps apart at most, in %u pixels of a band; %u us, a copy %u",
+		wrong, peak, apart, us[1], us[0]);
+	return wrong + (peak > 1);
+}
+
 /* Taking the memory while the draw unit still writes: its fill is complete then */
 static bool drained(const lv_draw_buf_t *to)
 {
@@ -278,9 +336,10 @@ static unsigned bands(void)
 	wrong += epic_bands_open(&to, &size) != NULL;
 	epic_draw_policy(EPIC_FORCE);
 	wrong += !drained(&to);
+	wrong += dimmed(&to);
 	stamp = k_cycle_get_32();
 	wrong += !band(&to, &parts[1], false);
-	LOG_INF("bands %u wrong %u, one of %u pixels %u us", 3 * (unsigned)ARRAY_SIZE(parts) + 5,
+	LOG_INF("bands %u wrong %u, one of %u pixels %u us", 3 * (unsigned)ARRAY_SIZE(parts) + 6,
 		wrong, lv_area_get_size(&parts[1]), k_cyc_to_us_floor32(k_cycle_get_32() - stamp));
 	return wrong;
 }

@@ -24,6 +24,14 @@ enum feature_setting {
 	FEATURE_STEP_GOAL = 1 << 6, /**< step_goal */
 	FEATURE_AUTO_TIME = 1 << 7, /**< auto_time */
 	FEATURE_AUTO_LANGUAGE = 1 << 8, /**< auto_language */
+	FEATURE_QUIET_AUTOMATIC = 1 << 9, /**< quiet_automatic */
+	FEATURE_QUIET_FROM = 1 << 10, /**< quiet_from_min */
+	FEATURE_QUIET_TO = 1 << 11, /**< quiet_to_min */
+	FEATURE_HAPTICS = 1 << 12, /**< haptics */
+	FEATURE_SIT = 1 << 13, /**< sit */
+	FEATURE_SIT_INTERVAL = 1 << 14, /**< sit_interval_min */
+	FEATURE_SIT_FROM = 1 << 15, /**< sit_from_min */
+	FEATURE_SIT_TO = 1 << 16, /**< sit_to_min */
 };
 
 /** @brief Values of settings: those whose bit is in has. The others are 0. */
@@ -38,6 +46,18 @@ struct feature_settings {
 	uint32_t timeout_s;
 	/** Steps to reach in a day, 100 to 100000. */
 	uint32_t step_goal;
+	/** Local minutes of the day at which Do Not Disturb begins and ends by itself, not equal */
+	uint32_t quiet_from_min, quiet_to_min;
+	/** Minutes without a walk until the reminder to get up, 15 to 240. */
+	uint32_t sit_interval_min;
+	/** Local minutes of the day between which it reminds. Not equal. */
+	uint32_t sit_from_min, sit_to_min;
+	/** Do Not Disturb begins and ends by itself every day. */
+	bool quiet_automatic;
+	/** The watch vibrates. */
+	bool haptics;
+	/** There is a reminder to get up. */
+	bool sit;
 	/** Raising the wrist turns the screen on. */
 	bool raise_to_wake;
 	/** The 12-hour clock. */

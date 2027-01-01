@@ -12,7 +12,10 @@
 #include <zephyr/drivers/regulator.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 #include <zephyr/sys/byteorder.h>
+
+LOG_MODULE_REGISTER(sc7a20h, CONFIG_SENSOR_LOG_LEVEL);
 
 #define WHO_AM_I  0x0f
 #define MODE	  0x1f
@@ -37,6 +40,13 @@
 #define FIFO_COUNT  GENMASK(4, 0)
 #define FRAME_SIZE  6
 #define CHUNK	    8
+
+/* From the supply to the first read. The data sheet has no time for it, only that the chip then
+ * loads its trim values. The one on a Max+ board answered after 0.6 ms. This is what Zephyr gives
+ * the LIS2DH (AN5005), whose registers these are. The regulator's startup-delay-us does not do:
+ * regulator_enable() leaves it out, and has nothing to wait for when the panel, on the same
+ * supply, was first. */
+#define POWER_ON_MS 5
 
 struct sc_config {
 	struct i2c_dt_spec bus;
@@ -286,6 +296,30 @@ static int channel_get(const struct device *dev, enum sensor_channel chan, struc
 	return 0;
 }
 
+/* Not every bus driver has a recovery. Those that do lock out the bus's other users. */
+static int free_bus(const struct i2c_dt_spec *bus)
+{
+	int rc = i2c_recover_bus(bus->bus);
+
+	return rc == -ENOSYS ? 0 : rc;
+}
+
+/* On a bus that is free this fails for a chip that needs longer than the wait, or one that lost its
+ * clock in the middle of a byte and holds a line. Free the bus again and try once more. */
+static int first_read(const struct i2c_dt_spec *bus, uint8_t *who)
+{
+	int rc = i2c_reg_read_byte_dt(bus, WHO_AM_I, who);
+
+	if (rc != -EBUSY && rc != -EIO && rc != -ETIMEDOUT)
+		return rc;
+	LOG_WRN("first read failed (%d), recovering I2C", rc);
+	rc = free_bus(bus);
+	if (rc)
+		return rc;
+	k_msleep(POWER_ON_MS);
+	return i2c_reg_read_byte_dt(bus, WHO_AM_I, who);
+}
+
 static int probe(const struct device *dev)
 {
 	const struct sc_config *cfg = dev->config;
@@ -295,14 +329,21 @@ static int probe(const struct device *dev)
 
 	if (!i2c_is_ready_dt(&cfg->bus) || !gpio_is_ready_dt(&cfg->irq))
 		return -ENODEV;
-	rc = i2c_reg_read_byte_dt(&cfg->bus, WHO_AM_I, &who);
-	if (rc)
+	/* The lines were low while the supply was off. The controller takes that for a bus in use,
+	 * and goes on so however long they are up: every transfer fails until it is recovered. */
+	rc = cfg->vin ? free_bus(&cfg->bus) : 0;
+	if (!rc)
+		rc = first_read(&cfg->bus, &who);
+	if (!rc)
+		rc = i2c_reg_read_byte_dt(&cfg->bus, VERSION, &version);
+	if (rc) {
+		LOG_ERR("does not answer (%d)", rc);
 		return rc;
-	rc = i2c_reg_read_byte_dt(&cfg->bus, VERSION, &version);
-	if (rc)
-		return rc;
-	if (who != 0x11 || version != 0x28)
+	}
+	if (who != 0x11 || version != 0x28) {
+		LOG_ERR("answers with ID %02x, version %02x, not one of these", who, version);
 		return -ENODEV;
+	}
 	data->dev = dev;
 	k_mutex_init(&data->lock);
 	k_work_init(&data->work, notify);
@@ -327,6 +368,7 @@ static int init(const struct device *dev)
 	rc = regulator_enable(cfg->vin);
 	if (rc)
 		return rc;
+	k_msleep(POWER_ON_MS);
 	rc = probe(dev);
 	if (rc)
 		regulator_disable(cfg->vin);

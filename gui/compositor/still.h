@@ -27,7 +27,8 @@ void still_give(lv_obj_t *page, gui_surface_t picture);
 /*
  * The still of a page for another picture's owner, with a reference of its own: 1 and the picture
  * once it shows the page as it is now; 0 after drawing so many rows of what has changed, with more
- * to draw; -1 without a still, or while the page moves by itself
+ * to draw; -1 without a still, or while the page moves by itself, but for one in sight of which
+ * nothing has changed since the still was drawn
  */
 int still_share(lv_obj_t *page, unsigned int rows, gui_surface_t *out);
 

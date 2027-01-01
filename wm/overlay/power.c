@@ -7,6 +7,7 @@
 #include "gui/measure.h"
 #include "gui/motion.h"
 #include "wm/power.h"
+#include "alert.h"
 #include "battery.h"
 #include "phone.h"
 #include "wm/layer.h"
@@ -86,6 +87,7 @@ int wm_power_open(void)
 		return 0;
 	battery_close();
 	phone_panel_yield();
+	alert_yield();
 	requested = true;
 	if (!gui_schedule(preload, &menu, true))
 		return 0;

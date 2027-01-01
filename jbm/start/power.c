@@ -2,19 +2,22 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The watch's power as JBM starts and ends, see power.h; and what start_power_on() does
- * (start.h).
+ * The watch's power as JBM starts and ends, see power.h; what start_power_on() does (start.h); and
+ * on which watch the charger is set up (start_internal.h).
  */
 #include "jbm/start/power.h"
 #include "jbm/start/start.h"
+#include "start_internal.h"
 
 #include "jbm/start/fallback.h"
 #include "jbm/start/keys.h"
 #include "jbm/front/screen_power.h"
+#include "jbm/jobs/takeover.h"
 #include "jbm/watch/model.h"
 #include "jbm/guard/battery.h"
 #include "jbm/guard/region.h"
 #include "jbm/guard/restart.h"
+#include "jbm/guard/test_switch.h"
 
 #include "logram/logram.h"
 #include "osal/osal.h"
@@ -64,6 +67,45 @@ void power_turn_off(void)
 	sys_poweroff();
 }
 
+/* What JBM made of the charger in this start */
+static enum {
+	CHARGER_AS_FOUND, /* not one register written */
+	CHARGER_TRIED, /* its setup failed on the way */
+	CHARGER_SET_UP
+} s_charger_is;
+
+/*
+ * The charger set up, on a watch that is JBM's to set it up on: true if this call did it, which
+ * leaves its current at 8 mA. The start goes on without
+ */
+static bool charger_set_up(void)
+{
+	int rc;
+
+	if (test_charger_as_found() || s_charger_is == CHARGER_SET_UP)
+		return false;
+	rc = power_charger_set_up();
+	s_charger_is = rc == 0 ? CHARGER_SET_UP : CHARGER_TRIED;
+	if (rc != 0)
+		LOG_WRN("the charger is not set up (%d)", rc);
+	return rc == 0;
+}
+
+void charger_if_taken_over(void)
+{
+	if (takeover_certain_raw())
+		(void)charger_set_up();
+}
+
+void charger_if_known(bool known, const char *why)
+{
+	if (known && charger_set_up())
+		power_screen_again();
+	if (s_charger_is == CHARGER_AS_FOUND)
+		LOG_INF("the charger is left as it was found: %s",
+			test_charger_as_found() ? "a build that leaves every charger so" : why);
+}
+
 /*
  * After a power-off: on once the crown is held, or on the charger; off again else, the crown
  * let go or the charger's interrupt with the charger gone. The hold is not timed: the boot ROM
@@ -90,8 +132,9 @@ enum power_start power_on_check(uint32_t cause, bool (*may_power_off)(void))
 		LOG_INF("not a watch it knows: on all the same");
 		return POWER_START_POWER;
 	}
-	/* Already up where it is not deferred */
+	/* Already up where it is not deferred; and JBM's to set up, on a watch it knows */
 	(void)device_init(s_charger);
+	(void)charger_set_up();
 	if (power_charger_online()) {
 		LOG_INF("on the charger: turning on");
 		return POWER_START_CHARGER;
@@ -185,9 +228,9 @@ static bool may_power_off(void)
  * on a watch JBM does not know, one that hangs as it starts resets the watch, its start one that
  * failed, for main() is watched meanwhile. One that does not come up is gone on without, as one
  * that is missing. Not the displays: the start brings the screen up only when it has something to
- * show (wake.c). Nor the watchdog the Bluetooth node names (sifli,wdt): it is the LCPU's, whose
- * registers fault while the LPSYS sleeps, and the Bluetooth driver starts it once the LPSYS is
- * awake.
+ * show, and then the touch panel, which has its supply from it (wake.c). Nor the watchdog the
+ * Bluetooth node names (sifli,wdt): it is the LCPU's, whose registers fault while the LPSYS sleeps,
+ * and the Bluetooth driver starts it once the LPSYS is awake.
  */
 #if DT_HAS_COMPAT_STATUS_OKAY(sifli_sf32lb_mailbox) && \
 	DT_NODE_HAS_PROP(DT_COMPAT_GET_ANY_STATUS_OKAY(sifli_sf32lb_mailbox), sifli_wdt)
@@ -205,7 +248,7 @@ static void parts_start(void)
 		int rc;
 
 		if (!(dev->flags & DEVICE_FLAG_INIT_DEFERRED) || DEVICE_API_IS(display, dev) ||
-		    dev == BT_WDT)
+		    dev == start_touch || dev == BT_WDT)
 			continue;
 		/* Already up after a wake-up by the charger */
 		rc = device_init(dev);

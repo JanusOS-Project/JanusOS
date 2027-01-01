@@ -7,12 +7,15 @@ Live drawing callbacks borrow data that must remain valid during rendering.
 - Zero-initialize scenes. Keep the source stable through every capture band or cancellation.
 - Release the caller reference independently of the scene. Handle eviction of offered surfaces.
 - Apply the active layer clip inside the compositor. Use gui_paint_clip()
-  in live painters and keep private draw task fields inside renderer code.
+  in live painters, and gui_paint_narrow() to cut off what an object draws of itself.
+  Keep private draw task fields inside renderer code.
 - Invalidate old and new bounds. Preserve circular clipping, opacity and backdrop coverage.
 - List in a `gui_tiles_fn` exactly what the painter would paint. Leave a scene that has
   anything but opaque, unturned RGB565 pictures to the draw by planes, never draw part of it.
 - Compose into a band only while it is not being copied, and keep it until its copy has
   succeeded. Never have the CPU write the layer while a copy is under way.
+- Have a device darken (`gui_bands.dim`) only a band with one picture alone over a black ground, and
+  have the CPU darken it again from the band if that copy fails.
 - Thaw a plane only where its picture is what the painter would draw. Otherwise make it live.
 - Keep the picture of a scrolling list (`scroll.c`) equal to what LVGL would draw: every
   change comes through the display's invalidated areas, but for those told while LVGL draws,

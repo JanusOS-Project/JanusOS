@@ -41,8 +41,8 @@ struct gui_motion {
 	/** What gui_motion_to() was given. */
 	void *owner;
 	gui_motion_frame_fn frame;
-	/** Whether it is under way. */
-	bool active;
+	/** Whether it is under way, and whether it lets other work go first. */
+	bool active, calm;
 };
 
 /**
@@ -87,9 +87,34 @@ void gui_motion_to(struct gui_motion *m, int32_t target, uint32_t ms, gui_motion
 bool gui_motion_run(struct gui_motion *m, gui_motion_frame_fn frame, void *owner);
 
 /**
+ * @brief Say that a motion which is under way moves so slowly that a late frame shows nowhere, or
+ * no longer.
+ *
+ * It goes on, frame by frame. But it does not count as one in gui_motion_busy() meanwhile, so that
+ * work which waits for the gui to be at rest gets its turn, for a motion that goes on for minutes.
+ *
+ * @param m    The motion; nothing happens if it is not under way. The next one starts without.
+ * @param calm Whether it is that slow.
+ */
+void gui_motion_calm(struct gui_motion *m, bool calm);
+
+/**
+ * @brief Have all motions stand still where they are, for the moment before something covers them.
+ *
+ * What is made ready to come over a page has to draw it, and would draw it again after each frame
+ * of a motion on it. None gets a frame meanwhile but the last one, if its time is over, and none
+ * counts in gui_motion_busy(). The text of a Marquee stands with them. The clock goes on: let go,
+ * each is where it would have been. So this is for some tens of ms, and whoever asks for it lets go
+ * whatever comes of it.
+ *
+ * @param hold Whether they are to stand still.
+ */
+void gui_motion_hold(bool hold);
+
+/**
  * @brief Tell whether any motion of the gui is under way, for work that is to wait until none is.
  *
- * @return True if one is, whoever owns it.
+ * @return True if one is that is neither calm nor held, whoever owns it.
  */
 bool gui_motion_busy(void);
 

@@ -18,6 +18,8 @@ struct widget_def {
 
 static struct widget_def s_widgets[MAX_WIDGETS];
 static size_t s_nwidgets;
+/* The component of the page whose attributes are applied now */
+static const char *s_component;
 static void def_marker(lv_event_t *e)
 {
 	LV_UNUSED(e);
@@ -75,7 +77,16 @@ lv_obj_t *plan_widget(const char *tag, lv_obj_t *parent)
 	return NULL;
 }
 
-bool plan_apply_widget(const struct ui_node *node, lv_obj_t *obj)
+lv_subject_t *loader_attr_subject(const char *name)
+{
+	lv_subject_t *subject = loader_subject_find(s_component, name);
+
+	if (!subject)
+		LV_LOG_WARN("%s: no subject \"%s\"", s_component, name);
+	return subject;
+}
+
+bool plan_apply_widget(const struct ui_node *node, lv_obj_t *obj, const char *component)
 {
 	const struct widget_def *w = widget_of(obj);
 
@@ -83,6 +94,7 @@ bool plan_apply_widget(const struct ui_node *node, lv_obj_t *obj)
 		return false;
 	/* Keep registration order. A later field can depend on a slot or
 	 * mode selected by an earlier one, regardless of file ordering. */
+	s_component = component;
 	for (const char *const *p = w->attrs; p && *p; p++)
 		for (unsigned i = 0; i < node->count; i++) {
 			const struct ui_field *f = &node->fields[i];

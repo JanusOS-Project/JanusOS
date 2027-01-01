@@ -62,7 +62,7 @@ bool layout_table_old(enum ftab_copy which, const struct ftab *t);
 
 /**
  * @brief Take the places a table is for, by layout_table_old(): before a slot is looked for, by the
- * program that writes them, JBM.
+ * program that writes them, JBM, and by boot_jbm_version() (boot/jbm.h), which only reads one.
  *
  * @param which The one at 0x0 if it reads, else the backup if that and its state do.
  * @param t     The table, or NULL where neither reads: the places are not known then, but on a

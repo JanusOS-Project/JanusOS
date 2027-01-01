@@ -54,6 +54,8 @@ struct display_activity {
 	bool interacting; /**< Active or just delivered input, including stationary contact. */
 	bool protected_view; /**< A modal or a transition protects against wrist lowering. */
 	bool keep_visible; /**< A foreground operation requires continuous visibility. */
+	/** What is shown is looked at without a touch. No time-out then, and the wrist as ever. */
+	bool watched;
 };
 
 /**
@@ -95,7 +97,8 @@ static inline enum display_action display_decide(struct display_gesture *pending
 		*pending = event;
 		return DISPLAY_KEEP;
 	}
-	if (activity->timeout_ms && activity->inactive_ms >= activity->timeout_ms)
+	if (!activity->watched && activity->timeout_ms &&
+	    activity->inactive_ms >= activity->timeout_ms)
 		return DISPLAY_TIMEOUT;
 	return DISPLAY_KEEP;
 }

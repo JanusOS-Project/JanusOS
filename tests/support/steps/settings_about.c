@@ -206,13 +206,14 @@ static bool indicator_went(char *note, size_t size)
 static const struct ws_step s_steps[] = {
 	/* 1: the press on the face opens the launcher */
 	PRESS("1 face crown press", "root", "launcher", 0),
-	/* 2: a tap on Settings' icon slides it to the middle and opens Settings' root, which has
-	 * no crown target */
+	/* 2: a tap on Settings' icon slides it to the middle and opens Settings' root, whose
+	 * list is the crown's */
 	{ .what = "2 tap settings",
 	  .event = WS_TAP,
 	  .at = settings_cell,
 	  .layer = "launched",
 	  .front = "preferences",
+	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
 	/* 3: its About row opens About over it, at the start of its list */
@@ -236,6 +237,7 @@ static const struct ws_step s_steps[] = {
 	  .id = "back",
 	  .layer = "launched",
 	  .front = "preferences",
+	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
 	/* 9: the press is a launched destination's back: the launcher, as Settings found it */

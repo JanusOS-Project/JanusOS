@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Usage: .github/act.sh [-C TREE] [-w WORK] ci|release [TAG] [act's options]
+# Usage: .github/act.sh [-C TREE] [-w WORK] ci|release [TAG|PROGRAM] [act's options]
 #
 # Runs a workflow on this machine with act (https://nektosact.com) and docker, in containers of
-# Ubuntu 24.04 as GitHub's: ci.yml as a push to main does, release.yml as a push of TAG, or
-# without one as started by hand, a rehearsal. Nothing is published, whatever the workflow.
+# Ubuntu 24.04 as GitHub's: ci.yml as a push to main does, release.yml as a push of TAG, jbm-v0.0.2
+# or janusos-v0.0.2, or as started by hand, a rehearsal, for PROGRAM: jbm, janusos or both, which it
+# is without one. Nothing is published, whatever the workflow.
 #
 # TREE is a clone of the repository, the current directory by default. Make one for a release: it
 # is to have the tag, which the repository itself gets only when the release is meant
@@ -27,12 +28,14 @@ while getopts C:w: o; do
 	esac
 done
 shift $((OPTIND - 1))
-workflow=${1:?usage: act.sh [-C TREE] [-w WORK] ci|release [TAG] [act options]}
+workflow=${1:?usage: act.sh [-C TREE] [-w WORK] ci|release [TAG|PROGRAM] [act options]}
 shift
-tag=
-if [[ $workflow == release && ${1:-} == v* ]]; then
-	tag=$1
-	shift
+tag='' program=both
+if [[ $workflow == release ]]; then
+	case ${1:-} in
+	v[0-9]* | [a-z]*-v*) tag=$1; shift ;;
+	jbm | janusos | both) program=$1; shift ;;
+	esac
 fi
 work=${work:-$tree/build/act}
 mkdir -p "$work"
@@ -41,17 +44,17 @@ rm -rf "$work/handover"
 mkdir -p "$work/handover"
 
 head=$(git -C "$tree" rev-parse HEAD)
-event=push
+event=push inputs=
 case $workflow,$tag in
 ci,) ref=refs/heads/main ;;
 release,?*) ref=refs/tags/$tag ;;
 release,)
-	event=workflow_dispatch
+	event=workflow_dispatch inputs="\"inputs\": {\"program\": \"$program\"}, "
 	ref=refs/heads/$(git -C "$tree" rev-parse --abbrev-ref HEAD) ;;
 *) echo "act.sh: $workflow is ci or release" >&2; exit 2 ;;
 esac
-printf '{"ref": "%s", "after": "%s", "repository": {"default_branch": "main"}}\n' \
-	"$ref" "$head" > "$work/event.json"
+printf '{"ref": "%s", "after": "%s", %s"repository": {"default_branch": "main"}}\n' \
+	"$ref" "$head" "$inputs" > "$work/event.json"
 
 container="--cpus ${CPUS:-4} -v $work/handover:/handover:z"
 env=(--env JANUS_HANDOVER=/handover --env JOBS="${JOBS:-4}")

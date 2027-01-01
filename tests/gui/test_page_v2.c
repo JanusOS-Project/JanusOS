@@ -646,6 +646,7 @@ static void check_bad_file(lv_obj_t *scr)
 	size_t heap;
 	int owner = 0;
 
+	idle();
 	font_trim();
 	idle();
 	gui_font_stats(&fs_before);

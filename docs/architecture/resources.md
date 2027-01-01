@@ -40,7 +40,10 @@ The implementation has no second page parser or unstaged XML path.
   bytes atomically and notify through `resource_changed`. New lookups and
   revision-sensitive caches can then see the replacement. A live widget may
   still own an earlier decoded image. Storage counts a revision too when it
-  mounts or erases `/user`, whose files may stand in for the system's.
+  mounts a `/user` that has files to stand in for the system's, and when it erases
+  one, but only in a build that reads them there. Do not count one when nothing has
+  changed: the pages that are open keep what they have staged, and the next page
+  stages all of it again beside that, for which the budget has no room.
 
 ## Fonts
 
@@ -92,9 +95,7 @@ Handle loading, ready and failed states explicitly. Call `gui_preload_release`
 on completion or cancellation.
 
 After `GUI_READY`, register the plan on the GUI thread. A page can have two
-ready requests at the same revision while the language changes. For
-streamed fonts, each request stages outlines for its own language packs.
-For a new plan,
+ready requests at the same revision while the language changes. For a new plan,
 `stage_document()` must match the page path, requested revision and current
 language. If no ready document matches, it returns no document or lease.
 The caller can stage the page again. Ordinary file lookups still share
@@ -129,7 +130,8 @@ An existing plan's lease keeps the parsed source and its staged dependencies
 alive across a language change and after the requesting owner leaves.
 Release the plan after the last view and its bindings. Large
 streamable fonts index exact outline ranges for decoded text and the active
-language packs. Later text uses a separate evictable outline list. A font
+language packs, which are read [once for all pages](#shared-staging). Later text
+uses a separate evictable outline list. A font
 with tables after its outlines must fit entirely in the staging budget.
 
 Predict expensive reads when navigation gives a useful hint. A launcher
@@ -166,27 +168,49 @@ which carries its document or the bytes `gui_preload_data` borrows, and a
 font promoted from a direct handle stay private. Each request keeps its own
 document, language, diagnostic and cancellation.
 
-The worker stages the outlines a request's text needs into a private list,
-reading only the immutable index. When the GUI thread first observes the
-request ready, it merges that list into the file's sorted fixed set. Each
-fixed outline counts the published requests that pin it, and a duplicate is
-freed. Releasing a request unpins its outlines on the GUI thread and frees
-those no other request pins. The fixed set is therefore the union of what
-live requests need. After publication only the GUI thread reads or changes a
-file's fixed set and evictable list, and `stage_read()` copies bytes out. A
-cancelled request never published anything and leaves other requests'
-outlines untouched.
+The outlines that text needs of a streamable font are read once for all requests
+that name the file at one revision, and stay in memory after the last of them. They
+are in **sets**. A set belongs to one staged file, so to one font, weight and
+revision, and to one language. Under those of every language is one with ASCII and
+the text of the English pack, which every language falls back to. Another language
+has one on top of that with what its own pack needs besides. A page whose own text,
+or whose face's pack, needs an outline that is in none of these adds a set of just
+the missing ones. A page in the system's packs therefore finds all of its outlines
+there, and opening it, also for the first time, reads none.
+
+The worker makes a set, reserves it whole and reads its outlines in the order of the
+file. Its index never changes, and a counter says how many outlines are there, so the
+GUI thread reads those without a lock while the worker reads on. A request is ready
+once its sets are complete. A second request that needs one that is still being
+read goes on with it where the first one stopped, and so does the next one after a
+request that was cancelled: no outline is read twice or lost. The worker reads eight
+runs of outlines in a turn, about 10 ms, and then takes what else it has been given, so
+that a page whose outlines are there does not wait for one whose are not.
+
+`gui_preload_ahead()` has the sets of the language read before a page needs them, for
+the fonts of all text styles. `main` calls it after the first frame. It is done then and after
+each change of the language or of the resource revision, once the worker has nothing
+else to do, a file or eight runs at a time. A change while it runs cancels it and starts it
+over for the new one.
+
+Only the GUI thread takes a set away, and never one that a request uses. The sets of
+another language or an older revision go as soon as nobody uses them. The others go
+when room is needed: `stage_trim()` lets go of all that nobody uses, for
+a request that does not fit the budget or the heap and in `font_trim()`. A file with a
+prefix goes with the last set, request or lease that holds it. What did not fit ahead is read by
+the page that needs it. At most eight sets of pages' own text stay on top of each other
+without a request.
 
 There are two kinds of lease, both closed with `stage_close()`. A request
 lease, from `stage_open()` or `stage_document()`, holds its request, with
-its document and pins, and the file. A plan's document lease is one. An
+its document and outline sets, and the file. A plan's document lease is one. An
 entry lease, from `stage_open_entry()` or `stage_promote()`, holds only the
-file: its prefix, its handle and the outlines live requests pin or the
-recent list holds. Font backings use entry leases. A page's text stays
-readable through its own request's pins, which its plan's document lease
-keeps. A glyph no live request pins goes through the recent list:
+file: its prefix, its handle and the outlines its sets and the
+recent list have. Font backings use entry leases. A page's text stays
+readable through its own request's sets, which its plan's document lease
+keeps. A glyph that is in no set goes through the recent list:
 `stage_glyph()` queues it, the label waits and is refreshed when it
-arrives. A queued glyph read also holds only the file. Only the font
+arrives. An outline of the recent list that a new set has too is freed. A queued glyph read also holds only the file. Only the font
 manager's faces probe glyphs before TinyTTF reads them. A reader without
 that path, such as a TinyTTF font created directly on `S:`, gets zeros for
 an outline that is not staged; sysfs logs the first such read of each file
@@ -205,33 +229,40 @@ observed yet, a resubmission after a budget failure and a finished glyph read
 not yet adopted. A test can wait for it without running the GUI thread. A file kept only by an idle font face stays shared: the next
 request that names it takes a reference without reading the prefix again.
 
-Neither the outlines that other requests have brought nor idle faces must cost
-a page its staging. When the worker's reservation for a request does not fit
-the budget, it marks the request and gives back what it has staged for it, so
-that the next one has that room; file, parse and cancellation failures leave
-the mark clear. When the owner next polls the failed request, the GUI thread
-first merges the private outlines of all requests that are ready and that
-nobody has polled yet. Each of these has a copy of its own of what its text
-and its packs need, about 150 KB in Chinese, and a change of the language
-stages all pages at once. If a request has been merged or has gone since the
-failed one was submitted, there is room, and the failed one is submitted
-again. If not, the GUI thread calls the reclaim callback registered with
-`stage_set_reclaim()`, once for a request. The font manager registers one that
-trims every idle face and reports whether there were any. Before it is
+What is kept for later must not cost a page its staging. When the worker's reservation for a
+request does not fit the budget, or the heap, it marks the request and gives back what it has staged
+for it, so that the next one has that room; file, parse and cancellation failures leave
+the mark clear. When the owner next polls the failed request and another one has gone since
+it was submitted, there is room, and it is submitted again. If not, the GUI thread
+calls the reclaim callback registered with `stage_set_reclaim()`, once for a request. The
+font manager registers one that trims every idle face and every outline set nobody uses, and reports
+whether there were any. Before it is
 submitted again the slot is cleared on the worker, after the released files,
 for the same owner, path, revision and language. The owner sees
 `GUI_LOADING` throughout and `gui_preload_stats` counts each retry. A failure
 with nothing left to release is final and `gui_preload_error()` reports
 "staging budget exceeded".
 
-So the budget has to hold what the live pages share and one private copy
-besides: 935 KB of 1 MiB in Chinese with the system's pages, a slide's
-neighbours and the control center. A new character in the packs takes 0.8 KB
-of that, in three weights and twice.
+The outlines of the packs in three weights take 26 KB in English and 188 KB in Chinese, beside
+92 KB a weight for the tables before them. With the system's pages, a slide's neighbours and the
+control center 783 KB of 1,280 KiB (1,311 KB) are staged at most in Chinese, also as
+the language changes. `qemu_first_start_zh` says how much it is. A new character in the packs takes
+0.7 KB of that, its outlines in three weights.
+
+`CONFIG_JANUS_PRELOAD_KB` is that limit. Nothing is reserved for it: what is staged
+comes from the heap, block by block. With a page over Settings, the launcher
+under it, the control center over it and the budget used to its last byte the
+heap of the simulator has 5.2 MB in use at most, also as one track of
+[Now Playing](now-playing.md) follows another, when there are the pictures of two
+covers. The watch's is 6.6 MB.
+`qemu_staging_full` holds that, and what follows when nothing is left: a page that
+does not fit does not open, the log says so, and it opens once there is room.
 
 `gui_preload_stats` counts each staged file once. With
 `CONFIG_JANUS_PRELOAD_LEDGER`, `gui_preload_ledger()` and the simulator's
 `gui staging` command list each staged file once with its references, its
-entry leases, prefix, fixed and evictable outline bytes, and each request with its parser
-bytes, font catalog and lists, unmerged outlines and referenced files. The categories add up to
-`used`. Without the option the ledger compiles out.
+entry leases, prefix, outline sets (their number, outlines and bytes) and evictable outline bytes,
+and each request with its parser bytes, font catalog and lists and referenced files. The categories
+add up to `used`. Its first line counts the outlines read since the start, and `nand` the pages of
+the simulated NAND: a page opened again must read none of the first and few of the second. `gui staging hold BYTES` takes what is left of the budget but for that many bytes, for a
+test, and `gui staging hold off` gives it back. Without the option the ledger compiles out.

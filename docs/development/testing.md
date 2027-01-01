@@ -27,7 +27,10 @@ fonts' envelope and rejected font families. It checks the text of a
 cannot; the list of the languages, which is not in the tree, it makes from
 the packs with the build's generator. The main build runs it as the
 `font_coverage` CTest, on the `family.txt` and `coverage.txt` that build
-made. The tests of the font family generator and of the RAM image's
+made. The `legible` check reports a text of a system page below 24 px, or
+below 19 px for the notes it lists with their reasons, and one with a contrast
+below 4.5:1 against what its page puts under it. It does not see what C colors.
+The tests of the font family generator and of the RAM image's
 font cut ([The volume](ram-image.md#the-volume)) build synthetic fonts with
 fontTools, which `tools/setup.sh` pins. `tests/scripts/test_mksys.py` checks
 page envelopes and, on files made at test time, the `Repeat` sources that
@@ -54,7 +57,7 @@ runs the fixture check early and runs `RealBoardBuilds` against its own fresh
 | --- | --- |
 | Source checks and checker tests | Diagnostics by rule, file and line |
 | Browser tools | Node test results and skipped optional fixtures |
-| Release scripts | The version of each kind of commit, what stops a release and what stops its files from going out ([Releases](release.md)) |
+| Release scripts | The version of each program at each kind of commit, what stops a release and what stops its files from going out ([Releases](release.md)) |
 | Twister on QEMU | Full Cortex-M33 suite and portable power policy on Cortex-M3, with matching output on both runs |
 | JanusOS and JBM CTest | Script assertions, screenshots, boot and recovery behavior |
 | CTest label `companion`, in builds of their own | The link to a phone over a virtual radio ([below](#a-phone-for-qemu)). Not part of `tests/run.sh` |
@@ -80,7 +83,21 @@ The RAM test `jbm_q_ram` rejects installation on an unknown model, receives a
 RAM package off the charger, checks its contents and reports the handoff
 through semihosting. It verifies that both partition tables remain unchanged.
 The [boot chain](#jbms-boot-chain) does the same on the other kinds of watch. A
-JBM built without the RAM load refuses the package. `jbm_q_menu_shot` captures the
+JBM built without the RAM load refuses the package. `jbm_q_charger_unknown` and
+`jbm_q_charger_known` run one script on a watch JBM does not know and on one it
+does: the first one's charger gets no register write, the second one's is set up
+once its model is known, its current going with the screen. `jbm_chain_charger`
+looks at that over whole starts, a watch taken over and a silent start among
+them. All three check that a start looks for the model once at most, and with
+the screen on by then. The simulator has no reset cause, so none of them wakes
+up from power-off. JBM's simulator has the watch's touch controller, emulated, and its driver. Its supply comes
+on with the simulated panel, and every finger goes through both. `jbm_q_touch` checks that the
+controller is started after the panel and before the model is looked for, that no reset came without
+the supply, that a finger allows a client, and that one on the dark screen only lights it.
+`jbm_q_touch_broken` starts JBM with a controller that is silent, one that answers nonsense and
+a bus held low, and `jbm_q_touch_no_panel` without a panel: the menu, the link and the keys have to be
+there. In a watch build `jbm_touch_start` reads from the ELF which driver has the controller
+and that the start leaves it to the screen. `jbm_q_menu_shot` captures the
 menu screen with `--shot` and asserts non-blank lit pixels. QEMU does not execute the
 transferred watch image. The suite does not interrupt every step of a
 whole-chip restore. Validate reset retention, physical flash recovery,
@@ -188,8 +205,8 @@ of Janus-WebOTA.
 
 [act](https://nektosact.com) runs the workflows in containers like GitHub's, with
 docker and the image `ghcr.io/catthehacker/ubuntu:act-24.04`.
-[act.sh](../../.github/act.sh) gives it the options they need. Nothing is
-published, whatever the workflow:
+[act.sh](../../.github/act.sh) gives it the options they need. Nothing goes to
+GitHub, whatever the workflow:
 
 ```sh
 docker pull ghcr.io/catthehacker/ubuntu:act-24.04
@@ -198,8 +215,8 @@ docker pull ghcr.io/catthehacker/ubuntu:act-24.04
 ```
 
 act takes the tree as it is, uncommitted changes too, without what `.gitignore`
-names. A release needs a clone with the tag in it
-([Make a release](release.md#make-a-release)). The first run fetches the
+names. A release needs a clone with the tags of the last releases, and with its own
+unless it is a rehearsal ([Make a release](release.md#make-a-release)). The first run fetches the
 toolchain and the dependencies and compiles QEMU. `build/act` keeps them for the
 next one, some 2 GB. Remove it to start over. With 4 processors a job, a whole run
 of `ci` took 50 minutes here one matrix after the other.
@@ -212,7 +229,7 @@ Three things differ from GitHub:
   directory outside the containers, `build/act/handover`. What a failed job
   kept is there too.
 - `actions/checkout` copies the tree instead of fetching a commit.
-- The publishing job lists what it would upload and ends.
+- The job that makes the draft lists what it would upload and ends.
 
 ## Power controls
 
@@ -232,7 +249,9 @@ Run `tests/touch_wake` and `tests/display_pm` for the input handoff.
 Verify scanning with device PM disabled, explicit actions and runtime
 references. A second client must keep a runtime input active. Check both
 touch wake settings with PM and check a fully powered-down panel and a
-blank panel that retains power on the board.
+blank panel that retains power on the board. `janus.touch_wake.late` has the
+controller as JBM does. It resets it before its supply is on, which has to leave it asleep, then starts
+the driver, breaks the controller in each way and mends it.
 
 Run `tests/panel` after a change to a panel's driver or to `screen/`. It takes the screen dark and
 back with JBM's draw buffer and with JanusOS's. Each time the panel has to show the frame that was
@@ -307,20 +326,24 @@ west build -b hk10promax/sf32lb525uc6/plus -d build/steps main -- \
     -DJANUS_RAM_IMAGE=ON -DJANUS_TEST_RAM_STEPS=settings_about
 ```
 
-The tables `crown_pages`, `launcher_preview`, `page_close`, `settings_language`
-and `ui_speed` go to the [tests' applications](#the-tests-applications), or need
+The tables `crown_pages`, `daily_speed`, `launcher_preview`, `page_close`,
+`settings_language` and `ui_speed` go to the [tests' applications](#the-tests-applications), or need
 the grid of a launcher that has them: add `-DCONFIG_JANUS_TEST_APPS=y`, without
 which they do not compile. The others expect the firmware's own launcher.
 
 | Name | Test |
 |---|---|
 | `crown_pages` | The [page crown test](../architecture/input.md#page-crown-test-on-the-watch) on `hello3`'s pages |
+| `daily_pages` | What a day opens, in English and then in Chinese: the [control center](../architecture/control-center.md) over the face, a page of Settings, the launcher, [Steps](../architecture/steps.md) and a session of [Breathe](../architecture/breathing.md), its buttons and pages, and the side key, the crown and a pull down that end it, with what is under it as it was; the parts of Steps by the crown, also with a week made up; 24 s of a session with each pulse of its rhythm; the [reminder to get up and the step goal](../architecture/alerts.md) in the dark, gone by themselves; and Settings' pages for the display, vibration, Do Not Disturb and the reminder, with those under them. No missing glyph, no page that does not open, the staging peak of each language in the log, and the settings put back. It takes 2 min 40 s |
+| `daily_speed` | The [performance budgets](../architecture/performance.md#budgets) for the same pages, with `-DCONFIG_JANUS_GUI_PROFILE=y`: the control center within 100 ms of the side key over the face, the launcher and a session of Breathe, also in the middle of a breath; its sheet, the content of Steps under a finger and the crown, and Breathe's flower at the pace of the launcher's grid |
 | `early_light` | The panel's [power before the light](../architecture/power-management.md#power-before-the-light): 100 turns of the wrist that come to nothing, one without an end, and raises with and without a turn before them, with the time from each to its first frame. An arm that is put back ends each of these looks, but not one at a watch that was used |
 | `launcher_settings` | Settings [opened from the launcher](../architecture/system-surfaces.md#watch-test) by a tap, the watch face by the crown, and both left by crown presses |
+| `music` | [Now Playing](../architecture/now-playing.md) with the table in the phone's place, in an image without `companion.conf`: the sign on the face, the page by it and both ways back, a title that runs, the control center over that, the volume, a pause, the next track twice, the second one Chinese unless `JANUS_RAM_IMAGE_SKIP_FONTS` leaves its font out, and the page from the launcher. The log has how long each cover took from its bytes to the page and, with `-DCONFIG_JANUS_GUI_PROFILE=y`, the pace of the running title |
 | `page_close` | `hello3`'s second page [closed](../architecture/system-surfaces.md#watch-test) by its back button and by an edge swipe, and the system notice, replaced, tapped through, and gone by itself and with the panel |
 | `settings_about` | Settings' [About page](../architecture/system-surfaces.md#watch-test) against the watch's topics, its scroll indicator after a detent and gone 1.5 s later, its list past its end by the crown and back at it, and the root by the chevron |
 | `settings_datetime` | Settings' [pages for a new date and a new time](../architecture/system-surfaces.md#watch-test) on the watch's clock, each of their five fields chosen by a tap and turned by the crown, the day kept within its month, and the edit dropped by Cancel, the chevron, an edge swipe and a crown press |
 | `settings_language` | Chinese chosen on Settings' [Language page](../architecture/system-surfaces.md#watch-test) and English again, the page, the root under it, the launcher and the face following in place, `hello0` on the strip in the language's fonts, no missing glyph, and the language found set again |
+| `settings_quiet` | Settings' [Do Not Disturb page](../architecture/system-surfaces.md#watch-test) at the end of the root's list: an hour chosen and turned off, the period on and off, and an end of it turned and dropped, each against the quiet service and the setting |
 | `settings_time_set` | [Set](#a-table-that-sets-the-clock) on those two pages: an hour on and then a day, each read back from the RTC, and the clock put right; without a correction, a reading of the RTC alone |
 | `touches` | [Touches as fingers and sleepers make them](../architecture/system-surfaces.md#watch-test): a contact that stays on the face, which must not keep the panel lit nor open anything after it, and taps that roll, last, or land beside a row of Settings, in the corner of the screen or under a title |
 | `launcher_preview` | The [launcher's preview](../architecture/window-management.md): the crown opens the launcher and turns into the face, slowly and quickly, after a rest and while the launcher still opens, and each time the face's picture shows before the face is entered; the same into Settings |
@@ -351,13 +374,55 @@ worker and the GUI's queued steps, with how long they waited. Only
 `respond_ms` and `pace_as` of a step judge its speed. Compare the rest
 with the same table's on another image.
 
+A board without a panel, a touch controller or a battery runs the tables too:
+the firmware draws every frame, takes the runner's touches and has its motor's
+output timed. It draws into a whole frame, as on a watch and as fast. There a
+frame counts as shown once it is drawn, so that a speed has neither the transfer
+to a panel nor the wait for its scan in it. `early_light` alone needs the panel,
+whose power it follows.
+
+An image from RAM has its files there, and 1.8 MB less in its heap than an installed
+one. The tests' images get 0.5 MB of that back from LVGL's pool
+([watch_test.conf](../../tests/support/watch_test.conf)). What lacks is room for the
+[pictures drawn ahead](../architecture/graphics.md#pages-at-rest) of a motion, so a
+speed is that of a watch with a large application open: a first motion may come some
+tens of milliseconds later than on an installed image, never sooner.
+
+#### Speed tables from the flash
+
+A RAM image has its fonts and pages in RAM, so its speeds say nothing of what a page
+reads. `ui_speed` and `daily_speed` also go into an image to install, which has them in
+the flash and the memory of any other:
+
+```sh
+west build -b hk10promax/sf32lb525uc6/plus -d build/speed main -- \
+    -DJANUS_TEST_RAM_STEPS=ui_speed -DJANUS_TEST_STEPS_INSTALLED=ON \
+    -DJANUS_TEST_STEPS_LANGUAGE=zh \
+    -DCONFIG_JANUS_TEST_APPS=y -DCONFIG_JANUS_GUI_PROFILE=y
+node tools/webota/mkpkg.mjs --hcpu build/speed/zephyr/zephyr.bin \
+    --res build/speed/sys.img --model hk10promaxplus -o speed.zip
+```
+
+Such an image is for the bench. It keeps its version number, is never published, and runs its table
+after each start until another one is installed. `JANUS_TEST_STEPS_LANGUAGE`, `en` or `zh`, works
+in a RAM image too: the runner sets the language as Settings does, waits 5 s, logs `ui speed
+test: in zh, its files from the flash`, and puts the language back at the end. Without the option
+the table runs in the language the watch is set to, and `ui_speed` expects English titles.
+Look for the `speed` lines, the time to the first motion against its budget, and `files`,
+how long the file worker took for the pages meanwhile. Two builds that differ in one
+commit compare what it changed.
+
 The runner, [watch_steps.c](../../tests/support/watch_steps.c), sends
 each step's event through the watch's crown, buttons and touch panel, or
 runs the table's action on the gui thread, and judges each window as
 [watch_steps.h](../../tests/support/watch_steps.h) describes. A turn is a number
 of contacts sent at once, `WS_DETENTS()` for a list and `WS_OPTIONS()` for a
 `Picker`. Its window closes once what it moves is at rest. Where it is long enough
-for several pulses `ws_step::several` asks for one at least, the last as named. No
+for several pulses `ws_step::several` asks for one at least, the last as named. The
+pulses of a rhythm that the haptics service plays by itself are counted apart,
+`ws_step::score`. `WS_SIDE_PRESS` presses the side key, and while the control center
+is up the page shown is the one of its own screen. A run that takes over 2 min says
+so in `ws_test::total_ms`. No
 table starts on QEMU, where the configuration rejects them: after changing how
 something moves, send the same contacts there with `x crown phase` and compare. A module
 adds its watch test as one file, `tests/support/steps/<name>.c`, that
@@ -444,6 +509,15 @@ It checks that threads below the reader's run while the reference returns,
 that a channel is read right after it, and that conversions which never
 end hold the reader up for a bounded time. On a watch, check that the
 first conversion after a pause agrees with the later ones.
+
+The `tests/i2c_sf32lb` fixture runs the Zephyr I2C driver on a bus that
+is there edge by edge, with a chip that keeps its place in a byte as the
+Max+'s accelerometer does. It cuts a read in each of the nine places of
+a byte and in each acknowledge, and checks that the recovery gives the
+clocks the chip needs and no other, ends with a STOP, takes a bounded time
+on lines that stay down, and leaves the controller able to read. A second
+controller without the pins keeps the unit's own bus reset. Whether the
+real chip and pins do the same only a board can say.
 
 The `tests/power_policy` fixture compiles the decision rules against
 `janus_power` without Zephyr or SoC include directories. A separate file
@@ -532,6 +606,8 @@ and release through Zephyr input while the encoder is suspended.
 gauge, including an interrupted conversion and a failed resume. Check
 the real reference and pad states separately on hardware. Confirm that
 UART output and the first rotation after wake still work.
+`tests/haptics_pm` checks that the vibration motor keeps the watch out of
+retained idle while it runs, and at no other time.
 
 The watchdog tests cover a software deadline, a driver that refuses
 an extended timeout and a stalled client after an idle wait. Check
@@ -632,7 +708,7 @@ targets, and a third page with pickers. Two more, which are unavailable, make
 the launcher's grid one that is panned. The build has the scripts of
 [mps2_app_tests.cmake](../../tests/scripts/mps2_app_tests.cmake) and not those of the
 plain one: `edge_back`, `crown_pages`, `page_close`, `page_motion`,
-`strip_language` and the launcher's with a grid that has somewhere to
+`strip_language`, `control_app` and the launcher's with a grid that has somewhere to
 move to. A [release](release.md) refuses an option with TEST in its name.
 The Twister suites `app` and `wm` have these applications too.
 
@@ -721,11 +797,30 @@ bridge: catalog validation, cell placement, letter tiles and the app
 manager's rows for a surface, through a test surface that can refuse to
 enter. It also changes the language under an open launcher, whose cached
 letter must be the new title's; `qemu_launcher_standby` changes it with the
-launcher closed, whose kept viewport must go. Its `janus.wm.turn`
+launcher closed, whose kept picture must go. Its `janus.wm.turn`
 configuration has a watch face and a display that keeps LVGL waiting as long
 as the watch's. It turns the crown on the launcher at several paces and
 checks in every frame that the page to open is there, up to date, and grows
-without a jump.
+without a jump. The configuration with the control center opens the face picker,
+too: a name must not show before all its glyphs are there, a scroll must not begin
+the next card anew, and from the second opening on no card may be black.
+
+`qemu_breathe` runs the sessions of [Breathe](../architecture/breathing.md).
+The crown sets two minutes, and the session's shots must have as many lit
+pixels as the flower has at that moment. The screen is dark for two breaths,
+in which the motor goes on, and lights on the breath that is felt. A touch
+offers End, a crown press leaves, and no pulse may follow. A second session
+is over in the dark, and the page says so when it is lit. A session goes by
+the uptime, so its frames cannot be held: they are saved as `breathe_*.png`,
+in both languages, and compared with nothing. As scripts darken the watch by
+`system/screen` alone, the GUI's loop goes on there. That nothing of it runs
+in the dark is up to the `wm` suite.
+
+`qemu_breathe_among` has an alert, a phone's question, the power menu and the
+battery's panels come over a session, which goes on, on a screen that would go
+dark by itself.
+With a critical battery it must, and the motor be silent for more than a breath,
+as after a restart in the middle of a session.
 
 `qemu_settings_about` opens Settings, which must send exactly one
 `system/storage_refresh`, and its About page, whose labels must show what
@@ -813,6 +908,29 @@ languages, with the phone's language as `settings_language_phone_*.png` and with
 a chosen one as `settings_language_chosen_*.png`. With a real phone the same is
 `qemu_link_whole_language`'s ([a phone for QEMU](#a-phone-for-qemu)).
 
+`qemu_settings_daily` turns the root to its end, where the rows for what is
+used from day to day are, and changes something on each page but Do Not
+Disturb: the brightness by two detents of the crown, raise to wake by its row,
+the time-out by a choice; the motor off, after which a turn of the root's list
+must ask for no pulse, and on again; the reminder to get up, its interval, and
+an end of its period on the page for a time of the day. Each change is read
+back from its `settings/` topic. The pages are saved as `settings_root_end_*.png`,
+`settings_display_*.png`, `settings_timeout_en.png`, `settings_vibration_*.png`,
+`settings_sit_*.png`, `settings_interval_en.png` and `settings_daytime_en.png`.
+
+`qemu_settings_quiet` is the Do Not Disturb page with the quiet service, from
+21:30 on: an hour, turned off again; the period from 22:00 to 7:00, whose night
+takes the next hour over; its end turned to its beginning, which the page
+refuses in its own words, and one hour further; Do Not Disturb off before the
+night, which begins by itself as the clock goes over 22:00, off in it, and
+until the period ends. `quiet/now` is read after each. The page is saved in
+each of these states as `settings_quiet_*.png` and the refused end as
+`settings_daytime_same_*.png`, in English with 24 hours and in Chinese with 12
+or 24. What the rules do minute by minute is `tests/quiet`'s
+([Do Not Disturb](../architecture/quiet.md#verification)); a setting that is
+not known, not set, replied to late or not at all, every choice and every text
+in both languages are the `wm` suite's.
+
 `qemu_phone_panels` has the pretended phone ask whether it may connect, `x phone ask
 NUMBER SECONDS`, and takes the question through each way it ends: a tap on either
 button, the crown, the time, and the phone that goes, over the watch face and over the
@@ -823,6 +941,10 @@ phone/features ring=3 update=1`). It saves them in both languages as
 `ask_*.png` and `phone_*.png`. What the panels and the page send, and the replies, are the
 `wm` suite's. A phone that is really there is the job of the `companion` tests.
 
+`qemu_phone_music` has what that phone plays, by the topics of [Now Playing](../architecture/now-playing.md)
+alone: tracks with a drawn cover, commands, the line and the cover only while
+`phone/music_follow` is on, and all of it gone with `x phone none`, `away` and `old`.
+
 A destination that [needs the phone](../architecture/phone-features.md) is the
 `wm` suite's (`test_need.c`): a surface and an application of the tests' own
 with `.needs`, hidden from the launcher. The test is the phone and publishes
@@ -830,6 +952,32 @@ each value, while a page is being built, under a finger, under the pairing
 panel and in the dark, and for more and less than the 10 s a phone may be gone.
 In every frame it looks whether the box has one content, and whether the
 destination runs if and only if that is its own.
+
+`qemu_alerts` sets the events of the services by hand, `x dc set health/sat minutes=60`: an
+alert closed by the crown and one by its button, one that comes with the light, two at once with a
+phone's question between them, and one whose time runs out. It saves both pages in both languages
+as `alert_*.png`.
+
+`qemu_steps` opens [Steps](../architecture/steps.md) from the launcher, on a clock that nobody has set:
+the pages for the hours and the days must say so. Then it walks a week in a few seconds: it sets the
+clock to a day, has the simulated sensor count on by `x health`, and waits for the service, which reads
+that every 5 s. The labels must say what was walked. The crown goes from page to page and back, a
+detent each, and a finger the same way; at both ends nothing moves on. The screen goes off as a turn is
+on its way and must come back to the page the turn leads to. The goal is reached with the page in
+sight, below the alert that says so. `qemu_steps_*` compare the frames of a page that is reached again
+with its first one. The shots are `steps_*.png`, some in Chinese and by the 12 hour clock, and one of
+a watch that counts nothing.
+
+`qemu_music` opens [Now Playing](../architecture/now-playing.md) by the sign on the watch face, with the
+simulator's phone (`main/sim/fake_data.c`), which has a list of tracks: titles longer than their line, a
+radio without an end, one without a cover and one whose cover is broken. It pauses, goes from track to
+track, turns the volume down by the crown, and sets the states without a track by hand, `x dc set
+phone/music state=1`, and titles in scripts the watch has no letters for. The phone goes away, `x phone
+away`: the page says so itself for 10 s, then the [system's page](../architecture/phone-features.md) has
+its place, also with `old` and `none`, until the phone is back. The page must close to the face, by the
+crown and by a finger from the edge, and the sign must be gone while nothing plays. The shots are
+`music_*.png`, in both languages. When the phone is asked for what, and what it answers, is the `wm`
+suite's.
 
 `qemu_page_motion` moves pages with a finger that goes by the board's clock, `x finger drag X0 Y0
 X1 Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loop, so a page that
@@ -841,6 +989,27 @@ when a page is drawn as its slide starts, when it jumps after the finger, or whe
 the finger is drawn first. It runs with `--shift 4`, an instruction taking four times as long as
 in the other tests, as drawing then takes about as long as on the watch. The times compare one
 firmware with another and are no measurement of the watch.
+
+`qemu_control_center` presses the side key with `x side press` over the face, the launcher, Settings,
+Steps and a session of Breathe, draws the center up over the face with a finger, and goes through the
+buttons of the
+[control center](../architecture/control-center.md) with the simulator's services and a question over
+it. Look at its shots `control_*.png` in the test directory, in English and Chinese.
+`qemu_control_center_steps` compares the second page of Steps before and after. In the build with the
+tests' applications `qemu_control_app` does so with `hello0`, by the key, the crown and a pull, and
+with what the application has counted: one that starts over begins at 0. `x side down` and `x side
+up` are the same press with time in between, as a finger has it. That the key leaves a question alone
+is in `qemu_phone_panels`, `qemu_battery` and `qemu_power_menu`, for each.
+
+`qemu_control_quiet` turns Do Not Disturb on
+and off there with the service itself, without a period and with one, reads `quiet/now` after each
+tap, and has a reminder held back.
+
+`qemu_control_motion` runs as `qemu_page_motion` does, with `--shift 4`, and holds the time from such
+a press to the sheet against a limit, and the frames of the sheet against the launcher's in the same
+run, and those of the sheet a finger draws up over the face against a limit: `x finger none MS`
+counts those of the next MS ms, whoever moves. What only calculates takes
+longer in this test than on the watch, so its time to the sheet is an upper one.
 
 `qemu_strip_language` changes the language with `hello0` in the middle of
 the strip, to Chinese and back, and then with the face there and `hello0`
@@ -860,6 +1029,10 @@ data sections with cache-line ownership and an image comparison in SRAM
 after the memory driver returns. A failed image comparison requests
 reset before the regular stack can be used. Capture the next boot log
 and reject the run if the session changed, even if counters are zero.
+
+`tests/motion_power/` starts the accelerometer's driver on chips that answer 0, 4 and 8 ms after
+their supply came on, or never, and on a bus that stays taken until it is recovered. Then it lets
+the health service bring up a chip that comes after 2 s and one that never does.
 
 The motion tests run with and without power history. With history enabled
 they check gesture timestamps across uptime wrap, an interrupted lower,
@@ -1007,9 +1180,10 @@ credit and reports a watch that does not.
 | What the phone can do | The features that follow from each Hello of [`features.json`](../../companion/vectors/features.json), `phone/features` in each state and with several sessions, a feature for every question, a question refused without a word to the phone |
 | Session | Hello and what comes before it, limits, unknown messages, the order of answers, the end from either side and at each packet |
 | Features | Time, battery, locate, today, history, settings, ringing and forgetting, with the services' own answers and refusals; who sets the clock, asked before and after the wait, and a watch without a phone |
+| Media | What plays in every state, texts at and over their limits, commands and the volumes that are passed over, who looks, a cover in pieces, replaced in the middle, resumed, wrong in every way and named again, a command that passes a cover, a session cut after every packet, hours in which nobody looks, and answers that come twice, too early or too late |
 | Events | The shortest time between two and those that do not wait for it, one event for many changes, the latest value after waiting for credit |
 | Lines | The second protocol, on its own endpoint beside ours |
-| Hostile | Random bytes, messages and flipped bits, a phone that is silent or takes nothing, the stack's lowest mark |
+| Hostile | Random bytes, messages, answers and flipped bits, a phone that is silent or takes nothing, the stack's lowest mark |
 
 Time is virtual, so waits are short and intervals are compared as they are meant to
 be. The random input is the same in every run. After a change to a schema, a vector or
@@ -1047,7 +1221,7 @@ overlay=-DEXTRA_DTC_OVERLAY_FILE=$PWD/main/boards/mps2_radio.overlay
 page="$PWD/tests/support/link_test.conf"
 kept="$overlay;$PWD/tests/support/log_ram.overlay"
 west build -b mps2/an521/cpu0/janus -d build/radio main -- \
-    "-DEXTRA_CONF_FILE=$radio;$page" "$kept"
+    "-DEXTRA_CONF_FILE=$radio;$page" "$kept" -DJANUS_CHAIN_JBM_BUILD=$PWD/build/jbm-chain
 west build -b mps2/an521/cpu0/janus -d build/link main -- \
     "-DEXTRA_CONF_FILE=$companion;$PWD/tests/support/companion_echo.conf;$page" "$kept"
 west build -b mps2/an521/cpu0/janus -d build/phone main -- \
@@ -1059,10 +1233,10 @@ ctest --test-dir build/link -L companion -j8 --output-on-failure
 
 | Build | Tests |
 | --- | --- |
-| Radio alone | `qemu_link_page_alone`: the web page's link as it is without a companion, with its handles, its scan response and its 20 s. `qemu_link_page_asked`: the web page's [session](../architecture/link-session.md), nothing for a page that is not allowed, a page refused and let go, then allowed, and known again on its next connection and after a restart, but not after the watch was off. `qemu_link_page_panel`: the same question on the watch's screen, with the number the page has, answered by a finger, given up and not answered, and the screen is free again each time. `qemu_link_page_untrusted`: a page that nobody lets in is let go after 90 s. `qemu_link_page_phy`: a central that refuses the 2M PHY, does not answer or has none is asked again so many times and no more. `qemu_link_page_flood`: one that writes without a pause, and asks to be let in meanwhile. `qemu_link_page_deaf`: one whose radio acknowledges nothing is let go after 3 s. The watch does not restart and serves the next page after both. `qemu_link_page_gone`: the connection goes in the middle of the answers, twenty times, the next page gets only its own, and the watch waits no longer for the one that is gone |
+| Radio alone | `qemu_link_page_alone`: the web page's link as it is without a companion, with its handles, its scan response and its 20 s. `qemu_link_page_asked`: the web page's [session](../architecture/link-session.md), nothing for a page that is not allowed, a page refused and let go, then allowed, and known again on its next connection and after a restart, but not after the watch was off. `qemu_link_page_panel`: the same question on the watch's screen, with the number the page has, answered by a finger, given up and not answered, and the screen is free again each time. `qemu_link_page_untrusted`: a page that nobody lets in is let go after 90 s. `qemu_link_page_phy`: a central that refuses the 2M PHY, does not answer or has none is asked again so many times and no more. `qemu_link_page_flood`: one that writes without a pause, and asks to be let in meanwhile. `qemu_link_page_deaf`: one whose radio acknowledges nothing is let go after 3 s. The watch does not restart and serves the next page after both. `qemu_link_page_gone`: the connection goes in the middle of the answers, twenty times, the next page gets only its own, and the watch waits no longer for the one that is gone. `qemu_link_page_jbm`: [jbm_version_link.py](../../tests/scripts/jbm_version_link.py) has a JBM take a watch over and update itself, and JanusOS start after each on the same flash. The page is told the version that this JBM says of itself, then the new one's, none for a JBM without one, and an answer from before JanusOS has looked does not wait. It needs `-DJANUS_CHAIN_JBM_BUILD=<dir>`, a build of the [boot chain's JBM](#jbms-boot-chain) |
 | Radio, companion and [echo](../../tests/support/companion_echo.c) | The other `qemu_link_*`: the companion's service and pairing, with an owner that sends back what it gets. `qemu_link_one_question`: a page and a phone's pairing ask in turns, and the page hears that JBM will be at another address once a phone is paired |
 | Radio and companion, with `CONFIG_JANUS_COMPANION_HOST=n` | `qemu_link_no_owner`: nobody owns the service, and a session is refused |
-| Radio and companion | JanusOS as a phone meets it. `qemu_link_whole`: a pairing, every service of the [protocol](../architecture/companion-protocol.md) and a restart. `qemu_link_whole_console`: what two threads print at once comes in whole lines. `qemu_link_whole_automatic`: who sets the clock, turned on either side and heard of on the other, a time refused while the user sets it, the choice kept over a restart, and on again without a phone. `qemu_link_whole_language`: the watch in the phone's language, in English by a tap on the watch, the phone's own language denied then and what comes with it too, the phone's again, a language chosen in the app kept over a restart, English as the phone is forgotten, and a language chosen without a phone kept over a restart. `qemu_link_whole_features`: what the released app, one that lists nothing and a computer can do by the [examples of Hello](../../companion/vectors/features.json), and Settings' Phone page with each of them, saved as `companion_features_*.png`. `qemu_link_whole_forget`: forgetting, asked for on either side. `qemu_link_whole_update`: a paired phone gets the key of the serial service without a question, the key works before and after a restart, the bond is still there, and neither a stranger nor a phone that was forgotten gets in |
+| Radio and companion | JanusOS as a phone meets it. `qemu_link_whole`: a pairing, every service of the [protocol](../architecture/companion-protocol.md) but the music, and a restart. `qemu_link_whole_music`: what the phone plays, commands to it and one that passes a cover, the cover and the lines while somebody looks and not otherwise, the phone gone and back, and a phone without music. `qemu_link_whole_console`: what two threads print at once comes in whole lines. `qemu_link_whole_automatic`: who sets the clock, turned on either side and heard of on the other, a time refused while the user sets it, the choice kept over a restart, and on again without a phone. `qemu_link_whole_language`: the watch in the phone's language, in English by a tap on the watch, the phone's own language denied then and what comes with it too, the phone's again, a language chosen in the app kept over a restart, English as the phone is forgotten, and a language chosen without a phone kept over a restart. `qemu_link_whole_features`: what the released apps, one that lists nothing and a computer can do by the [examples of Hello](../../companion/vectors/features.json), and Settings' Phone page with each of them, saved as `companion_features_*.png`. `qemu_link_whole_forget`: forgetting, asked for on either side. `qemu_link_whole_update`: a paired phone gets the key of the serial service without a question, the key works before and after a restart, the bond is still there, and neither a stranger nor a phone that was forgotten gets in |
 
 The first two builds have [link_test.conf](../../tests/support/link_test.conf) as well, with the
 two options that let a page in without anybody at the watch: a key that is always good, and the
@@ -1250,12 +1424,12 @@ What a hand does goes in where it does on a watch:
 | --- | --- | --- | --- |
 | Turns the crown | Wheel or drag on it, `↑` `↓`, the buttons | `c N`, detents | [keys.c](../../ports/mps2/keys.c) moves the two contacts on the emulated GPIO port, the crown's driver counts them |
 | Presses the crown or the side key | `C`, `S`, and `P` for a hold. In JBM a button for both at once, which a pointer cannot hold | `k crown\|side down\|up` | keys.c moves the key's pin, `gpio-keys` debounces it |
-| Touches the screen | Pointer | The ring in shared RAM | [screen.c](../../ports/mps2/screen.c) gives it to LVGL, and its start and end to Zephyr's input as a touch panel's driver does |
+| Touches the screen | Pointer | The ring in shared RAM | [screen.c](../../ports/mps2/screen.c) gives it to LVGL, and its start and end to Zephyr's input as a touch panel's driver does. In JBM it puts the finger on the emulated touch controller, whose driver tells the rest |
 
 Zephyr's events then go through [port_default.c](../../ports/port_default.c) in JanusOS and
 through [keys.c](../../jbm/start/keys.c) in JBM, the same code as on a watch. So a crown press
-opens the launcher, a side key held for 3 s the power menu, and a page left alone for 10 s,
-or JBM for its own time, a dark screen. A key or a finger lights it and does nothing else. A turn
+opens the launcher, one of the side key the control center, a side key held for 3 s the power
+menu, and a page left alone for 10 s, or JBM for its own time, a dark screen. A key or a finger lights it and does nothing else. A turn
 lights JBM but not JanusOS. Some answers differ from a watch's:
 
 - A power off confirmed in the power menu closes it, prints
@@ -1264,7 +1438,7 @@ lights JBM but not JanusOS. Some answers differ from a watch's:
 - On a page the watch starts with no steps and no paired phone, as a new one. Steps start again at
   0 with the firmware. The phone's state is kept over a restart. A script's run starts with the
   numbers the tests' pictures have.
-- A watch puts a chosen face on once it is lit. The page presses the side key for that.
+- A watch puts a chosen face on once it is lit. The page lights it for that (`x light`).
 
 The panel shows what the firmware says of itself, not what was clicked last. Once a page is
 served, the firmware sends each value on its line `V NAME FIELD=VALUE ...` as it changes
@@ -1345,7 +1519,8 @@ The CTest `qemu_targets` runs `tests/scripts/targets.bridge`. It opens every sys
 by taps such as a finger makes: rolling by 14 px, in the gap beside a row, and in the corner of the
 screen for the back chevron. It takes the list on each page and accepts no `bad` target. A finger
 that goes on for 40 px must open nothing, nor may one on a page's title or nearer to it than to a
-row. A new system page or panel gets its lines in that script.
+row. A new system page or panel gets its lines in that script, or `x targets` in one of its own as in
+`music.bridge`.
 
 `tests/gui/test_gesture.c` covers a press that wobbles, lands beside its target or is kept by what
 is nearer, and `tests/gui/test_paint.c` what the loader makes a target.
@@ -1521,9 +1696,12 @@ The GUI Twister tests also open two sizes of one staged font, inject a
 missing file, release the page owner and exercise both cursor close orders.
 `janus.gui.staging` enables `CONFIG_JANUS_PRELOAD_LEDGER` with the 640 KiB
 budget. It checks that requests share one staged copy per file and revision,
-that the fixed outlines are the union of live requests in both release
-orders, and that cancellation, a lease outliving its request, concurrent
-reads and a revision change leave the ledger balanced and empty at the end.
+that two pages have the same outlines in either order, each read once, that opening
+one again reads none, and that cancellation, a lease outliving its request, two requests at
+once, concurrent reads, too little memory, and a change of the language or the revision, also while
+outlines are read, leave each outline there once and the ledger balanced and empty at the end.
+Reading ahead must have all weights of the present language and nothing else, and let a page
+that has its outlines pass.
 That run also stages a `Repeat`'s source as a shared dependency. The source
 must stay while a plan's lease holds the page, and go with a failed
 request, whether the reader rejected it or the system does not have it. The
@@ -1566,9 +1744,8 @@ reading the prefix again, and that the worker closes the file at eviction.
 It fills the 640 KiB budget with private staged copies: a page that fits
 only without the idle faces loads after one retry, a page that cannot fit
 fails once with "staging budget exceeded", a reclaim that frees nothing
-gets exactly one retry, and a missing file is never retried. Of pages in
-Chinese that are staged at once, more than fit with their private outlines,
-the one that did not fit holds nothing and loads once the others are merged.
+gets exactly one retry, and a missing file is never retried. Of two pages
+staged at once with room for one, the other holds nothing and loads once the first has gone.
 
 The suites that put [resources on `/user`](../architecture/resources.md) set
 `CONFIG_JANUS_TEST_OVERRIDES`, as only a build with the resource editor or a RAM
@@ -1581,6 +1758,35 @@ over a `/user` with the watch face, the system's pages and the language packs of
 JanusOS a034f902, of formats before the present ones, and with its settings. It
 confirms itself, shows what `/sys` has, starts once more, has the settings and
 leaves every file as it was.
+
+The CTests `qemu_first_start_en` and `qemu_first_start_zh`
+([first_start.py](../../tests/scripts/first_start.py)) start the firmware as an
+install leaves it, on trial and with no `/user` of its own. Once the log says that
+`/user` is formatted they open each surface of the launcher and each page of Settings, with the
+control center over each, and go back, then open the power menu. They fail on a page that does not open, on `cannot stage`, and on a font or
+language pack that `gui staging` lists twice; for that command the QEMU board sets
+`CONFIG_JANUS_PRELOAD_LEDGER`. They print the bytes staged with the largest page
+and at most. A new page of Settings needs its row in the script, a new page of the control center
+its button, and a new surface its place in the launcher. When storage
+counts a resource revision, `test_trial.c` checks in `janus.services.user_later` and,
+in a build that reads resources on `/user`, `janus.services.user_later_overrides`.
+
+`qemu_page_reads` ([page_reads.py](../../tests/scripts/page_reads.py)) opens surfaces of the
+launcher, pages of Settings and those of the control center twice, in English and then in Chinese,
+and counts the pages of the simulated NAND and the outlines each opening reads. Before that, the
+outlines must have been read ahead in that language, and all three weights be there. The first opening may read the few
+characters of a page that are in no pack, and the second none, and at most 170 pages in all. It
+prints them as a table.
+
+`qemu_staging_full` has the whole staging budget in use, with a page over a page of Settings and the
+control center over that, in Chinese: `gui staging hold` takes what these leave of it. It holds how
+much of the heap is used then, and that a page or a surface that finds no room does not open, is
+named in the log, and opens once the budget has room again. Then it takes the budget once more, over
+Now Playing with a cover, and has another track come.
+
+`qemu_heap_mark` turns the panel off after the start, and again after Settings and the control
+center: the [log line of the heap](../architecture/memory.md#allocations-and-lifetime) comes each time, as each
+time more of it was in use than before.
 
 `tests/fonts` tests the font catalog and resolver: each language's text
 and `tnum` lists, `Zsye` skipped in the default order and in
@@ -1633,7 +1839,10 @@ for EPIC and EZIP runtime symbols.
    half turn use software in automatic mode. Exercise a dropped completion
    and a failure on the second band without repeating an earlier blend.
    `draw_test: bands` reports the copies of composed bands, lost ones among
-   them, and must say `wrong 0`.
+   them, and must say `wrong 0`. `draw_test: dimmed` compares bands that EPIC
+   darkens with what the CPU makes of them, in all 31 steps: `wrong 0`, one
+   step of a channel apart at most. The two times at its end, of a darkened band and
+   of a copy, should be about the same.
 3. Check both logs and export three tables.
 
 ```sh

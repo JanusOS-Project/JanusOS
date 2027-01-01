@@ -1,0 +1,149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Troy Mitchell <me@troy-y.org>
+Date: Thu, 31 Dec 2026 03:00:00 +0000
+Subject: [PATCH] drivers: i2c: sf32lb: recover the bus by GPIO
+
+The unit's bus clear sends a fixed number of clocks and no STOP. A target
+that was left in the middle of a read and goes on with its next byte
+stands at another bit of that one afterwards. It may still hold SDA, or
+hold it although it did not before the clear.
+
+With scl-gpios and sda-gpios in the devicetree, move the lines by hand
+instead: no clock while SDA is up, else one at a time until it is, nine at
+most, then a START and a STOP. Lines that stay down are -EBUSY after less
+than 0.2 ms. The unit is reset before and after, as for its own clear,
+which stays for a controller without the two properties.
+
+Signed-off-by: Troy Mitchell <me@troy-y.org>
+---
+diff --git a/drivers/i2c/i2c_sf32lb.c b/drivers/i2c/i2c_sf32lb.c
+--- a/drivers/i2c/i2c_sf32lb.c
++++ b/drivers/i2c/i2c_sf32lb.c
+@@ -12,6 +12,7 @@
+ #include <zephyr/arch/cpu.h>
+ #include <zephyr/device.h>
+ #include <zephyr/drivers/clock_control/sf32lb.h>
++#include <zephyr/drivers/gpio.h>
+ #include <zephyr/drivers/i2c.h>
+ #include <zephyr/drivers/pinctrl.h>
+ #include <zephyr/drivers/reset.h>
+@@ -47,11 +48,19 @@
+ 
+ #define SF32LB_I2C_DMA_MAX_LEN (512U)
+ 
++/* Bus recovery by GPIO: half a clock at 100 kHz, and the most clocks until a target releases SDA,
++ * from the acknowledge of its address through a byte of zeros to that byte's acknowledge.
++ */
++#define SF32LB_I2C_GPIO_HALF_US (5)
++#define SF32LB_I2C_GPIO_CLOCKS  (9)
++
+ struct i2c_sf32lb_config {
+ 	uintptr_t base;
+ 	const struct pinctrl_dev_config *pincfg;
+ 	struct sf32lb_clock_dt_spec clock;
+ 	struct reset_dt_spec reset;
++	struct gpio_dt_spec scl;
++	struct gpio_dt_spec sda;
+ 	uint32_t bitrate;
+ 	void (*irq_cfg_func)(void);
+ 	bool dma_used;
+@@ -733,6 +742,49 @@
+ 	sys_clear_bits(base + I2C_CR, I2C_CR_UR);
+ }
+ 
++static void i2c_sf32lb_gpio_set(const struct gpio_dt_spec *line, int up)
++{
++	(void)gpio_pin_set_dt(line, up);
++	k_busy_wait(SF32LB_I2C_GPIO_HALF_US);
++}
++
++/* Free the bus of a target that was left in the middle of a byte. The unit's own bus clear sends
++ * the same number of clocks whatever SDA does. A target that goes on with its next byte is then in
++ * the middle of that one, and may hold SDA again or for the first time. So give one clock at a time
++ * and stop at the first with SDA up. A START and a STOP while SCL stays up then end the transfer in
++ * any place of it: the clock that a STOP alone takes could bring the next 0.
++ */
++static int i2c_sf32lb_recover_by_gpio(const struct i2c_sf32lb_config *config)
++{
++	const struct gpio_dt_spec *scl = &config->scl;
++	const struct gpio_dt_spec *sda = &config->sda;
++	int ret;
++	int err;
++
++	ret = gpio_pin_configure_dt(scl, GPIO_INPUT | GPIO_OUTPUT_HIGH);
++	if (ret == 0) {
++		ret = gpio_pin_configure_dt(sda, GPIO_INPUT | GPIO_OUTPUT_HIGH);
++	}
++	if (ret == 0) {
++		k_busy_wait(SF32LB_I2C_GPIO_HALF_US);
++		/* No clock gets to a bus whose SCL is down, as one without its supply is */
++		for (int i = 0; i < SF32LB_I2C_GPIO_CLOCKS && gpio_pin_get_dt(scl) == 1 &&
++				gpio_pin_get_dt(sda) == 0; i++) {
++			i2c_sf32lb_gpio_set(scl, 0);
++			i2c_sf32lb_gpio_set(scl, 1);
++		}
++		if (gpio_pin_get_dt(scl) == 1 && gpio_pin_get_dt(sda) == 1) {
++			i2c_sf32lb_gpio_set(sda, 0);
++			i2c_sf32lb_gpio_set(sda, 1);
++		} else {
++			ret = -EBUSY;
++		}
++	}
++
++	err = pinctrl_apply_state(config->pincfg, PINCTRL_STATE_DEFAULT);
++	return (ret < 0) ? ret : err;
++}
++
+ static int i2c_sf32lb_recover_bus(const struct device *dev)
+ {
+ 	const struct i2c_sf32lb_config *config = dev->config;
+@@ -757,10 +809,14 @@
+ 	sys_write32(lcr | I2C_LCR_SLV_Msk, base + I2C_LCR);
+ 	sys_write32(cr | I2C_CR_IUE, base + I2C_CR);
+ 	i2c_sf32lb_unit_reset(base);
+-	sys_set_bits(base + I2C_CR, I2C_CR_RSTREQ);
+-	if (!WAIT_FOR(!sys_test_bit(base + I2C_CR, I2C_CR_RSTREQ_Pos),
+-		      SF32LB_I2C_TIMEOUT_MAX_US, NULL)) {
+-		ret = -ETIMEDOUT;
++	if (config->scl.port != NULL) {
++		ret = i2c_sf32lb_recover_by_gpio(config);
++	} else {
++		sys_set_bits(base + I2C_CR, I2C_CR_RSTREQ);
++		if (!WAIT_FOR(!sys_test_bit(base + I2C_CR, I2C_CR_RSTREQ_Pos),
++			      SF32LB_I2C_TIMEOUT_MAX_US, NULL)) {
++			ret = -ETIMEDOUT;
++		}
+ 	}
+ 
+ 	/* Leave the state machine ready for a new START, even on timeout. */
+@@ -903,6 +959,8 @@
+ 		.pincfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n),                                       \
+ 		.clock = SF32LB_CLOCK_DT_INST_SPEC_GET(n),                                         \
+ 		.reset = RESET_DT_SPEC_INST_GET_OR(n, {0}),                                        \
++		.scl = GPIO_DT_SPEC_INST_GET_OR(n, scl_gpios, {0}),                                \
++		.sda = GPIO_DT_SPEC_INST_GET_OR(n, sda_gpios, {0}),                                \
+ 		.bitrate = DT_INST_PROP_OR(n, clock_frequency, 100000),                            \
+ 		.irq_cfg_func = i2c_sf32lb_irq_config_func_##n,                                    \
+ 		.dma_used = DT_INST_NODE_HAS_PROP(n, dmas),                                        \
+diff --git a/dts/bindings/i2c/sifli,sf32lb-i2c.yaml b/dts/bindings/i2c/sifli,sf32lb-i2c.yaml
+--- a/dts/bindings/i2c/sifli,sf32lb-i2c.yaml
++++ b/dts/bindings/i2c/sifli,sf32lb-i2c.yaml
+@@ -22,3 +22,18 @@
+ 
+   pinctrl-names:
+     required: true
++
++  scl-gpios:
++    type: phandle-array
++    description: |
++      GPIO to which the I2C SCL signal is routed. With sda-gpios it lets the
++      bus recovery move the lines by hand: a target that was left in the
++      middle of a byte gets the clocks up to the first one in which SDA is
++      high, and then a STOP. Without them the recovery is the controller's
++      own bus reset, a fixed number of clocks and no STOP. The recovery puts
++      the default pin control state back.
++
++  sda-gpios:
++    type: phandle-array
++    description: |
++      GPIO to which the I2C SDA signal is routed. See scl-gpios.

@@ -30,6 +30,8 @@
 
 /* Longer than it takes to find that all is calm, and to draw three pages after it */
 #define SETTLED_MS 700
+/* Longer than one that is made ready for a motion is kept for it (compositor/still.c) */
+#define KEPT_MS 1100
 
 struct page {
 	lv_obj_t *box, *first, *second, *key;
@@ -406,6 +408,35 @@ static void check_shared(const struct page *a, const struct page *b)
 	still_changed_all();
 	SHOWS(a->box);
 	SHOWS(b->box);
+
+	/* So is a page in sight, though LVGL tells of each change there. But as long as nothing has
+	 * changed, as while a scroll indicator waits to fade, there is nothing to draw */
+	still_unsettle();
+	run_for(SETTLED_MS);
+	lv_anim_init(&anim);
+	lv_anim_set_var(&anim, a->key);
+	lv_anim_set_exec_cb(&anim, move_key);
+	lv_anim_set_values(&anim, 0x20, 0xd0);
+	lv_anim_set_duration(&anim, 200);
+	lv_anim_set_delay(&anim, 100);
+	lv_anim_set_early_apply(&anim, false);
+	CHECK(lv_anim_start(&anim) != NULL);
+	run_for(20);
+	ui_trace_reset();
+	first = capture(a->box, &steps);
+	CHECK_EQ(steps, 1);
+	CHECK_EQ(drawings(), 0);
+	check_shows(first, a->box, __LINE__);
+	gui_surface_put(first);
+	run_for(150);
+	first = capture(a->box, &steps);
+	CHECK(steps > 1);
+	check_shows(first, a->box, __LINE__);
+	gui_surface_put(first);
+	lv_anim_delete(a->key, move_key);
+	still_changed_all();
+	SHOWS(a->box);
+	SHOWS(b->box);
 }
 
 /* A text that gets longer in the middle of a page which lays nothing out moves nothing else */
@@ -672,6 +703,25 @@ static void check_slides(const struct page *a, const struct page *b)
 	SHOWS(b->box);
 }
 
+/* What LVGL draws by way of a layer of its own, as a symbol that is smaller under a finger */
+static void check_layer(const struct page *a, const struct page *b)
+{
+	const struct page *const each[] = { a, b };
+
+	for (unsigned int i = 0; i < 2; i++) {
+		lv_obj_t *key = each[i]->key;
+
+		lv_obj_set_style_transform_pivot_x(key, 30, 0);
+		lv_obj_set_style_transform_pivot_y(key, 15, 0);
+		for (int32_t scale = 200; scale <= LV_SCALE_NONE; scale += 56) {
+			lv_obj_set_style_transform_scale(key, scale, 0);
+			/* LVGL tells nothing of what is hidden */
+			gui_still_changed(each[i]->box);
+			SHOWS(each[i]->box);
+		}
+	}
+}
+
 /* Not with the screen off, nor under a motion, and not for a page a slide cannot use */
 static void check_not(const struct page *a, const struct page *b)
 {
@@ -770,6 +820,22 @@ static void check_room(const struct page *a, const struct page *b)
 	run_for(SETTLED_MS);
 	CHECK_EQ((gui_surface_bytes() + 2 * one - bytes) / one, 1);
 	SHOWS(a->box);
+	/* Two that are made ready for a motion wait for it, however often anyone looks: given up
+	 * they would be drawn again, each in the other's place */
+	run_for(KEPT_MS);
+	CHECK(gui_still_step(b->box, 1000) == 1);
+	gui_still_trim();
+	CHECK(gui_still_step(a->box, 1000) == 1);
+	run_for(KEPT_MS / 2);
+	gui_still_trim();
+	ui_trace_reset();
+	CHECK(gui_still_step(a->box, 1000) == 1);
+	CHECK(gui_still_step(b->box, 1000) == 1);
+	CHECK_EQ(drawings(), 0);
+	/* None comes: they go as the others do */
+	run_for(KEPT_MS);
+	gui_still_trim();
+	CHECK((gui_surface_bytes() + 2 * one - bytes) / one < 2);
 	osal_free(block);
 	gui_surface_put(gui_surface_take(spare));
 }
@@ -794,6 +860,7 @@ void test_still(void)
 	check_next(&a, &b);
 	check_alone();
 	check_hidden(&b);
+	check_layer(&a, &b);
 	check_not(&a, &b);
 	check_room(&a, &b);
 	/* A page that goes takes its still with it */

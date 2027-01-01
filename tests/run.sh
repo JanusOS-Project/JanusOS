@@ -185,13 +185,13 @@ grep -q '^CONFIG_BT_DEVICE_NAME="Janus Boot Manager"$' \
 	"$out/jbm_hk10promax_plus_dev/zephyr/.config" ||
 	fail "jbm on hk10promax/plus: its board's Bluetooth options were not found"
 for dir in jbm_hk10promax_dev jbm_hk10promax_plus_dev; do
-	! grep -q '^CONFIG_INPUT_FT5336=y$' "$out/$dir/zephyr/.config" ||
+	! grep -q '^CONFIG_INPUT_FT3168=y$' "$out/$dir/zephyr/.config" ||
 		fail "$dir: touch driver is enabled"
 	! grep -q '^CONFIG_JANUS_SCREEN_TOUCH=y$' "$out/$dir/zephyr/.config" ||
 		fail "$dir: screen touch is enabled"
 done
 for dir in jbm_hk10promax jbm_hk10promax_plus; do
-	grep -q '^CONFIG_INPUT_FT5336=y$' "$out/$dir/zephyr/.config" ||
+	grep -q '^CONFIG_INPUT_FT3168=y$' "$out/$dir/zephyr/.config" ||
 		fail "$dir: touch driver is not enabled"
 done
 for dir in main_hk10promax main_hk10promax_dev main_hk10promax_plus main_hk10promax_plus_dev; do

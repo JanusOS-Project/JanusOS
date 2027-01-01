@@ -26,10 +26,10 @@ launcher was therefore the only consumer of crown input:
 | Layer | Responsibility |
 | --- | --- |
 | `drivers/`, `screen/` | Zephyr input events: wheel steps, quarter phases and keys. Unchanged. |
-| `ports/` | Forward crown and key input to one WM entry, and say when the crown's key goes down and comes up. No launcher calls. |
+| `ports/` | Forward crown and key input to one WM entry, and say when either key goes down and comes up. No launcher calls. |
 | `wm/` | Tell a turn from what a press turns the crown by. Route each event to the top layer's handler alone. |
 | `gui/loader/` | Choose the active crown target of an XML page (`crown.c`), move what scrolls (`scroller.c`) and what a `Picker` offers (`wheel.c`), and have both felt. |
-| `services/haptics/` | Sole owner of the motor; handles `haptics/play`, enforces rate limits and suppression rules. |
+| `services/haptics/` | Sole owner of the motor; handles `haptics/play` and `haptics/score`, enforces rate limits and suppression rules. |
 
 ## Layer input routing
 
@@ -41,6 +41,7 @@ input handler for the events declared in
 enum wm_input_kind {
 	WM_INPUT_CROWN_TURN,
 	WM_INPUT_CROWN_PRESS,
+	WM_INPUT_SIDE_PRESS,
 };
 
 struct wm_input {
@@ -66,7 +67,21 @@ Ports call `wm_input()` for crown and key events. WM delivers the event only
 to `layer_top()->input`. If the top layer has no handler or
 returns `false`, the event has no effect: WM never falls through to a lower
 layer, never forwards unhandled input to a fallback owner and never uses a
-central `if`/`else` that inspects which surface is on top.
+central `if`/`else` that inspects which surface is on top. The one exception is
+the [side key's press](#side-key).
+
+### Side key
+
+The side key's press goes the same way, as the key comes up before the hold that is the power
+menu's. It is the one event that has an effect if the top layer leaves it, a rule of the key and
+not of a layer: unless a modal layer is there,
+[the control center opens](control-center.md#the-side-key), which says what each layer does with
+it. What it opens registers itself with `wm_side_register()`, and hears by `wm_side_key()` that
+the key is down, to have what the press takes ready by then.
+
+`wm_input_press()` is true for a press of either key, for what both close: an alert, which waits for
+no answer, and what the user has opened. A panel that waits for an answer leaves the side press, and
+as such a panel is modal, the press then has no effect.
 
 ### Crown press
 
@@ -76,6 +91,7 @@ Crown press keeps the earlier user-visible behavior, but splits what
 | Top layer | `WM_INPUT_CROWN_PRESS` behavior |
 | --- | --- |
 | System overlay (`power`, `battery`, `picker`) | Closes itself. |
+| [Control center](control-center.md#the-control-center) and its pages | The center closes, a page goes back to the buttons. |
 | App (`launched`, nested `app`) | Calls `nav_menu_back()`: the app shrinks into the honeycomb. |
 | Launcher menu (`launcher`) | Goes to the watch face from the grid's [home place](window-management.md#the-grid-of-the-launcher), and from any other brings the grid back there, whatever the crown or a finger is doing to the grid. A grid of few icons has the home place alone. While it opens or closes something, reverses that. |
 | Root strip / watch face (`root`) | Calls `nav_menu_open()`: the launcher opens. |
@@ -87,6 +103,8 @@ registers its `open` and `back` at start. `nav_start()` hands
 to the page manager through `pm_set_press()`, so neither the root nor the
 page manager names the launcher. Both operations are the menu's own press,
 whose meaning follows the menu's state rather than the layer that asked.
+A third, `launch`, opens an application from the menu without a motion, for what covers
+the screen (`nav_menu_launch()`).
 `wm_poll()` also returns an exited launch through `nav_menu_back()`.
 
 An owner that animates across layers must keep one of its own layers on top
@@ -233,8 +251,8 @@ they begin at rest again, which is the jump this is to avoid.
 
 ## Page declaration
 
-`Scroll` and `Picker` (Janus XML's roller control, backed by LVGL's
-`lv_roller`; see [Janus XML](ui-format.md)) accept these crown
+`Scroll`, `Picker` (Janus XML's roller control, backed by LVGL's
+`lv_roller`; see [Janus XML](ui-format.md)) and `Slider` accept these crown
 attributes:
 
 | Attribute | Values | Default | Meaning |
@@ -244,7 +262,7 @@ attributes:
 | `crownStep` | pixels, `Scroll` only | `56` | Distance per detent; a contact moves a quarter of it. |
 | `crownSnap` | `none`, `item` (`Scroll` only) | `none` | `item` makes a detent the way to the next child, and settles on one. |
 | `crownHaptic` | `detent`, `none` | `detent` | Haptic feedback while turning (`none` disables both `detent` and `edge`). |
-| `crownHapticEvery` | `1` to `16` | `1` | Detents of the content, children of an item snap or options of a `Picker` per `detent` pulse. |
+| `crownHapticEvery` | `1` to `16` | `1` | Detents of the content, children of an item snap, options of a `Picker` or steps of a `Slider` per `detent` pulse. |
 
 Setting `crownStep` together with `crownSnap="item"`, or `crownHapticEvery`
 together with `crownHaptic="none"`, is rejected by the page reader as
@@ -254,7 +272,7 @@ The reader applies these rules and reports the line of the element named:
 
 | Case | Diagnostic |
 | --- | --- |
-| A crown attribute on any element other than `Scroll` or `Picker`, or `crownStep` or `crownSnap` on a `Picker`. A root whose `as` is `Scroll` or `Picker` counts as that element. | `invalid attribute`, at the element. |
+| A crown attribute on any element other than `Scroll`, `Picker` or `Slider`, or `crownStep` or `crownSnap` on a `Picker` or a `Slider`, whose way for a detent is `step`. A root whose `as` is one of the three counts as that element. | `invalid attribute`, at the element. |
 | `crownDefault`, `crownStep`, `crownSnap`, `crownHaptic` or `crownHapticEvery` on an element without `crown="true"`. | `conflicting properties`, at the element. |
 | `crownStep` outside 1 to 4,096 pixels, or `crownHapticEvery` outside 1 to 16; both also accept a `#` Number. `crownSnap` other than `none` or `item`, or `crownHaptic` other than `detent` or `none`. | `invalid value`, at the element. |
 | `crownStep` with `crownSnap="item"`, or `crownHapticEvery` with `crownHaptic="none"`. | `conflicting properties`, at the element. |
@@ -280,10 +298,12 @@ The reader validates each document alone, so the view builder fails the
   `onChange` carries every value the user sees go by, by crown or finger; of
   several in one frame the last. A turn at the end changes nothing and sends
   nothing.
+- A `Slider` moves its value by the `phases`, four to a `step`, a positive turn to
+  greater values ([sliders](#sliders)).
 
-A `Picker` emits the same `onChange` for the crown as for a finger, so
-applications write no crown code. The runtime gains no crown call or event: an app reacts to a
-`Picker`'s `onChange` or to a `Scroll` position binding.
+A `Picker` and a `Slider` emit the same `onChange` for the crown as for a finger, so
+applications write no crown code. The runtime gains no crown call or event: an app reacts to an
+`onChange` or to a `Scroll` position binding.
 
 ### How content moves
 
@@ -304,7 +324,9 @@ scroller nor the [indicator](ui-format.md#the-scroll-indicator).
   child each. Once the turn is over it goes on to the child that is nearest to
   the start of the viewport, or as far as the content allows.
 - **Finger.** Within the content a drag and its throw are LVGL's. While a finger
-  drags, a turn of the crown does nothing.
+  drags, a turn of the crown does nothing. With `snapY` or `snapX` the throw ends at the
+  beginning of a child, with `onePage="true"` at the next one at most, however fast the
+  finger was. A turn during such a throw goes on from where the content is.
 - **Past an end** the content goes on, ever less: where it has been taken by `d`
   pixels it shows `d × r / (r + d)`, with `r` a third of what shows of it. A
   finger holds it there, and so does the crown until the next detent is overdue
@@ -366,6 +388,31 @@ animation of its own to a selected option. None of that can be switched off, so
 the wheel puts the options back after each of the roller's events, and keeps the
 value change of its lift from the page.
 
+### Sliders
+
+The value of a [`Slider`](ui-format.md#values-as-shapes) has one place on its bar, whoever moves it
+([`gui/loader/slider.c`](../../gui/loader/slider.c)). What is seen, told and felt
+follows from that place.
+
+- **Crown.** A contact is a quarter of the `step`, and the bar
+  [follows](#following-the-crown) it. The steps count from the value the turn began
+  at, so 42 goes to 47 by 5, not to 45. 250 ms after the last contact the bar goes on to
+  the nearest whole step. The last step to an end is as long as what is left. A turn back
+  from an end counts from that end, and the first contact is seen.
+- **Finger.** The value moves by as much of the range as the finger moves of the bar, a value
+  at a time whatever the `step`. The first 6 px along the bar move nothing, and then
+  the bar does not jump by them. A finger that goes past an end and turns back is
+  followed from there. One that first goes the other way scrolls what is around the
+  bar and never moves the value.
+- **Both.** While a finger is down it has the value: a turn of the crown does nothing. The
+  finger stops one that is on its way. One that is taken away, as by a page that closes,
+  leaves the value where it is.
+- **Gestures.** A drag along the bar belongs to it: no page or layer is asked for it. A
+  drag that begins at the edge of the screen is the page's, as everywhere.
+- **Felt** is the crown alone: a `detent` for each step as the bar passes it, and an `edge` once
+  for a turn that goes on into an end by half a detent, as the bar gets there.
+- **At rest** nothing runs. For the second in which the bar holds against `bind` there is one timer.
+
 ### Picker ranges and wrapping
 
 Before ranges, `Picker` accepted only a static newline-delimited `options`
@@ -407,7 +454,7 @@ The reader reports these diagnostics at the `Picker`'s line:
 
 | Case | Diagnostic |
 | --- | --- |
-| `wrap`, `min`, `max` or `maxBind` on any element but a `Picker` | `invalid attribute`. |
+| `wrap` on any element but a `Picker`; `min`, `max` or `maxBind` on any but a `Picker` and the [shapes](ui-format.md#values-as-shapes) | `invalid attribute`. |
 | Neither `options` nor `min`/`max`, or only one of `min` and `max` | `invalid attribute`. |
 | `options` together with `min` or `max`; `format` or `maxBind` on an `options` `Picker` | `conflicting properties`. |
 | `min` or `max` outside -9,999 to 32,767, `min > max`, or `selected` outside `[min, max]` | `invalid value`. |
@@ -471,11 +518,13 @@ selected option has the `Picker`'s own text style and color, so `textColor`,
 - **Rows:** the roller spaces its rows by the options' font and the
   `Picker`'s line spacing, and drags, throws and repeated pages follow that
   spacing. The selected option is centered in the field whatever the two
-  fonts, at rest and while it turns. It is cut to a band as high as the mean
-  of the two line heights plus the line spacing, so an option that crosses
-  the band's edge while turning is drawn in one text style on each side.
-  Raise `lineSpacing` when the figures of a much larger value reach out of
-  the band, or when the options come too close to it.
+  fonts, at rest and while it turns. An option is drawn whole and in one text
+  style: the `Picker`'s own within half a row of the middle, and the others'
+  outside that. Its color goes over from one to the other on the way there.
+  LVGL's roller would cut both styles at the edges of a band in the middle,
+  so the loader draws the options itself. Where a field has room behind the
+  options at rest, one that leaves fades out before the edge cuts it.
+  Raise `lineSpacing` when the options come too close to a much larger value.
 - **Caption:** the value and the caption are centered in the field together,
   the value with the same text style, alignment and place across as the
   roller gives it. Keep the top and bottom padding equal, as the roller
@@ -672,9 +721,10 @@ The initial values need confirmation on the watch.
 | --- | --- | --- |
 | `detent` | 20 ms on | At most one request per turn that meets the movement threshold. |
 | `edge` | 40 ms on | Once for a whole detent blocked at a non-cyclic boundary. |
-| `alert` | 300 ms on | Something to be noticed without looking, such as a phone that looks for the watch. Whoever asks repeats it. Never for input. |
+| `alert` | 300 ms on | Something to be noticed without looking, such as a reminder. Never for input. |
+| `search` | 300 ms on | A phone that looks for the watch, which asks for it again and again. The only one that is felt with `settings/haptics` off, as its wearer has asked for it. |
 
-The [command](../../datacenter/include/datacenter/topics/haptics.h) carries
+The [command](../../datacenter/include/datacenter/topics/haptics.h) `haptics/play` carries
 a NUL-terminated `pattern` in eight bytes and the sender's 32-bit
 `osal_time_ms()` in `at_ms`. Zero is a valid timestamp. The data center
 copies the request. Callers can omit the callback and continue at once.
@@ -689,7 +739,7 @@ at dispatch is at least one interval. Use unsigned differences across
 uptime wrap. A dropped request can neither extend a pulse nor start one
 later. A failed start consumes no interval.
 
-After stopping, reuse the delayed work item to forget the start once two
+After stopping, reuse the pulse's delayed work item to forget the start once two
 intervals have elapsed. By then even the youngest request from the blocked
 interval has expired. This prevents an old timestamp from suppressing a new
 pulse after a full 32-bit clock cycle of inactivity. A new start replaces
@@ -702,21 +752,41 @@ request gives `DC_EBUSY`. An unavailable motor or failed start gives
 `DC_ENOENT`. Only a successful start gives `DC_OK`.
 
 The system work queue serializes requests, state notifications and the
-delayed work. Only code running on that queue calls the private
+two delayed work items. Only code running on that queue calls the private
 `haptics_set_enabled()` switch. A disable cuts the pulse before the
 call returns, even if another callback enables feedback in the same
-executor run. The switch starts enabled and has no persisted setting or
-UI. At dispatch, require
+executor run. The service calls it with each `settings/haptics`, the state of the switch
+[Vibration](system-surfaces.md#one-field-of-a-setting) in Settings, which the settings
+service keeps over a restart; it is on until that is known. At dispatch, require
 `system/screen` to be `DC_SCREEN_ON` and the latest `power/battery` level
 to be normal or low. This leaves critical thresholds and hysteresis with
 the power service. Missing state prevents playback. Disabling feedback or
 receiving an off or critical state cuts a pulse short and cancels its
-stop. Restoring eligibility leaves the motor idle.
+stop; `search` runs on when only feedback is disabled. Restoring eligibility leaves the motor idle, unless a score plays.
+
+`haptics/score` plays a rhythm: the pulses of a round, each with its offset and its length, how
+many rounds, and the uptime at which the first one begins, which may lie ahead or in the past. The
+rules are those of [breathing](breathing.md#the-rhythm). [score.c](../../services/haptics/score.c)
+works out which pulse is next, and in how many ms, from the score, the number of the last pulse and
+the time now alone. So a pulse that comes late moves none after it, and one that would come more
+than 40 ms late is left out. One that is in time ends a late one that still runs, but not a pulse
+of `haptics/play`, which has the motor until it is over.
+
+A second delayed work item waits for that pulse. It is scheduled exactly while a score plays and
+its pulses may be felt: not without a score, nor with the switch off or a critical battery, and
+it does not wake for a pulse that is left out. The dark does not count, as a rhythm is for closed
+eyes. While a score plays, the start of a pulse is not forgotten in between, which would be a
+third wake for each; the next one takes its place, and the end of the score has it forgotten. A
+score without pulses ends the one that plays, and the pulse that runs if it is the score's. An
+invalid one changes nothing and gives `DC_EINVAL`.
 
 The service starts after the power profile and has no boot hold. An absent
 motor leaves other services available. The Zephyr backend uses the same
 `gpio-erm` driver on the watch and on QEMU, where the emulated GPIO makes
 the output observable. Log each successful start on the simulator.
+The driver keeps the pin's level through the watch's sleep by
+[a constraint](power-management.md#ownership-at-the-sleep-boundary) that it holds while the motor
+runs and at no other time.
 The driver's time limit guards a missed stop. A stop can itself fail after
 the driver has cancelled that limit. Retry once, then report a persistent
 fault and inhibit further starts for the rest of the boot.
@@ -960,7 +1030,7 @@ option stepping for `Picker`.
   mark; the picture of a list through the rests of a slow turn; and pages deleted
   in each of these states. `test_follow.c` and `test_wheel.c` check the follower and
   the options of a `Picker`.
-- `tests/services/test_haptics.c` (implemented): `detent`, `edge` and `alert` playback
+- `tests/services/test_haptics.c` (implemented): `detent`, `edge`, `alert` and `search` playback
   via `haptics/play`, minimum-interval drop (not queued), blank-display
   suppression, `DC_BATTERY_CRITICAL` suppression, service-held disable switch
   and command schema. Check the application boundary separately in

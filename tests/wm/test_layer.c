@@ -8,6 +8,7 @@
  */
 #include "harness.h"
 
+#include "datacenter/topics/power.h"
 #include "datacenter/topics/system.h"
 #include "gui/gesture.h"
 #include "gui/gui.h"
@@ -245,6 +246,37 @@ static void check_used(void)
 	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
 }
 
+/* Something looked at without a touch keeps the screen lit, and the time starts as that ends */
+static void check_watched(void)
+{
+	struct dc_power_battery battery = { .percent = 50 };
+
+	wm_display_lit();
+	wm_display_watch(true);
+	osal_sleep_ms(60);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
+	/* To say so again is not to use the watch */
+	wm_display_watch(true);
+	CHECK(wm_display_idle() >= 60);
+	/* Nor is there anything to look on with the last of the battery */
+	battery.level = DC_BATTERY_LOW;
+	CHECK_EQ(dc_publish(&dc_power_battery, &battery, sizeof(battery)), DC_OK);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
+	battery.level = DC_BATTERY_CRITICAL;
+	CHECK_EQ(dc_publish(&dc_power_battery, &battery, sizeof(battery)), DC_OK);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_TIMEOUT);
+	battery.level = DC_BATTERY_OK;
+	CHECK_EQ(dc_publish(&dc_power_battery, &battery, sizeof(battery)), DC_OK);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
+	wm_display_watch(false);
+	CHECK(wm_display_idle() < 20);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_KEEP);
+	osal_sleep_ms(60);
+	/* Nor does the end of what was not there start the time */
+	wm_display_watch(false);
+	CHECK_EQ(wm_display_next(false, false, wm_display_idle(), 50), DISPLAY_TIMEOUT);
+}
+
 static void check_stack(void)
 {
 	static const struct layer operation = { .name = "operation", .keep_visible = true };
@@ -372,6 +404,49 @@ static void check_holds(void)
 	s_take = false;
 }
 
+static int s_near, s_over;
+static bool s_could;
+
+static bool near(enum gesture_edge edge, bool down)
+{
+	CHECK_EQ(edge, GESTURE_EDGE_BOTTOM);
+	if (down)
+		s_near++;
+	else
+		s_over++;
+	return s_could;
+}
+
+/* A finger at an edge that a rule is for: the layer hears of it, and that it is over, whatever is
+ * on top by then. One that could not take a drag from there now hears of it only as it is asked */
+static void check_near(void)
+{
+	static const struct layer low = {
+		.name = "low", .rules = s_b_rules, .nrules = 3, .near = near
+	};
+	int32_t h = lv_display_get_vertical_resolution(lv_display_get_default());
+
+	CHECK_EQ(layer_push(&low), 0);
+	for (int could = 0; could < 2; could++) {
+		s_could = could;
+		s_near = s_over = 0;
+		finger(0, 100, h - 5, true);
+		CHECK(s_near == 1 && s_over == 0);
+		CHECK_EQ(layer_push(&s_a), 0);
+		finger(20, 100, h - 5, false);
+		CHECK(s_near == 1 && s_over == could);
+		/* Not that one's */
+		finger(0, 100, h - 5, true);
+		finger(20, 100, h - 5, false);
+		CHECK(s_near == 1 && s_over == could);
+		layer_remove(&s_a);
+		finger(0, 100, 100, true);
+		finger(20, 100, 100, false);
+		CHECK(s_near == 1 && s_over == could);
+	}
+	layer_remove(&low);
+}
+
 void test_layer(void)
 {
 	s_page[0] = page();
@@ -384,8 +459,10 @@ void test_layer(void)
 	CHECK_EQ(layer_init(), -1);
 
 	check_stack();
+	check_near();
 	check_dark();
 	check_used();
+	check_watched();
 	check_rules();
 	check_holds();
 	check_later();

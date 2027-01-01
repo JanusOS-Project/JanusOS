@@ -276,6 +276,18 @@ What came in the plain can be anybody's. A client therefore sends DEVICE_INFO ag
 sealed message, takes the model, the partitions and the rest from that answer, and says its own
 model again. The watch forgets the model said before.
 
+The whole answer is in [info.c](../../dfu/info.c). Every version of it adds to the end of the one before
+and moves nothing, so a client reads as much as it knows if the version and the length are at least what
+that takes. Version 7 is 1010 bytes. Its last 48, from offset 962 on, are the version of the JBM beside
+the JanusOS that answers, padded with NULs: "0.0.2" or "0.0.1-1a2b3c4+debug", without a name before it.
+
+- It is empty where JanusOS does not know it: it [finds none](boot-manager.md#jbms-update-and-the-partition-tables)
+  or is a [RAM image](../development/ram-image.md). Empty is never "up to date".
+- It is empty as well until JanusOS has looked, [after its first picture](device-info.md#systemboot_manager).
+  The answer does not wait for that: the first one is only to see what the watch is, and the sealed one
+  usually comes later. A client that finds it empty in a watch's first seconds may ask again, at any time.
+- From JBM it is always empty. JBM's own version is the version of the program that answers.
+
 ### Everything else without trust
 
 On a connection that is not trusted the watch does nothing for any other message. One that has an

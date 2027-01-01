@@ -71,6 +71,20 @@ struct dc_system_device {
  */
 extern const struct dc_topic dc_system_device;
 
+/** The JBM beside this JanusOS in the flash, the one the watch starts first (boot/jbm.h). */
+struct dc_system_boot_manager {
+	/** Its version alone, "0.0.2" or "0.0.1-1a2b3c4+debug"; "" where it is not known. */
+	char version[32];
+};
+
+/**
+ * State "system/boot_manager": published once by the confirmation of a start
+ * (services/confirm.h), after the UI's first frame, as the version is read from the flash; never
+ * changed while the system runs, as only JBM changes JBM, and restarts then. Without a value: not
+ * read yet.
+ */
+extern const struct dc_topic dc_system_boot_manager;
+
 /** What system/storage holds. */
 enum dc_storage_state {
 	DC_STORAGE_UNKNOWN, /**< Not measured yet. */

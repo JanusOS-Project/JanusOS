@@ -3,35 +3,42 @@
 #
 # A program's whole version, written as a header at every build, JBM's and JanusOS's:
 #
-#   cmake -DVERSION=0.0.1 [-DVARIANT=trace] -DROOT=<repository> [-DMACRO=<name> -DOUT=<header>]
-#         -P janus_version.cmake
+#   cmake -DPROGRAM=jbm|janusos -DVERSION=0.0.2 [-DVARIANT=trace] -DROOT=<repository>
+#         [-DMACRO=<name> -DOUT=<header>] -P janus_version.cmake
 #
-# VERSION is the release's number, CONFIG_JBM_VERSION or CONFIG_JANUS_VERSION, and MACRO the name
-# the header defines its whole version as; without OUT the version is printed instead. It is one of
+# VERSION is the number of PROGRAM's release, CONFIG_JBM_VERSION or CONFIG_JANUS_VERSION, and MACRO
+# the name the header defines its whole version as; without OUT the version is printed instead. It
+# is one of
 #
-#   0.0.1                 the release: a tree with no changes, at the commit that has the tag v0.0.1
-#   0.0.1-1a2b3c4         any other commit, its short hash
-#   0.0.1-1a2b3c4-dirty   a tracked file differs from the commit
+#   0.0.2                 the release: a tree with no changes, at the commit that has PROGRAM's own
+#                         tag, jbm-v0.0.2 or janusos-v0.0.2
+#   0.0.2-1a2b3c4         any other commit, its short hash, one with the other program's tag too
+#   0.0.2-1a2b3c4-dirty   a tracked file differs from the commit
 #
 # and then "+" and VARIANT, CONFIG_JBM_VARIANT or CONFIG_JANUS_VARIANT, if that is given:
-# 0.0.1+trace. The readers hold 28 characters (BOOT_VERSION_LEN, boot/include/boot/version.h).
+# 0.0.2+trace. The readers hold 28 characters (BOOT_VERSION_LEN, boot/include/boot/version.h).
 #
 # A tree that is no git checkout, as the build host's copy, takes the commit from ROOT/.janus-rev,
-# one line the copy's sender wrote: "1a2b3c4", "1a2b3c4-dirty", or "1a2b3c4 v0.0.1" where the
-# commit has a release's tag, which counts as git's would. With neither, "nogit". The header is
-# rewritten only when the text changes, so that an unchanged tree builds nothing again.
+# one line the copy's sender wrote: "1a2b3c4", "1a2b3c4-dirty", or "1a2b3c4 jbm-v0.0.2
+# janusos-v0.0.2", with every release's tag the commit has, which count as git's would. With neither,
+# "nogit". The header is rewritten only when the text changes, so that an unchanged tree builds
+# nothing again.
 
-foreach(var VERSION ROOT)
+foreach(var PROGRAM VERSION ROOT)
     if(NOT DEFINED ${var})
         message(FATAL_ERROR "janus_version.cmake: ${var} not given")
     endif()
 endforeach()
+if(NOT PROGRAM MATCHES "^(jbm|janusos)$")
+    message(FATAL_ERROR "janus_version.cmake: PROGRAM is jbm or janusos, not '${PROGRAM}'")
+endif()
 if(DEFINED OUT AND NOT DEFINED MACRO)
     message(FATAL_ERROR "janus_version.cmake: MACRO not given")
 endif()
 
 set(rev "")
-set(tag "")
+set(tag ${PROGRAM}-v${VERSION})
+set(tags "")
 find_package(Git QUIET)
 if(GIT_FOUND)
     execute_process(COMMAND ${GIT_EXECUTABLE} -C ${ROOT} rev-parse --short=7 HEAD
@@ -46,23 +53,22 @@ if(GIT_FOUND)
             string(APPEND rev "-dirty")
         endif()
         execute_process(COMMAND ${GIT_EXECUTABLE} -C ${ROOT} tag --points-at HEAD
-                                --list v${VERSION}
-                        OUTPUT_VARIABLE tag ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
+                                --list ${tag}
+                        OUTPUT_VARIABLE tags ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
     endif()
 endif()
 if(NOT rev AND EXISTS ${ROOT}/.janus-rev)
     file(STRINGS ${ROOT}/.janus-rev line LIMIT_COUNT 1)
-    if(line MATCHES "^ *([^ ]+)( +([^ ]+))? *$")
-        set(rev ${CMAKE_MATCH_1})
-        set(tag "${CMAKE_MATCH_3}")
-    endif()
+    separate_arguments(tags UNIX_COMMAND "${line}")
+    list(POP_FRONT tags rev)
 endif()
 if(NOT rev)
     set(rev nogit)
 endif()
 
 set(full ${VERSION})
-if(NOT tag STREQUAL "v${VERSION}" OR rev MATCHES "-dirty$")
+list(FIND tags ${tag} own)
+if(own EQUAL -1 OR rev MATCHES "-dirty$")
     string(APPEND full "-${rev}")
 endif()
 if(VARIANT)

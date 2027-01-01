@@ -48,6 +48,10 @@ extern void (*frame_hook)(void);
 /* Called with each part of a frame as it is flushed, RGB565, unless NULL */
 extern void (*flush_hook)(const lv_area_t *area, const uint8_t *px);
 
+/* Asked before each step of building a page, by its file, unless NULL: 1 to take the step, or what
+ * is to come of it instead, 0 for not yet or -1 (test_language.c) */
+extern int (*page_step_hook)(const char *path);
+
 /*
  * The runner's log lines with test_log_match in them, counted in test_log_hits from the last
  * test_log_watch(), which sets the match (NULL for none) and starts the count at 0 (main.c)
@@ -112,6 +116,14 @@ void test_input_press(void);
 void test_launcher_haptics(void);
 /* The alerts asked for since its handler of haptics/play is there, which stays for good */
 extern unsigned int test_alerts;
+/* And how often the search for the watch was to be felt, which the user's switch does not stop */
+extern unsigned int test_searches;
+/* It keeps so many plays of all groups together: before one that turns the crown much */
+void test_plays_forget(void);
+/* How many it has */
+unsigned int test_plays(void);
+/* What that handler answers them */
+extern int test_alert_status;
 void test_launcher_press(void);
 /* The launcher's cached icons in another language (test_registry.c); a page has been built */
 void test_launcher_language(void);
@@ -121,8 +133,15 @@ void test_launcher_clock(void);
 /* Built with TEST_TURN, the only group: the picture of the page a turn of the crown opens, on a
  * display as slow as the watch's, from wm_start() on */
 void test_launcher_turn(void);
+/* Built with TEST_CONTROL, 1 or 2 for either half of it: the side key over all there is, and the
+ * control center with its services played by the test, from wm_start() on */
+void test_control(void);
 /* The strip's pages in another language, on the strip test_input_layers() leaves */
 void test_language(void);
+/* While set, no label's text is there yet, as if its outlines were still being read */
+extern bool test_texts_wait;
+/* Built with TEST_CONTROL, a part of test_control(): the face picker */
+void test_picker(void);
 
 /*
  * The tests' system surface (test_surface.c), registered after the hello apps: its root page,
@@ -154,6 +173,9 @@ void test_open(const char *text, const char *name, size_t depth);
 /* The system notice, over the surface's page "under" (test_notice.c) */
 void test_notice(void);
 
+/* A time of day and a moment with its day as text (test_moment.c) */
+void test_moment(void);
+
 /* The days of a month, and a day within them (wm/settings/datemath.c) */
 void test_datemath(void);
 /* Settings' Date & Time page over its root, staged by the runner (test_datetime.c) */
@@ -165,8 +187,30 @@ void test_settings(void);
 /* The panels a phone brings up, and Settings' Phone page (test_phone.c); after test_settings(),
  * whose handlers Settings needs */
 void test_phone(void);
+/* A destination opened from the root's page and left to it, by the function, and by a sign over the
+ * face (test_visit.c); on the strip and with the surface of test_surface() */
+void test_visit(void);
+/* Now Playing: its position with a moved clock, and its page, staged by the runner, with the
+ * companion's part played (test_music.c) */
+#define TEST_MUSIC_ROOT "S:system/music/root.xml"
+void test_music_position(void);
+void test_music(void);
+/* The gate for alerts (test_alert.c); after test_phone(), whose panels are in its way */
+void test_alert(void);
+/* Breathe's controller and its page, staged by the runner, with a clock that the test moves
+ * (test_breathe.c) */
+#define TEST_BREATHE_ROOT "S:system/breathe/root.xml"
+void test_breathe(void);
+/* Settings' pages with switches, choices, times of the day and Do Not Disturb, the same way
+ * (test_preferences.c) */
+void test_preferences(void);
 /* The pictures of Settings' pages at rest, ready for the slide back (test_still.c) */
 void test_still_pages(void);
+/* Quarters of an hour of steps as hours and days (wm/steps/buckets.c) */
+void test_buckets(void);
+/* The steps' controller and its page, staged by the runner (test_steps.c) */
+#define TEST_STEPS_ROOT "S:system/steps/root.xml"
+void test_steps(void);
 
 /*
  * A system surface and an application that need a phone which rings (test_need.c), registered after

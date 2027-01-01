@@ -283,13 +283,23 @@ static void run(void *arg)
 int start_begin(void)
 {
 	int rc = session_init();
+	bool watched, regions;
 
 	if (rc != 0)
 		return rc;
+	screen_power_init();
+	/* The start's thread is watched, not main(): the flash and the charger are read here */
+	watched = osal_wdog_watch() == OSAL_OK;
+	regions = region_init() == 0;
+	osal_wdog_feed();
+	/* For a silent start too. On a watch not taken over yet wake() looks for the model */
+	charger_if_taken_over();
 	/* The screen is off until wake() brings it up */
 	power_screen(false);
+	if (watched)
+		osal_wdog_unwatch();
 	/* No flash device over the chip: only read, for the backup, or given back (fallback.h) */
-	if (region_init() != 0) {
+	if (!regions) {
 		LOG_INF("no flash device, the flash only backed up");
 		s_backup_only = true;
 		/* Before the link is up: no package is taken, from the first */

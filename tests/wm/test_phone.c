@@ -348,7 +348,7 @@ static void dark(void)
 static void searches(void)
 {
 	lv_obj_t *view, *ring;
-	unsigned int alerts;
+	unsigned int alerts, searches;
 	int32_t width;
 
 	locating(1, 1000);
@@ -358,13 +358,15 @@ static void searches(void)
 		return;
 	/* Again and again, to be seen and felt */
 	alerts = test_alerts;
+	searches = test_searches;
 	ring = part(view, "wave");
 	turn(300);
 	width = lv_obj_get_width(ring);
 	turn(200);
 	CHECK(lv_obj_get_width(ring) > width);
 	turn(3000);
-	CHECK(test_alerts >= alerts + 2);
+	CHECK(test_searches >= searches + 2);
+	CHECK_EQ(test_alerts, alerts);
 	/* A phone wants to be paired with meanwhile, and the search goes on after it */
 	pairing(DC_PAIRING_ASKING, 3);
 	CHECK(panel("number") != NULL);

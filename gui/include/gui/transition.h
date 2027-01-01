@@ -134,6 +134,33 @@ struct tr_run *tr_zoom(lv_obj_t *img, const lv_area_t *from, const lv_area_t *to
 		       int32_t r_to, void (*done)(void *user, bool completed), void *user);
 
 /**
+ * @brief Have a screen come up from below over another one, or go down again, on a spring.
+ *
+ * Both are screens of LVGL's, opaque and as large as the display, and one of them is loaded. Their
+ * stills (gui/still.h) move, and pictures drawn now of one without, so a caller draws the stills
+ * ahead. The screen the motion leads to is loaded at once, or as a finger lets go, and takes input
+ * from then on. In @p done the other one may be deleted. Without memory for the pictures nothing
+ * moves, and the screen changes at once, or as the finger lets go.
+ *
+ * A sheet that is under way over that screen turns round where it is, at the speed it has, or stays
+ * there for the finger to move. The transition it was is over then, and its @p done not called.
+ *
+ * @param sheet  The screen above.
+ * @param under  The one it covers, which stays where it is.
+ * @param up     Whether the sheet comes, rather than goes.
+ * @param radius The radius of its corners, in px: that of the panel's, which hide them once it is
+ *               there.
+ * @param flags  #TR_DRAG, or zero.
+ * @param done   Called at the end, with @p user and whether the sheet went where it was to; or
+ *               NULL.
+ * @param user   For @p done.
+ * @return The transition, or NULL if it is over already or a screen is unavailable; @p done has not
+ *         been called for the latter.
+ */
+struct tr_run *tr_sheet(lv_obj_t *sheet, lv_obj_t *under, bool up, int32_t radius,
+			unsigned int flags, void (*done)(void *user, bool completed), void *user);
+
+/**
  * @brief Move a #TR_DRAG transition to where the finger has got.
  *
  * @param r The transition; ignored if it is NULL, over, let go, a fade or a zoom.
@@ -164,6 +191,13 @@ void tr_release(struct tr_run *r, bool complete);
 void tr_finish(struct tr_run *r);
 
 /**
+ * @brief Bring all transitions to their ends at once, as tr_finish() does.
+ *
+ * For what comes over all pages. Their callbacks may have started others: those go the same way.
+ */
+void tr_finish_all(void);
+
+/**
  * @brief Have a slide over for its caller at once, as a press needs it, without a jump on the
  *        screen.
  *
@@ -172,8 +206,9 @@ void tr_finish(struct tr_run *r);
  * any more. Its pictures go the rest of the way in front of the page, and tr_busy() tells so. What
  * a finger changes of the page shows in its picture (gui_still_changed()). The
  * next slide of that page takes them along from where they are, so both pages and the new one move
- * on side by side; hiding or deleting the page ends them. A slide that moves the pages themselves,
- * and any other transition, is brought to its end as by tr_finish().
+ * on side by side; hiding or deleting the page ends them. A sheet that is not held by a finger is
+ * over for its caller in the same way. A slide that moves the pages themselves, and any other
+ * transition, is brought to its end as by tr_finish().
  *
  * @param r The transition; ignored if it is NULL or over.
  */

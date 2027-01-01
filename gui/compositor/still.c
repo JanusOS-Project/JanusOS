@@ -43,6 +43,9 @@
 #define LOOKS	100
 /* A still leaves so many times its size free in the heap */
 #define RESERVE 3
+/* How long one that was made ready for a motion is kept for it, in ms: a press comes with the key
+ * up, and what else it needs has to be drawn first */
+#define KEPT_MS 1000
 /* The rank of a page that is being opened, or shown next: before those of gui_still_pages() */
 #define OPENING (-1)
 
@@ -60,6 +63,8 @@ struct still {
 	gui_surface_t picture;
 	struct note notes[NOTES];
 	unsigned int count;
+	/* When it was last made ready for a motion */
+	uint32_t ready;
 	int rank;
 	/* gui_still_pages() asks for it */
 	bool wanted;
@@ -614,7 +619,10 @@ int gui_still_step(lv_obj_t *page, unsigned int rows)
 {
 	struct still *s = page ? entry(page) : NULL;
 
-	return s ? advance(s, rows, false) : -1;
+	if (!s)
+		return -1;
+	s->ready = lv_tick_get();
+	return advance(s, rows, false);
 }
 
 void gui_still_changed(lv_obj_t *obj)
@@ -645,6 +653,12 @@ void still_changed_all(void)
 
 void gui_still_trim(void)
 {
+	/* The motion has them in a moment. Without them it would have to draw them, or whoever
+	 * makes them ready would, one after the other in the same room and never done */
+	for (int i = 0; i < ENTRIES; i++) {
+		if (stills[i].picture && lv_tick_elaps(stills[i].ready) < KEPT_MS)
+			return;
+	}
 	for (int i = 0; i < ENTRIES; i++) {
 		while (stills[i].picture && !room(stills[i].page, RESERVE) && still_yield()) {
 		}
@@ -679,14 +693,18 @@ gui_surface_t still_take(lv_obj_t *page)
 int still_share(lv_obj_t *page, unsigned int rows, gui_surface_t *out)
 {
 	struct still *s = find(page);
+	bool moving = moves(page);
 	int rc;
 
-	/* What moves by itself is drawn as it is now, for whoever asks */
-	if (!s || !s->picture || s->lent || moves(page))
+	if (!s || !s->picture || s->lent || (moving && !in_sight(s)))
 		return -1;
 	see_again(s);
 	/* A layout that is due may yet move something of a page in sight */
 	gui_layout(page);
+	/* What moves by itself is drawn as it is now, for whoever asks: the still may never be up
+	 * to date again. While it is, as before a scroll bar fades, there is nothing to draw */
+	if (moving && s->count)
+		return -1;
 	rc = s->count ? advance(s, rows, false) : 1;
 	if (rc <= 0)
 		return rc;

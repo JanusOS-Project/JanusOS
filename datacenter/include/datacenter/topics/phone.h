@@ -60,14 +60,22 @@ enum dc_pairing_state {
 	DC_PAIRING_FAILED, /**< Refused on either side, not answered in time, or lost. */
 };
 
+/** What is known of what a phone plays. */
+enum dc_music_state {
+	DC_MUSIC_NO_PHONE, /**< No phone is connected, or it cannot tell. */
+	/** The app on the phone may not see what plays: its user has to allow it there. */
+	DC_MUSIC_NOT_ALLOWED,
+	DC_MUSIC_NOTHING, /**< Nothing plays and nothing is ready to. */
+	DC_MUSIC_TRACK, /**< There is a track, playing or paused. */
+};
+
 /** Music control actions. */
 enum dc_music_action {
 	DC_MUSIC_PLAY, /**< Play. */
 	DC_MUSIC_PAUSE, /**< Pause. */
 	DC_MUSIC_NEXT, /**< Next track. */
 	DC_MUSIC_PREV, /**< Previous track. */
-	DC_MUSIC_VOL_UP, /**< Louder. */
-	DC_MUSIC_VOL_DOWN, /**< Quieter. */
+	DC_MUSIC_VOLUME, /**< Set the volume to struct dc_phone_music_ctl::value. */
 };
 
 /** Connection to the phone. */
@@ -88,6 +96,8 @@ struct dc_phone_link {
 struct dc_phone_features {
 	/** Ring, for "phone/find". */
 	uint8_t ring;
+	/** Tell what it plays and be asked for it, for "phone/music" and its commands. */
+	uint8_t media;
 	/** 1 while a feature is #DC_FEATURE_MISSING: a newer app may do more for the watch. */
 	uint8_t update;
 };
@@ -125,26 +135,76 @@ struct dc_phone_locate {
 	uint32_t until_ms;
 };
 
-/** What the phone is playing. */
+/** What the phone is playing. Everything but state is 0 or empty without a track. */
 struct dc_phone_music {
+	/** An enum dc_music_state. */
+	uint8_t state;
 	/** 1 while playing. */
 	uint8_t playing;
+	/** 1 if there is a next track to go to. */
+	uint8_t can_next;
+	/** 1 if there is a track to go back to. */
+	uint8_t can_prev;
+	/** 1 if the volume is known and can be set. */
+	uint8_t can_volume;
 	/** Volume, 0 to 100. */
 	uint8_t volume;
-	/** Position in the track, seconds. */
-	uint16_t position_s;
-	/** Length of the track, seconds. */
-	uint16_t duration_s;
+	/** How fast the position goes on while playing, in percent of real time. */
+	uint16_t rate_percent;
+	/** Position in the track at at_ms, in ms. */
+	uint32_t position_ms;
+	/** osal_time_ms() for which position_ms was given, modulo 2^32. */
+	uint32_t at_ms;
+	/** Length of the track in ms, 0 if it is not known or has no end. */
+	uint32_t duration_ms;
+	/** The cover of this track, as "phone/cover" names it. 0 for none. */
+	uint32_t cover;
 	/** Track title. */
-	char title[48];
+	char title[96];
 	/** Artist. */
-	char artist[32];
+	char artist[64];
+	/** The app on the phone that plays it. */
+	char player[32];
+	/** The line of the lyrics that is sung now. Empty if there are none. */
+	char line[128];
 };
 
 /** Arguments of "phone/music_ctl". */
 struct dc_phone_music_ctl {
 	/** An enum dc_music_action. */
 	uint8_t action;
+	/** With #DC_MUSIC_VOLUME the new volume, 0 to 100. */
+	uint8_t value;
+};
+
+/** Arguments of "phone/music_follow". */
+struct dc_phone_music_follow {
+	/**
+	 * 1 while somebody looks at what plays: the phone then sends each line, each change of the
+	 * volume and the cover. 0 for what plays and whether it does alone.
+	 */
+	uint8_t on;
+};
+
+/** Most bytes of a cover. */
+#define DC_COVER_MAX 32768
+/** Longest edge of a cover in pixels. */
+#define DC_COVER_EDGE 200
+
+/** The cover that the watch has, a baseline JPEG. */
+struct dc_phone_cover {
+	/** Which one: dc_phone_music::cover of its track. 0 for none. */
+	uint32_t id;
+	/** Its bytes, at most #DC_COVER_MAX. */
+	uint32_t size;
+};
+
+/** Key of "phone/cover_read". */
+struct dc_phone_cover_at {
+	/** The cover, dc_phone_cover::id. */
+	uint32_t id;
+	/** The first byte wanted. */
+	uint32_t offset;
 };
 
 /** State "phone/link". */
@@ -175,8 +235,27 @@ extern const struct dc_topic dc_phone_locate_stop;
  * answer in 10 s; #DC_EINVAL for more than 60 s.
  */
 extern const struct dc_topic dc_phone_find;
-/** Command "phone/music_ctl". Arguments: struct dc_phone_music_ctl. */
+/**
+ * Command "phone/music_ctl": have the phone do something with what plays. Arguments: struct
+ * dc_phone_music_ctl; no result. #DC_OK once the phone has done it, "phone/music" follows. A volume
+ * may be passed over for a later one: it gets #DC_OK as well, as soon as the later one comes.
+ * #DC_EINVAL for an unknown action or a volume above 100, #DC_ENODATA without a phone that can,
+ * #DC_EBUSY if too much waits or the phone refuses, #DC_ETIMEOUT without an answer.
+ */
 extern const struct dc_topic dc_phone_music_ctl;
+/**
+ * Command "phone/music_follow". Arguments: struct dc_phone_music_follow; no result. It is kept for
+ * a phone that comes later.
+ */
+extern const struct dc_topic dc_phone_music_follow;
+/** State "phone/cover": published once all of a cover has come. */
+extern const struct dc_topic dc_phone_cover;
+/**
+ * Query "phone/cover_read": the bytes of the cover from an offset on, as many as fit. Key:
+ * struct dc_phone_cover_at. #DC_ENODATA if the watch has another one by now, #DC_EINVAL for an
+ * offset past the end.
+ */
+extern const struct dc_topic dc_phone_cover_read;
 
 #ifdef __cplusplus
 }

@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Two controllers on the bus of one chip: the first may move the lines by hand, the second has
+ * its own bus reset only. Their registers are the test's, which sees each access.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+
+/ {
+	i2c_clock: test-clock {
+		compatible = "janus,test-clock";
+		#clock-cells = <1>;
+	};
+
+	i2c_pins: test-pins {
+		compatible = "janus,test-pins";
+		gpio-controller;
+		#gpio-cells = <2>;
+		ngpios = <2>;
+	};
+
+	i2c_chip: i2c@80ffe000 {
+		compatible = "sifli,sf32lb-i2c";
+		reg = <0x80ffe000 0x400>;
+		interrupt-parent = <&nvic>;
+		interrupts = <49 0>;
+		clocks = <&i2c_clock 0>;
+		clock-frequency = <I2C_BITRATE_FAST>;
+		pinctrl-0 = <&uart3_default>;
+		pinctrl-names = "default";
+		scl-gpios = <&i2c_pins 1 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		sda-gpios = <&i2c_pins 0 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+
+	i2c_plain: i2c@80ffe400 {
+		compatible = "sifli,sf32lb-i2c";
+		reg = <0x80ffe400 0x400>;
+		interrupt-parent = <&nvic>;
+		interrupts = <50 0>;
+		clocks = <&i2c_clock 0>;
+		clock-frequency = <I2C_BITRATE_FAST>;
+		pinctrl-0 = <&uart3_default>;
+		pinctrl-names = "default";
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+};

@@ -21,7 +21,7 @@
 #define SESSIONS_MAX 2
 
 /* The topics a session may hear of, feature/watch.c */
-#define WATCH_TOPICS 9
+#define WATCH_TOPICS 13
 
 /* What became of host_ask() */
 typedef void (*host_answer_fn)(const struct companion_answer *answer, void *user);
@@ -104,6 +104,11 @@ void feature_phone_known(bool known);
 /* A session's introduced has changed */
 void feature_phone_changed(void);
 
+/* feature/media.c: what the phone plays, and its cover. Start: 0, or -ENOMEM */
+int feature_media_start(void);
+/* The session's phone has introduced itself */
+void feature_media_introduced(struct companion_session *s);
+
 /* feature/device.c: phone/locate and phone/locate_stop. Start: 0, or -ENOMEM */
 int feature_device_start(void);
 /* feature/time.c: what its operation needs. 0, or -ENOMEM */
@@ -112,6 +117,7 @@ int feature_time_start(void);
 int feature_no_phone_start(void);
 
 /* The session is over: nothing that it asked for answers any more */
+void feature_media_ended(struct companion_session *s);
 void feature_time_ended(struct companion_session *s);
 void feature_settings_ended(struct companion_session *s);
 

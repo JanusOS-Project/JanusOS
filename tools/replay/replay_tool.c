@@ -24,6 +24,7 @@
 #include "health/motion_hw.h"
 #include "health/outcome.h"
 #include "health/replay.h"
+#include "health/sitting.h"
 #include "janus/drivers/sensor/accel_replay.h"
 
 #include "datacenter/topics/health.h"
@@ -142,6 +143,17 @@ int k_thread_name_set(struct k_thread *t, const char *name)
 	return 0;
 }
 
+struct k_thread *k_current_get(void)
+{
+	return NULL;
+}
+
+void k_thread_priority_set(struct k_thread *t, int prio)
+{
+	(void)t;
+	(void)prio;
+}
+
 /* ---- the device, as drivers/sensor/accel_replay.c but for the time */
 
 const struct device replay_accel;
@@ -150,6 +162,12 @@ bool device_is_ready(const struct device *dev)
 {
 	(void)dev;
 	return true;
+}
+
+int device_init(const struct device *dev)
+{
+	(void)dev;
+	return -EALREADY;
 }
 
 int sensor_trigger_set(const struct device *dev, const struct sensor_trigger *trigger,
@@ -328,6 +346,13 @@ int dc_read(const struct dc_topic *t, void *buf, size_t size)
 void activity_steps(uint32_t steps)
 {
 	outcome_steps(steps);
+}
+
+void sitting_motion(uint32_t walked_ms, const struct motion_sample *samples, unsigned count)
+{
+	(void)walked_ms;
+	(void)samples;
+	(void)count;
 }
 
 void replay_hw_start(void)

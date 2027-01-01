@@ -89,6 +89,9 @@ unsigned int resource_revision(void);
 
 /**
  * @brief Count a new revision. From any thread, once the new file is in place, or the old one gone.
+ *
+ * Only for a file that this build reads (resource_overrides()): whatever is loaded from then on is
+ * loaded beside what the open pages have.
  */
 void resource_changed(void);
 

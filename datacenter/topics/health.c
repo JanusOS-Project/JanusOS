@@ -53,3 +53,15 @@ static const struct dc_field lower_fields[] = {
 };
 
 DC_EVENT_DEFINE(dc_health_lower, "health/lower", struct dc_health_lower, 2, lower_fields);
+
+static const struct dc_field sat_fields[] = {
+	DC_FIELD(struct dc_health_sat, minutes, DC_U16),
+};
+
+DC_EVENT_DEFINE(dc_health_sat, "health/sat", struct dc_health_sat, 1, sat_fields);
+
+static const struct dc_field goal_fields[] = {
+	DC_FIELD(struct dc_health_goal, steps, DC_U32),
+};
+
+DC_EVENT_DEFINE(dc_health_goal, "health/goal", struct dc_health_goal, 1, goal_fields);

@@ -31,6 +31,7 @@
 #include "gui/compositor.h"
 #include "gui/gui.h"
 #include "gui/face.h"
+#include "gui/preload.h"
 #include "lvgl.h"
 #include "osal/osal.h"
 #include "port.h"
@@ -74,11 +75,30 @@ static size_t root_places;
 
 static bool interactive;
 
+/*
+ * A line for the log if the heap has been fuller than at the last one: what a report of a slow or
+ * an empty page is held against
+ */
+static void log_heap(void)
+{
+	static size_t most;
+	struct osal_heap_stats heap;
+
+	if (osal_heap_stats(&heap) != OSAL_OK || heap.max_used <= most)
+		return;
+	most = heap.max_used;
+	LOG_INF("heap: %zu of %zu bytes free, %zu at least since the start", heap.size - heap.used,
+		heap.size, heap.size - most);
+}
+
 /* Report panel transitions to the power service. */
 void main_screen_state(enum dc_screen_state state)
 {
 	const struct dc_system_screen sc = { .state = state };
 
+	/* As the panel goes off the watch is awake as it is, and what it was used for is over */
+	if (interactive && state == DC_SCREEN_OFF)
+		log_heap();
 	interactive = state == DC_SCREEN_ON;
 	record_panel(interactive);
 	gui_set_dark(!interactive);
@@ -87,11 +107,13 @@ void main_screen_state(enum dc_screen_state state)
 	dc_publish(&dc_system_screen, &sc, sizeof(sc));
 }
 
-/* After the root's first frame: JanusOS is up (services/confirm.h) */
+/* After the root's first frame: JanusOS is up (services/confirm.h), and the glyphs of the pages
+ * to come may be read */
 static void first_frame(void *user)
 {
 	(void)user;
 	confirm_ui_up();
+	gui_preload_ahead();
 }
 
 static bool root_ready;
@@ -253,6 +275,7 @@ static const struct gui_bands bands = {
 	.open = epic_bands_open,
 	.copy = epic_band_copy,
 	.wait = epic_band_wait,
+	.dim = epic_band_dim,
 };
 #endif
 

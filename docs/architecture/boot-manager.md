@@ -66,6 +66,16 @@ of the crown, a touch or a new screen lights it. Screens that say not to turn
 the watch off stay lit, as a dark watch looks turned off. The web page keeps
 seeing JBM's screen throughout.
 
+The touch controller has its supply from the panel, and a reset without it does nothing. So JBM
+starts the controller's driver once the panel is up, and before it looks for the watch's model, which
+may take seconds ([wake.c](../../jbm/start/wake.c)). A silent start starts neither. With no panel the
+touch stays off, as nobody sees what there is to press. The driver reads the controller all the time,
+also while the screen is dark, and a finger there lights it and presses nothing. A controller that does
+not answer, answers nonsense or holds its bus stops nothing. The log says so once, the driver tries
+again by itself, and the keys and the web page are there without it. Before JBM starts another program
+it stops the driver, as no reset would end a transfer that is under way. `CONFIG_JBM_TEST_TOUCH_UNSEEN`
+has JBM start the touch controller without a panel too, for a test on a board that has neither.
+
 ## Back to the watch's own firmware
 
 Until JBM begins to [take the watch over](#taking-the-watch-over), the watch's own firmware is still in
@@ -109,7 +119,8 @@ program, clears the count. Having been up for some time does not. So a JBM that 
 Bluetooth or is reset three times, with nobody let in between, gives the watch back as before. JBM never
 sets the bit on a model it installs on or on a watch it has taken over, and clears one it finds there. It
 goes with the way back, and it is lost with a flat battery: JBM then waits for its time again until a client
-is allowed once more. Nothing of it is in the flash.
+is allowed once more. Nothing of it is in the flash. JBM leaves the
+[charger of such a watch](#the-charger-of-a-watch-jbm-does-not-know) alone.
 
 The way back is worth something only if it comes first. A JBM that dies before its start is counted does so
 at every start, and nothing gives that watch back. Ahead of the count run only the watchdog's start, the
@@ -144,6 +155,57 @@ A mistake in finding its own bytes puts JBM in neither slot or in both, and then
 The backup's block may have gone bad and been swapped for a spare one. The boot loader reads the table
 there, so the way back does too: it finds the newest table of bad blocks itself, before any driver runs,
 and only reads it ([early.h](../../jbm/guard/include/jbm/guard/early.h)).
+
+### The charger of a watch JBM does not know
+
+What JBM sets in the charger is for the HK10's battery: it is charged to 4.35 V, and by a current that goes
+with the screen. The charger's part code tells the chip, not the watch it is in nor the battery behind it. So
+JBM only reads the charger as it starts (`CONFIG_CHARGER_ETA4662_AS_FOUND`), and sets it up once it knows
+that the watch is one of its own ([power.c](../../jbm/start/power.c)), by either of two answers:
+
+- JBM took the watch over for certain (`takeover_certain_raw()` in
+  [takeover.h](../../jbm/jobs/include/jbm/jobs/takeover.h)). The slots are in the old places, a table that
+  reads is of such a watch, or the backup table reads and runs one of JBM's slots. Where the backup does not
+  read, the boot record says that something was begun. This is read from the chip itself, so it holds for a
+  flash that is only read too. Whatever does not read is no evidence.
+- Or JBM installs on the watch: its flash can be written, and its model is one JBM knows.
+
+Each is asked at a time of its own:
+
+- The takeover before the start's thread runs, so before the screen, and in a silent start too. It takes a few
+  pages.
+- The model once the screen is up, where the start looks for it anyway, for the menu and the web page. It may
+  take much of the watch's own firmware to find: some 6 s on a Max+, and longer on a watch whose two slots are
+  both read to their end for nothing. Looked for before the screen, it would leave the watch dark for as long
+  at the first starts after JBM was put on it, when it had better not look dead. A start looks for it
+  once, and a silent one not at all.
+
+So a watch JBM knows but has not yet taken over is charged as its own firmware left it for those seconds of
+each start, and as JBM has it from then on. Meanwhile the screen may have gone dark: the current is set again
+after the setup, for the screen as it is by then ([screen_power.h](../../jbm/front/include/jbm/front/screen_power.h)).
+A setup that failed after the first answer is tried again after the second, on a model JBM knows.
+
+One start asks sooner: one by a wake-up from power-off with the crown not held, which may turn the watch off
+again. That is done on a model JBM knows only, so the model is looked for at once. The charger is set up by
+it, and then says whether it is plugged in.
+
+On any other watch JBM writes not one register of the charger, does not touch the pin of its interrupt, and
+says so once in the log, with the reason. The menu, the backup, a program in RAM, the restore and powering off
+work as ever, and so do the battery and whether the charger is plugged in, which are only read. This is what
+follows for the battery:
+
+- Charging goes on, or stays off, as the watch's own firmware left it, with that firmware's limits and at one
+  current, whether the screen is on or not.
+- JBM feeds no watchdog in the charger. If the firmware left the charger's own I2C watchdog running, it runs
+  out, and the charger goes back to its power-on values. A battery that ran flat does the same. These values
+  have charging off: the watch then runs from its input for as long as that is there, and the battery is not
+  charged under JBM.
+- The way back sets that right. The watch's own firmware sets its charger up itself at every start.
+
+A program loaded into RAM brings a driver of its own, and what that one does with the charger is up to
+[how it was built](../development/ram-image.md#a-watch-nobody-knows).
+
+`CONFIG_JBM_TEST_CHARGER_AS_FOUND` has JBM treat every watch's charger so, for a test on a watch it knows.
 
 ## Taking the watch over
 
@@ -242,8 +304,8 @@ completes the cancellation. A retry can reuse the prepared slot.
 
 Every JBM takes a program from its menu into RAM and starts it there
 ([ram.h](../../jbm/jobs/include/jbm/jobs/ram.h)): a JanusOS made to run like that, another JBM, or the first
-program for a watch nobody knows yet. It is for developers, and a release has
-[two packages](../development/release.md#which-file-for-which-watch) for it. JBM writes nothing to the flash
+program for a watch nobody knows yet. It is for developers, and each release of either program has
+[a package](../development/release.md#which-file-for-which-watch) for it. JBM writes nothing to the flash
 for it and records nothing. So it asks for no charger, no battery and no model it knows, and it takes one with
 a flash that is only read, or does not read at all. JBM's count of starts is cleared as the program leaves. A
 restart ends the program, and the watch starts what its flash holds.
@@ -294,6 +356,13 @@ The way back from a JBM that hangs
 there and then, also on a watch that is [not taken over](#back-to-the-watchs-own-firmware).
 It goes to no slot but one that is whole. It cannot copy: from a JBM in slot B that hangs over a slot A
 that is not whole there is no way back, and nothing is written.
+
+JBM tells the JanusOS it starts nothing of itself. JanusOS reads the version of the JBM beside it from the
+flash ([jbm.h](../../boot/include/boot/jbm.h)): the table in effect says which slot runs, the table at 0x0 says
+[where the slots are](#a-watch-from-before-001), and the program there has its version in its own bytes. There
+is no version if that slot is empty, if a page of it does not read, or if its program says none. The version
+of the other slot is never taken for it. There is none either if the backup does not read, because nobody can
+tell then which table the boot loader took. The next start of JBM writes that backup again.
 
 ## QEMU coverage
 

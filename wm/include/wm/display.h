@@ -28,6 +28,26 @@ void wm_display_start(void);
 void wm_display_light(void);
 
 /**
+ * @brief Have the screen at a brightness of its own for as long as something needs it.
+ *
+ * It takes the place of the setting and of what the battery saver allows, and changes neither. Who
+ * asks gives it back on every way out, the one of the screen going dark included. GUI thread only.
+ *
+ * @param percent 1 to 100, or 0 to give it back.
+ */
+void wm_display_override(uint8_t percent);
+
+/**
+ * @brief Tell the brightness the screen is to have now.
+ *
+ * For the port, on each turn of the GUI's loop: it hears of a change in no other way.
+ *
+ * @param wanted What "power/profile" has.
+ * @return wm_display_override()'s while there is one, or else @p wanted.
+ */
+uint8_t wm_display_brightness(uint8_t wanted);
+
+/**
  * @brief Tell that the watch was used: the time to the automatic dark starts again.
  *
  * For input, which the port tells of, and for a panel of the system's that has just come or gone.
@@ -35,6 +55,19 @@ void wm_display_light(void);
  * inactivity takes it for one, so that is not asked.
  */
 void wm_display_used(void);
+
+/**
+ * @brief Tell that what is shown is being looked at, for minutes and without a touch.
+ *
+ * It holds back the time-out alone: an arm that goes down darkens the screen as ever, whoever is
+ * watching goes on in the dark, and it holds again on a screen that is lit. With a critical battery
+ * it holds back nothing. The time to the automatic dark starts at the end of it, which is no use of
+ * the watch otherwise. For the destination in front, which ends it at the latest as it leaves; a
+ * layer that has to be seen until it is answered has struct layer's keep_visible. GUI thread only.
+ *
+ * @param on Whether it is; the same again changes nothing.
+ */
+void wm_display_watch(bool on);
 
 /**
  * @brief Note that the screen was lit.

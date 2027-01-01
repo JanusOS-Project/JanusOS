@@ -9,6 +9,7 @@
  * ETA4662's. emul_eta4662_input() plays the chip's side: R08's input and charge state changed,
  * and nINT (int-gpios, on an emulated GPIO) pulsed low, as the chip does at each change.
  * emul_eta4662_silent() and emul_eta4662_stuck() make a chip that fails or hangs.
+ * emul_eta4662_writes() counts what a driver sent it, for one that is to write nothing.
  */
 #define DT_DRV_COMPAT eta_eta4662
 
@@ -38,6 +39,7 @@ LOG_MODULE_REGISTER(emul_eta4662, CONFIG_CHARGER_LOG_LEVEL);
 struct eta4662_emul_data {
 	uint8_t regs[REGS];
 	int long_reads;
+	int writes;
 	bool silent;
 	bool stuck;
 };
@@ -75,6 +77,13 @@ int emul_eta4662_long_reads(const struct emul *target)
 	struct eta4662_emul_data *data = target->data;
 
 	return data->long_reads;
+}
+
+int emul_eta4662_writes(const struct emul *target)
+{
+	struct eta4662_emul_data *data = target->data;
+
+	return data->writes;
 }
 
 void emul_eta4662_input(const struct emul *target, bool input, enum emul_eta4662_charge charge)
@@ -133,6 +142,9 @@ static int eta4662_emul_transfer(const struct emul *target, struct i2c_msg *msgs
 	uint8_t reg;
 
 	ARG_UNUSED(addr);
+	/* A register's number and more in one write, whatever the chip then makes of it */
+	if (num_msgs == 1 && !(msgs[0].flags & I2C_MSG_READ) && msgs[0].len > 1)
+		data->writes++;
 	if (data->stuck) {
 		LOG_WRN("stuck, holding the bus");
 		for (;;)

@@ -73,8 +73,29 @@ if(NOT JANUS_TEST_RAM_STEPS STREQUAL "")
                             "JANUS_TEST_RAM_STEPS, not both")
     endif()
 endif()
-# Their screen stays dim, unless the command line says otherwise
-if(JANUS_TEST_RAM_HAPTICS OR NOT JANUS_TEST_RAM_STEPS STREQUAL "")
+# The two tables of speeds say how a watch feels, and that one reads its pages from the flash, which
+# the files of a RAM image are not in: they also go into an image to install, at which they run after
+# each start, and in either language. For the bench only, and never a release
+option(JANUS_TEST_STEPS_INSTALLED "The speed table goes into an image to install, not a RAM image" OFF)
+set(JANUS_TEST_STEPS_LANGUAGE "" CACHE STRING
+    "The language a speed table runs in, en or zh; empty for the one the watch is set to")
+if((JANUS_TEST_STEPS_INSTALLED OR NOT JANUS_TEST_STEPS_LANGUAGE STREQUAL "")
+   AND NOT JANUS_TEST_RAM_STEPS MATCHES "^(daily|ui)_speed$")
+    message(FATAL_ERROR "JANUS_TEST_STEPS_INSTALLED and JANUS_TEST_STEPS_LANGUAGE are for the "
+                        "tables daily_speed and ui_speed, not '${JANUS_TEST_RAM_STEPS}'")
+endif()
+if(JANUS_TEST_STEPS_INSTALLED AND JANUS_RAM_IMAGE)
+    message(FATAL_ERROR "JANUS_TEST_STEPS_INSTALLED makes an image to install and JANUS_RAM_IMAGE "
+                        "one that runs from RAM: set one of them")
+endif()
+if(NOT JANUS_TEST_STEPS_LANGUAGE MATCHES "^(en|zh)?$")
+    message(FATAL_ERROR "JANUS_TEST_STEPS_LANGUAGE is '${JANUS_TEST_STEPS_LANGUAGE}', "
+                        "not en or zh")
+endif()
+# Their screen stays dim, unless the command line says otherwise. An image to install has the
+# memory of any other, which the file takes some of, and the brightness its watch is set to
+if(JANUS_TEST_RAM_HAPTICS
+   OR NOT (JANUS_TEST_RAM_STEPS STREQUAL "" OR JANUS_TEST_STEPS_INSTALLED))
     list(PREPEND EXTRA_CONF_FILE ${janus_root}/tests/support/watch_test.conf)
 endif()
 
@@ -107,8 +128,8 @@ target_sources(app PRIVATE ${janus_root}/ports/port_default.c)
 # The simulator's parts that are JanusOS's alone: the port's calls, the fake services and the
 # debug commands (ports/sim/sim_cmd.h)
 if(janus_port STREQUAL "mps2")
-    target_sources(app PRIVATE sim/${janus_port}.c sim/fake_data.c sim/sim_cmd.c sim/clock.c
-                   sim/page.c)
+    target_sources(app PRIVATE sim/${janus_port}.c sim/fake_data.c sim/fake_cover.c sim/sim_cmd.c
+                   sim/clock.c sim/page.c)
     if(CONFIG_JANUS_RESOURCE_EDITOR)
         target_sources(app PRIVATE ${janus_root}/tests/support/resource_check.c)
     endif()
@@ -143,8 +164,8 @@ if(JANUS_RAM_IMAGE AND janus_variant STREQUAL "trace")
 endif()
 set(version_dir ${ZEPHYR_BINARY_DIR}/include/generated/janus)
 add_custom_target(janus_version
-    COMMAND ${CMAKE_COMMAND} -DVERSION=${CONFIG_JANUS_VERSION} -DVARIANT=${janus_variant}
-            -DMACRO=JANUS_VERSION_FULL -DROOT=${janus_root}
+    COMMAND ${CMAKE_COMMAND} -DPROGRAM=janusos -DVERSION=${CONFIG_JANUS_VERSION}
+            -DVARIANT=${janus_variant} -DMACRO=JANUS_VERSION_FULL -DROOT=${janus_root}
             -DOUT=${version_dir}/janus_version.h
             -P ${janus_root}/cmake/janus_version.cmake
     BYPRODUCTS ${version_dir}/janus_version.h)

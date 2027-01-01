@@ -20,16 +20,20 @@
  * volume, and /user formatted, then USER_READY appended. A power cut before USER_READY: the next
  * boot, confirmed, erases and formats them all over again.
  *
- * Nothing here writes the ftab: it boots JBM, always.
+ * Nothing here writes the ftab: it boots JBM, always. Which JBM that is, by its version, is read
+ * from its slot once per start and published, system/boot_manager.
  */
 #include "services/confirm.h"
 #include "confirm/confirm_hw.h"
 
 #include "boot/boot.h"
+#include "boot/jbm.h"
 #include "boot/record.h"
 #include "boot/select.h"
 #include "boot/state.h"
 #include "boot/ftab.h"
+#include "datacenter/datacenter.h"
+#include "datacenter/topics/system.h"
 #include "osal/log.h"
 #include "osal/osal.h"
 #include "services/services.h"
@@ -50,6 +54,11 @@ LOG_MODULE_DECLARE(boot, CONFIG_JANUS_BOOT_LOG_LEVEL);
 #define CONFIRM_THREAD_STACK_SIZE 2048
 /* Below the gui, as the boot thread: nothing it does is urgent */
 #define CONFIRM_THREAD_PRIORITY 24
+/*
+ * A UI that has not drawn by then is the recovery view, which never says so (main.c), or was held
+ * up for long: on both a client still asks which JBM there is
+ */
+#define UI_WAIT_MS 10000
 
 enum confirm_state {
 	/* Confirmed in the boot record, or a development board */
@@ -67,14 +76,17 @@ static atomic_int s_confirmed;
 static uint8_t s_slot = BOOT_TARGET_NONE;
 static struct boot_rec_state s_rec;
 static osal_sem_t s_up;
+/* 11 KB, not for a stack: confirm_boot()'s, then the confirmation's thread's */
+static struct ftab s_tab;
+
+_Static_assert(BOOT_VERSION_LEN < sizeof(((struct dc_system_boot_manager *)0)->version),
+	       "system/boot_manager.version holds the longest version");
 
 bool confirm_boot(void)
 {
-	/* 11 KB: not on main()'s stack */
-	static struct ftab dev;
 	struct boot_state bs;
 	uint8_t started;
-	int rc = ftab_read_effective(&dev, NULL);
+	int rc = ftab_read_effective(&s_tab, NULL);
 
 	/* No ftab partition: a board the boot loader does not start */
 	if (rc == -ENOENT ||
@@ -161,8 +173,26 @@ static void claim_user(void)
 		LOG_INF("/user could not be attached");
 }
 
+/*
+ * The JBM beside this program, for the web page and the phone, which compare it with the newest
+ * one. Some hundred pages of the flash, one at a time and below all that somebody waits for
+ */
+static void tell_boot_manager(void)
+{
+	struct dc_system_boot_manager jbm = { 0 };
+	int rc = boot_jbm_version(&s_tab, jbm.version);
+
+	if (dc_publish(&dc_system_boot_manager, &jbm, sizeof(jbm)) != DC_OK)
+		LOG_ERR("cannot publish %s", dc_system_boot_manager.name);
+	if (rc == 0)
+		LOG_INF("beside JBM %s", jbm.version);
+	else
+		LOG_INF("the version of JBM is not known (%d)", rc);
+}
+
 static void confirm_thread_entry(void *param)
 {
+	bool up;
 	int rc;
 
 	(void)param;
@@ -171,7 +201,11 @@ static void confirm_thread_entry(void *param)
 	 * a while stands in for it, here and on the simulator
 	 */
 	/* The waits are the gui's, which is watched itself; the flash's write is watched */
-	osal_sem_wait(s_up, OSAL_WAIT_FOREVER);
+	up = osal_sem_wait(s_up, UI_WAIT_MS) == OSAL_OK;
+	/* Not before: until the first frame the flash is the UI's, which the user waits for */
+	tell_boot_manager();
+	if (!up)
+		osal_sem_wait(s_up, OSAL_WAIT_FOREVER);
 	osal_sleep_ms(CONFIG_JANUS_BOOT_TRIAL_SETTLE_MS);
 	(void)osal_wdog_watch();
 	rc = boot_state_up();

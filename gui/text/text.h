@@ -107,7 +107,9 @@ bool text_version_face_only(void);
 
 /* What a template depends on besides the subjects it names */
 #define TPL_DEP_NOW    (1u << 0) /* the current time, for "ago" */
-#define TPL_DEP_HOUR12 (1u << 1) /* the 12 hour setting, for "hour" and "ampm" */
+#define TPL_DEP_HOUR12 (1u << 1) /* the 12 hour setting, for "hour", "ampm" and "clock" */
+/* No dependency: a space before the value goes where that begins with a word of Chinese */
+#define TPL_JOINS (1u << 2)
 
 struct text_filter;
 

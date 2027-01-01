@@ -1,0 +1,60 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  Settings' page for the reminder to get up (docs/architecture/alerts.md): settings/sit, its switch,
+  after how long it comes, and from when to when. The two times have one page, and the press on a row
+  tells the controller which one it is for.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Font id="chevron" family="material-symbols" size="48"/>
+    <Font id="more" family="material-symbols" size="42"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"/>
+    <Style id="row" background="0x181818" pressedBackground="0x282828" backgroundOpacity="255"
+        radius="22" paddingX="24"/>
+    <Style id="value" textStyle="body" textColor="0x8e8e93"/>
+    <!-- chevron_right, its drawing about 13 px wide in the middle of a square glyph -->
+    <Style id="open" font="more" textColor="0x8e8e93" textAlign="center"/>
+  </Resources>
+  <Row id="back" close="true" x="22" y="23" width="content" height="56" main="start" gap="10"
+      textColor="0x30d158">
+    <Label text="&#xE5CB;" width="22" font="chevron" textAlign="center"/>
+    <Label id="title" text="@settings.sit_title" textStyle="title"/>
+  </Row>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <!-- The room at the end keeps the last row clear of the panel's rounded corners -->
+  <Scroll id="list" y="84" width="100%" height="410" crown="true" direction="column" gap="10"
+      style="bare" paddingX="22" paddingBottom="40" textColor="0xffffff">
+    <Row id="sit" height="84" style="row" onTap="sit">
+      <Label text="@settings.sit_switch" textStyle="headline"/>
+      <Switch id="sit_switch" width="72" height="44" clickable="false" bind="switches.sit"/>
+    </Row>
+    <Label id="note" text="@settings.sit_note" width="100%" paddingX="24" textStyle="footnote"
+        textColor="0x8e8e93"/>
+    <Row id="interval" page="interval" height="84" style="row">
+      <Label text="@settings.interval" textStyle="headline"/>
+      <Row width="content" gap="12">
+        <Label id="interval_value" text="@settings.interval_value" style="value"/>
+        <Label text="&#xE5CC;" width="16" style="open"/>
+      </Row>
+    </Row>
+    <Row id="from" page="daytime" height="84" style="row" onPress="daytime"
+        data="sitFrom">
+      <Label text="@settings.end.0" textStyle="headline"/>
+      <Row width="content" gap="12">
+        <Label id="from_value" text="{settings/sit.from_min|clock}" style="value"/>
+        <Label text="&#xE5CC;" width="16" style="open"/>
+      </Row>
+    </Row>
+    <Row id="to" page="daytime" height="84" style="row" onPress="daytime"
+        data="sitTo">
+      <Label text="@settings.end.1" textStyle="headline"/>
+      <Row width="content" gap="12">
+        <Label id="to_value" text="{settings/sit.to_min|clock}" style="value"/>
+        <Label text="&#xE5CC;" width="16" style="open"/>
+      </Row>
+    </Row>
+  </Scroll>
+</Page>

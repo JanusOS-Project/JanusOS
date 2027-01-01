@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Breathe, the system surface behind the flower: the minutes chosen with the crown, a session with
+# its words, the flower closed, half open and open, the screen dark for two breaths in the middle
+# of it and lit again, the button a touch offers, and a crown press that ends all of it, the taps
+# of the motor too. Then a session that is over in the dark, and what the page says of it; and the
+# page and its words in Chinese. A session goes by the uptime, so the shots are taken in the middle
+# of a motion, each at a time after Start.
+
+wait 550
+x monitors hide
+wait 100
+x crown press
+until 3000 crown press: root taken
+wait 600
+
+# The flower's icon, the last one, under the watch face's
+x echo breathe 1 opened
+until 3000 breathe 1 opened
+p 161 323
+wait 60
+r
+wait 1200
+x wm
+until 3000 pm: depth 0
+x tree
+wait 100
+x targets
+until 3000 targets:
+x crown phase 6
+until 3000 crown turn 0 6: launched taken
+wait 1200
+x dc get breathe/session
+until 3000 breathe/session:
+shot breathe_ready_en.png
+
+# 2600 ms to become still, then breathing in for 4000 ms and out for 4571 ms
+x echo breathe 2 started
+until 3000 breathe 2 started
+p 205 430
+wait 60
+r
+until 3000 breathe: 2 min
+wait 1400
+shot breathe_still_en.png
+wait 3100
+shot breathe_in_en.png
+wait 2200
+shot breathe_open.png
+x echo breathe 3 dark
+until 3000 breathe 3 dark
+x dc set system/screen state=0
+wait 17500
+x dc set system/screen state=1
+wait 100
+shot breathe_lit.png
+x dc get breathe/session
+until 3000 breathe/session:
+x echo breathe 4 offered
+until 3000 breathe 4 offered
+p 205 240
+wait 60
+r
+wait 300
+x tree
+wait 100
+x targets
+until 3000 targets:
+shot breathe_offer_en.png
+wait 3000
+x dc get breathe/session
+until 3000 breathe/session:
+x crown press
+until 3000 crown press: launched taken
+until 3000 breathe: left
+x echo breathe 5 left
+until 3000 breathe 5 left
+wait 9000
+x echo breathe 6 again
+until 3000 breathe 6 again
+
+# The minutes are those of the last time
+p 161 323
+wait 60
+r
+wait 1200
+x dc get breathe/session
+until 3000 breathe/session:
+x crown phase -6
+until 3000 crown turn 0 -6: launched taken
+wait 1200
+p 205 430
+wait 60
+r
+until 3000 breathe: 1 min
+wait 500
+x dc set system/screen state=0
+wait 64000
+x echo breathe 7 over
+until 3000 breathe 7 over
+x dc set system/screen state=1
+wait 200
+x dc get breathe/session
+until 3000 breathe/session:
+x tree
+wait 100
+x targets
+until 3000 targets:
+shot breathe_done_en.png
+
+x echo breathe 8 language
+until 3000 breathe 8 language
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 800
+x tree
+wait 100
+shot breathe_done_zh.png
+p 205 430
+wait 60
+r
+wait 300
+shot breathe_ready_zh.png
+p 205 430
+wait 60
+r
+until 3000 breathe: 1 min
+wait 1400
+shot breathe_still_zh.png
+wait 3100
+shot breathe_in_zh.png
+wait 4000
+shot breathe_out_zh.png
+p 205 240
+wait 60
+r
+wait 300
+shot breathe_offer_zh.png
+p 205 450
+wait 60
+r
+wait 300
+x wm
+until 3000 pm: depth 0
+x crown press
+until 3000 crown press: launched taken
+wait 800
+x echo breathe done
+until 3000 breathe done

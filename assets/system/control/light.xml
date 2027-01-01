@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The flashlight of the control center (docs/architecture/control-center.md): white all over.
+  wm/control/light.c sets the brightness, and lets the hint fade.
+-->
+<Page version="2" width="100%" height="100%" clickable="true" scrollable="false"
+    background="0xffffff" backgroundOpacity="255" borderWidth="0" padding="0" radius="0">
+  <Label id="hint" text="@control.light_hint" align="bottom" y="-44" textStyle="body"
+      textColor="0x6e6e73"/>
+</Page>

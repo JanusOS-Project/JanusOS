@@ -29,7 +29,9 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         nand_cut watchdog power_menu battery smoke charge_screen bad_face
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
-        phone_panels night targets sim_keys sim_page)
+        phone_panels phone_music alerts control_center control_motion night targets sim_keys
+        sim_page steps breathe breathe_among staging_full
+        settings_daily settings_quiet control_quiet music heap_mark)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
 endforeach()
@@ -163,12 +165,12 @@ set(close_time "pm: close S:system/preferences/time.xml\n.*pm: depth 1\n.*")
 set(is_set "notice: @settings.time_set\n.*")
 set(check_datetime "datetime 1 opened\n.*lv_label .46,200 [0-9]+x[0-9]+. .Date & Time.\n.*${shot_datetime_root_en}${open_datetime}preferences/clock: mode=0 automatic=0\n.*.Date & Time.\n.*${first_rows}${shot_datetime_en}")
 string(APPEND check_datetime "datetime 2 follows\n.*${eve_rows}${new_year_rows}")
-string(APPEND check_datetime "datetime 3 date\n.*${open_edit}${first}.Date.\n.*.Tap a field, turn the crown.\n.*.2026.\n.*.Year.\n.*.12.\n.*.Month.\n.*.Cancel.\n.*.Set.\n.*pixel 338 181: 30D058\npixel 230 181: 181818\n.*${shot_date_en}${january}")
-string(APPEND check_datetime "datetime 4 month\n.*pixel 338 181: 181818\npixel 230 181: 30D058\n.*${shot_date_chosen}${play}${leap}${shot_date_clamped}")
+string(APPEND check_datetime "datetime 3 date\n.*${open_edit}${first}.Date.\n.*.Tap a field, turn the crown.\n.*.2026.\n.*.Year.\n.*.12.\n.*.Month.\n.*.Cancel.\n.*.Set.\n.*pixel 338 163: 30D058\npixel 230 163: 181818\n.*${shot_date_en}${january}")
+string(APPEND check_datetime "datetime 4 month\n.*pixel 338 163: 181818\npixel 230 163: 30D058\n.*${shot_date_chosen}${play}${leap}${shot_date_clamped}")
 string(APPEND check_datetime "datetime 5 year\n.*${play}${common}datetime 6 kept\n.*time/set_local: status=0\n.*${common}")
 string(APPEND check_datetime "datetime 7 cancel\n.*${close_date}${july}${open_edit}${july}")
 string(APPEND check_datetime "datetime 8 set\n.*${play}${july_after}pm: close S:system/preferences/date.xml\n.*${is_set}${open_datetime}${july_after}time/clock: [^\n]* year=2029 month=7 day=15 weekday=0 hour=8 minute=5 [^\n]*\n.*${july_rows}")
-string(APPEND check_datetime "datetime 9 time\n.*${open_edit}${july_after}.Time.\n.*.Tap a field, turn the crown.\n.*.05.\n.*.Min.\n.*pixel 105 181: 30D058\npixel 304 181: 181818\n.*${shot_time_en}${play}${july_evening}pixel 105 181: 181818\npixel 304 181: 30D058\n.*${play}${july_night}${shot_time_chosen}pm: close S:system/preferences/time.xml\n.*${is_set}${open_datetime}${july_night}time/clock: [^\n]* year=2029 month=7 day=15 weekday=0 hour=21 minute=59 [^\n]*\n.*")
+string(APPEND check_datetime "datetime 9 time\n.*${open_edit}${july_after}.Time.\n.*.Tap a field, turn the crown.\n.*.05.\n.*.Min.\n.*pixel 105 163: 30D058\npixel 304 163: 181818\n.*${shot_time_en}${play}${july_evening}pixel 105 163: 181818\npixel 304 163: 30D058\n.*${play}${july_night}${shot_time_chosen}pm: close S:system/preferences/time.xml\n.*${is_set}${open_datetime}${july_night}time/clock: [^\n]* year=2029 month=7 day=15 weekday=0 hour=21 minute=59 [^\n]*\n.*")
 string(APPEND check_datetime "datetime 10 chevron\n.*.日期与时间.\n.*${zh_rows}${shot_datetime_zh}${open_edit}${play}${first_after}.日期.\n.*.点选一格，转动表冠.\n.*.年.\n.*.月.\n.*.取消.\n.*.设定.\n.*${shot_date_zh}${close_date}${first}${open_edit}.时间.\n.*.点选一格，转动表冠.\n.*.分.\n.*.取消.\n.*.设定.\n.*${shot_time_zh}${close_time}pm: close S:system/preferences/datetime.xml\n.*pm: depth 0\n.*${shot_datetime_root_zh}")
 string(APPEND check_datetime "datetime 11 swipe\n.*${open_edit}${play}${first_later}.*layer: drag right from 20,250, edge left: app takes it: back\n.*${open_datetime}${first}")
 string(APPEND check_datetime "datetime 12 press\n.*${open_edit}${play}${first_later}crown press: app taken\n.*layers: root launcher\n.*pm: depth 0\n.*${open_datetime}${first}${shot_datetime_back}datetime done")
@@ -324,14 +326,69 @@ set_tests_properties(qemu_settings_language_phone PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|refused|no memory|does not build|did not come|failed|no glyph|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
+# The root to its end, where the rows for each day are, and their pages: a value changed on each, in
+# its setting as well, and the page in both languages. While vibration is off a turn of the list
+# starts no pulse, which FAIL_REGULAR_EXPRESSION sees between two of the script's lines
+foreach(shot root_end_en root_end_zh display_en display_zh timeout_en vibration_en vibration_zh
+        sit_en sit_zh interval_en daytime_en)
+    string(REPLACE "@" ${shot} shot_${shot} "${about_shot}")
+endforeach()
+set(row "lv_label .46,[0-9]+ [0-9]+x[0-9]+. ")
+set(check_daily "daily 1 root\n.*crown turn 7 28: launched taken\n.*svc_haptics: play edge\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*${row}.Display & Brightness.\n.*${row}.Vibration.\n.*${row}.Do Not Disturb.\n.*${row}.Reminder to Get Up.\n.*${shot_root_end_en}")
+string(APPEND check_daily "daily 2 display\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Display.\n.*${row}.Brightness.\n.*. .60%.\n.*${row}.Screen Off.\n.*. .Default.\n.*${shot_display_en}crown turn 2 8: app taken\n.*settings/display: brightness=70 raise_to_wake=1 [^\n]*timeout_s=0\n.*settings/display: brightness=70 raise_to_wake=0 [^\n]*timeout_s=0\n.*pm: depth 2\n.*settings/display: brightness=70 raise_to_wake=0 [^\n]*timeout_s=30\n.*${shot_timeout_en}")
+string(APPEND check_daily "pm: close S:system/preferences/timeout.xml\n.*. .70%.\n.*. .30 s.\n.*${shot_display_zh}pm: depth 0\n.*${shot_root_end_zh}")
+string(APPEND check_daily "daily 3 vibration\n.*pm: depth 1\n.*settings/haptics: on=0\n.*${shot_vibration_zh}daily 3 still\n.*crown turn -2 -8: launched taken\n.*crown turn 3 12: launched taken\n.*daily 3 on again\n.*settings/haptics: on=1\n.*${shot_vibration_en}pm: depth 0\n.*")
+string(APPEND check_daily "daily 4 sit\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Get Up.\n.*${row}.After.\n.*. .60 min.\n.*${row}.From.\n.*. .9:00 AM.\n.*${row}.To.\n.*. .9:00 PM.\n.*${shot_sit_en}settings/sit: on=1 interval_min=60 from_min=540 to_min=1260\n.*settings/sit: on=0 interval_min=60 from_min=540 to_min=1260\n.*pm: depth 2\n.*settings/sit: on=0 interval_min=90 from_min=540 to_min=1260\n.*${shot_interval_en}")
+string(APPEND check_daily "pm: depth 2\n.*crown turn -1 -4: app taken\n.*preferences/daytime: hour=20 minute=0 end=1 same=0\n.*${shot_daytime_en}pm: close S:system/preferences/daytime.xml\n.*pm: depth 1\n.*settings/sit: on=0 interval_min=90 from_min=540 to_min=1200\n.*. .90 min.\n.*. .8:00 PM.\n.*${shot_sit_zh}daily done")
+add_test(NAME qemu_settings_daily
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_daily.bridge
+                 --flash ${settings_daily_flash} ${fw})
+set_tests_properties(qemu_settings_daily PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_daily}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|refused|no memory|does not build|did not come|failed|no glyph|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|daily 3 still\n.*svc_haptics: play .*daily 3 on again")
+
+# Do Not Disturb by its page, with the service: an hour from 21:30 and off again; the period, whose
+# night takes the next hour over; its end on its beginning, which the page refuses, and an hour on;
+# off before the night, which comes at 22:00 by itself; off in it, for this night alone; and until
+# the period ends, which gives it back. What the service says is read after each, and the row
+foreach(shot quiet_en quiet_for_en quiet_on_en quiet_period_en daytime_same_en daytime_same_zh
+        quiet_on_zh quiet_later_zh quiet_period_zh)
+    string(REPLACE "@" ${shot} shot_${shot} "${about_shot}")
+endforeach()
+# off, later and on, each with its day (1 today, 2 tomorrow) and minute
+set(quiet_off "quiet/now: on=0 look=0 day=0 minute=0\n.*")
+set(quiet_later "quiet/now: on=0 look=1 day=@ minute=1320\n.*")
+string(REPLACE "@" 1 quiet_later_today "${quiet_later}")
+string(REPLACE "@" 2 quiet_later_tomorrow "${quiet_later}")
+set(quiet_to_eleven "quiet/now: on=1 look=2 day=1 minute=1380\n.*")
+set(check_quiet "quiet 1 page\n.*pm: depth 1\n.*${quiet_off}lv_label .54,30 [0-9]+x[0-9]+. .Do Not Disturb.\n.*${row}.Do Not Disturb.\n.*${row}.Off.\n.*${row}.Every Day.\n.*. .22:00.\n.*. .7:00.\n.*${shot_quiet_en}")
+string(APPEND check_quiet "quiet 2 hour\n.*pm: depth 2\n.*${row}.For 1 Hour.\n.*${row}.Until 22:30.\n.*${row}.Until Morning.\n.*${row}.Until 9:00 tomorrow.\n.*${row}.Always On.\n.*${row}.Until you turn it off.\n.*${shot_quiet_for_en}pm: close S:system/preferences/quiet_for.xml\n.*quiet/now: on=1 look=2 day=1 minute=1350\n.*${shot_quiet_on_en}${quiet_off}")
+string(APPEND check_quiet "quiet 3 daily\n.*settings/quiet: automatic=1 from_min=1320 to_min=420\n.*${quiet_later_today}pm: depth 2\n.*${row}.For 1 Hour.\n.*${row}.Until 7:00 tomorrow.\n.*${row}.Until the Period Ends.\n.*${row}.Until 7:00 tomorrow.\n.*${shot_quiet_period_en}pm: close S:system/preferences/quiet_for.xml\n.*quiet/now: on=1 look=2 day=2 minute=420\n.*")
+string(APPEND check_quiet "quiet 4 same\n.*crown turn -14 -56: app taken\n.*preferences/daytime: hour=22 minute=0 end=1 same=0\n.*preferences/daytime: hour=22 minute=0 end=1 same=1\n.*${shot_daytime_same_en}${shot_daytime_same_zh}crown turn 1 4: app taken\n.*preferences/daytime: hour=23 minute=0 end=1 same=0\n.*pm: close S:system/preferences/daytime.xml\n.*settings/quiet: automatic=1 from_min=1320 to_min=1380\n.*${quiet_to_eleven}${row}.到下午11:00.\n.*. .下午10:00.\n.*. .下午11:00.\n.*${shot_quiet_on_zh}")
+string(APPEND check_quiet "quiet 5 night\n.*${quiet_later_today}time/set: status=0\n.*${quiet_to_eleven}${quiet_later_tomorrow}${shot_quiet_later_zh}")
+string(APPEND check_quiet "quiet 6 period\n.*pm: depth 2\n.*${shot_quiet_period_zh}.*${quiet_to_eleven}quiet done")
+add_test(NAME qemu_settings_quiet
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_quiet.bridge
+                 --flash ${settings_quiet_flash} ${fw})
+set_tests_properties(qemu_settings_quiet PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_quiet}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|refused|no memory|does not build|did not come|failed|no glyph|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
 # What a phone brings to the screen, its topics set by hand (docs/architecture/system-surfaces.md)
 set(ask_seen "phone panel pairing\n.*")
 set(ask_gone "phone panel pairing closed\n.*")
-set(check_phone "${ask_seen}layers: root phone\n.*shot: ask_done_en.png[^\n]*\n.*${ask_gone}phone/link: state=3 .*")
+set(ask_stays "side press: phone ignored\n.*")
+set(check_phone "${ask_seen}layers: root phone\n.*${ask_stays}shot: ask_done_en.png[^\n]*\n.*${ask_gone}phone/link: state=3 .*")
 string(APPEND check_phone "ask refused\n.*${ask_seen}${ask_gone}layers: root\n.*${ask_seen}${ask_gone}")
 string(APPEND check_phone "ask not answered\n.*${ask_seen}${ask_gone}${ask_seen}${ask_gone}")
-string(APPEND check_phone "ask in vain\n.*${ask_seen}${ask_gone}notice: @phone.pair_failed\n.*layers: root\n")
-string(APPEND check_phone ".*phone panel locate\n.*phone panel locate closed\n.*phone panel pairing\n")
+string(APPEND check_phone "ask in vain\n.*${ask_seen}${ask_stays}${ask_gone}notice: @phone.pair_failed\n.*layers: root\n")
+string(APPEND check_phone ".*phone panel locate\n.*${ask_stays}phone panel locate closed\n.*phone panel pairing\n")
 string(APPEND check_phone ".*phone panel locate\n.*phone panel locate closed\n")
 string(APPEND check_phone ".*ask over the launcher\n.*phone panel pairing\n.*layers: root launcher\n")
 string(APPEND check_phone ".*pm: depth 2\n.*pm: close S:system/preferences/forget.xml\n")
@@ -344,6 +401,192 @@ set_tests_properties(qemu_phone_panels PROPERTIES
     PASS_REGULAR_EXPRESSION "${check_phone}"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|unavailable|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
+# The player of the pretended phone, which comes and goes with that (docs/architecture/now-playing.md)
+add_test(NAME qemu_phone_music
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/phone_music.bridge
+                 --flash ${phone_music_flash} ${fw})
+set_tests_properties(qemu_phone_music PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 60 PASS_REGULAR_EXPRESSION "music done"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|did not come|<err>|bridge: QEMU exited|ZEPHYR FATAL ERROR")
+
+# Now Playing, opened by its sign over the watch face and left to it, with the simulator's phone
+# (docs/architecture/now-playing.md)
+set(check_music "sign\ntarget: music [^\n]* 72x72\\] [^\n]*\ntargets: 1, 0 bad\n.*layers: root visited\n.*foreground: music\n")
+string(APPEND check_music ".*targets: 3, 0 bad\n.*volume\n.*crown turn -2 -8: visited taken\n.*phone/music: [^\n]* volume=50 ")
+string(APPEND check_music ".*pause\n.*music/player: playing=0 size=84 [^\n]* turning=0 ")
+string(APPEND check_music ".*tracks\n.*music: no picture of cover 5.*music_broken_cover.png.*states\n")
+string(APPEND check_music ".*phone goes\n.*music_gone_zh.png.*foreground: music\n.*nav: music waits for the phone\n.*music_none_en.png.*nav: music has the phone\n.*foreground: music\n")
+string(APPEND check_music ".*back\n.*crown press: visited taken\n.*layers: root\n.*foreground: none\n.*targets: 0, 0 bad\n")
+string(APPEND check_music ".*layers: root visited\n.*foreground: music\n.*layers: root\n.*foreground: none\n.*bridge done")
+add_test(NAME qemu_music
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/music.bridge
+                 --flash ${music_flash} ${fw})
+set_tests_properties(qemu_music PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 150
+    PASS_REGULAR_EXPRESSION "${check_music}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|unavailable|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|, bad\n")
+
+# Alerts over the watch face: one closed by the crown, one by its button and one by the side key, one
+# with the light, and two in turn around a phone's question
+set(check_alerts "alert_sat shown\n.*layers: root alert\n.*shot: alert_sat_en.png, [1-9][0-9]+ lit pixels")
+string(APPEND check_alerts ".*crown press: alert taken\n.*layers: root\n.*alert_goal shown\n.*alert_goal closed\n")
+string(APPEND check_alerts ".*alerts side\n.*alert_sat shown\n.*alert_sat closed\n.*side press: alert taken\n.*layers: root\n")
+string(APPEND check_alerts ".*alerts dark\n.*layers: root\n.*alert_sat shown\n.*alert_sat closed\n")
+string(APPEND check_alerts ".*alerts two\n.*alert_goal shown\n.*alert_goal closed\n.*phone panel pairing\n.*phone panel pairing closed\n")
+string(APPEND check_alerts ".*alert_sat shown\n.*shot: alert_sat_zh.png, [1-9][0-9]+ lit pixels.*alert_sat closed\n.*layers: root\n.*alerts done")
+add_test(NAME qemu_alerts
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/alerts.bridge
+                 --flash ${alerts_flash} ${fw})
+set_tests_properties(qemu_alerts PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_alerts}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|unavailable|given up|keeps its language|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
+# Steps on a clock that nobody has set, which has a count and no history; then a week of it, added up
+# by hour and by day; its three parts by the crown and by a finger, to the same frames each way, at
+# the ends and after the screen's off and on in the middle of a turn, and a place between two parts;
+# the goal reached in sight; and the texts in Chinese and by the 12 hour clock, the history anew as
+# the page is opened again; and a dash on a watch that counts nothing
+set(steps_shot "clock held\n.*clock redrawn\n.*shot: steps_@.png, [1-9][0-9]+ lit pixels\n.*clock running\n.*")
+foreach(shot unset_hours today_en hours_en days_en days_end hours_back today_back between_en days_up
+        today_down hours_woken goal_en wide_en wide_zh today_zh hours_zh hours_zh12
+        days_zh hours_en12 launcher nothing_en)
+    string(REPLACE "@" ${shot} shot_${shot} "${steps_shot}")
+endforeach()
+set(turn_on "crown turn 7 28: launched taken\n.*")
+set(turn_back "crown turn -7 -28: launched taken\n.*")
+set(check_steps "steps 1 unset\n.*layers: root launcher launched\n.*foreground: steps\n.*pm: depth 0\n.*steps/days: before=0,0,0,0,0,0,0 today=0,0,0,0,0,0,0 full=10000 goal=10000 mean=0 [^\n]* state=0\n.*.8,432.\n.*.Goal 10,000.\n.*offscreen .Set the time to see when you walked.\n.*${turn_on}${shot_unset_hours}${turn_back}")
+string(APPEND check_steps "steps 2 week\n.*health/steps: steps=6450 goal=10000 [^\n]*\n.*steps/hours: values=0,0,0,0,0,0,320,1180,2010,860,310,420,1350,0,0,0,0,0,0,0,0,0,0,0 full=3000 half=1500 from=8 to=9 state=2\n.*steps/days: before=9120,6480,10310,0,5210,8460,0 today=0,0,0,0,0,0,6450 full=10310 goal=10000 mean=6576 day0=5 day1=6 day2=0 day3=1 day4=2 day5=3 day6=4 state=2\n.*${shot_today_en}")
+string(APPEND check_steps "steps 3 crown\n.*${turn_on}lv_label .34,72 [0-9]+x[0-9]+. .Today by Hour.\n.*.Most from 8:00 to 9:00 .\n.*.18:00.\n.*${shot_hours_en}${turn_on}lv_label .34,72 [0-9]+x[0-9]+. .Last 7 Days.\n.*.6,576 a day on average.\n.*.Fri.\n.*.Thu.\n.*${shot_days_en}${turn_on}${shot_days_end}${turn_back}${shot_hours_back}${turn_back}${shot_today_back}crown turn 1 4: launched taken\n.*lv_label .34,408 [0-9]+x[0-9]+. .Today by Hour.\n.*${shot_between_en}")
+string(APPEND check_steps "steps 4 finger\n.*${shot_days_up}${shot_today_down}")
+string(APPEND check_steps "steps 5 dark\n.*${turn_on}the screen off\n.*the screen on\n.*${shot_hours_woken}${turn_back}")
+string(APPEND check_steps "steps 6 goal\n.*steps/today: reached=0 wide=0 counted=1\n.*settings/health_set: status=0\n.*alert_goal shown\n.*crown press: alert taken\n.*steps/today: reached=1 wide=0 counted=1\n.*.8,050.\n.*.Goal Reached.\n.*${shot_goal_en}steps/today: reached=1 wide=1 counted=1\n.*${shot_wide_en}")
+string(APPEND check_steps "steps 7 chinese\n.*${shot_wide_zh}crown press: launched taken\n.*${shot_today_zh}${turn_on}.12,345.\n.*.目标达成.\n.*lv_label .34,72 [0-9]+x[0-9]+. .今天每小时.\n.*.13 时到 14 时走得最多.\n.*.18 时.\n.*.步数.\n.*.13:15.\n.*${shot_hours_zh}${shot_hours_zh12}${turn_on}.下午1 时到 2 时走得最多.\n.*.下午6时.\n.*lv_label .34,72 [0-9]+x[0-9]+. .最近七天.\n.*.平均每天 7,418 步.\n.*.目标 8,000.\n.*.周五.\n.*.今天.\n.*.1:15.\n.*${shot_days_zh}${turn_back}${shot_hours_en12}")
+string(APPEND check_steps "steps 8 press\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*pm: depth 0\n.*${shot_launcher}")
+string(APPEND check_steps "steps 9 nothing\n.*foreground: steps\n.*steps/today: reached=0 wide=0 counted=0\n.*.—.\n.*${shot_nothing_en}steps done")
+add_test(NAME qemu_steps
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/steps.bridge
+                 --flash ${steps_flash} ${fw})
+set_tests_properties(qemu_steps PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files FIXTURES_SETUP steps_frames
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_steps}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|refused|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+# Each way to a part ends in the frame the first one had
+function(steps_same page)
+    foreach(frame ${ARGN})
+        add_test(NAME qemu_steps_${page}_${frame}
+                 COMMAND ${CMAKE_COMMAND} -E compare_files
+                         steps_${page}_en.png steps_${page}_${frame}.png)
+        set_tests_properties(qemu_steps_${page}_${frame} PROPERTIES FIXTURES_REQUIRED steps_frames)
+    endforeach()
+endfunction()
+steps_same(today back down)
+steps_same(hours back woken)
+steps_same(days end up)
+
+# A session of Breathe: each of its shots with as many lit pixels as the flower has then, the breath
+# that is felt back on the screen after the dark, no tap of the motor once it was left, and one
+# that is over in the dark
+set(breathe_shot "[^\n]* lit pixels\n.*")
+set(check_breathe "breathe 1 opened\n.*foreground: breathe\n.*. .Breathe.\n.*. .min.\n.*. .Start.\n.*targets: [1-9][0-9]*, 0 bad\n.*breathe/session: start=0 length=0 minutes=2 state=0 .*shot: breathe_ready_en.png, 4${breathe_shot}")
+string(APPEND check_breathe "breathe 2 started\n.*wm: breathe: 2 min\n.*shot: breathe_still_en.png, [78][0-9][0-9][0-9] lit pixels\n.*svc_haptics: play score\n.*shot: breathe_in_en.png, 3${breathe_shot}shot: breathe_open.png, 98${breathe_shot}")
+string(APPEND check_breathe "breathe 3 dark\n.*the screen off\n.*svc_haptics: play score\n.*svc_haptics: play score\n.*the screen on\n.*shot: breathe_lit.png, 9${breathe_shot}breathe/session: start=[0-9]+ length=2 minutes=2 state=1 flower=0 phase=2 left=2 offer=0 ")
+string(APPEND check_breathe ".*breathe 4 offered\n.*. .2 minutes left.\n.*. .End.\n.*targets: 1, 0 bad\n.*shot: breathe_offer_en.png, ${breathe_shot}breathe/session: [^\n]* offer=0 .*crown press: launched taken\n.*wm: breathe: left\n.*breathe 5 left\n")
+string(APPEND check_breathe ".*breathe 6 again\n.*breathe/session: [^\n]* length=0 minutes=2 state=0 .*wm: breathe: 1 min\n.*svc_haptics: play score\nbreathe 7 over\n.*wm: breathe: over after 60000 ms\n.*breathe/session: [^\n]* state=2 [^\n]* done_minutes=1 done_seconds=0 breaths=7\n.*. .1 minute, 7 breaths.\n.*targets: 2, 0 bad\n")
+string(APPEND check_breathe ".*breathe 8 language\n.*. .1 分钟，呼吸 7 次.\n.*shot: breathe_ready_zh.png, 4${breathe_shot}shot: breathe_out_zh.png, ${breathe_shot}wm: breathe: over after [0-9]+ ms\n.*foreground: breathe\n.*crown press: launched taken\n.*breathe done")
+add_test(NAME qemu_breathe
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/breathe.bridge
+                 --flash ${breathe_flash} ${fw})
+set_tests_properties(qemu_breathe PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_breathe}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|not sent|no memory|no pulse|does not build|did not come|no glyph|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|breathe 5 left\n.*play score.*breathe 6 again")
+# A session that keeps the screen lit, under an alert, a phone's question, the power menu and the
+# battery's panel; silent and in the dark with the last of the battery; and gone with a restart
+set(session_on "breathe/session: [^\n]* length=2 minutes=2 state=1 .*")
+set(check_among "among 1 alert\n.*alert_sat shown\n.*crown press: alert taken\n.*${session_on}among 2 question\n.*phone panel pairing\n.*crown press: phone taken\n.*${session_on}among 3 held\n.*power: menu open\n.*crown press: power taken\n.*${session_on}")
+string(APPEND check_among "among 4 low\n.*battery panel 2 at 20%\n.*crown press: battery taken\n.*svc_haptics: play score\n.*${session_on}among 5 critical\n.*battery panel 3 at 5%\n.*crown press: battery taken\n.*among 6 silent\n.*port: panel off\n.*among 7 charged\n.*svc_haptics: play score\n.*${session_on}")
+string(APPEND check_among "among 8 restart\n.*reboot: now\n.*Booting Zephyr.*breathe/session: no value\n.*layers: root\n.*among done")
+add_test(NAME qemu_breathe_among
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/breathe_among.bridge
+                 --flash ${breathe_among_flash} ${fw})
+set_tests_properties(qemu_breathe_among PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_among}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|not sent|no memory|no pulse|given up|did not come|<err> gui:|<err> wm:|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|breathe: 2 min\n.*panel off.*among 5 critical|among 6 silent\n.*play score.*among 7 charged|reboot: now\n.*play score.*among done")
+
+# The side key and the control center (docs/architecture/control-center.md): each way out over the
+# face; what a button switches, in the topics; a phone that is not there or cannot ring; a question
+# over it; the pages over the buttons; the launcher under it at rest, and moving as the key is
+# pressed, which is then open; Settings from its button; the second page of Steps, to the same frame;
+# a session of Breathe, which goes on; and Chinese. An application under it is in
+# mps2_app_tests.cmake
+set(center_opens "wm: control center opens after [0-9]+ ms\n")
+set(center_closed "wm: control center closed\n")
+set(control_layers "layers: root control\n")
+set(check_control "control face\n.*side press: root taken\n.*${center_opens}.*${control_layers}.*side press: control taken\n.*${center_closed}.*layers: root\n")
+string(APPEND check_control ".*control crown\n.*${center_opens}.*crown press: control taken\n.*${center_closed}")
+string(APPEND check_control ".*control pull\n.*${center_opens}.*${center_closed}.*layers: root\n")
+string(APPEND check_control ".*control rise\n.*control center follows the finger\n.*${center_closed}.*layers: root\n.*control center follows the finger\n.*${control_layers}.*crown press: control taken\n.*layers: root launcher\n")
+string(APPEND check_control ".*control dark\n.*${center_opens}.*${center_closed}.*layers: root\n")
+string(APPEND check_control ".*control buttons\n.*settings/haptics: on=0\n.*svc_haptics: play alert\n.*settings/haptics: on=1\n.*power/saver: on=1 .*notice: @control.no_phone\n.*notice: @control.old_app\n.*power/saver: on=0 ")
+string(APPEND check_control ".*control question\n.*phone panel pairing\n.*side press: phone ignored\n.*layers: root control phone\n.*crown press: phone taken\n.*${control_layers}")
+string(APPEND check_control ".*control brightness\n.*layers: root control control_brightness\n.*settings/display: brightness=[^\n]*\n.*crown press: control_brightness taken\n.*${control_layers}")
+string(APPEND check_control ".*control light\n.*layers: root control control_light\n.*side press: control_light taken\n.*${control_layers}.*${center_closed}")
+string(APPEND check_control ".*control launcher\n.*side press: launcher taken\n.*${center_opens}.*layers: root launcher control\n.*${center_closed}.*layers: root launcher\n.*layers: root\n.*side press: launcher taken\n.*${center_opens}.*${center_closed}.*layers: root launcher\n")
+string(APPEND check_control ".*control settings\n.*${center_opens}.*${center_closed}.*foreground: preferences\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*crown press: launched taken\n.*layers: root launcher\n")
+string(APPEND check_control ".*control steps\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*foreground: steps\n")
+string(APPEND check_control ".*control breathe\n.*side press: launched taken\n.*${center_opens}.*layers: root launcher launched control\n.*${center_closed}breathe/session: [^\n]* state=1 .*wm: breathe: left\n.*${center_closed}.*control silent\n.*foreground: preferences\n.*crown press: launched taken\n.*layers: root\n")
+string(APPEND check_control ".*control chinese\n.*${center_opens}.*crown press: control_light taken\n.*${center_closed}.*control done")
+add_test(NAME qemu_control_center
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/control_center.bridge
+                 --flash ${control_center_flash} ${fw})
+set_tests_properties(qemu_control_center PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files FIXTURES_SETUP control_center_frames TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_control}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|given up|does not build|did not come|no glyph|<err> gui:|<err> wm:|<wrn> wm: control|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering|breathe: left\n.*play score.*control silent")
+
+add_test(NAME qemu_control_center_steps
+         COMMAND ${CMAKE_COMMAND} -E compare_files control_steps_before.png control_steps_after.png
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(qemu_control_center_steps PROPERTIES FIXTURES_REQUIRED control_center_frames)
+
+# Do Not Disturb from the center, with its service: an hour by one of three ways, which holds a
+# reminder back and nothing that asks or warns, and off by a tap; then with a period, which the button
+# waits for, by one of two
+set(check_control_quiet "quiet 1 hour\n.*${center_opens}.*quiet/now: on=0 look=0 day=0 minute=0\n.*layers: root control control_quiet\n.*.For 1 Hour.\n.*.Until 22:30.\n.*.Until Morning.\n.*.Until 9:00 tomorrow.\n.*.Always On.\n.*.Until you turn it off.\n.*${control_layers}.*quiet/now: on=1 look=2 day=1 minute=1350\n.*.Until 22:30.\n.*${center_closed}")
+string(APPEND check_control_quiet ".*quiet 2 held\n.*alert_sat not shown: Do Not Disturb\n.*alert_goal not shown: Do Not Disturb\n")
+string(APPEND check_control_quiet ".*quiet 2 asked\n.*play alert\n.*phone panel pairing\n.*battery panel 2 .*battery panel 3 .*power: menu open\n.*crown press: power taken\n")
+# Nothing is felt between the question and the search but what the search gives
+string(APPEND check_control_quiet ".*quiet 2 still\n.*phone panel pairing\n.*quiet 2 search\n.*play search\n.*phone panel locate\n.*phone panel locate closed\n")
+string(APPEND check_control_quiet ".*quiet 3 off\n.*${center_opens}.*${control_layers}.*quiet/now: on=0 look=0 day=0 minute=0\n")
+string(APPEND check_control_quiet ".*quiet 4 period\n.*quiet/now: on=0 look=1 day=1 minute=1320\n.*.At 22:00.\n.*.1 小时.\n.*.到明天上午7:00.\n.*.到自动时段结束.\n.*.到明天上午7:00.\n.*${control_layers}.*quiet/now: on=1 look=2 day=2 minute=420\n.*.到上午7:00.\n.*quiet/now: on=0 look=1 day=1 minute=1320\n.*${center_closed}.*quiet done")
+add_test(NAME qemu_control_quiet
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/control_quiet.bridge
+                 --flash ${control_quiet_flash} ${fw})
+set_tests_properties(qemu_control_quiet PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_control_quiet}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot|given up|alert_sat shown|alert_goal shown|quiet 2 still\n([^\n]*\n)*[^\n]*play [^\n]*\n([^\n]*\n)*quiet 2 search|does not build|did not come|no glyph|<err> gui:|<err> wm:|<wrn> wm: control|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
+# The sheet comes soon after the key, and moves as well as the launcher does
+add_test(NAME qemu_control_motion
+         COMMAND ${CMAKE_COMMAND} -DBRIDGE=${bridge} -DFIRMWARE=${fw} -DFLASH=${control_motion_flash}
+                 -DSCRIPT=${janus_root}/tests/scripts/control_motion.bridge
+                 -P ${janus_root}/tests/scripts/control_motion.cmake)
+set_tests_properties(qemu_control_motion PROPERTIES FIXTURES_REQUIRED qemu_flash_files TIMEOUT 90)
 
 # The face picker, opened, its card in the middle framed all round, Minimal scrolled to the middle
 # and put on from it, opened again, dragged from the left edge, which leaves it open, and closed by
@@ -358,7 +601,7 @@ set_tests_properties(qemu_face_pick_close PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 90
     PASS_REGULAR_EXPRESSION
-        "face: 1 faces tried in [0-9]+ ms\n.*picker: minimal live\n.*picker opened\npixel 205 51: 383838\npixel 205 381: 383838\npixel 67 217: 383838\npixel 341 217: 383838\npixel 80 64: 383838\npixel 329 64: 383838\npixel 80 369: 383838\npixel 329 369: 383838\n([^\n]*screen: [^\n]*\n)*frame\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*minimal live\n.*picker: minimal on, [0-9]+ ms after the tap\n.*put on\n.*picker opened again\n.*layer: drag right from 5,247, edge left: nobody takes it, no rule of picker's fits\n.*layers: root picker\n.*edge kept\n.*picker: minimal on, [0-9]+ ms after the tap\n.*layers: root\n.*bridge done"
+        "face: 1 faces tried in [0-9]+ ms\n.*picker: minimal live\n.*picker opened\npixel 205 61: 383838\npixel 205 391: 383838\npixel 67 227: 383838\npixel 341 227: 383838\npixel 80 74: 383838\npixel 329 74: 383838\npixel 80 379: 383838\npixel 329 379: 383838\n([^\n]*screen: [^\n]*\n)*frame\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*minimal live\n.*picker: minimal on, [0-9]+ ms after the tap\n.*put on\n.*picker opened again\n.*layer: drag right from 5,247, edge left: nobody takes it, no rule of picker's fits\n.*layers: root picker\n.*edge kept\n.*picker: minimal on, [0-9]+ ms after the tap\n.*layers: root\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "No memory|cannot|does not|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|faces tried as it opens")
 
@@ -537,10 +780,10 @@ set_tests_properties(qemu_sys_broken PROPERTIES
 add_test(NAME qemu_sys_marker_gone COMMAND ${CMAKE_COMMAND} -E rm -f ${sys_marker})
 set_tests_properties(qemu_sys_marker_gone PROPERTIES FIXTURES_CLEANUP qemu_sys_marker)
 
-set(check_battery "layers: root\n.*battery panel 2 at 20%.*shot: low.png, [1-9][0-9]+ lit pixels.*layers: root battery\n")
+set(check_battery "layers: root\n.*battery panel 2 at 20%.*shot: low.png, [1-9][0-9]+ lit pixels.*side press: battery ignored\n.*layers: root battery\n")
 string(APPEND check_battery ".*power/saver: on=1 available=1.*power/profile: timeout_s=5 brightness=25 wrist=0 slow_advertising=1")
 string(APPEND check_battery ".*battery panel 1.*shot: saver.png, [1-9][0-9]+ lit pixels.*power/saver: on=0 available=1.*power/profile: timeout_s=38 brightness=56 wrist=1")
-string(APPEND check_battery ".*power/saver: on=0 available=0.*battery panel 3 at 5%.*shot: critical.png, [1-9][0-9]+ lit pixels.*layers: root\n.*power/saver: on=0")
+string(APPEND check_battery ".*power/saver: on=0 available=0.*battery panel 3 at 5%.*shot: critical.png, [1-9][0-9]+ lit pixels.*side press: battery ignored\n.*layers: root\n.*power/saver: on=0")
 string(APPEND check_battery ".*shot: controls.png, [1-9][0-9]+ lit pixels.*settings/display: brightness=56 .*power/profile: timeout_s=38 brightness=56 wrist=1.*layers: root\n.*battery done")
 add_test(NAME qemu_battery
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/battery.bridge
@@ -557,7 +800,7 @@ set_tests_properties(qemu_power_menu PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 60
     PASS_REGULAR_EXPRESSION
-        "shot: power_menu.png, [1-9][0-9]+ lit pixels.*layers: root power\n.*layers: root power\n.*layers: root\n.*power off confirmed: a simulator stays on\n.*layers: root\n.*bridge done"
+        "shot: power_menu.png, [1-9][0-9]+ lit pixels.*side press: power ignored\n.*layers: root power\n.*layers: root power\n.*layers: root\n.*power off confirmed: a simulator stays on\n.*layers: root\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "cannot|does not build|power off confirmed.*power off confirmed|<err> gui:|<err> wm:|<err> svc_storage:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering")
 
@@ -577,8 +820,8 @@ set_tests_properties(qemu_night PROPERTIES
 # The crown and the side key as the simulator's page moves them, by the board's pins: the crown
 # pressed and turned, the side key pressed and held, both at once, and the screen left alone
 set(check_sim_keys "keys 1 crown\n.*crown pressed\n.*crown released\n.*layers: root launcher\n.*grid 0 0 zoom 220 preview 0\n.*svc_haptics: play detent\n.*grid 0 0 zoom 2[3-9][0-9] preview 0\n.*layers: root\n.*")
-string(APPEND check_sim_keys "keys 2 side\n.*down key pressed\n.*down key released\n.*layers: root\n.*down key pressed\n.*power: menu open\n.*down key released\n.*layers: root power\n.*layers: root\n.*")
-string(APPEND check_sim_keys "keys 3 both\n.*crown pressed\n[^\n]*down key pressed\n[^\n]*down key released\n[^\n]*crown released\n.*layers: root launcher\n.*")
+string(APPEND check_sim_keys "keys 2 side\n.*down key pressed\n.*down key released\n.*control center opens.*layers: root control\n.*power: menu open\n.*layers: root control power\n.*control center closed\n.*layers: root\n.*down key pressed\n.*power: menu open\n.*down key released\n.*layers: root power\n.*layers: root\n.*")
+string(APPEND check_sim_keys "keys 3 both\n.*crown pressed\n[^\n]*down key pressed\n[^\n]*down key released\n[^\n]*crown released\n.*control center opens.*layers: root launcher control\n.*control center closed\n.*")
 string(APPEND check_sim_keys "keys 4 dark\n.*panel off\n.*shot: keys_dark.png, 0 lit pixels\n.*shot: keys_turned.png, 0 lit pixels\n.*panel wake\n.*shot: keys_side.png, [1-9][0-9]+ lit pixels\n.*layers: root\n.*panel off\n.*panel wake\n.*shot: keys_touched.png, [1-9][0-9]+ lit pixels\n.*layers: root\n.*bridge done")
 add_test(NAME qemu_sim_keys
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/sim_keys.bridge
@@ -589,6 +832,18 @@ set_tests_properties(qemu_sim_keys PROPERTIES
     PASS_REGULAR_EXPRESSION "${check_sim_keys}"
     FAIL_REGULAR_EXPRESSION
         "keys 2 side\n.*svc_haptics: play detent|unknown (key|line)|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|did not come|stopped answering")
+
+# How little of the heap was free is logged as the panel goes off, once it was less than before
+set(check_heap "heap: [0-9]+ of [0-9]+ bytes free, [0-9]+ at least since the start\n")
+add_test(NAME qemu_heap_mark
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/heap_mark.bridge
+                 --flash ${heap_mark_flash} ${fw})
+set_tests_properties(qemu_heap_mark PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files
+    TIMEOUT 90
+    PASS_REGULAR_EXPRESSION "${check_heap}.*heap used\n.*mem: heap at .*${check_heap}.*bridge done"
+    FAIL_REGULAR_EXPRESSION
+        "${check_heap}.*${check_heap}.*heap used|cannot|did not come|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering")
 
 # The simulator's page, without a browser: no control on it is without a use and its texts are in
 # both languages; then every control used as a hand uses it, with this firmware behind the page.
@@ -611,12 +866,12 @@ set_tests_properties(qemu_targets PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 120
     PASS_REGULAR_EXPRESSION
-        "page root\n.*target: about [^\n]*\n.*targets: 4, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page about\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 0\n.*page datetime\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page language\n.*targets: 3, 0 bad\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*bridge done"
+        "page root\n.*target: about [^\n]*\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page about\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 0\n.*page datetime\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page language\n.*targets: 3, 0 bad\n.*page end\n.*targets: 4, 0 bad\n.*page display\n.*pm: depth 1\n.*target: level [^\n]*\n.*targets: 4, 0 bad\n.*page timeout\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page vibration\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*page quiet\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page quiet_for\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*page daytime\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page sit\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page interval\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*pm: depth 0\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*panel sat\n.*targets: 1, 0 bad\n.*panel goal\n.*targets: 1, 0 bad\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|, bad\n")
 
-# The face alone on the strip, and Settings the one destination of the launcher: nothing of a test's
-set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*\n.*10:09.*bridge done")
+# The face alone on the strip, and the system's surfaces in the launcher: nothing of a test's
+set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*, steps [^\n,]*, breathe [^\n,]*, music [^\n,]*\n.*10:09.*bridge done")
 set(check_charge_screen "charger: unplugged, 8 mA.*charger: unplugged, 96 mA.*charger: unplugged, 8 mA.*bridge done")
 foreach(scenario smoke charge_screen)
     add_test(NAME qemu_${scenario}
@@ -631,20 +886,20 @@ endforeach()
 # Each script owns its flash image and its screenshot names. A comparison
 # requires the run that produced both frames, including for filtered CTest runs.
 set(check_settings "crown press: root taken\n.*grid 0 0 zoom 220 preview 0\n.*layers: root launcher launched\n.*foreground: preferences\n.*grid 0 0 zoom 220 preview 0\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*grid 0 0 zoom 220 preview 0\n.*shot: launcher_settings_tapped.png, [1-9][0-9]+ lit pixels\n.*layers: root launcher launched\n.*foreground: preferences\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*grid 0 0 zoom 220 preview 0\n.*shot: launcher_settings_again.png, [1-9][0-9]+ lit pixels\n.*settings done")
-# The grid of the firmware given out, whose few icons are seen whole. Whatever takes it from its
-# place, it comes back to it: a finger, a turn of the crown both ways, a tap taken back. A turn all
+# The grid of the firmware given out, whose few icons are seen whole around the first, the watch
+# face in the middle. Whatever takes it from its place, it comes back to it: a finger, a turn of the crown both ways, a tap taken back. A turn all
 # the way opens the watch face, and so does one press, at rest, in an overview and under a finger.
 set(pair_away "grid -[1-9][0-9]* [0-9-]+ zoom 220 preview 0\n.*")
 set(pair_home "grid 0 0 zoom 220 preview 0\n.*")
 set(pair_shot "[1-9][0-9]+ lit pixels\n.*")
-set(check_pair "icons used 25600 peak 25600 entries 2 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
+set(check_pair "icons used 64000 peak 64000 entries 5 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
 string(APPEND check_pair "pair 1 pull\n.*${pair_away}${pair_home}shot: launcher_pair_pulled.png, ${pair_shot}")
-string(APPEND check_pair "pair 2 turn\n.*grid [1-9][0-9]* 0 zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
-string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* 0.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")
+string(APPEND check_pair "pair 2 turn\n.*grid 0 0 zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
+string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* 0\n.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")
 string(APPEND check_pair "pair 4 overview\n.*grid 0 0 zoom 1[0-9]+ preview 0\n.*shot: launcher_pair_overview.png, ${pair_shot}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 5 finger\n.*crown press: root taken\n.*${pair_away}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 6 open\n.*crown press: root taken\n.*crown turn 7 28: launcher taken\n.*layers: root\nroot: .face.\n.*")
-string(APPEND check_pair "pair 7 press\n.*crown press: root taken\n.*${pair_home}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*pair done")
+string(APPEND check_pair "pair 7 press\n.*crown press: root taken\n.*${pair_home}clock held\n.*crown press: launcher taken\n.*clock stepped 60\ngrid 0 0 zoom 220 preview 0\n.*clock running\n.*layers: root\nroot: .face.\n.*pair done")
 
 launcher_tests(${launcher_cases})
 compare_grid(settings tapped again)
@@ -787,6 +1042,53 @@ if(NOT CONFIG_JANUS_RESOURCE_OVERRIDES)
     set_tests_properties(qemu_user_files PROPERTIES
         TIMEOUT 300
         PASS_REGULAR_EXPRESSION "user_files: passed"
+        FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
+endif()
+
+# The staging budget used to its last byte. The heap has room beside that: the watch's is 6.6 MB, and
+# here not as many as 6 are ever used. What does not fit is told, does not open, and opens later
+math(EXPR budget "${CONFIG_JANUS_PRELOAD_KB} * 1024")
+set(settings_page "layers: root launcher launched app\n.*foreground: preferences\n.*pm: depth 2\n")
+set(heap_room "mem: heap at [^\n]* bytes used, [1-5][0-9][0-9][0-9][0-9][0-9][0-9] at most\n")
+set(check_full "staging full\n.*staging: used=${budget} peak=${budget} budget=${budget} .*stats.used=${budget} .OK.\n.*${heap_room}")
+string(APPEND check_full ".*staging language\n.*settings/locale_set: status=0\n.*control center closed\n.*control: no page control\n.*control center given up\n.*${settings_page}")
+string(APPEND check_full ".*cannot open page time: staging budget exceeded\n.*crown press: app taken\n.*cannot open page root: staging budget exceeded\n.*layers: root launcher\n.*foreground: none\n")
+string(APPEND check_full ".*staging room\n.*layers: root launcher\n.*layers: root launcher launched\n.*foreground: steps\n.*control center opens after [0-9]+ ms\n.*${settings_page}.*stats.used=[0-9]+ .OK.\n")
+string(APPEND check_full ".*staging cover\n.*control center opens after [0-9]+ ms\n.*staging: held.*${heap_room}.*control center closed\n.*foreground: music\n.*${heap_room}.*staging done")
+add_test(NAME qemu_staging_full
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/staging_full.bridge
+                 --flash ${staging_full_flash} ${fw})
+set_tests_properties(qemu_staging_full PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "${check_full}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|cannot be held|MISMATCH|does not build|did not come|no picture of cover|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
+# The first start after an install, with /user formatted while the watch face is up: every page of
+# Settings opens then, and the power menu, in each language, with no font and no language pack staged
+# twice (first_start.py). A RAM image confirms nothing and formats nothing
+if(NOT JANUS_RAM_IMAGE)
+    dt_nodelabel(first_record_part NODELABEL boot_record_partition)
+    dt_reg_addr(first_record PATH ${first_record_part})
+    foreach(lang en zh)
+        add_test(NAME qemu_first_start_${lang}
+                 COMMAND ${PYTHON_EXECUTABLE} -I ${janus_root}/tests/scripts/first_start.py
+                         --bridge ${bridge} --program ${fw} --tables ${CMAKE_BINARY_DIR}
+                         --out ${CMAKE_BINARY_DIR}/first_start --record ${first_record} ${lang})
+        set_tests_properties(qemu_first_start_${lang} PROPERTIES
+            TIMEOUT 300
+            PASS_REGULAR_EXPRESSION "first_start: passed"
+            FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
+    endforeach()
+    # How much of the NAND it takes to open a page, the first time and again, in each language: the
+    # outlines of its text are read before, once for all pages (page_reads.py). A RAM image has no
+    # /sys to read them from
+    add_test(NAME qemu_page_reads
+             COMMAND ${PYTHON_EXECUTABLE} -I ${janus_root}/tests/scripts/page_reads.py
+                     --bridge ${bridge} --program ${fw} --out ${CMAKE_BINARY_DIR}/page_reads)
+    set_tests_properties(qemu_page_reads PROPERTIES
+        TIMEOUT 300
+        PASS_REGULAR_EXPRESSION "page_reads: passed"
         FAIL_REGULAR_EXPRESSION "FAILED|Traceback")
 endif()
 

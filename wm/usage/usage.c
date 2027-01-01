@@ -47,6 +47,9 @@ void wm_usage_input(const struct wm_input *ev)
 	static uint32_t turned;
 	uint32_t now = osal_time_ms();
 
+	/* The port counts the side key as it goes down, whatever comes of it */
+	if (ev->kind == WM_INPUT_SIDE_PRESS)
+		return;
 	if (ev->kind == WM_INPUT_CROWN_PRESS || now - turned >= TURN_GAP_MS)
 		usage_input();
 	if (ev->kind == WM_INPUT_CROWN_TURN)

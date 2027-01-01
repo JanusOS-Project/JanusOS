@@ -187,8 +187,8 @@ setting for one language; letter spacing is `letterSpacing`.
 | `button` | 600 | 25 | | Buttons |
 | `footnote` | 400 | 19 | | Secondary notes |
 | `caption` | 400 | 16 | | Hints, compact labels |
-| `numeral` | 600 | 26 | `tnum` | Status clock, inline numbers |
-| `numeralSmall` | 400 | 18 | `tnum` | Values beside the one in an editable field |
+| `numeral` | 600 | 26 | `tnum` | Status clock, inline numbers, values beside the one in an editable field |
+| `numeralSmall` | 400 | 18 | `tnum` | Small numbers of an application; no system page has any |
 | `numeralMedium` | 600 | 36 | `tnum` | Editable fields, readouts |
 | `numeralLarge` | 600 | 52 | `tnum` | Large readouts |
 
@@ -255,16 +255,16 @@ Every dependency a request stages, fonts, images and language packs, is one
 entry per file and revision for the whole system instead of one copy per
 request. A request that names a file already staged takes a reference to
 it, and the index is read once. A request's own document and a promoted
-font keep a private entry. The worker stages the outlines a request's text
-needs into a private list using only the immutable index. When the GUI
-thread first sees the request ready, it merges them into the entry's fixed
-set, where each outline is pinned by the requests that need it. The set is
-the union of the live requests' outlines. An outline is freed on the GUI
-thread when its last pin goes, and the entry is freed by the worker when
-its last request or lease goes. A font face holds an entry-only lease, so
+font keep a private entry. The outlines of the language's packs are read once
+for each streamed file and revision, in the background after the start and after
+a change of the language, and stay in memory while the language does. A page
+whose own text needs others adds those. An outline is freed on the GUI
+thread, once no request uses it and the language has changed or room is needed,
+and the entry is freed by the worker when
+its last request, set or lease goes. A font face holds an entry-only lease, so
 an idle face keeps its file staged without keeping any request or slot
 alive. A request that fails only for lack of staging budget is retried
-after outlines that others have brought too are merged, or idle faces are
+after another one has gone, or after idle faces and outlines nobody uses are
 released. Requests keep their own document, language
 and cancellation. The staging budget then holds each font index once (about
 92 KB for Noto Sans SC) however many pages use it; see
@@ -460,10 +460,11 @@ inserting line breaks before LVGL lays the text out:
 - The first 640 bytes and 48 inserted breaks are laid out by these rules;
   LVGL wraps anything beyond that with its own rules.
 
-Labels that only show ASCII digits, the watch face picker title, which is
-captured immediately after it is set, and the value over a `Picker`'s
+Labels that only show ASCII digits, and the value over a `Picker`'s
 caption, which is drawn as the roller draws its options, are set directly
-and skip this path.
+and skip this path. The title of the watch face picker shows as a picture of
+its label. It is taken once `gui_text_settled()` says that the outlines are
+there, and those of all names are asked for as the picker is built.
 
 Breaking stays in Janus rather than in a patched LVGL because LVGL offers no
 hook for language rules and a patch would grow with every rule.

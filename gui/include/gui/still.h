@@ -101,7 +101,8 @@ void gui_still_quiet(bool quiet);
 /**
  * @brief Give up stills until the heap has room for others again.
  *
- * To be called now and then while the GUI runs anyway. Does nothing with enough memory free.
+ * To be called now and then while the GUI runs anyway. Does nothing with enough memory free, nor
+ * within a second after gui_still_step(): what is made ready for a motion is kept for it.
  */
 void gui_still_trim(void);
 

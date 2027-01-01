@@ -20,6 +20,9 @@ endif()
 if(CONFIG_LVGL)
     include(cmake/renderer.cmake)
 endif()
+if(CONFIG_JANUS_GUI)
+    include(cmake/tjpgd.cmake)
+endif()
 
 # Every line the firmware prints is a log line: a build fails on a print that is not
 # (tools/check_prints.py)

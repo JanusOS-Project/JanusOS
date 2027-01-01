@@ -47,6 +47,12 @@
  *   crown press                   press the crown and let it go at once: "crown press: LAYER taken"
  *   crown down                    press it, with the same reply, and keep the key down
  *   crown up                      let it go: "crown up"
+ *   side press                    press the side key and let it go: "side press: LAYER taken", also
+ *                                 if the layer on top left it and the control center opens, or
+ *                                 "ignored"
+ *   side down                     the side key goes down: "side down". What its press opens is
+ *                                 made ready
+ *   side up                       it comes up: the reply of a press, and "side up"
  *   notice TEXT                   the system notice (wm/overlay/notice.h) with TEXT, a "@key"
  *                                 or another template: the wm log's "notice: TEXT" once it is
  *                                 shown, "notice: gone" when it goes; "notice: refused" for no
@@ -70,11 +76,13 @@
 #include "services/services.h"
 #endif
 #include "wm/app_manager.h"
+#include "wm/display.h"
 #include "wm/input.h"
 #include "wm/layer.h"
 #include "wm/power.h"
 #include "gui/gui.h"
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
+#include "../../gui/loader/fonts.h"
 #include "gui/preload.h"
 #endif
 #include "wm/page_manager.h"
@@ -270,38 +278,39 @@ static void cmd_gui_staging(void)
 	static struct gui_preload_ledger_entry entries[GUI_PRELOAD_LEDGER_MAX_SLOTS];
 	static struct gui_preload_ledger_file files[GUI_PRELOAD_LEDGER_MAX_ENTRIES];
 	struct gui_preload_ledger_summary sum;
-	size_t tot_files = 0, tot_prefix = 0, tot_fixed_arr = 0, tot_fixed_out = 0;
-	size_t tot_recent = 0, tot_refs = 0, tot_parser = 0, tot_folders = 0, tot_private = 0;
-	size_t tot_pins = 0, tot_fonts = 0, grand;
+	size_t tot_files = 0, tot_prefix = 0, tot_sets = 0, tot_recent = 0, tot_refs = 0;
+	size_t tot_parser = 0, tot_folders = 0, tot_wanted = 0, tot_fonts = 0, grand;
 	int count;
 
 	count = gui_preload_ledger(entries, GUI_PRELOAD_LEDGER_MAX_SLOTS, files,
 				   GUI_PRELOAD_LEDGER_MAX_ENTRIES, &sum);
 	sim_echo("staging: used=%zu peak=%zu budget=%u live=%u pending=%u files=%u "
-		 "unattributed=%zu catalogs=%zu (%u read)\n",
+		 "unattributed=%zu catalogs=%zu (%u read) outlines=%u read, %u for "
+		 "other text, %u times ahead\n",
 		 sum.stats.used, sum.stats.peak, CONFIG_JANUS_PRELOAD_KB * 1024u, sum.stats.live,
 		 sum.stats.pending, sum.total_files, sum.unattributed_bytes,
-		 sum.stats.catalog_bytes, (unsigned)sum.stats.catalog_reads);
+		 sum.stats.catalog_bytes, (unsigned)sum.stats.catalog_reads,
+		 (unsigned)sum.stats.outlines_read, (unsigned)sum.stats.glyph_reads,
+		 (unsigned)sum.stats.ahead);
 	sim_echo("  %-3s %-40s %4s %4s %4s %7s %6s %7s %15s %11s %7s\n", "#", "file", "rev", "refs",
-		 "lses", "len", "struct", "prefix", "fixed", "recent", "total");
+		 "lses", "len", "struct", "prefix", "sets", "recent", "total");
 	for (unsigned i = 0; i < sum.file_count; i++) {
 		const struct gui_preload_ledger_file *f = &files[i];
-		size_t total = f->struct_bytes + f->prefix_bytes + f->fixed_array_bytes +
-			       f->fixed_outline_bytes + f->recent_outline_bytes;
+		size_t total =
+			f->struct_bytes + f->prefix_bytes + f->set_bytes + f->recent_outline_bytes;
 
 		tot_files += f->struct_bytes;
 		tot_prefix += f->prefix_bytes;
-		tot_fixed_arr += f->fixed_array_bytes;
-		tot_fixed_out += f->fixed_outline_bytes;
+		tot_sets += f->set_bytes;
 		tot_recent += f->recent_outline_bytes;
-		sim_echo("  %-3u %-40s %4u %4u %4u %7u %6zu %7zu %3u(%zu+%zu) %3u(%zu) %7zu%s%s\n",
+		sim_echo("  %-3u %-40s %4u %4u %4u %7u %6zu %7zu %u:%3u(%6zu) %3u(%zu) %7zu%s%s\n",
 			 i, f->path, f->revision, f->refs, f->leases, (unsigned int)f->length,
-			 f->struct_bytes, f->prefix_bytes, f->fixed_count, f->fixed_array_bytes,
-			 f->fixed_outline_bytes, f->recent_count, f->recent_outline_bytes, total,
+			 f->struct_bytes, f->prefix_bytes, f->set_count, f->loaded, f->set_bytes,
+			 f->recent_count, f->recent_outline_bytes, total,
 			 f->shared ? "" : " private", f->missing ? " missing" : "");
 	}
-	sim_echo("  %-36s %-9s %4s %4s %7s %7s %5s %5s %11s %6s  %s\n", "request", "phase", "rev",
-		 "rdrs", "parser", "folders", "refs", "fonts", "private", "pins", "files");
+	sim_echo("  %-36s %-9s %4s %4s %7s %7s %5s %5s %6s  %s\n", "request", "phase", "rev",
+		 "rdrs", "parser", "folders", "refs", "fonts", "wanted", "files");
 	for (int i = 0; i < count; i++) {
 		const struct gui_preload_ledger_entry *e = &entries[i];
 		size_t fonts = e->catalog_bytes + e->font_list_bytes;
@@ -316,24 +325,36 @@ static void cmd_gui_staging(void)
 		tot_parser += e->parser_bytes;
 		tot_folders += e->folder_bytes;
 		tot_fonts += fonts;
-		tot_private += e->private_outline_bytes;
-		tot_pins += e->pin_array_bytes;
-		sim_echo("  %-36s %-9s %4u %4u %7zu %7zu %5zu %5zu %3u(%6zu) %6zu  [%s]%s\n",
-			 e->path, preload_phase_name(e->phase), e->revision, e->readers,
-			 e->parser_bytes, e->folder_bytes, e->file_struct_bytes, fonts,
-			 e->private_count, e->private_outline_bytes, e->pin_array_bytes, list,
+		tot_wanted += e->wanted_bytes;
+		sim_echo("  %-36s %-9s %4u %4u %7zu %7zu %5zu %5zu %6zu  [%s]%s\n", e->path,
+			 preload_phase_name(e->phase), e->revision, e->readers, e->parser_bytes,
+			 e->folder_bytes, e->file_struct_bytes, fonts, e->wanted_bytes, list,
 			 e->failed ? " FAILED" : "");
 	}
-	grand = tot_files + tot_prefix + tot_fixed_arr + tot_fixed_out + tot_recent + tot_refs +
-		tot_parser + tot_folders + tot_fonts + tot_private + tot_pins +
-		sum.unattributed_bytes;
-	sim_echo("staging totals: files=%zu prefix=%zu fixed=%zu(%zu+%zu) recent=%zu refs=%zu "
-		 "parser=%zu folders=%zu fonts=%zu private=%zu pins=%zu unattr=%zu sum=%zu "
-		 "stats.used=%zu (%s)\n",
-		 tot_files, tot_prefix, tot_fixed_arr + tot_fixed_out, tot_fixed_arr, tot_fixed_out,
-		 tot_recent, tot_refs, tot_parser, tot_folders, tot_fonts, tot_private, tot_pins,
-		 sum.unattributed_bytes, grand, sum.stats.used,
+	grand = tot_files + tot_prefix + tot_sets + tot_recent + tot_refs + tot_parser +
+		tot_folders + tot_fonts + tot_wanted + sum.unattributed_bytes;
+	sim_echo("staging totals: files=%zu prefix=%zu sets=%zu recent=%zu refs=%zu parser=%zu "
+		 "folders=%zu fonts=%zu wanted=%zu unattr=%zu sum=%zu stats.used=%zu (%s)\n",
+		 tot_files, tot_prefix, tot_sets, tot_recent, tot_refs, tot_parser, tot_folders,
+		 tot_fonts, tot_wanted, sum.unattributed_bytes, grand, sum.stats.used,
 		 grand == sum.stats.used && sum.file_count == sum.total_files ? "OK" : "MISMATCH");
+}
+
+/* "gui staging hold BYTES": take all but that many bytes of the budget; "off" gives them back.
+ * Fonts that nothing shows any more go first, or a page would have the room of those later */
+static bool cmd_gui_hold(const char *args)
+{
+	char *end;
+	size_t leave = strtoul(args, &end, 10);
+
+	if (!strcmp(args, "off"))
+		leave = SIZE_MAX;
+	else if (end == args || *end)
+		return false;
+	else
+		font_trim();
+	sim_echo(gui_preload_hold(leave) ? "staging: held\n" : "staging: cannot be held\n");
+	return true;
 }
 #endif
 
@@ -999,8 +1020,8 @@ static int cmd_nand(const char *args)
 	if (n < 1) {
 		sim_nand_stats(dev, &st);
 		sim_echo("nand: pages written %u, blocks worn out %u, marked bad %u, odd pages %u; "
-			 "since the start %u writes, %u erases, %u rules broken; ",
-			 st.written, st.worn, st.marked, st.odd, st.writes, st.erases,
+			 "since the start %u reads, %u writes, %u erases, %u rules broken; ",
+			 st.written, st.worn, st.marked, st.odd, st.reads, st.writes, st.erases,
 			 st.broken_rules);
 		if (st.cut_in)
 			sim_echo("the power goes in %u, then the board %s; ", st.cut_in,
@@ -1176,6 +1197,15 @@ static void crown(const struct wm_input *event)
 			 top ? top->name : "none", taken ? "taken" : "ignored");
 }
 
+static void side_press(void)
+{
+	const struct wm_input event = { .kind = WM_INPUT_SIDE_PRESS };
+	const struct layer *top = layer_top();
+	bool taken = wm_input(&event);
+
+	sim_echo("side press: %s %s\n", top ? top->name : "none", taken ? "taken" : "ignored");
+}
+
 /* A press as the port tells it: the key is down before the event comes */
 static void crown_press(void)
 {
@@ -1246,6 +1276,8 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
 	else if (!strcmp(cmd, "gui") && !strcmp(args, "staging"))
 		cmd_gui_staging();
+	else if (!strcmp(cmd, "gui") && !strncmp(args, "staging hold ", 13))
+		return cmd_gui_hold(args + 13);
 #endif
 	else if (!strcmp(cmd, "monitors")) {
 		bool show = !strcmp(args, "show");
@@ -1341,6 +1373,19 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 			/* As the port counts them without a phase axis */
 			event.phases = LV_CLAMP(-20, event.steps, 20) * WM_CROWN_DETENT;
 		crown(&event);
+	} else if (!strcmp(cmd, "side")) {
+		if (!strcmp(args, "down")) {
+			wm_side_key(true);
+			sim_echo("side down\n");
+			return true;
+		}
+		if (strcmp(args, "press") && strcmp(args, "up"))
+			return false;
+		profile_input();
+		side_press();
+		wm_side_key(false);
+		if (*args == 'u')
+			sim_echo("side up\n");
 	} else if (!strcmp(cmd, "frames")) {
 		struct frame_stats s;
 
@@ -1380,6 +1425,8 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 		*rc = wm_power_open();
 	else if (!strcmp(cmd, "idle"))
 		*rc = cmd_idle(args);
+	else if (!strcmp(cmd, "light"))
+		wm_display_light();
 #ifndef CONFIG_JANUS_COMPANION
 	else if (!strcmp(cmd, "phone"))
 		*rc = fake_phone_cmd(args);

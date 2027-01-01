@@ -20,6 +20,9 @@ Application XML is collected separately under `apps/`.
 - Keep every pack's text drawable: the `fonts` check (`tools/check/check.py`, the
   `font_coverage` CTest) resolves each style in each language and names a character no font
   of the list has.
+- Give a text of a system page that is read or chosen 24 px at least, and a note 19 px, with a
+  contrast of 4.5:1 at least. The `legible` check holds this over `system/`; a note is listed in
+  `tools/check/legible.py` with the reason why it is no more than that.
 
 ## Verification
 

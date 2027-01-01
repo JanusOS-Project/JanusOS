@@ -33,6 +33,12 @@ month.12 = 12月
 time.am = 上午
 time.pm = 下午
 time.hm = {time/clock.hour|hour}:{time/clock.minute:02}
+# A minute of the day, {n}, for the clock filter
+time.clock = {n|floor:60|ampm}{n|floor:60|hour}:{n:02|mod:60}
+# A length of time for the span filter, in the largest unit that leaves nothing over
+span.s = {n} 秒
+span.min = {n} 分钟
+span.h = {n} 小时
 time.date = {time/clock.month}月{time/clock.day}日
 time.weekday_date = {time/clock.weekday|weekday} {time/clock.month}月{time/clock.day}日
 ago.now = 刚刚
@@ -55,6 +61,20 @@ slot.steps.note = 目标 {health/steps.goal|group}
 slot.steps.full = 目标达成
 slot.battery = 电量
 slot.battery.value = {power/battery.percent}
+
+# Control center
+control.quiet = 勿扰
+# On its button: until when it is on, and when it turns itself on
+control.on.never = 一直开着
+control.on.today = 到 {n|clock}
+control.later.today = {n|clock} 开始
+control.brightness = 亮度
+control.light_hint = 点一下关闭
+control.no_phone = 手机没有连接
+control.old_app = 请更新手机上的 Janus
+control.no_ring = 这部手机不能响铃
+control.charging = 充电时不能用
+control.failed = 没能更改
 
 # Battery controls and alerts
 battery.title = 低电量模式
@@ -83,6 +103,23 @@ unit.gb = GB
 num.decimal = .
 num.group = ,
 
+# Do Not Disturb: until when it is on, and when it turns itself on (wm/text/moment.h)
+quiet.until.never = 直到你关闭
+quiet.until.morning = 到今天 {n|clock}
+quiet.until.today = 到 {n|clock}
+quiet.until.tomorrow = 到明天 {n|clock}
+quiet.until.after = 到后天 {n|clock}
+quiet.from.never = 未开启
+quiet.from.today = {n|clock} 开启
+quiet.from.tomorrow = 明天 {n|clock} 开启
+quiet.from.after = 后天 {n|clock} 开启
+# The ways to turn it on, over a line that says until when that is
+quiet.for.hour = 1 小时
+quiet.for.morning = 到早上
+quiet.for.good = 一直开着
+quiet.for.period = 到自动时段结束
+quiet.no_clock = 先设定时间
+
 # Settings
 settings.title = 设置
 settings.about = 关于
@@ -107,6 +144,39 @@ settings.phone = 手机
 settings.language = 语言
 settings.language_phone = 跟随手机
 settings.language_failed = 无法更改语言
+settings.display = 显示与亮度
+settings.display_title = 显示与亮度
+settings.brightness = 亮度
+settings.raise = 抬腕亮屏
+settings.raise_note = 抬起手腕就能看时间。
+settings.timeout = 自动熄屏
+# How long the screen stays on, by the seconds; .0 is the watch's own time
+settings.timeout.0 = 默认
+settings.timeout.15 = 15 秒
+settings.timeout.30 = 30 秒
+settings.timeout.60 = 1 分钟
+settings.timeout.120 = 2 分钟
+settings.timeout.300 = 5 分钟
+settings.vibration = 振动
+settings.vibration_note = 关闭后，提醒只亮屏，不振动。
+settings.quiet = 勿扰
+settings.quiet_note = 开启时，提醒不亮屏，也不振动。
+settings.daily = 每天自动
+# The two ends of a period of the day
+settings.end.0 = 开始
+settings.end.1 = 结束
+settings.period_same = 开始和结束不能一样
+settings.sit = 久坐提醒
+settings.sit_title = 久坐提醒
+settings.sit_switch = 久坐提醒
+settings.sit_note = 坐久了提醒你走走。默认关闭。
+settings.interval = 久坐时长
+settings.interval_value = {settings/sit.interval_min} 分钟
+settings.interval.30 = 30 分钟
+settings.interval.45 = 45 分钟
+settings.interval.60 = 60 分钟
+settings.interval.90 = 90 分钟
+settings.interval.120 = 120 分钟
 settings.name = 名称
 settings.version = JanusOS 版本
 settings.model = 型号
@@ -144,3 +214,56 @@ needs.unpaired = 在手机上打开 Janus\n来配对
 needs.away = 手机不在附近
 needs.missing = 请更新手机上的 Janus
 needs.never = 这部手机不支持
+
+# Now Playing: what the phone plays
+music.title = 正在播放
+music.not_allowed = 请在手机的 Janus 中\n允许访问音乐
+music.nothing = 没有正在播放的内容
+music.failed = 手机没有响应
+
+# Alerts: the reminder to get up, with how long there was no walk, and the step goal
+alert.ok = 好的
+alert.sat = 该起来走走了
+alert.sat_hours.other = 已经坐了 {n} 小时
+alert.sat_minutes.other = 已经坐了 {n} 分钟
+alert.goal = 今日目标达成
+alert.goal_steps.other = 今天走了 {n|group} 步
+
+# The steps of the day
+steps.title = 步数
+steps.goal = 目标 {health/steps.goal|group}
+steps.reached = 目标达成
+steps.hours = 今天每小时
+steps.most = {hours.from|ampm}{hours.from|hour} 时到 {hours.to|hour} 时走得最多
+steps.way = {health/steps.meters|div:1000:1} 公里
+steps.none = 还没有步数
+steps.h0.0 = 0 时
+steps.h0.1 = 午夜
+steps.h6.0 = 6 时
+steps.h6.1 = 上午6时
+steps.h12.0 = 12 时
+steps.h12.1 = 中午
+steps.h18.0 = 18 时
+steps.h18.1 = 下午6时
+steps.days = 最近七天
+steps.mean = 平均每天 {days.mean|group} 步
+steps.today = 今天
+steps.unset = 设好时间后才有记录
+
+# Breathe: a session of slow breaths, by the phase it is in, and what is told after it
+breathe.title = 呼吸
+breathe.unit = 分钟
+breathe.start = 开始
+breathe.word.0 = 停下来，好好呼吸
+breathe.word.1 = 吸气
+breathe.word.2 = 呼气
+breathe.left.other = 还有 {n} 分钟
+breathe.end = 结束
+breathe.done = 完成
+breathe.minutes.other = {n} 分钟
+breathe.breaths.other = 呼吸 {n} 次
+breathe.sum_minutes = {session.done_minutes|plural:breathe.minutes}，{session.breaths|plural:breathe.breaths}
+breathe.sum_seconds = {session.done_seconds} 秒，{session.breaths|plural:breathe.breaths}
+breathe.sum_both = {session.done_minutes} 分钟 {session.done_seconds} 秒，{session.breaths|plural:breathe.breaths}
+breathe.again = 再来一次
+breathe.ok = 好的

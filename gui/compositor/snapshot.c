@@ -138,6 +138,41 @@ static void copy_row(uint16_t *out, const uint16_t *in, int count)
 		*out++ = *in++;
 }
 
+/* Two pixels at once: the fields of both that leave room above them, then the others */
+static uint32_t dim_pair(uint32_t two, unsigned light)
+{
+	const uint32_t some = 0x07e0f81f, others = ~some;
+
+	return ((((two & some) * light) >> 5) & some) |
+	       ((((two >> 5) & (others >> 5)) * light) & others);
+}
+
+void sample_dim(uint16_t *out, const uint16_t *in, int count, unsigned light)
+{
+	if (count > 0 && ((uintptr_t)out & 2U)) {
+		*out++ = blend(*in++, 0, light);
+		count--;
+	}
+	for (; count >= 8; count -= 8, in += 8, out += 8) {
+		uint32_t w[4];
+
+		memcpy(&w[0], in, sizeof(w[0]));
+		memcpy(&w[1], in + 2, sizeof(w[1]));
+		memcpy(&w[2], in + 4, sizeof(w[2]));
+		memcpy(&w[3], in + 6, sizeof(w[3]));
+		w[0] = dim_pair(w[0], light);
+		w[1] = dim_pair(w[1], light);
+		w[2] = dim_pair(w[2], light);
+		w[3] = dim_pair(w[3], light);
+		memcpy(out, &w[0], sizeof(w[0]));
+		memcpy(out + 2, &w[1], sizeof(w[1]));
+		memcpy(out + 4, &w[2], sizeof(w[2]));
+		memcpy(out + 6, &w[3], sizeof(w[3]));
+	}
+	while (count-- > 0)
+		*out++ = blend(*in++, 0, light);
+}
+
 bool sample_able(const struct gui_tile *tile)
 {
 	const lv_draw_buf_t *src = tile->src;
@@ -150,7 +185,8 @@ bool sample_able(const struct gui_tile *tile)
 /* Drawing is synchronous on the GUI thread. Reuse one column map
  * across rows, including sub-rectangles reached by partial refreshes.
  * Split wider targets into strips so the scratch space stays bounded. */
-void sample_paint(const struct pixels *to, const struct gui_tile *tile, const lv_area_t *clip)
+void sample_paint(const struct pixels *to, const struct gui_tile *tile, const lv_area_t *clip,
+		  bool on_black)
 {
 	enum {
 		COLUMNS = 512
@@ -161,8 +197,8 @@ void sample_paint(const struct pixels *to, const struct gui_tile *tile, const lv
 	int x = t->bounds.x1, y = t->bounds.y1;
 	int w = lv_area_get_width(&t->bounds), h = lv_area_get_height(&t->bounds);
 	lv_area_t a;
-	unsigned weight = (t->opacity + 4U) >> 3;
-	bool copy = src->header.w == w && weight == 32;
+	unsigned weight = SAMPLE_OF(t->opacity);
+	bool copy = src->header.w == w && (weight == SAMPLE_ALL || on_black);
 	uint8_t *base;
 
 	if (!weight || !lv_area_intersect(&a, &t->bounds, clip) ||
@@ -191,17 +227,21 @@ void sample_paint(const struct pixels *to, const struct gui_tile *tile, const lv
 			in = (const uint16_t *)(src->data + sy * src->header.stride);
 			out = (uint16_t *)(base + (row - a.y1) * to->pitch) + (left - a.x1);
 			count = right - left + 1;
-			if (copy) {
+			if (copy && weight == SAMPLE_ALL) {
 				copy_row(out, in + (left - x), count);
 				continue;
 			}
+			if (copy) {
+				sample_dim(out, in + (left - x), count, weight);
+				continue;
+			}
 			index = column + (left - first);
-			if (weight == 32) {
+			if (weight == SAMPLE_ALL) {
 				sample_row(out, in, index, count);
 				continue;
 			}
 			for (int i = 0; i < count; i++)
-				out[i] = blend(in[index[i]], out[i], weight);
+				out[i] = blend(in[index[i]], on_black ? 0 : out[i], weight);
 		}
 		first = last + 1;
 	}
@@ -221,7 +261,7 @@ static void paint(lv_layer_t *layer, lv_draw_task_t *task)
 	struct pixels to = { layer->draw_buf->data, layer->draw_buf->header.stride,
 			     layer->buf_area };
 
-	sample_paint(&to, &tile, &task->clip_area);
+	sample_paint(&to, &tile, &task->clip_area, false);
 }
 
 static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)

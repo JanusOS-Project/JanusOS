@@ -88,6 +88,15 @@ static bool settle(size_t used)
 	return false;
 }
 
+/* As settle(), with the outlines that are kept for the next page let go first. */
+static bool settle_bare(size_t used)
+{
+	bool settled = settle(SIZE_MAX);
+
+	stage_trim();
+	return settle(used) && settled;
+}
+
 /* ---------------------------------------------------------------- sharing */
 
 static lv_obj_t *s_page_a, *s_page_b;
@@ -194,12 +203,13 @@ static bool request_live(const char *path)
 }
 
 /* An idle face keeps no request, and a new page for its file shares the staged entry the
- * face keeps instead of reading the file again. */
+ * face keeps instead of reading the file again, and the outlines of its text, which outlive
+ * the page too until the room is asked for. */
 static void check_idle_staging(void)
 {
 	const struct gui_preload_ledger_file *f;
 	struct gui_preload_stats st;
-	unsigned n, read;
+	unsigned n, read, outlines;
 	int owner = 0;
 
 	CHECK(settle(SIZE_MAX));
@@ -210,21 +220,26 @@ static void check_idle_staging(void)
 	CHECK_EQ(st.live, 0);
 	CHECK(!request_live(PAGE_A) && !request_live(PAGE_B));
 	CHECK_EQ(n, 1);
-	CHECK(f && f->refs == 1 && f->leases == 1);
-	CHECK(f && f->prefix_bytes == NOTO_PREFIX + 1 && !f->fixed_count);
+	CHECK(f && f->set_count > 0 && f->idle_sets == f->set_count);
+	CHECK(f && f->refs == 1 + f->set_count && f->leases == 1);
+	CHECK(f && f->prefix_bytes == NOTO_PREFIX + 1);
 
+	outlines = st.outlines_read;
 	read = atomic_load(&test_read_bytes);
 	CHECK_EQ(wait_ready(&owner, PAGE_A), GUI_READY);
 	read = atomic_load(&test_read_bytes) - read;
 	f = ledger_file(CAT_NOTO_500, &n);
 	printf("page again: %u bytes read, Noto refs %u\n", read, f ? f->refs : 0);
 	CHECK_EQ(n, 1);
-	CHECK(f && f->refs == 2 && f->leases == 1);
+	CHECK(f && f->refs == 2 + f->set_count && f->leases == 1);
 	CHECK(read < NOTO_PREFIX / 2);
+	CHECK_EQ(s_sum.stats.outlines_read, outlines);
 	gui_preload_release(&owner);
 	CHECK(settle(st.used));
+	/* The face keeps the file without them */
+	CHECK(stage_trim());
 	f = ledger_file(CAT_NOTO_500, &n);
-	CHECK(f && f->refs == 1 && f->leases == 1);
+	CHECK(f && f->refs == 1 && f->leases == 1 && !f->set_count);
 }
 #endif
 
@@ -841,7 +856,7 @@ static void empty(size_t used)
 {
 	while (s_ballasts)
 		gui_preload_release(&s_ballast[--s_ballasts]);
-	CHECK(settle(used));
+	CHECK(settle_bare(used));
 }
 
 /* Poll a request to its end, at most 1000 times */
@@ -879,7 +894,7 @@ static void check_budget(lv_obj_t *scr)
 	CHECK_EQ(wait_ready(&owner, PAGE_BUDGET), GUI_READY);
 	need = staged() - base;
 	gui_preload_release(&owner);
-	CHECK(settle(base));
+	CHECK(settle_bare(base));
 
 	/* Idle faces holding two distinct weights of Noto Sans SC (w500: 2,230,016 B, prefix
 	 * 91,669 B; w600: 2,229,368 B, prefix 91,669 B) plus their paired Instrument Sans files
@@ -962,10 +977,10 @@ static void check_budget(lv_obj_t *scr)
 	CHECK(r == GUI_LOAD_FAILED && strcmp(gui_preload_error(&owner, NULL), BUDGET_ERROR));
 	gui_preload_release(&owner);
 	stage_set_reclaim(manager);
-	CHECK(settle(base));
+	CHECK(settle_bare(base));
 }
 
-/* Wait for the worker, without a poll that would merge anything */
+/* Wait for the worker, without a poll that would submit anything again */
 static void worker_done(void)
 {
 	for (unsigned i = 0; i < 1000 && !gui_preload_settled(); i++)
@@ -974,43 +989,43 @@ static void worker_done(void)
 }
 
 /*
- * Pages that are staged at once each bring a copy of the outlines of their text, as all do when the
- * language changes. One that does not fit beside such copies holds nothing meanwhile, and loads
- * once those that nobody has polled yet are merged. Nothing else has to go for it.
+ * A page that does not fit beside another one holds nothing meanwhile, and loads once that has
+ * gone. Nothing else has to go for it.
  */
-static void check_budget_merged(void)
+static void check_budget_waits(void)
 {
 	int first = 0, second = 0, third = 0;
 	struct gui_preload_stats st, before;
 	stage_reclaim_fn manager;
-	size_t base, one, own, filled;
+	enum gui_load r = GUI_LOAD_FAILED;
+	size_t base, room = 0;
 
 	font_trim();
 	CHECK(settle(SIZE_MAX));
 	base = staged();
 	CHECK_EQ(wait_ready(&first, PAGE_MANY), GUI_READY);
-	one = staged() - base;
-	CHECK_EQ(gui_preload(&second, PAGE_MANY), GUI_LOADING);
-	worker_done();
-	own = staged() - base - one;
-	gui_preload_release(&second);
-	CHECK(settle(base + one));
+	manager = stage_set_reclaim(NULL);
+	/* What a second one takes to load beside it */
+	while (r != GUI_READY && room < BUDGET) {
+		room += 1024;
+		CHECK(gui_preload_hold(room));
+		r = poll(&second, PAGE_MANY);
+		gui_preload_release(&second);
+		worker_done();
+	}
+	CHECK_EQ(r, GUI_READY);
+	printf("budget: a second page takes %u bytes to load\n", (unsigned int)room);
 
-	/* Room for one more of them, not for two */
-	fill(2 * own);
-	filled = staged();
-	printf("budget: a page has %u bytes and its own copy %u, %u are left\n", (unsigned int)one,
-	       (unsigned int)own, (unsigned int)(BUDGET - filled));
-	CHECK(BUDGET - filled >= own);
-	manager = stage_set_reclaim(claim_released);
+	stage_set_reclaim(claim_released);
 	s_reclaims = 0;
 	gui_preload_stats(&before);
 	CHECK_EQ(gui_preload(&second, PAGE_MANY), GUI_LOADING);
 	CHECK_EQ(gui_preload(&third, PAGE_MANY), GUI_LOADING);
 	worker_done();
-	CHECK_EQ(staged(), filled + own);
-	CHECK_EQ(poll(&third, PAGE_MANY), GUI_READY);
 	CHECK_EQ(poll(&second, PAGE_MANY), GUI_READY);
+	gui_preload_release(&second);
+	worker_done();
+	CHECK_EQ(poll(&third, PAGE_MANY), GUI_READY);
 	gui_preload_stats(&st);
 	CHECK_EQ(st.retries, before.retries + 1);
 	CHECK_EQ(st.queued, before.queued + 3);
@@ -1018,9 +1033,11 @@ static void check_budget_merged(void)
 	CHECK_EQ(s_reclaims, 0);
 	stage_set_reclaim(manager);
 	gui_preload_release(&third);
-	gui_preload_release(&second);
 	gui_preload_release(&first);
-	empty(base);
+	worker_done();
+	CHECK(gui_preload_hold(BUDGET));
+	font_trim();
+	CHECK(settle(base));
 }
 #endif
 
@@ -1036,7 +1053,7 @@ void test_fonts(void)
 	gui_preload_stats(&initial);
 	/* Views first: no view has been drawn before, so a wrong forward is caught by the spy */
 	check_views(scr);
-	CHECK(settle(initial.used));
+	CHECK(settle_bare(initial.used));
 	gui_font_stats(&base);
 	CHECK_EQ(base.faces_idle, 0);
 	check_sharing(scr, &base);
@@ -1051,7 +1068,7 @@ void test_fonts(void)
 	check_raw_reader();
 #ifdef CONFIG_JANUS_PRELOAD_LEDGER
 	check_budget(scr);
-	check_budget_merged();
+	check_budget_waits();
 #endif
 	font_trim();
 }

@@ -6,7 +6,8 @@
  * page, an app's home page or a system page, built or not. A cell past either end of the strip
  * stays empty. A system page's cell has no app, so that sliding it into the middle leaves none in
  * front. A finger held still on the page in the middle is the system page's, if it has a use for
- * holds; on an app's page it is LVGL's, the app's own long press. A crown press is the
+ * holds; on an app's page it is LVGL's, the app's own long press. A drag up from the lower edge is
+ * the provider's, where it says that it could take one. A crown press is the
  * provider's and a crown turn the page in the middle's, both through the provider.
  *
  * The cells keep their pages for as long as the strip stays where it is. A page the provider finds
@@ -47,11 +48,13 @@ static struct root_view pending;
 static struct tr_run *next(const struct gesture *g, void *user);
 static struct tr_run *prev(const struct gesture *g, void *user);
 static struct tr_run *hold(const struct gesture *g, void *user);
+static struct tr_run *rise(const struct gesture *g, void *user);
 
 static const struct layer_rule s_root_rules[] = {
 	{ GESTURE_LEFT, LAYER_ANY_EDGE, next, NULL, "next app", true },
 	{ GESTURE_RIGHT, LAYER_ANY_EDGE, prev, NULL, "previous app", true },
 	{ GESTURE_HOLD, LAYER_ANY_EDGE, hold, NULL, "hold", false },
+	{ GESTURE_UP, GESTURE_EDGE_BOTTOM, rise, NULL, "from below", true },
 };
 
 /*
@@ -68,10 +71,19 @@ static bool input(const struct layer *layer, const struct wm_input *ev)
 	return false;
 }
 
+/* Whether a drag up from the lower edge could be the provider's now, with a finger down there */
+static bool near(enum gesture_edge edge, bool down)
+{
+	if (edge != GESTURE_EDGE_BOTTOM || !s_ops->near)
+		return false;
+	return (!down || !s_ops->blocked()) && s_ops->near(&s_strip[s_index], down);
+}
+
 static const struct layer s_root_layer = { .name = "root",
 					   .rules = s_root_rules,
-					   .nrules = 3,
+					   .nrules = sizeof(s_root_rules) / sizeof(s_root_rules[0]),
 					   .input = input,
+					   .near = near,
 					   .uncovered = root_refresh };
 
 static struct root_view cell_of(size_t i)
@@ -308,6 +320,13 @@ static struct tr_run *hold(const struct gesture *g, void *user)
 	if (s_ops->blocked() || !s_cell[MIDDLE].host)
 		return NULL;
 	return s_ops->hold(&s_strip[s_index]) == 0 ? GESTURE_TAKEN : NULL;
+}
+
+/* A finger goes up from the lower edge */
+static struct tr_run *rise(const struct gesture *g, void *user)
+{
+	(void)user;
+	return s_ops->rise && !s_ops->blocked() ? s_ops->rise(&s_strip[s_index], g) : NULL;
 }
 
 int root_attach(const struct root_entry *strip, size_t n, size_t center, const struct root_ops *ops)

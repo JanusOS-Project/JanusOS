@@ -857,6 +857,30 @@ patches:
       JanusOS had restarted into it: JBM had no Bluetooth and restarted
       after CONFIG_JBM_ALONE_RESTART_S, a minute for who waits at the web
       page. JanusOS would stay without a link until its next restart.
+  - path: zephyr/0082-drivers-i2c-sf32lb-recover-the-bus-by-GPIO.patch
+    sha256sum: 9d2ea6a3ab77b90c4bd3349a30065c72fb617a475f010bc280665d95e31d284a
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2026-12-31
+    upstreamable: true
+    comments: |
+      Seen on the bare Max+ board: of 44 reads of the accelerometer that
+      the controller's reset cut off, 4 left a bus which the unit's own
+      bus clear did not free in two tries. Two of the 4 were free before
+      it. The clear moved the chip on by ten clocks there, without a STOP.
+  - path: zephyr/0083-drivers-clock_control-sf32lb_rcc-time-the-crystal-by-the-clock.patch
+    sha256sum: ee9dbe25b67a42d8511adc4680b7716ca33fc1d91698e1b46a229a317f61c61a
+    module: third_party/zephyr
+    author: Troy Mitchell
+    email: me@troy-y.org
+    date: 2027-01-01
+    upstreamable: true
+    comments: |
+      A Max+ on which SiFli's firmware had run since its battery was last
+      empty lost every connection 4 s after its screen went dark. A bare
+      board that had been without power did not, and does once the
+      register is written as that firmware does.
   - path: lvgl/0001-canvas-drop-draw-buffer.patch
     sha256sum: 17ce4b9051f1d84f37b4a69f88fd662e6c72186722230389d2ae8c8ed4981e60
     module: third_party/modules/lib/gui/lvgl

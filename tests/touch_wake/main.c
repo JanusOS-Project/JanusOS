@@ -5,30 +5,24 @@
  * Check both standby policies with real input callbacks on an emulated bus, which contact is
  * reported while there are two, and that one from before the device resumed is not.
  */
+#include "janus/drivers/emul_ft3168.h"
+
 #include <zephyr/pm/device.h>
 #include <zephyr/drivers/regulator.h>
 #include <zephyr/drivers/emul.h>
 #include <zephyr/drivers/gpio/gpio_emul.h>
-#include <zephyr/drivers/i2c_emul.h>
 #include <zephyr/input/input.h>
 #include <zephyr/kernel.h>
 #include "../../screen/display_pm.h"
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
 
-#define NODE DT_NODELABEL(test_touch)
-static atomic_t scans, wakes, presses, downs, ups, held, at_x, at_y;
+#define NODE	DT_NODELABEL(test_touch)
+#define CHIP	EMUL_DT_GET(NODE)
+#define contact emul_ft3168_contact
+static atomic_t wakes, presses, downs, ups, at_x, at_y;
 static bool down;
 static int failures;
-
-/* Contacts the controller tells, instead of held: the number of each, -1 for none */
-static struct contact {
-	int id, x, y;
-} contacts[2] = { { .id = -1 }, { .id = -1 } };
-/* How many it says there are, beyond those: as in a frame it sends asleep */
-static int extra;
-static struct k_spinlock lock;
 
 static void check(bool ok, int line)
 {
@@ -39,44 +33,22 @@ static void check(bool ok, int line)
 }
 #define CHECK(cond) check((cond), __LINE__)
 
-static int transfer(const struct emul *target, struct i2c_msg *msgs, int count, int addr)
+/* The frames of contacts the controller told so far */
+static int scans(void)
 {
-	ARG_UNUSED(target);
-	ARG_UNUSED(addr);
-	if (count != 2 || msgs[0].len != 1 || *msgs[0].buf != 2 || msgs[1].len != 11)
-		return -EIO;
-	atomic_inc(&scans);
-	memset(msgs[1].buf, 0, msgs[1].len);
-	msgs[1].buf[0] = atomic_get(&held);
-	K_SPINLOCK(&lock) {
-		uint8_t *p = &msgs[1].buf[1];
+	struct emul_ft3168_count count;
 
-		for (int i = 0; i < 2; i++) {
-			const struct contact *c = &contacts[i];
-
-			if (c->id < 0)
-				continue;
-			p[0] = 0x80 | c->x >> 8;
-			p[1] = c->x;
-			p[2] = c->id << 4 | c->y >> 8;
-			p[3] = c->y;
-			p += 6;
-			msgs[1].buf[0]++;
-		}
-		msgs[1].buf[0] += extra;
-	}
-	return 0;
+	emul_ft3168_count(CHIP, &count);
+	return count.frames;
 }
 
-static const struct i2c_emul_api bus = { .transfer = transfer };
-
-static int init(const struct emul *target, const struct device *parent)
+/* One contact in the corner, or none */
+static void hold(bool on)
 {
-	ARG_UNUSED(target);
-	ARG_UNUSED(parent);
-	return 0;
+	const struct contact none = { .id = -1 };
+
+	emul_ft3168_contacts(CHIP, on ? (struct contact){ 0 } : none, none);
 }
-EMUL_DT_DEFINE(NODE, init, NULL, NULL, &bus, NULL);
 
 static void input(struct input_event *evt, void *arg)
 {
@@ -105,10 +77,7 @@ static void scan(struct contact a, struct contact b, int press, int release, int
 {
 	int downs0 = atomic_get(&downs), ups0 = atomic_get(&ups);
 
-	K_SPINLOCK(&lock) {
-		contacts[0] = a;
-		contacts[1] = b;
-	}
+	emul_ft3168_contacts(CHIP, a, b);
 	k_msleep(80);
 	check(atomic_get(&downs) - downs0 == press, line);
 	check(atomic_get(&ups) - ups0 == release, line);
@@ -148,7 +117,7 @@ static void check_contacts(void)
 {
 	const struct contact none = { .id = -1 };
 
-	atomic_clear(&held);
+	hold(false);
 	k_msleep(35);
 	scan(none, none, 0, 0, atomic_get(&at_x), atomic_get(&at_y), __LINE__);
 	scan((struct contact){ 0, 5, 240 }, none, 1, 0, 5, 240, __LINE__);
@@ -162,10 +131,10 @@ static void check_contacts(void)
 	/* From one to another between two scans is no move either */
 	scan((struct contact){ 0, 300, 20 }, none, 1, 1, 300, 20, __LINE__);
 	scan(none, none, 0, 1, 300, 20, __LINE__);
-	/* More contacts than there can be: a frame that tells nothing */
-	extra = 2;
+	/* More contacts than there can be, as a controller asleep tells: nothing is told of it */
+	emul_ft3168_break(CHIP, EMUL_FT3168_GARBAGE);
 	scan((struct contact){ 0, 100, 100 }, none, 0, 0, 300, 20, __LINE__);
-	extra = 0;
+	emul_ft3168_break(CHIP, EMUL_FT3168_WELL);
 	k_msleep(1200);
 	CHECK(atomic_get(&at_x) == 100 && atomic_get(&at_y) == 100);
 	scan(none, none, 0, 1, 100, 100, __LINE__);
@@ -184,6 +153,7 @@ int main(void)
 #else
 	ARG_UNUSED(reset);
 #endif
+	struct emul_ft3168_count count;
 
 	CHECK(device_is_ready(dev));
 	CHECK(device_is_ready(supply));
@@ -196,13 +166,13 @@ int main(void)
 	if (IS_ENABLED(CONFIG_PM_DEVICE_RUNTIME)) {
 		CHECK(pm_device_runtime_is_enabled(dev));
 		k_msleep(200);
-		CHECK(!atomic_get(&scans));
+		CHECK(!scans());
 		CHECK(!regulator_is_enabled(supply));
 	}
 	CHECK(!display_pm_to(&power, 0));
 #endif
 	k_msleep(220);
-	CHECK(atomic_get(&scans) > 0);
+	CHECK(scans() > 0);
 	CHECK(regulator_is_enabled(supply));
 #ifdef CONFIG_PM_DEVICE
 	if (IS_ENABLED(CONFIG_PM_DEVICE_RUNTIME)) {
@@ -210,9 +180,9 @@ int main(void)
 		CHECK(!regulator_enable(supply));
 		CHECK(!pm_device_runtime_get(dev));
 		CHECK(!display_pm_to(&power, 1));
-		before = atomic_get(&scans);
+		before = scans();
 		k_msleep(70);
-		CHECK(before < atomic_get(&scans));
+		CHECK(before < scans());
 		CHECK(!pm_device_runtime_put(dev));
 		CHECK(pm_device_runtime_usage(dev) == 0);
 		CHECK(regulator_is_enabled(supply));
@@ -223,31 +193,34 @@ int main(void)
 	k_msleep(30);
 	CHECK(regulator_is_enabled(supply) == IS_ENABLED(CONFIG_JANUS_TOUCH_WAKE));
 	CHECK(gpio_emul_output_get(reset.port, reset.pin) == IS_ENABLED(CONFIG_JANUS_TOUCH_WAKE));
-	before = atomic_get(&scans);
+	before = scans();
 	k_msleep(1100);
-	CHECK(before == atomic_get(&scans));
-	atomic_set(&held, 1);
+	CHECK(before == scans());
+	hold(true);
 	CHECK(!gpio_emul_input_set(irq.port, irq.pin, 0));
 	k_msleep(30);
 	CHECK(atomic_get(&wakes) == IS_ENABLED(CONFIG_JANUS_TOUCH_WAKE));
-	CHECK(before == atomic_get(&scans));
+	CHECK(before == scans());
 	CHECK(!gpio_emul_input_set(irq.port, irq.pin, 1));
 	CHECK(!display_pm_to(&power, 0));
 	k_msleep(230);
 	CHECK(regulator_is_enabled(supply));
-	CHECK(before < atomic_get(&scans));
+	CHECK(before < scans());
 	/* It was there before */
 	CHECK(atomic_get(&presses) == 0);
 #endif
-	atomic_clear(&held);
+	hold(false);
 	k_msleep(35);
-	atomic_set(&held, 1);
+	hold(true);
 	k_msleep(35);
 	CHECK(atomic_get(&presses) > 0);
 	check_contacts();
 #ifdef CONFIG_PM_DEVICE
 	check_resumed(&power);
 #endif
+	/* A reset without the supply would be lost on the controller */
+	emul_ft3168_count(CHIP, &count);
+	CHECK(count.resets > 0 && count.unsupplied == 0);
 	printf("%d failure(s)\n", failures);
 	exit(failures != 0);
 }

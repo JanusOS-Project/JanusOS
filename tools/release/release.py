@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# What the release scripts of this directory share: the table of the firmware built and the install
-# page's address (variants.json), what is new in each release (changes.json), the names of the files
-# given out, and the version, in one place each. The workflows read the same through these scripts
-# (.github/AGENTS.md). Python's own library only.
+# What the release scripts of this directory share: the two programs, each released by itself, the
+# table of the firmware built, the install page's address and the JBM that JanusOS needs
+# (variants.json), what is new in each release (changes.json), the names of the tags and of the
+# files given out, and the version, in one place each. The workflows read the same through these
+# scripts (.github/AGENTS.md). Python's own library only.
 
 import hashlib
 import json
@@ -17,7 +18,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 # Where the scripts leave what they make, unless told otherwise: a build of its own under
-# build/, what is taken from it under firmware/, and dist/, what is given out
+# build/, what is taken from it under firmware/, and for each program a directory of its name, with
+# dist/, what is given out
 OUT = os.path.join(ROOT, 'out', 'release')
 
 TABLE = 'tools/release/variants.json'
@@ -26,8 +28,16 @@ CHANGES = 'tools/release/changes.json'
 LANGUAGES = ('en', 'zh')
 
 NUMBER = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)')
-# The option each application's number is in, by its directory
-NUMBER_OPTION = {'main': 'JANUS_VERSION', 'jbm': 'JBM_VERSION'}
+# What is released, each program with tags and numbers of its own: the directory of its application,
+# the option its number is in, what it is called, and the packages the install page takes of a watch
+# by their kind (tools/webota/src/kind.js), all of them or none, the plain ones
+PROGRAMS = {
+    'jbm': {'app': 'jbm', 'option': 'JBM_VERSION', 'title': 'Janus Boot Manager',
+            'page': {'stock', 'jbm'}},
+    'janusos': {'app': 'main', 'option': 'JANUS_VERSION', 'title': 'JanusOS', 'page': {'janus'}},
+}
+# The one release of both programs in one, from before each had its own: the first of either
+JOINT = 'v0.0.1'
 
 
 class Stop(Exception):
@@ -45,20 +55,55 @@ def table(root=ROOT):
     return t
 
 
+def only(t, program):
+    """The table with the firmware of one program."""
+    return dict(t, firmware=[f for f in t['firmware'] if f['app'] == PROGRAMS[program]['app']])
+
+
+def program_of(firmware):
+    """The program a row's firmware is, one of PROGRAMS."""
+    return next(p for p, x in PROGRAMS.items() if x['app'] == firmware['app'])
+
+
+def needs_jbm(t):
+    """The number of the oldest JBM this tree's JanusOS may go through, the table's "needs"."""
+    n = t['needs']['jbm'] if isinstance(t.get('needs'), dict) and 'jbm' in t['needs'] else None
+    if not isinstance(n, str) or not NUMBER.fullmatch(n):
+        raise Stop('%s: needs.jbm is no number of the form 0.0.1' % TABLE)
+    return n
+
+
+def tag_of(program, number):
+    """The tag of a program's release, and what its symbols are called after."""
+    return '%s-v%s' % (program, number)
+
+
+def release_of(tag):
+    """The program and the number a tag releases, None for one that releases nothing."""
+    program, _, n = tag.partition('-v')
+    return (program, n) if program in PROGRAMS and NUMBER.fullmatch(n) else None
+
+
+def order(n):
+    """A number as what it is compared by."""
+    return tuple(int(p) for p in n.split('.'))
+
+
 def page(t):
     """The address of the page that installs a release, the table's "page"; None while that says
     that it is not set."""
     return t['page'] if re.fullmatch(r'https://[^\s/]+/\S*', t['page']) else None
 
 
-def changes(number, root=ROOT):
-    """What is new in the release of this number, for who wears the watch: the lines of each of
-    LANGUAGES, as many in each; Stop if changes.json does not have it like that."""
+def changes(program, number, root=ROOT):
+    """What is new in the program's release of this number, for who wears the watch: the lines of
+    each of LANGUAGES, as many in each; Stop if changes.json does not have it like that."""
     try:
         with open(os.path.join(root, CHANGES), encoding='utf-8') as f:
-            c = json.load(f).get(number)
+            c = json.load(f).get(program, {}).get(number)
     except (OSError, ValueError, AttributeError) as e:
         raise Stop('%s does not read: %s' % (CHANGES, e))
+    number = '%s %s' % (program, number)
     if c is None:
         raise Stop('%s does not say what is new in %s' % (CHANGES, number))
     lines = [c.get(x) if isinstance(c, dict) else None for x in LANGUAGES]
@@ -92,22 +137,21 @@ def number_of(kconfig, option):
     return d.group(1)
 
 
-def number(root=ROOT):
-    """The number both applications have, equal in main/Kconfig and jbm/Kconfig."""
-    got = {}
-    for app, option in NUMBER_OPTION.items():
-        with open(os.path.join(root, app, 'Kconfig'), encoding='utf-8') as f:
-            got[app] = number_of(f.read(), option)
-    if got['main'] != got['jbm']:
-        raise Stop('main/Kconfig has %s and jbm/Kconfig %s: the two are given out together, and '
-                   'have one number' % (got['main'], got['jbm']))
-    return got['main']
+def kconfig(program):
+    """The file a program's number is in."""
+    return PROGRAMS[program]['app'] + '/Kconfig'
 
 
-def version(root=ROOT, variant=''):
-    """The whole version a build of this tree has (cmake/janus_version.cmake)."""
-    r = subprocess.run(['cmake', '-DVERSION=' + number(root), '-DVARIANT=' + variant,
-                        '-DROOT=' + root, '-P',
+def number(program, root=ROOT):
+    """The number a program has in this tree. The two have nothing to do with each other."""
+    with open(os.path.join(root, kconfig(program)), encoding='utf-8') as f:
+        return number_of(f.read(), PROGRAMS[program]['option'])
+
+
+def version(program, root=ROOT, variant=''):
+    """The whole version a build of a program in this tree has (cmake/janus_version.cmake)."""
+    r = subprocess.run(['cmake', '-DPROGRAM=' + program, '-DVERSION=' + number(program, root),
+                        '-DVARIANT=' + variant, '-DROOT=' + root, '-P',
                         os.path.join(root, 'cmake', 'janus_version.cmake')],
                        capture_output=True, text=True)
     if r.returncode != 0:
@@ -144,9 +188,9 @@ def ways(firmware):
 
 
 def packages(t, plain):
-    """The packages given out at version plain ("0.0.1", "0.0.1-1a2b3c4"), one dictionary each:
-    file, model, firmware (the table's rows), what (what is in it) and kind, the page's word for
-    it (tools/webota/src/kind.js)."""
+    """The packages of the table's firmware at version plain ("0.0.1", "0.0.1-1a2b3c4"), one
+    dictionary each: file, model, firmware (the table's rows), image (mkpkg.mjs's option) and kind,
+    the page's word for it (tools/webota/src/kind.js)."""
     out = []
     for m in t['models']:
         for f in t['firmware']:
@@ -160,26 +204,26 @@ def packages(t, plain):
     return out
 
 
-def symbols_name(plain):
-    return 'symbols-v%s.tar.xz' % plain
+def symbols_name(program, plain):
+    return 'symbols-%s.tar.xz' % tag_of(program, plain)
 
 
 SUMS = 'SHA256SUMS'
 NOTICE = 'NOTICE'
-# What the release says of itself, for the install page: janus-webota's tools/release.mjs reads it
-ABOUT = 'release.json'
-ABOUT_FORMAT = 1
-# The packages the page takes of a watch, all of them or none: the plain ones, by their kind
-PAGE_KINDS = {'stock', 'jbm', 'janus'}
+# What the release says of itself, for the install page: janus-webota's tools/release.mjs reads it.
+# Format 1 was the joint release's, in release.json, which no release has any more
+ABOUT = 'about.json'
+ABOUT_FORMAT = 2
 
 
-def about(plain, when, watches):
-    """What ABOUT says of the release of version plain, whose commit is of the time when, in
-    seconds, with the page's packages for these watches."""
+def about(t, program, plain, when, watches):
+    """What ABOUT says of the program's release of version plain, whose commit is of the time when,
+    in seconds, with the page's packages for these watches."""
     return {
-        'format': ABOUT_FORMAT, 'version': plain,
-        'date': time.strftime('%Y-%m-%d', time.gmtime(when)),
-        'watches': watches, 'changes': changes(number_in(plain)),
+        'format': ABOUT_FORMAT, 'program': program, 'version': plain,
+        'date': time.strftime('%Y-%m-%d', time.gmtime(when)), 'watches': watches,
+        **({'needs': {'jbm': needs_jbm(t)}} if program == 'janusos' else {}),
+        'changes': changes(program, number_in(plain)),
     }
 
 

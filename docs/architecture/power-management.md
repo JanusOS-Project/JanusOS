@@ -80,6 +80,19 @@ inactivity is not asked. It takes a contact for use as long as it is there, and 
 that [only lies on the glass](graphics.md#contacts-at-rest) once kept a sleeping user's
 screen lit for 18 minutes. Such a contact does not cancel a wrist dismissal either.
 
+What is looked at for minutes without a touch, such as a [breathing](breathing.md) session, is not
+used but watched. The destination in front says so with `wm_display_watch()`, and ends it at the
+latest as it leaves. It holds back the time-out alone, and not even that with a critical battery. An
+arm that goes down darkens the screen as ever, and nothing is lit for it. With the end of it the time
+starts again, without that counting as use. Three things keep a screen lit, then, and each is for
+another case:
+
+| Mechanism | Time-out | Wrist | For |
+| --- | --- | --- | --- |
+| `wm_display_used()` | Starts again | An arm that went down before no longer darkens it | A touch, a key, the crown |
+| `wm_display_watch()` | Held back | Darkens | Something watched |
+| A layer's `keep_visible` | Held back | Darkens nothing | Something that must be seen until it is answered |
+
 ## Ownership at the sleep boundary
 
 The board policy in `ports/hk10promax/power.c` selects Zephyr states and
@@ -142,6 +155,22 @@ from the measured input and the nominal RTC frequency. There is no
 second sampling window or periodic calibration wake. The crystal path
 skips this correction. A failure leaves the wake timer independent of
 calendar accuracy.
+
+The PMU, too, counts with the LRC10 here, and with it how long the 48 MHz
+crystal settles before it is said to be ready. While the main core sleeps
+deeply nobody else keeps the crystal running, and the radio core waits that
+long at each event of a connection. The number is in a PMUC register that
+keeps an earlier firmware's value until the power is gone. SiFli's 63 cycles
+are 2 ms of the 32 kHz clock of its firmware and more than 6 ms of the LRC10,
+later than the event. Every connection then ended 4 s after the screen went
+dark, on a watch that had run the vendor's firmware and not on a board that
+had been without power. The clock driver writes 20 cycles, 2 ms
+([patch 0083](../../zephyr/patches/zephyr/0083-drivers-clock_control-sf32lb_rcc-time-the-crystal-by-the-clock.patch)).
+On a board links were held with 1 to 31 cycles, 31 being the value after a loss
+of power, and lost with 40, 48, 56 and 63, whatever else of the PMU's setup was
+the vendor's.
+On a board without a display the port never allows deep sleep, so
+this cannot be seen there without a change to it.
 
 When the RTC restores a fraction of a second, its calendar can advance
 before the ten-bit fraction reaches zero. During initialization and
@@ -214,6 +243,11 @@ that release. New input reclaims the lock in the receive callback. The
 worker cannot undo this with an older snapshot. With this option disabled
 the constraint lasts until disconnect.
 
+A client that remembers the slow parameters, as Linux does, may connect with
+them. Zephyr holds a request of the first five seconds back and reports
+nothing if it finds nothing to change then. The worker therefore counts
+parameters that are in force already as confirmed.
+
 With `CONFIG_JANUS_COMPANION` the same rules hold for a phone. A write to its
 service counts as traffic, and so does a packet to it while the connection is fast.
 A packet to it on a slow connection goes out as it is. One that is not out yet
@@ -228,6 +262,11 @@ Starting advertising also holds
 the lock until the controller replies to all setup commands. The display
 and its controller must both be suspended, with no device busy or power
 state constraint active.
+The pads are isolated in retained idle, and nothing says that the
+vibration motor's pin keeps its level meanwhile. So its driver holds
+the constraint of its devicetree node from the start of a pulse to its
+stop. Between the pulses of a rhythm the watch may sleep as deeply as
+the time allows.
 I2C transactions and ADC conversions hold their devicetree constraints
 until completion. Their deadlines also rule out reprogramming the
 low-power timer for individual byte interrupts. A rejected deep interval
@@ -566,7 +605,8 @@ port checks input again when closing the gate. The display stays lit for 150 ms
 at least: the port needs 100 ms of that to [check the clock](#low-power-timekeeping)
 of its deep sleep. A modal or launcher animation prevents a
 wrist dismissal. A foreground layer with `keep_visible` also blocks
-the ordinary timeout until the layer is covered or removed. A rejected
+the ordinary timeout until the layer is covered or removed. Something
+[watched](#what-counts-as-use) blocks the timeout alone. A rejected
 gesture is consumed. A reversal before delivery cancels that specific
 lowering event.
 

@@ -45,6 +45,7 @@ typedef void (*sensor_trigger_handler_t)(const struct device *dev,
 					 const struct sensor_trigger *trigger);
 
 bool device_is_ready(const struct device *dev);
+int device_init(const struct device *dev);
 int sensor_trigger_set(const struct device *dev, const struct sensor_trigger *trigger,
 		       sensor_trigger_handler_t handler);
 int sensor_attr_set(const struct device *dev, enum sensor_channel chan, enum sensor_attribute attr,

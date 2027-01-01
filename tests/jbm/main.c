@@ -7,6 +7,8 @@
  * the boot record, which is janus_boot's, whose own tests are tests/boot. And the watch's model
  * (model.c, vendor.c), from images made up in the layout each model's own firmware has, and
  * the device info block (devinfo.c). And where the regions of the slots are, by the table at 0x0.
+ * And the charger's current for a screen that is dark or never came up (screen_power.c), which the
+ * simulator's JBM, whose screen always comes up, does not show.
  * Each run starts by erasing what it uses, so that the second run of tests/run.sh, on the
  * same flash, prints the same.
  */
@@ -15,7 +17,9 @@
 #include "devinfo_write.h"
 #include "jbm/watch/model.h"
 #include "jbm/front/rest.h"
+#include "jbm/front/screen_power.h"
 #include "jbm/start/recovery.h"
+#include "jbm/guard/battery.h"
 #include "jbm/guard/region.h"
 #include "jbm/watch/vendor.h"
 
@@ -417,7 +421,6 @@ static void test_stop(void)
 	CHECK_EQ(region_erase(REGION_FTAB, 0, block), -EPERM);
 }
 
-/* The choice at power-on, the first of the five that holds */
 static void test_rest(void)
 {
 	struct jbm_view v = { .screen = JBM_MENU, .battery = 80 };
@@ -457,6 +460,101 @@ static void test_rest(void)
 	CHECK(!rest_dark(&r, &v, false, false, 4000000, 0));
 }
 
+/* The test's charger, for screen_power.c: refused while held, as the driver's is until set up */
+static struct {
+	unsigned int ma;
+	bool held;
+	/* The next call stands on the bus: says so, and waits */
+	bool slow;
+	osal_sem_t on_bus, go;
+} s_chip;
+
+int power_charge_ma(unsigned int ma)
+{
+	if (s_chip.slow) {
+		s_chip.slow = false;
+		osal_sem_post(s_chip.on_bus);
+		(void)osal_sem_wait(s_chip.go, 5000);
+	}
+	if (s_chip.held)
+		return -EACCES;
+	s_chip.ma = ma;
+	return 0;
+}
+
+/* The setup, which leaves 8 mA whatever the screen */
+static void chip_set_up(void)
+{
+	s_chip.held = false;
+	s_chip.ma = 8;
+}
+
+static osal_sem_t s_again_done, s_dark_done;
+
+static void again(void *arg)
+{
+	(void)arg;
+	power_screen_again();
+	osal_sem_post(s_again_done);
+}
+
+static void go_dark(void *arg)
+{
+	(void)arg;
+	power_screen(false);
+	osal_sem_post(s_dark_done);
+}
+
+static void test_screen_power(void)
+{
+	/* No lock yet, as where there was no memory for one. A screen that did not come up */
+	s_chip.held = true;
+	s_chip.ma = 456;
+	power_screen(false);
+	CHECK_EQ(s_chip.ma, 456);
+	chip_set_up();
+	power_screen_again();
+	CHECK_EQ(s_chip.ma, 96);
+	CHECK(!screen_power_on());
+
+	screen_power_init();
+	/* One that is lit as the charger is set up, and one that went dark before */
+	s_chip.held = true;
+	power_screen(true);
+	chip_set_up();
+	power_screen_again();
+	CHECK_EQ(s_chip.ma, 8);
+	s_chip.held = true;
+	power_screen(false);
+	CHECK_EQ(s_chip.ma, 8);
+	chip_set_up();
+	power_screen_again();
+	CHECK_EQ(s_chip.ma, 96);
+
+	/*
+	 * It goes dark on the gui thread while the current is on its way for the lit one: 96 mA
+	 * last. Whether it is on is answered meanwhile, without waiting for the bus
+	 */
+	s_chip.on_bus = osal_sem_create(0, 1);
+	s_chip.go = osal_sem_create(0, 1);
+	s_again_done = osal_sem_create(0, 1);
+	s_dark_done = osal_sem_create(0, 1);
+	power_screen(true);
+	s_chip.slow = true;
+	CHECK(osal_thread_create("again", again, NULL, 2048, 9) != NULL);
+	CHECK_EQ(osal_sem_wait(s_chip.on_bus, 1000), OSAL_OK);
+	CHECK(osal_thread_create("dark", go_dark, NULL, 2048, 9) != NULL);
+	CHECK_EQ(osal_sem_wait(s_dark_done, 20), OSAL_ETIMEOUT);
+	CHECK(screen_power_on());
+	CHECK_EQ(osal_sem_wait(s_again_done, OSAL_NO_WAIT), OSAL_ETIMEOUT);
+	osal_sem_post(s_chip.go);
+	CHECK_EQ(osal_sem_wait(s_again_done, 1000), OSAL_OK);
+	CHECK_EQ(osal_sem_wait(s_dark_done, 1000), OSAL_OK);
+	CHECK_EQ(s_chip.ma, 96);
+	CHECK(!screen_power_on());
+}
+
+/* The choice at power-on, the first of the five that holds */
 static void test_recovery(void)
 {
 	struct recovery_in in = { .image_ok = true, .intact = true };
@@ -508,6 +606,7 @@ static void runner(void *arg)
 	run("devinfo", test_devinfo);
 	run("recovery", test_recovery);
 	run("rest", test_rest);
+	run("screen_power", test_screen_power);
 	run("stop", test_stop);
 	printf("%d failure(s)\n", test_failures);
 	exit(test_failures == 0 ? 0 : 1);

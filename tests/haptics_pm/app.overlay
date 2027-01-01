@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Model one retained state disabled by the vibration motor.
+ */
+
+/ {
+	cpus {
+		cpu@0 {
+			cpu-power-states = <&retained>;
+		};
+	};
+	power-states {
+		retained: retained {
+			compatible = "zephyr,power-state";
+			power-state-name = "suspend-to-idle";
+			min-residency-us = <30000>;
+			exit-latency-us = <12000>;
+		};
+	};
+};
+
+&vibrator {
+	zephyr,disabling-power-states = <&retained>;
+};

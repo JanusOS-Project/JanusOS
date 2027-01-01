@@ -17,22 +17,22 @@ x echo picker opened
 until 5000 picker opened
 # The frame of the card in the middle, whole round its picture once the zoom is over: the middle
 # of each side, and a point of each rounded corner
-x pixel 205 51
-until 5000 pixel 205 51:
-x pixel 205 381
-until 5000 pixel 205 381:
-x pixel 67 217
-until 5000 pixel 67 217:
-x pixel 341 217
-until 5000 pixel 341 217:
-x pixel 80 64
-until 5000 pixel 80 64:
-x pixel 329 64
-until 5000 pixel 329 64:
-x pixel 80 369
-until 5000 pixel 80 369:
-x pixel 329 369
-until 5000 pixel 329 369:
+x pixel 205 61
+until 5000 pixel 205 61:
+x pixel 205 391
+until 5000 pixel 205 391:
+x pixel 67 227
+until 5000 pixel 67 227:
+x pixel 341 227
+until 5000 pixel 341 227:
+x pixel 80 74
+until 5000 pixel 80 74:
+x pixel 329 74
+until 5000 pixel 329 74:
+x pixel 80 379
+until 5000 pixel 80 379:
+x pixel 329 379
+until 5000 pixel 329 379:
 x echo frame
 until 5000 frame
 # Minimal, beside the middle, scrolled there: live. Held half way through a drag, the strip

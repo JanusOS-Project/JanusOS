@@ -15,6 +15,9 @@ message DeviceInfo {
   optional string serial = 3;
   // The name its user gave it. At most 31.
   string name = 4;
+  // The version of the boot manager (JBM) beside JanusOS, such as "0.0.2" or
+  // "0.0.1-1a2b3c4+debug". Absent if the watch does not know it. At most 31.
+  optional string boot_manager = 5;
 }
 
 enum ChargeState {

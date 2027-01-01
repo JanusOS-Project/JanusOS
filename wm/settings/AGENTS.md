@@ -36,6 +36,12 @@ foreground moves away.
   the companion's (`companion/feature/no_phone.c`): never do it here.
 - Send a chosen language and `automatic` 0 in one command while a phone is known
   (`phone_known()`), and the language alone without one.
+- Change one field of a setting by a line in the table of `change.c`: a switch, a choice from
+  a list, a bar. Do not write a second reply, time-out or notice for it.
+- Open `daytime.xml` for any time of the day, with a line in the table of `daytime.c`. Say on
+  the page that a value cannot be, before it is sent.
+- Leave what Do Not Disturb does to the [quiet service](../../docs/architecture/quiet.md).
+  Make every text with a moment in it by `wm/text/moment.h`.
 - Leave the look of a `Switch` to the loader. Give the whole row the tap, and move the switch
   before the service has replied.
 - Add a surface to `wm_system_surfaces()` in `wm/start/surfaces.c`. Never add a
@@ -47,10 +53,10 @@ Run `tests/wm/` for catalog validation, launcher placement, the app manager
 rows, this controller and its pages. Run the `qemu_launcher_settings` CTest for
 opening and leaving Settings, and `qemu_settings_about`,
 `qemu_settings_datetime`, `qemu_settings_time_set`, `qemu_settings_automatic`,
-`qemu_settings_language`, `qemu_settings_language_phone` and `qemu_phone_panels` for its
-pages, and `qemu_link_whole_automatic` and `qemu_link_whole_language`, of a build with a
-radio, for the switch and the language with a phone. On the watch, run the `launcher_settings`, `settings_about`, `settings_datetime`
-and `settings_language` step tables (`tests/support/steps/`), and `settings_time_set`,
+`qemu_settings_language`, `qemu_settings_language_phone`, `qemu_settings_daily`,
+`qemu_settings_quiet` and `qemu_phone_panels` for its pages, `qemu_targets` for a new page, and `qemu_link_whole_automatic` and `qemu_link_whole_language`, of a build with a
+radio, for the switch and the language with a phone. On the watch, run the `launcher_settings`, `settings_about`, `settings_datetime`,
+`settings_language` and `settings_quiet` step tables (`tests/support/steps/`), and `settings_time_set`,
 which sets the watch's clock and puts it right, as
 [testing](../../docs/development/testing.md#a-table-that-sets-the-clock) describes.
 

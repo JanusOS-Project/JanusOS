@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * JBM on mps2: the watch's touch controller as JBM has it there (hk10promax.overlay), an emulated
+ * one (drivers/input/emul_ft3168.c), which the page's finger and the scripts' is on
+ * (ports/mps2/screen.c). Its supply comes on with the panel (jbm/sim/touch_sim.c).
+ */
+
+/ {
+	chosen {
+		zephyr,touch = &touch;
+	};
+
+	/* Past the bridge's: what a debug command leaves for the next start, as QEMU keeps the RAM */
+	sim_keep: memory@80801000 {
+		reg = <0x80801000 DT_SIZE_K(4)>;
+	};
+};
+
+&sim_i2c {
+	touch: touch@38 {
+		compatible = "focaltech,ft3168";
+		reg = <0x38>;
+		int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+		reset-gpios = <&sim_gpio 5 GPIO_ACTIVE_LOW>;
+		screen-width = <410>;
+		screen-height = <494>;
+		zephyr,deferred-init;
+	};
+};

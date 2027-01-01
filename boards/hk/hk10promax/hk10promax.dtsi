@@ -485,8 +485,9 @@
 };
 
 /*
- * The charger, an ETA4662 at 0x07 on i2c3 at 100 kHz, left as it is found
- * unless CONFIG_CHARGER_ETA4662_SETUP; the power service's charger0. Its interrupt on
+ * The charger, an ETA4662 at 0x07 on i2c3 at 100 kHz; the power service's charger0. Its limits are
+ * set with CONFIG_CHARGER_ETA4662_SETUP only, as it starts, or with CONFIG_CHARGER_ETA4662_AS_FOUND,
+ * as in JBM, once that asks for it: until then not a register is written. Its interrupt on
  * PA27, falling, with a pull-up (the pin also resets the
  * battery's FET when held low, which only the charger does).
  */
@@ -507,10 +508,11 @@
 /*
  * The touch panel, a FocalTech FT3168 at 0x38 on i2c1: its registers are the
  * FT5336's, the points read from 0x02 on and sleep set with 0xA5 = 3, so Zephyr's
- * focaltech,ft5336 can drive it, as in JBM. JanusOS has its own driver for it, which its overlay
- * selects. Interrupt on PA43, reset on PA44 (pulsed low 5 ms by Zephyr's driver). The FT5336
- * driver reads a point's first coordinate as its row, where the FT3168 sends x first: swapped-x-y
- * puts them back. The bus runs at a standard rate, the only ones Zephyr's I2C takes.
+ * focaltech,ft5336 can drive it. JanusOS and JBM have a driver of their own for it, which their
+ * overlays select: Zephyr's resets it once, as it starts, which does nothing before the panel's
+ * supply, PA30, is on. Interrupt on PA43, reset on PA44 (pulsed low 5 ms by Zephyr's driver). The
+ * FT5336 driver reads a point's first coordinate as its row, where the FT3168 sends x first:
+ * swapped-x-y puts them back. The bus runs at a standard rate, the only ones Zephyr's I2C takes.
  */
 &i2c1 {
 	status = "okay";

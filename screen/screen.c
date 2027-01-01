@@ -80,6 +80,20 @@ static void touch_event(struct input_event *evt, void *user_data)
 
 INPUT_CALLBACK_DEFINE(DEVICE_DT_GET(DT_CHOSEN(zephyr_touch)), touch_event, NULL);
 
+void screen_touch(lv_display_t *disp)
+{
+	s_touch_ptr = gui_pointer_create(disp);
+	if (s_touch_ptr == NULL)
+		LOG_ERR("no memory for the touch panel");
+}
+
+#else
+
+void screen_touch(lv_display_t *disp)
+{
+	ARG_UNUSED(disp);
+}
+
 #endif /* DT_HAS_CHOSEN(zephyr_touch) && defined(CONFIG_JANUS_SCREEN_TOUCH) */
 
 #if DT_HAS_CHOSEN(zephyr_display)
@@ -473,12 +487,13 @@ lv_display_t *screen_start(const struct device *dev)
 	usage_set(USAGE_TOUCH, 1);
 #endif
 	buf_size = (size_t)cap.x_resolution * cap.y_resolution * sizeof(uint16_t);
-	if (dev && IS_ENABLED(CONFIG_JANUS_SCREEN_FRAME_BUFFER)) {
-		/* No unrelated allocation may share the first or last DMA line. */
+	if (IS_ENABLED(CONFIG_JANUS_SCREEN_FRAME_BUFFER)) {
+		/* No unrelated allocation may share the first or last DMA line. Without a display,
+		 * too: the drawing is then the one with a display, and takes as long */
 		buf_size = ROUND_UP(buf_size, FRAME_ALIGN);
 		buf = osal_malloc_aligned(FRAME_ALIGN, buf_size);
 	}
-	reveal_frame = buf != NULL;
+	reveal_frame = dev != NULL && buf != NULL;
 	if (!buf) {
 		buf_size = (size_t)cap.x_resolution * (cap.y_resolution / DRAW_BUF_LINES_DIV) *
 			   sizeof(uint16_t);
@@ -526,12 +541,7 @@ lv_display_t *screen_start(const struct device *dev)
 		lv_display_set_flush_cb(disp, no_display_flush);
 	}
 
-#if DT_HAS_CHOSEN(zephyr_touch) && defined(CONFIG_JANUS_SCREEN_TOUCH)
-	s_touch_ptr = gui_pointer_create(disp);
-	if (s_touch_ptr == NULL)
-		LOG_ERR("no memory for the touch panel");
-#endif
-
+	screen_touch(disp);
 	return disp;
 }
 
@@ -552,7 +562,13 @@ void screen_port_blank(int (*blank)(lv_display_t *disp, bool blank))
 
 int screen_blank(lv_display_t *disp, bool blank)
 {
-	return s_port_blank ? s_port_blank(disp, blank) : -ENODEV;
+	int rc = s_port_blank ? s_port_blank(disp, blank) : -ENODEV;
+
+#if DT_HAS_CHOSEN(zephyr_touch) && defined(CONFIG_JANUS_SCREEN_TOUCH)
+	if (rc == 0)
+		atomic_set(&blanked, blank);
+#endif
+	return rc;
 }
 
 const struct device *screen_display(void)
