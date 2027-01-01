@@ -487,8 +487,17 @@ static void test_late(void)
 		unsigned ms, lost;
 	} cases[] = {
 		/* 2 ms of it are left of the slot. Up to 3 the next one is begun late */
-		{ 3, 0 },  { 5, 0 },  { 8, 1 },	 { 18, 1 },
-		{ 30, 2 }, { 60, 3 }, { 90, 4 }, { 250, 8 },
+		{ 3, 0 },
+		{ 5, 0 },
+		{ 8, 1 },
+		{ 18, 1 },
+		{ 30, 2 },
+		{ 60, 3 },
+		{ 90, 4 },
+		{ 250, 8 },
+		/* Free again just as a later slot begins, which is not the next one */
+		{ 42, 2 },
+		{ 83, 3 },
 	};
 
 	for (unsigned slot = 0; slot < SLOTS; slot++)
