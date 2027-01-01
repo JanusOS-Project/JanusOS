@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of sinowealth,sh8603, an AMOLED panel's driver IC.
+
+description: |
+  Sino Wealth SH8603, a QSPI AMOLED driver IC, on an MSPI bus: QSPI at 48 MHz. Its commands go
+  as opcode 0x02 or 0x03 and a 24-bit address on one line, its pixels with 0x32 on four
+  (mspi-io-mode is the pixels', "MSPI_IO_MODE_QUAD_1_1_4"); mspi-max-frequency is the pixels'
+  rate. Pixels are RGB565 as the CPU stores them, which the IC takes most significant byte
+  first: mspi-endian = "MSPI_BIG_ENDIAN".
+
+  The IC tells no ID, and the driver checks none: it sets up whatever is there. List it only on a
+  board whose panel is known to have this IC, and no other panel beside it.
+
+  The panel only takes areas that begin on a multiple of four pixels and are a multiple of four
+  wide and high: pixel-align = <4> tells the user of the display, which rounds what it redraws
+  to it.
+
+compatible: "sinowealth,sh8603"
+
+include: [mspi-device.yaml, display-controller.yaml, power.yaml]
+
+properties:
+  iovcc-supply:
+    type: phandle
+    description: Shared IO rail enabled after the panel supply switches.
+
+  reset-gpios:
+    type: phandle-array
+    required: true
+    description: The IC's reset line, active low.
+
+  te-gpios:
+    type: phandle-array
+    description: |
+      The IC's tearing effect signal: once the display is on, each frame waits for it.
+
+  default-brightness:
+    type: int
+    default: 255
+    description: The brightness, 0 to 255, set as the display first comes on.
+
+  pixel-align:
+    type: int
+    required: true
+    description: |
+      What an area written must be aligned to, in pixels: its corners on multiples of it, its
+      width and height too.

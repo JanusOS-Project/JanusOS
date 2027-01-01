@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# The HK10 Pro Max watches, both on an SF32LB525 with an SPI NAND: the Pro Max, the board
-# itself, and the Pro Max+, its variant plus:
+# The HK10 Pro Max watches, all on an SF32LB525 with an SPI NAND: the Pro Max, the board
+# itself, the Pro Max+, its variant plus, and the ULTRA3, its variant ultra3, whose panel is
+# another:
 #
 #   west build -b hk10promax/sf32lb525uc6 main
 #   west build -b hk10promax/sf32lb525uc6/plus main
+#   west build -b hk10promax/sf32lb525uc6/ultra3 main
 #
 # Janus lays their NAND out the same (hk10promax-layout.dtsi), and all else is hk10promax.dtsi;
 # the watch's own firmware differs, in where its slot B is and which key powers the watch on.
@@ -20,3 +22,4 @@ board:
     - name: sf32lb525uc6
       variants:
         - name: plus
+        - name: ultra3

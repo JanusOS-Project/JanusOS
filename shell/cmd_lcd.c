@@ -10,7 +10,7 @@
  *   lcd read PANEL ADDR [N]      N bytes (1) of the register at ADDR, as panel_raw.h has it
  *   lcd write PANEL ADDR [BYTE...]
  *
- * PANEL is ili8688f or ft2308.
+ * PANEL is ili8688f, ft2308 or sh8603, as the board has them.
  */
 #include "janus/drivers/panel_raw.h"
 
@@ -34,6 +34,9 @@ static const struct {
 #endif
 #if DT_HAS_COMPAT_STATUS_OKAY(focaltech_ft2308)
 	{ "ft2308", DEVICE_DT_GET_ANY(focaltech_ft2308), ft2308_raw },
+#endif
+#if DT_HAS_COMPAT_STATUS_OKAY(sinowealth_sh8603)
+	{ "sh8603", DEVICE_DT_GET_ANY(sinowealth_sh8603), sh8603_raw },
 #endif
 };
 

@@ -32,6 +32,7 @@ config JANUS_VARIANT
 config JANUS_MODEL
 	string "Model JanusOS tells the web page it runs on"
 	default "hk10promaxplus" if BOARD_HK10PROMAX_SF32LB525UC6_PLUS
+	default "hk10ultra3" if BOARD_HK10PROMAX_SF32LB525UC6_ULTRA3
 	default BOARD
 	help
 	  As tools/webota/src/watches.js names the models: a board's

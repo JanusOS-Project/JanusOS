@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * JanusOS on the HK10 ULTRA3: what the Pro Max+ has, and its own panel
+ */
+
+#include "hk10promax_sf32lb525uc6_plus.overlay"
+
+/* PA30 is the touch controller's supply too, as on the others: both count on one regulator. */
+&sh8603 {
+	supply-gpios = <&gpioa_00_31 1 GPIO_ACTIVE_HIGH>;
+	iovcc-supply = <&panel_io>;
+};

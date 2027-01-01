@@ -24,3 +24,15 @@ config DISPLAY_FT2308
 	select REGULATOR if $(dt_compat_any_has_prop,$(DT_COMPAT_FOCALTECH_FT2308),vin-supply)
 	help
 	  The FocalTech FT2308 on an MSPI bus (focaltech,ft2308).
+
+config DISPLAY_SH8603
+	bool "Sino Wealth SH8603 QSPI AMOLED"
+	default y
+	depends on DT_HAS_SINOWEALTH_SH8603_ENABLED
+	depends on DISPLAY
+	select MSPI
+	select GPIO
+	select REGULATOR if $(dt_compat_any_has_prop,$(DT_COMPAT_SINOWEALTH_SH8603),vin-supply)
+	help
+	  The Sino Wealth SH8603 on an MSPI bus (sinowealth,sh8603). It
+	  tells no ID, so the driver takes whatever panel is there for it.

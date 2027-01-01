@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The HK10 ULTRA3: the Pro Max+'s board but for the panel, with a 1 Gbit NAND, 128 MB. Touch, the
+ * charger, the accelerometer and Bluetooth have run on one; the panel has not been lit yet.
+ */
+
+/dts-v1/;
+
+#include "hk10promax.dtsi"
+#include "hk10promax-layout.dtsi"
+#include "hk10promax-accel.dtsi"
+
+/ {
+	model = "HK10 ULTRA3";
+
+	chosen {
+		zephyr,display = &sh8603;
+	};
+};
+
+/*
+ * The screen: a 412x496 AMOLED, its driver IC an SH8603, on the pins, the reset and the supplies of
+ * the other watches' panels. It tells no ID to know it by, and its driver sets up whatever is
+ * there: so it is this watch's only panel, and the others' are not tried here.
+ */
+&ili8688f {
+	status = "disabled";
+};
+
+&ft2308 {
+	status = "disabled";
+};
+
+&lcdc {
+	/* The SH8603's reads are expected on D0; on the watch they have read 0 so far */
+	sifli,read-data-lines = <0 3 0>;
+
+	sh8603: panel@2 {
+		compatible = "sinowealth,sh8603";
+		reg = <2>;
+		mspi-max-frequency = <DT_FREQ_M(48)>;
+		mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+		mspi-endian = "MSPI_BIG_ENDIAN";
+		width = <412>;
+		height = <496>;
+		pixel-align = <4>;
+		vin-supply = <&ldo3_3v3>;
+		supply-gpios = <&gpioa_00_31 1 GPIO_ACTIVE_HIGH>, <&gpioa_00_31 30 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpioa_00_31 0 GPIO_ACTIVE_LOW>;
+		te-gpios = <&gpioa_00_31 2 GPIO_ACTIVE_HIGH>;
+		default-brightness = <153>;
+		zephyr,deferred-init;
+	};
+};
+
+/* The controller answers as the others' does. Its points are taken to reach as far as the panel. */
+&touch {
+	screen-width = <412>;
+	screen-height = <496>;
+};
