@@ -396,10 +396,10 @@ int boot_rec_append(enum boot_rec_type type, enum boot_target target,
 	}
 	seq = st.seq + 1;
 	/*
-	 * The block whose BLOCK is the latest goes on, and a full one rolls over into the other. With
-	 * none, an empty record, it begins in the first one, which is erased whatever it looks like:
-	 * the watch's own firmware has used it, and a power cut in the erase leaves a block whose
-	 * first page reads erased and the others do not.
+	 * The block whose BLOCK is the latest goes on, and a full one rolls over into the other.
+	 * With none, an empty record, it begins in the first one, which is erased whatever it looks
+	 * like: the watch's own firmware has used it, and a power cut in the erase leaves a block
+	 * whose first page reads erased and the others do not.
 	 */
 	b = blk[1].taken > blk[0].taken ? 1 : 0;
 	page = blk[b].used;
