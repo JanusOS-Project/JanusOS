@@ -25,36 +25,40 @@
     <Label id="title" text="@settings.about" textStyle="title"/>
   </Row>
   <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
-  <!-- The room at the end keeps the last entry clear of the panel's rounded corners -->
-  <Scroll id="list" y="84" width="100%" height="410" crown="true" direction="column" gap="10"
-      style="bare" paddingX="22" paddingBottom="40" textColor="0xffffff">
-    <Section style="entry">
-      <Label text="@settings.name" textStyle="headline"/>
-      <Label id="name" text="{settings/device.name}" width="100%" style="value"/>
-    </Section>
-    <Section style="entry">
-      <Label text="@settings.version" textStyle="headline"/>
-      <Label id="version" text="{system/device.version}" width="100%" style="value"/>
-    </Section>
-    <Section style="entry">
-      <Label text="@settings.model" textStyle="headline"/>
-      <Label id="model" text="{system/device.model}" width="100%" style="value"/>
-    </Section>
-    <Section style="entry">
-      <Label text="@settings.serial" textStyle="headline"/>
-      <Label id="serial" text="{system/device.serial}" width="100%" style="value"/>
-    </Section>
-    <Section style="entry">
-      <Label text="@settings.storage" textStyle="headline"/>
-      <Container width="100%" height="content" scrollable="false" style="bare">
-        <Label id="storage" width="100%" style="value hidden"
-            text="{system/storage.used_kib|bytes} / {system/storage.total_kib|bytes}">
-          <When bind="system/storage.state" equals="1" style="shown"/>
-        </Label>
-        <Label id="unmeasured" text="—" style="value shown">
-          <When bind="system/storage.state" equals="1" style="hidden"/>
-        </Label>
-      </Container>
-    </Section>
-  </Scroll>
+  <!-- All the room below the title bar -->
+  <Container width="100%" height="100%" paddingTop="84" scrollable="false" clickable="false"
+      style="bare">
+    <!-- The room at the end keeps the last entry clear of the panel's rounded corners -->
+    <Scroll id="list" width="100%" height="100%" crown="true" direction="column" gap="10"
+        style="bare" paddingX="22" paddingBottom="40" textColor="0xffffff">
+      <Section style="entry">
+        <Label text="@settings.name" textStyle="headline"/>
+        <Label id="name" text="{settings/device.name}" width="100%" style="value"/>
+      </Section>
+      <Section style="entry">
+        <Label text="@settings.version" textStyle="headline"/>
+        <Label id="version" text="{system/device.version}" width="100%" style="value"/>
+      </Section>
+      <Section style="entry">
+        <Label text="@settings.model" textStyle="headline"/>
+        <Label id="model" text="{system/device.model}" width="100%" style="value"/>
+      </Section>
+      <Section style="entry">
+        <Label text="@settings.serial" textStyle="headline"/>
+        <Label id="serial" text="{system/device.serial}" width="100%" style="value"/>
+      </Section>
+      <Section style="entry">
+        <Label text="@settings.storage" textStyle="headline"/>
+        <Container width="100%" height="content" scrollable="false" style="bare">
+          <Label id="storage" width="100%" style="value hidden"
+              text="{system/storage.used_kib|bytes} / {system/storage.total_kib|bytes}">
+            <When bind="system/storage.state" equals="1" style="shown"/>
+          </Label>
+          <Label id="unmeasured" text="—" style="value shown">
+            <When bind="system/storage.state" equals="1" style="hidden"/>
+          </Label>
+        </Container>
+      </Section>
+    </Scroll>
+  </Container>
 </Page>
