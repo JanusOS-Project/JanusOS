@@ -1066,7 +1066,7 @@ X1 Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI 
 is late looks as if it followed. This finger makes a point every 5 ms whatever the loop does, and
 [says at the end](../../ports/mps2/finger.c) when the page first moved, how far, and how far behind
 the finger it was. `page_motion.cmake` holds the three pages of Settings, a page of `hello3` and the
-root strip against the same limits, dragged slowly, at 600 px/s and fast, and closed by a tap. It fails
+root strip, also from the part of the face that has the control center below, against the same limits, dragged slowly, at 600 px/s and fast, and closed by a tap. It fails
 when a page is drawn as its slide starts, when it jumps after the finger, or when what lies under
 the finger is drawn first. It runs with `--shift 4`, an instruction taking four times as long as
 in the other tests, as drawing then takes about as long as on the watch. The times compare one
@@ -1091,7 +1091,12 @@ tap, and has a reminder held back.
 a press to the sheet against a limit, and the frames of the sheet against the launcher's in the same
 run, and those of the sheet a finger draws up over the face against a limit: `x finger none MS`
 counts those of the next MS ms, whoever moves. What only calculates takes
-longer in this test than on the watch, so its time to the sheet is an upper one.
+longer in this test than on the watch, so its time to the sheet is an upper one. Four more fingers
+draw it up as one on a wrist does, `x finger swipe X0 Y0 X1 Y1 SPEED EVERY LOSE BEND REST`: first seen
+45 or 100 px above the edge, slow and quick, one of them going aside, with a point every 10 ms, each
+sixth lost, and the way bent. In each frame the sheet's edge is held against where the finger is by
+then. The line says when the sheet came into sight, how far apart the two were at first, at most, on
+average and last, and since when no farther than the finger goes in two frames.
 
 `qemu_strip_language` changes the language with `hello0` in the middle of
 the strip, to Chinese and back, and then with the face there and `hello0`
