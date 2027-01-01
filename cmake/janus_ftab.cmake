@@ -39,8 +39,8 @@ function(janus_ftab_generate target)
     set(backup ${CMAKE_BINARY_DIR}/ftab_backup.bin)
     set(sims "")
     foreach(name ftab_sim ftab_vendor ftab_vendor_promax
-                 ftab_vendor_promax_installed ftab_vendor_promaxplus ftab_vendor_unknown
-                 ftab_vendor_strange ftab_vendor_old_a ftab_vendor_old_b)
+                 ftab_vendor_promax_installed ftab_vendor_promaxplus ftab_vendor_ultra3
+                 ftab_vendor_unknown ftab_vendor_strange ftab_vendor_old_a ftab_vendor_old_b)
         list(APPEND sims ${CMAKE_BINARY_DIR}/${name}.bin ${CMAKE_BINARY_DIR}/${name}_backup.bin)
     endforeach()
     add_custom_command(OUTPUT ${out} ${backup} ${sims}

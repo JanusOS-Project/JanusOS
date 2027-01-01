@@ -106,6 +106,19 @@ static void make_vendor(struct ftab *v)
 	v->part[7] = v->part[FTAB_PART_BOOT];
 }
 
+/* An ULTRA3's: its slots smaller, B at 0x620000, its boot loader in the middle of vendor-boot */
+static void make_ultra3(struct ftab *v)
+{
+	make_vendor(v);
+	v->part[FTAB_PART_BOOT].base = FTAB_NAND_BASE + 0x60000;
+	v->part[FTAB_PART_BOOT].size = VENDOR_BL_LEN;
+	v->part[7] = v->part[FTAB_PART_BOOT];
+	v->part[FTAB_PART_CODE_A].size = 0x360000;
+	v->imgs[FTAB_PART_CODE_A - 2].length = 0x360000;
+	v->part[FTAB_PART_CODE_B] = (struct ftab_part){ 0x62620000, 0x360000, FTAB_CODE_XIP, 0 };
+	v->imgs[FTAB_PART_CODE_B - 2] = v->imgs[FTAB_PART_CODE_A - 2];
+}
+
 /* The table at 0x0 as a JBM from before 0.0.1 wrote it, to run its slot A */
 static void make_old(struct ftab *t)
 {
@@ -179,10 +192,10 @@ static void test_template(void)
 	/*
 	 * The layout once taken over: JBM's slot A where the original one begins, 0x2c0000, which
 	 * the table at 0x0 runs for good, then JBM's B and JanusOS's slots A and B, one after the
-	 * other; JBM's A and B both inside the smallest original slot A
+	 * other; JBM's A inside the smallest original slot A, the ULTRA3's
 	 */
 	CHECK_EQ(DT_REG_ADDR(PART(jbm_a_partition)), 0x2c0000);
-	CHECK(SIZE(jbm_a_partition) <= 0x389000);
+	CHECK(SIZE(jbm_a_partition) <= 0x360000);
 	CHECK_EQ(DT_REG_ADDR(PART(jbm_b_partition)),
 		 DT_REG_ADDR(PART(jbm_a_partition)) + SIZE(jbm_a_partition));
 	CHECK_EQ(DT_REG_ADDR(PART(code_a_partition)),
@@ -259,6 +272,11 @@ static void test_main_known(void)
 	CHECK(!ftab_main_known(&s_vendor));
 	make_vendor(&s_vendor);
 	s_vendor.running_imgs[FTAB_CORE_BL] = IMG(7);
+	CHECK(!ftab_main_known(&s_vendor));
+	/* The ULTRA3's; and running its slot B, as its backup does after an update of its own */
+	make_ultra3(&s_vendor);
+	CHECK(ftab_main_known(&s_vendor));
+	s_vendor.running_imgs[FTAB_CORE_HCPU] = IMG(FTAB_PART_CODE_B);
 	CHECK(!ftab_main_known(&s_vendor));
 }
 
@@ -782,6 +800,42 @@ static void test_install_old(void)
 }
 
 /*
+ * Over an ULTRA3's tables, its backup running its slot B as its own update left it: JBM's slots
+ * where every watch has them, with no image in B, and its boot loader where its own table has it
+ */
+static void test_install_ultra3(void)
+{
+	const struct flash_area *fa;
+	enum ftab_slot slot;
+
+	make_ultra3(&s_vendor);
+	put_main(&s_vendor);
+	check_choice(FTAB_MAIN, &s_vendor, false);
+	s_tab = s_vendor;
+	s_tab.running_imgs[FTAB_CORE_HCPU] = IMG(FTAB_PART_CODE_B);
+	CHECK_EQ(ftab_running(&s_tab, &slot), -ENOENT);
+	test_erased_backup();
+	CHECK_EQ(flash_area_open(PARTITION_ID(ftab_backup_partition), &fa), 0);
+	for (size_t off = 0; off <= FTAB_INFO_OFFSET; off += sizeof(s_buf)) {
+		ftab_backup_page(&s_tab, FTAB_SLOT_B, off, s_buf, sizeof(s_buf));
+		CHECK_EQ(flash_area_write(fa, off, s_buf, sizeof(s_buf)), 0);
+	}
+	flash_area_close(fa);
+	CHECK_EQ(ftab_install(FTAB_SLOT_A, IMAGE_LEN), 0);
+	CHECK_EQ(ftab_read(FTAB_BACKUP, &s_tab, NULL), 0);
+	CHECK_EQ(ftab_running(&s_tab, &slot), 0);
+	CHECK_EQ(slot, FTAB_SLOT_A);
+	check_slot(&s_tab, FTAB_PART_CODE_A, BASE(jbm_a_partition), SIZE(jbm_a_partition));
+	check_slot(&s_tab, FTAB_PART_CODE_B, BASE(jbm_b_partition), SIZE(jbm_b_partition));
+	CHECK_EQ(s_tab.imgs[FTAB_PART_CODE_A - 2].length, IMAGE_LEN);
+	CHECK_EQ(s_tab.imgs[FTAB_PART_CODE_B - 2].length, 0);
+	CHECK_EQ(s_tab.part[FTAB_PART_BOOT].base, FTAB_NAND_BASE + 0x60000);
+	CHECK_EQ(s_tab.part[FTAB_PART_BOOT].size, VENDOR_BL_LEN);
+	CHECK_EQ(ftab_read(FTAB_MAIN, &s_back, NULL), 0);
+	CHECK(memcmp(&s_back, &s_vendor, sizeof(s_vendor)) == 0);
+}
+
+/*
  * A JBM as the reader sees one, some pages long with an end inside the last, and what lies past it
  * in the slot: here so small that a slot takes two blocks
  */
@@ -993,6 +1047,7 @@ int main(void)
 	run("effective", test_effective);
 	run("install refused", test_install_refused);
 	run("install old", test_install_old);
+	run("install, ULTRA3", test_install_ultra3);
 	run("jbm version", test_jbm_version);
 	run("jbm version, old places", test_jbm_version_old);
 	run("jbm version, no table", test_jbm_version_no_table);

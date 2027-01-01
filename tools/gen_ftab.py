@@ -51,7 +51,9 @@
 # B, as after one update), promax_installed as the same watch has them once an update of its own
 # firmware has written the JBM (0x0 and the backup both run A, where JBM now is; its own firmware
 # stays in B; the image header keeps the slot's size, as the update leaves it unknown),
-# promaxplus as far as a Pro Max+ is known (slot A's size guessed the same as B's), unknown, a
+# promaxplus as far as a Pro Max+ is known (slot A's size guessed the same as B's), ultra3 as an
+# ULTRA3's NAND has them after the same update (0x0 runs A, the backup B), its slots smaller than
+# the others' and its B the lowest, its boot loader in the upper half of vendor-boot, unknown, a
 # slot B no model has, on which JBM must install nothing, strange, a watch no more known whose
 # slots are where a known one has the crash and the log, and JanusOS B, the boot record and /sys:
 # its own firmware can be restored all the same, as JBM writes none of them there, and old_a and
@@ -102,15 +104,21 @@ SIM_BL_XIP = 0x20020000
 # The models' own tables: slots A and B (offset, size), the slots' code address and, in the
 # table at 0x0 and in the backup, the slot running_imgs[HCPU] points to, and the backup's
 # running_target. The length of either image header is the slot's size, as the Pro Max's
-# table has them.
+# table has them, the ULTRA3's taken to be so too.
 VENDOR_MODELS = {
     "promax": ((0x2C0000, 0x389000), (0x660000, 0x389000), PART_CODE_A, PART_CODE_B),
     "promax_installed": ((0x2C0000, 0x389000), (0x660000, 0x389000), PART_CODE_A, PART_CODE_A),
     "promaxplus": ((0x2C0000, 0x3B9000), (0x680000, 0x3B9000), PART_CODE_A, PART_CODE_A),
+    "ultra3": ((0x2C0000, 0x360000), (0x620000, 0x360000), PART_CODE_A, PART_CODE_B),
     "unknown": ((0x2C0000, 0x389000), (0x700000, 0x389000), PART_CODE_A, PART_CODE_B),
     "strange": ((0xC0000, 0x200000), (0xC40000, 0x400000), PART_CODE_A, PART_CODE_B),
     "old_a": ((0xA40000, 0x200000), (0xC40000, 0x200000), PART_CODE_A, PART_CODE_A),
     "old_b": ((0xA40000, 0x200000), (0xC40000, 0x200000), PART_CODE_B, PART_CODE_B),
+}
+
+# The boot loader's partition of a model whose table does not give it all of vendor-boot
+VENDOR_BOOT = {
+    "ultra3": (0x60000, 0x10000),
 }
 
 
@@ -190,6 +198,9 @@ def vendor_model(table, args, model):
     """A model's original table at 0x0 and its backup, the made up boot loader as simulated()'s"""
     code_a, code_b, run_main, run_backup = VENDOR_MODELS[model]
     blob = bytearray(simulated(table, args))
+    if model in VENDOR_BOOT:
+        off, size = VENDOR_BOOT[model]
+        put_part(blob, PART_BOOT, NAND_BASE + off, size, SIM_BL_XIP)
     for part, (off, size) in ((PART_CODE_A, code_a), (PART_CODE_B, code_b)):
         put_part(blob, part, NAND_BASE + off, size, CODE_XIP)
         put_image(blob, part, 0 if model.startswith("old_") and part != run_main else size)
