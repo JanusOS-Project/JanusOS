@@ -34,5 +34,4 @@ config DISPLAY_SH8603
 	select GPIO
 	select REGULATOR if $(dt_compat_any_has_prop,$(DT_COMPAT_SINOWEALTH_SH8603),vin-supply)
 	help
-	  The Sino Wealth SH8603 on an MSPI bus (sinowealth,sh8603). It
-	  tells no ID, so the driver takes whatever panel is there for it.
+	  The Sino Wealth SH8603 on an MSPI bus (sinowealth,sh8603).

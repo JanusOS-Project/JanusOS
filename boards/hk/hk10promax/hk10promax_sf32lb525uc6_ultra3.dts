@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * The HK10 ULTRA3: the Pro Max+'s board but for the panel, with a 1 Gbit NAND, 128 MB. Touch, the
- * charger, the accelerometer and Bluetooth have run on one; the panel has not been lit yet.
+ * charger, the accelerometer, Bluetooth and the screen have run on one.
  */
 
 /dts-v1/;
@@ -22,8 +22,8 @@
 
 /*
  * The screen: a 412x496 AMOLED, its driver IC an SH8603, on the pins, the reset and the supplies of
- * the other watches' panels. It tells no ID to know it by, and its driver sets up whatever is
- * there: so it is this watch's only panel, and the others' are not tried here.
+ * the other watches' panels. It has no ID of its own, and what its driver knows it by another IC
+ * may answer too: so it is this watch's only panel, and never one of a few on another.
  */
 &ili8688f {
 	status = "disabled";
@@ -34,7 +34,7 @@
 };
 
 &lcdc {
-	/* The SH8603's reads are expected on D0; on the watch they have read 0 so far */
+	/* The SH8603's reads come back on D0, as measured */
 	sifli,read-data-lines = <0 3 0>;
 
 	sh8603: panel@2 {
@@ -55,7 +55,7 @@
 	};
 };
 
-/* The controller answers as the others' does. Its points are taken to reach as far as the panel. */
+/* The controller answers as the others' does, and its points reach into the panel's corners. */
 &touch {
 	screen-width = <412>;
 	screen-height = <496>;

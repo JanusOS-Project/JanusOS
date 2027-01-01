@@ -31,3 +31,13 @@ tests:
   janus.panel.frame_buffer:
     extra_configs:
       - CONFIG_JANUS_SCREEN_FRAME_BUFFER=y
+  # The panel of the HK10 ULTRA3, larger and on multiples of four pixels: its commands too
+  janus.panel.sh8603:
+    extra_args: TEST_SH8603=1
+    extra_configs:
+      - CONFIG_PM_DEVICE=y
+  janus.panel.sh8603.frame_buffer:
+    extra_args: TEST_SH8603=1
+    extra_configs:
+      - CONFIG_PM_DEVICE=y
+      - CONFIG_JANUS_SCREEN_FRAME_BUFFER=y

@@ -15,7 +15,9 @@
  * --jbm JBM's own update, for a JBM that runs; --ram a program for JBM
  * to load into RAM and start there, nothing written, for development
  * (jbm/jobs/ram.h). --model is the watch the program is built for, hk10promax or
- * hk10promaxplus (src/watches.js): the page then does not send it to the other. --keys is
+ * hk10promaxplus (src/watches.js): the page then does not send it to the other. A program for
+ * RAM may be for an hk10ultra3 as well, which the page knows nothing of: it sends such a
+ * package to neither of those two, and to a watch of a model it does not know. --keys is
  * SiFli's sifli02 key directory (s01.bin, sig_hash.bin, sig_pri.pem): the SDK's
  * tools/secureboot/sifli02, by default $SIFLI02_KEYS. The keys are SiFli's published
  * example keys; they are not kept in this repository.
@@ -28,6 +30,14 @@ import { IMG } from './src/protocol.js';
 import { packageKind } from './src/kind.js';
 import { makePackage, readPackage, sparse, writeZip, STOCK_VERSIONS } from './src/package.js';
 import { WATCHES } from './src/watches.js';
+
+// The watches JanusOS runs on from RAM alone: nothing is installed on them
+const RAM_MODELS = ['hk10ultra3'];
+
+// What --model may say of a package, for RAM or to install
+export function modelsOf(ram) {
+  return [...WATCHES.filter((w) => w.janus).map((w) => w.key), ...(ram ? RAM_MODELS : [])];
+}
 
 export function loadKeys(dir) {
   return {
@@ -61,7 +71,7 @@ async function main() {
       '       mkpkg.mjs --jbm|--ram zephyr.bin [--model KEY] [--keys DIR] -o out.zip');
     process.exit(2);
   }
-  const models = WATCHES.filter((w) => w.janus).map((w) => w.key);
+  const models = modelsOf(!!values.ram);
   if (values.model !== undefined && !models.includes(values.model))
     throw new Error(`no model ${values.model}: ${models.join(', ')}`);
   const [[key, id]] = main;

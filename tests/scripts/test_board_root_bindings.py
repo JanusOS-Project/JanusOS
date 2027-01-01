@@ -35,6 +35,7 @@ REAL_BOARDS = (
     ("main", "mps2/an521/cpu0/janus", ["janus,mps2-an521", "arm,mps2"], "QEMU MPS2-AN521"),
     ("watch", "hk10promax/sf32lb525uc6", ["hk,hk10promax"], "HK10 Pro Max"),
     ("plus", "hk10promax/sf32lb525uc6/plus", ["hk,hk10promax"], "HK10 Pro Max+"),
+    ("ultra3", "hk10promax/sf32lb525uc6/ultra3", ["hk,hk10promax"], "HK10 ULTRA3"),
 )
 
 

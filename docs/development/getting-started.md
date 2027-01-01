@@ -60,7 +60,8 @@ west build -b hk10promax/sf32lb525uc6/plus -d build/watch main
 west build -b hk10promax/sf32lb525uc6/plus -d build/jbm jbm
 ```
 
-For the base model use `hk10promax/sf32lb525uc6` and fresh output directories.
+For the base model use `hk10promax/sf32lb525uc6`, for the HK10 ULTRA3
+`hk10promax/sf32lb525uc6/ultra3`, and fresh output directories.
 See [Hardware](../hardware/hk10promax.md) and [Configuration](configuration.md).
 
 To try a build on a watch without installing it, make it a [RAM image](ram-image.md).

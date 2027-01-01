@@ -10,8 +10,9 @@ description: |
   rate. Pixels are RGB565 as the CPU stores them, which the IC takes most significant byte
   first: mspi-endian = "MSPI_BIG_ENDIAN".
 
-  The IC tells no ID, and the driver checks none: it sets up whatever is there. List it only on a
-  board whose panel is known to have this IC, and no other panel beside it.
+  The IC has no ID of its own. The driver reads what it answers after a reset before it sends it
+  anything else, and fails with -ENODEV if that does not fit. Another IC may answer the same: list
+  it only on a board whose panel is known to have this one, and no other panel beside it.
 
   The panel only takes areas that begin on a multiple of four pixels and are a multiple of four
   wide and high: pixel-align = <4> tells the user of the display, which rounds what it redraws

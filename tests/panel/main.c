@@ -7,6 +7,7 @@
  * memory; the drivers, the screen and LVGL are the watch's.
  */
 
+#include "bus.h"
 #include "osal/osal.h"
 #include "screen/screen.h"
 
@@ -22,23 +23,26 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define ILI8688F DT_NODELABEL(test_ili8688f)
-#define FT2308	 DT_NODELABEL(test_ft2308)
-#define WIDTH	 DT_PROP(ILI8688F, width)
-#define HEIGHT	 DT_PROP(ILI8688F, height)
+#define CHOSEN DT_CHOSEN(zephyr_display)
+#define WIDTH  DT_PROP(CHOSEN, width)
+#define HEIGHT DT_PROP(CHOSEN, height)
 /* A strip as LVGL makes it out of a tenth of the screen, on even rows */
 #define STRIP 48
 
 /* What the memory holds after a reset: anything, and never to be seen */
 #define NOISE 0xdeadU
 
-static int failures;
+int failures;
+struct bus_sent bus_log[BUS_LOG];
+size_t bus_count;
+int bus_fail_in;
 
 /* The panel's own memory and window, one panel at a time, and the write of pixels that fails */
 static uint16_t memory[HEIGHT][WIDTH];
 static uint16_t x0, x1, y0, y1;
 static bool lit;
 static int fail_in;
+static struct mspi_dev_cfg settings;
 
 static int bus_config(const struct mspi_dt_spec *spec)
 {
@@ -52,7 +56,7 @@ static int bus_dev_config(const struct device *bus, const struct mspi_dev_id *id
 	ARG_UNUSED(bus);
 	ARG_UNUSED(id);
 	ARG_UNUSED(mask);
-	ARG_UNUSED(cfg);
+	settings = *cfg;
 	return 0;
 }
 
@@ -81,17 +85,63 @@ static int pixels(const struct mspi_xfer_packet *pkt)
 	return 0;
 }
 
+static uint32_t unknown(void)
+{
+	uint32_t n = 0;
+
+	for (size_t y = 0; y < HEIGHT; y++) {
+		for (size_t x = 0; x < WIDTH; x++)
+			n += memory[y][x] == NOISE;
+	}
+	return n;
+}
+
+/* The first BUS_LOG transfers since bus_count was 0 */
+static void record(const struct mspi_dev_id *id, const struct mspi_xfer_packet *pkt)
+{
+	struct bus_sent *s;
+
+	if (bus_count == BUS_LOG)
+		return;
+	s = &bus_log[bus_count++];
+	*s = (struct bus_sent){
+		.at = k_uptime_get_32(),
+		.device = id->dev_idx,
+		.op = (uint8_t)pkt->cmd,
+		.addr = pkt->address,
+		.len = pkt->num_bytes,
+		.settings = settings,
+	};
+	if (pkt->dir == MSPI_TX)
+		memcpy(s->data, pkt->data_buf, MIN(sizeof(s->data), pkt->num_bytes));
+	if (pkt->address == 0x2900)
+		s->unknown = unknown();
+}
+
+static uint8_t answer(uint16_t device, uint8_t reg)
+{
+#ifdef TEST_SH8603
+	return sh8603_answer(device, reg);
+#else
+	/* As DA, DB and DC read */
+	static const uint8_t ids[2][3] = { { 0x00, 0x80, 0x00 }, { 0x40, 0x00, 0x00 } };
+
+	return reg >= 0xda && reg <= 0xdc ? ids[device][reg - 0xda] : 0;
+#endif
+}
+
 static int bus_transceive(const struct device *bus, const struct mspi_dev_id *id,
 			  const struct mspi_xfer *req)
 {
-	/* As DA, DB and DC read */
-	static const uint8_t ids[2][3] = { { 0x00, 0x80, 0x00 }, { 0x40, 0x00, 0x00 } };
 	const struct mspi_xfer_packet *pkt = req->packets;
 	uint8_t reg = (uint8_t)(pkt->address >> 8);
 
 	ARG_UNUSED(bus);
+	record(id, pkt);
+	if (bus_fail_in > 0 && --bus_fail_in == 0)
+		return -EIO;
 	if (pkt->dir == MSPI_RX) {
-		pkt->data_buf[0] = reg >= 0xda && reg <= 0xdc ? ids[id->dev_idx][reg - 0xda] : 0;
+		pkt->data_buf[0] = answer(id->dev_idx, reg);
 		return 0;
 	}
 	switch (reg) {
@@ -251,7 +301,7 @@ static void test_driver(const struct device *dev)
 }
 
 /* LVGL's timers for long enough to draw and send a frame */
-static void run_gui(void)
+void run_gui(void)
 {
 	for (int i = 0; i < 20; i++) {
 		(void)lv_timer_handler();
@@ -352,13 +402,22 @@ static void test_screen(void)
 static void runner(void *arg)
 {
 	ARG_UNUSED(arg);
-	test_driver(DEVICE_DT_GET(FT2308));
-	test_driver(DEVICE_DT_GET(ILI8688F));
-	(void)display_blanking_on(DEVICE_DT_GET(ILI8688F));
+#ifdef TEST_SH8603
+	sh8603_watch();
+	test_driver(DEVICE_DT_GET(CHOSEN));
+	sh8603_test(DEVICE_DT_GET(CHOSEN));
+#else
+	test_driver(DEVICE_DT_GET(DT_NODELABEL(test_ft2308)));
+	test_driver(DEVICE_DT_GET(CHOSEN));
+#endif
+	(void)display_blanking_on(DEVICE_DT_GET(CHOSEN));
 	lv_init();
 	lv_tick_set_cb(k_uptime_get_32);
 	test_no_display();
 	test_screen();
+#ifdef TEST_SH8603
+	sh8603_test_rounding();
+#endif
 	printf("%d failure(s)\n", failures);
 	exit(failures != 0);
 }

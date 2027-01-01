@@ -47,11 +47,11 @@ against Zephyr's `edtlib` with synthetic DTS fixtures (valid `model`, missing
 required `model`, non-string `model`; root nodes have no defaults or disabled
 instances), and `RealBoardBuilds` checks the generated root `compatible`,
 `model` and `DT_N_P_model` in each build directory named by
-`JANUS_BOARD_BUILD_MAIN`, `JANUS_BOARD_BUILD_WATCH` and
-`JANUS_BOARD_BUILD_PLUS` (skipping unset variables and failing if a named build
-is missing `zephyr/zephyr.dts` or `devicetree_generated.h`). `tests/run.sh`
+`JANUS_BOARD_BUILD_MAIN`, `JANUS_BOARD_BUILD_WATCH`, `JANUS_BOARD_BUILD_PLUS`
+and `JANUS_BOARD_BUILD_ULTRA3` (skipping unset variables and failing if a named
+build is missing `zephyr/zephyr.dts` or `devicetree_generated.h`). `tests/run.sh`
 runs the fixture check early and runs `RealBoardBuilds` against its own fresh
-`main` builds after all three complete.
+`main` builds after all four complete.
 
 | Coverage | What to look for |
 | --- | --- |
@@ -62,7 +62,7 @@ runs the fixture check early and runs `RealBoardBuilds` against its own fresh
 | JanusOS and JBM CTest | Script assertions, screenshots, boot and recovery behavior |
 | CTest label `companion`, in builds of their own | The link to a phone over a virtual radio ([below](#a-phone-for-qemu)). Not part of `tests/run.sh` |
 | `.github/ci.sh e2e`, in builds of its own | A watch from its first JBM on, with JBM, JanusOS and the web page's library ([below](#the-life-of-a-watch)). Not part of `tests/run.sh` |
-| Watch builds and host-side checks | Both model variants, image layout and development configuration |
+| Watch builds and host-side checks | Both model variants, image layout and development configuration. For the HK10 ULTRA3 JanusOS alone, as a RAM image |
 
 The application lifecycle test keeps the watch face in view for a full
 cycle of its ten second digits before opening apps. This exercises the
@@ -262,6 +262,10 @@ the driver, breaks the controller in each way and mends it.
 Run `tests/panel` after a change to a panel's driver or to `screen/`. It takes the screen dark and
 back with JBM's draw buffer and with JanusOS's. Each time the panel has to show the frame that was
 drawn, and black if a part of it is missing.
+`janus.panel.sh8603` does so with the panel of the [HK10 ULTRA3](../hardware/hk10promax.md#the-ultra3), and looks at
+what its driver sends: the start to the byte and with its waits, windows on multiples of four pixels wherever
+LVGL draws, the brightness, and the panel off and on again. An IC that answers anything else after its reset is
+sent nothing.
 
 ### The RAM image
 
