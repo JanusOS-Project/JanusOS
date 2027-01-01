@@ -55,6 +55,15 @@
 	};
 };
 
+/* A third key, opposite the crown: PA25, pressed high. Nothing listens to it yet. */
+&buttons {
+	key_far: key-far {
+		label = "Far key";
+		gpios = <&gpioa_00_31 25 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+		zephyr,code = <INPUT_KEY_2>;
+	};
+};
+
 /* The controller answers as the others' does. Its points are taken to reach as far as the panel. */
 &touch {
 	screen-width = <412>;

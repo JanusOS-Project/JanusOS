@@ -509,6 +509,8 @@ static void on_input(struct input_event *evt, void *user_data)
 	if (evt->type == INPUT_EV_KEY && (evt->code == INPUT_KEY_ENTER || evt->code == INPUT_KEY_1))
 		LOG_INF("%s %s", evt->code == INPUT_KEY_ENTER ? "crown" : "down key",
 			evt->value ? "pressed" : "released");
+	else if (evt->type == INPUT_EV_KEY && evt->code == INPUT_KEY_2)
+		LOG_INF("far key %s", evt->value ? "pressed" : "released");
 	else if (evt->type == INPUT_EV_REL && evt->code == INPUT_REL_DIAL) {
 		record_crown(0, evt->value);
 #if CONFIG_JANUS_SCREEN_IDLE_MS > 0 && DT_NODE_HAS_PROP(DT_NODELABEL(crown), phase_axis)
