@@ -4,18 +4,20 @@
 
   Settings' root page (docs/architecture/system-surfaces.md): the title bar, the page's title on
   the left and the clock on the right, without the back chevron of the pages below it; and a list
-  with a row for each of those pages, which a tap opens. A new row is a copy of one with its own id,
-  page and title.
+  with a row for each of those pages, which a tap opens: its icon in white on a round tile of the
+  color the same thing has elsewhere, and its name. What is looked up or set once has its row on the
+  page general, and what is about the body on health, so that the list stays short.
 -->
 <Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
     backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
   <Resources>
-    <Font id="chevron" family="material-symbols" size="42"/>
+    <Font id="icon" family="material-symbols" size="32"/>
     <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"/>
     <Style id="row" background="0x181818" pressedBackground="0x282828" backgroundOpacity="255"
-        radius="22" paddingX="24"/>
-    <!-- chevron_right, its drawing about 13 px wide in the middle of a square glyph -->
-    <Style id="more" font="chevron" textColor="0x8e8e93" textAlign="center"/>
+        radius="22" paddingX="16"/>
+    <!-- A line of the icons' font is 38 px high, with the icon in its middle -->
+    <Style id="tile" backgroundOpacity="255" radius="24" paddingTop="6" font="icon"
+        textColor="0xffffff" textAlign="center"/>
   </Resources>
   <Label id="title" text="@settings.title" x="54" y="30" textStyle="title"/>
   <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
@@ -25,37 +27,35 @@
     <!-- The room at the end keeps the last row clear of the panel's rounded corners -->
     <Scroll id="list" width="100%" height="100%" crown="true" direction="column" gap="10"
         style="bare" paddingX="22" paddingBottom="40" textColor="0xffffff">
-      <Row id="about" page="about" height="84" style="row">
-        <Label text="@settings.about" textStyle="headline"/>
-        <Label text="&#xE5CC;" width="16" style="more"/>
-      </Row>
-      <Row id="datetime" page="datetime" height="84" style="row">
-        <Label text="@settings.datetime" textStyle="headline"/>
-        <Label text="&#xE5CC;" width="16" style="more"/>
-      </Row>
-      <Row id="language" page="language" height="84" style="row">
-        <Label text="@settings.language" textStyle="headline"/>
-        <Label text="&#xE5CC;" width="16" style="more"/>
-      </Row>
-      <Row id="phone" page="phone" height="84" style="row">
+      <!-- mobile -->
+      <Row id="phone" page="phone" height="84" main="start" gap="14" style="row">
+        <Label text="&#xE32C;" width="48" height="48" background="0x208239" style="tile"/>
         <Label text="@settings.phone" textStyle="headline"/>
-        <Label text="&#xE5CC;" width="16" style="more"/>
       </Row>
-      <Row id="display" page="display" height="84" style="row">
-        <Label text="@settings.display" textStyle="headline"/>
-        <Label text="&#xE5CC;" width="16" style="more"/>
-      </Row>
-      <Row id="vibration" page="vibration" height="84" style="row">
-        <Label text="@settings.vibration" textStyle="headline"/>
-        <Label text="&#xE5CC;" width="16" style="more"/>
-      </Row>
-      <Row id="quiet" page="quiet" height="84" style="row">
+      <!-- dark_mode -->
+      <Row id="quiet" page="quiet" height="84" main="start" gap="14" style="row">
+        <Label text="&#xE51C;" width="48" height="48" background="0x5e5ce6" style="tile"/>
         <Label text="@settings.quiet" textStyle="headline"/>
-        <Label text="&#xE5CC;" width="16" style="more"/>
       </Row>
-      <Row id="sit" page="sit" height="84" style="row">
-        <Label text="@settings.sit" textStyle="headline"/>
-        <Label text="&#xE5CC;" width="16" style="more"/>
+      <!-- light_mode -->
+      <Row id="display" page="display" height="84" main="start" gap="14" style="row">
+        <Label text="&#xE518;" width="48" height="48" background="0x0071e3" style="tile"/>
+        <Label text="@settings.display" textStyle="headline"/>
+      </Row>
+      <!-- mobile_vibrate -->
+      <Row id="vibration" page="vibration" height="84" main="start" gap="14" style="row">
+        <Label text="&#xE62D;" width="48" height="48" background="0xd70015" style="tile"/>
+        <Label text="@settings.vibration" textStyle="headline"/>
+      </Row>
+      <!-- favorite -->
+      <Row id="health" page="health" height="84" main="start" gap="14" style="row">
+        <Label text="&#xE87D;" width="48" height="48" background="0xd62e7c" style="tile"/>
+        <Label text="@settings.health" textStyle="headline"/>
+      </Row>
+      <!-- settings -->
+      <Row id="general" page="general" height="84" main="start" gap="14" style="row">
+        <Label text="&#xE8B8;" width="48" height="48" background="0x6e6e73" style="tile"/>
+        <Label text="@settings.general" textStyle="headline"/>
       </Row>
     </Scroll>
   </Container>

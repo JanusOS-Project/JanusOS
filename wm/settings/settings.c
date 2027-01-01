@@ -133,6 +133,8 @@ static const struct dc_topic *const topics[] = { &preferences_edit,	&preferences
 
 static const struct apps_page pages[] = {
 	{ "root", "S:system/preferences/root.xml" },
+	{ "health", "S:system/preferences/health.xml" },
+	{ "general", "S:system/preferences/general.xml" },
 	{ "about", "S:system/preferences/about.xml" },
 	{ "datetime", "S:system/preferences/datetime.xml" },
 	{ "date", "S:system/preferences/date.xml" },

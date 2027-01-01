@@ -319,6 +319,32 @@ struct ws_step {
 	unsigned pace_as;
 };
 
+/**
+ * The two steps from Settings' root, as it opens, to its page General: the list turned past its
+ * end, felt last, where the page's row is, and a tap on that.
+ *
+ * @param settings_ The root's title, in the language of the watch.
+ * @param general_  The page's.
+ */
+#define WS_TO_GENERAL(settings_, general_)                                               \
+	{ .what = "settings turn +40",                                                   \
+	  .event = WS_TURN,                                                              \
+	  .contacts = WS_DETENTS(40),                                                    \
+	  .taker = "launched",                                                           \
+	  .layer = "launched",                                                           \
+	  .front = WS_SETTINGS,                                                          \
+	  .target = "list",                                                              \
+	  .from_end = true,                                                              \
+	  .label = "title",                                                              \
+	  .text = (settings_),                                                           \
+	  .pulse = "edge",                                                               \
+	  .several = true },                                                             \
+	{                                                                                \
+		.what = "tap general", .event = WS_TAP, .id = "general", .layer = "app", \
+		.front = WS_SETTINGS, .depth = 1, .target = "list", .label = "title",    \
+		.text = (general_)                                                       \
+	}
+
 /** A test. */
 struct ws_test {
 	/** What its log lines start with, e.g. "crown pages test". */

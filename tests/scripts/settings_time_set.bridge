@@ -21,12 +21,20 @@ p 293 247
 wait 60
 r
 wait 1000
+# General, at the end of the root's list
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 600
+p 205 428
+wait 60
+r
+wait 1000
 p 205 220
 wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 
 # The hour, chosen as the page opens, to the year's last minute; and a minute on
 x echo time set 1 new year
@@ -38,7 +46,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x crown 1
 until 3000 crown turn 1 4: app taken
 wait 1000
@@ -56,7 +64,7 @@ x clock run
 until 3000 clock running
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get time/clock
 until 3000 time/clock: epoch=
 wait 30000
@@ -77,7 +85,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x crown 1
 until 3000 crown turn 1 4: app taken
 wait 1000
@@ -87,7 +95,7 @@ r
 until 3000 notice: @settings.time_set
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get time/clock
 until 3000 time/clock: epoch=
 
@@ -101,7 +109,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 p 230 220
 wait 60
 r
@@ -115,7 +123,7 @@ r
 until 3000 notice: @settings.time_set
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get time/clock
 until 3000 time/clock: epoch=
 
@@ -132,7 +140,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 p 230 220
 wait 60
 r
@@ -154,7 +162,7 @@ x clock run
 until 3000 clock running
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get time/clock
 until 3000 time/clock: epoch=
 x dc call settings/locale_set language=en
@@ -174,7 +182,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x crown 1
 until 3000 crown turn 1 4: app taken
 wait 1000
@@ -185,7 +193,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get time/clock
 until 3000 time/clock: epoch=
 
@@ -197,7 +205,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 p 290 390
@@ -205,7 +213,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get time/clock
 until 3000 time/clock: epoch=
 x echo time set done

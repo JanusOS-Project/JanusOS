@@ -59,6 +59,11 @@ def crown(taken):
     return f'x crown press\nuntil 3000 crown press: {taken} taken\nwait 900\n'
 
 
+def back(name):
+    return (tap(first_start.BACK)
+            + f'until 3000 pm: close S:system/preferences/{name}.xml\nwait 700\n')
+
+
 def tour(language, again):
     """Open every page once, from the watch face and back to it."""
     def page(name, how):
@@ -68,10 +73,12 @@ def tour(language, again):
     for name, at in first_start.SURFACES.items():
         script += page(name, tap(at)) + crown('launched')
     script += page('settings', tap(first_start.SETTINGS))
+    script += first_start.END
+    script += page('health', tap(first_start.HEALTH)) + back('health')
+    script += page('general', tap(first_start.GENERAL))
     for name, at in (('about', (205, 126)), ('datetime', (205, 220)), ('language', (205, 314))):
-        script += (page(name, tap(at)) + tap(first_start.BACK)
-                   + f'until 3000 pm: close S:system/preferences/{name}.xml\nwait 700\n')
-    script += crown('launched')
+        script += page(name, tap(at)) + back(name)
+    script += back('general') + crown('launched')
     script += page('center', 'x side press\nuntil 5000 control center opens\n')
     for name, at in first_start.CENTER.items():
         script += page(name, tap(at)) + crown(f'control_{name}')

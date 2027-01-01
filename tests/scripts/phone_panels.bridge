@@ -123,7 +123,7 @@ x dc set phone/link state=1 name=
 x dc set phone/features ring=1 update=0
 wait 100
 shot phone_root_en.png
-p 205 408
+p 205 126
 wait 60
 r
 wait 1000
