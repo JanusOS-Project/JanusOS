@@ -1,5 +1,15 @@
 {
   "jbm": {
+    "0.0.3": {
+      "en": [
+        "A watch it does not know is not powered off, as it might not turn on again",
+        "Going back to the watch's own system checks first that it writes over nothing else"
+      ],
+      "zh": [
+        "遇到不认识的手表，不提供关机，免得关了开不了",
+        "退回手表原来的系统前，先检查不会写坏别的内容"
+      ]
+    },
     "0.0.2": {
       "en": [
         "The touch screen always answers after a start",

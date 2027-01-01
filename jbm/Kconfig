@@ -7,7 +7,7 @@ menu "Janus Boot Manager"
 
 config JBM_VERSION
 	string "Version JBM shows and prints"
-	default "0.0.2"
+	default "0.0.3"
 	help
 	  Major, minor and patch only. A build of the release's own commit
 	  says just this; any other adds the commit the tree is at, and
