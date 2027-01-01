@@ -106,10 +106,10 @@ struct session_result session_run(const struct session_in *in);
 /**
  * @brief The flash is only read, no flash device over it: a menu with the backup, which reads the
  * chip past the flash device (backup.h), the restore of the watch's own firmware, unless the watch
- * is taken over, the restart and powering off, and nothing else; without the backup and the restore
- * if the chip cannot even be read (readable false). The watch is one JBM does not know: no package
- * is taken. The restore writes nothing here: it asks for JBM's way back at the next start
- * (restore_thread.c).
+ * is taken over, the restart and, where session_can_power_off() was told, powering off, and nothing
+ * else; without the backup and the restore if the chip cannot even be read (readable false). The
+ * watch is one JBM does not know: no package is taken. The restore writes nothing here: it asks for
+ * JBM's way back at the next start (restore_thread.c).
  *
  * @param readable Whether the chip can be read, for the backup.
  * @param not_back Why the way back was not taken at this start, for the menu to say; NULL if it was
@@ -171,6 +171,13 @@ void session_watch(enum model m, const struct dfu_device_info *info);
 
 /** @brief A watch JBM does not know: no package is taken from now on, whenever it comes. */
 void session_unknown(void);
+
+/**
+ * @brief The watch may be powered off, as its crown and its charger are known to turn it on again:
+ * told before the link starts and the menu opens. Where it is not told, the menu does not offer it
+ * and whoever asks is refused (struct jbm_view's can_power_off).
+ */
+void session_can_power_off(void);
 
 /**
  * @brief The link's sink, for link_start(): JanusOS's, JBM's own and a program for RAM.

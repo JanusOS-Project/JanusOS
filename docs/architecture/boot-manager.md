@@ -97,7 +97,8 @@ roads lead there.
 Some watches have a flash chip JBM's driver does not know, or
 [no table of bad blocks](storage.md#a-chip-without-a-table-of-bad-blocks). Such a flash is
 [only read](storage.md#flash-chips-the-driver-does-not-know), JBM installs nothing on it, and its menu
-has the backup, the restore, the restart and powering off. There the second road is the only one. The
+has the backup, the restore and the restart, and [powering off](#powering-off-a-watch-jbm-does-not-know) if
+JBM has taken the watch over. There the second road is the only one. The
 confirmed restore writes nothing: it sets the count to the limit and restarts the watch, and the next
 start goes back with all its checks. So one piece of code writes such a chip, and that one block of it.
 
@@ -210,9 +211,9 @@ again. That is done on a model JBM knows only, so the model is looked for at onc
 it, and then says whether it is plugged in.
 
 On any other watch JBM writes not one register of the charger, does not touch the pin of its interrupt, and
-says so once in the log, with the reason. The menu, the backup, a program in RAM, the restore and powering off
-work as ever, and so do the battery and whether the charger is plugged in, which are only read. This is what
-follows for the battery:
+says so once in the log, with the reason. The menu, the backup, a program in RAM and the restore work as ever,
+and so do the battery and whether the charger is plugged in, which are only read. This is what follows for the
+battery:
 
 - Charging goes on, or stays off, as the watch's own firmware left it, with that firmware's limits and at one
   current, whether the screen is on or not.
@@ -226,6 +227,26 @@ A program loaded into RAM brings a driver of its own, and what that one does wit
 [how it was built](../development/ram-image.md#a-watch-nobody-knows).
 
 `CONFIG_JBM_TEST_CHARGER_AS_FOUND` has JBM treat every watch's charger so, for a test on a watch it knows.
+
+### Powering off a watch JBM does not know
+
+Two pins turn a watch on again from power-off, the crown's and the charger's, and JBM has them from the
+HK10's board. On another model they may be elsewhere, and a watch powered off there would stay off until its
+battery is flat. So JBM powers a watch off only by one of the two answers that have it
+[set up the charger](#the-charger-of-a-watch-jbm-does-not-know): it installs on the watch, or has taken it over
+for certain.
+
+The start asks this once, with the model it has just looked for ([wake.c](../../jbm/start/wake.c)), and tells
+the session, whose view then says whether the watch may be powered off
+([view.h](../../jbm/session/include/jbm/session/view.h)). On any other watch:
+
+- The menu has no "Power off", and the restart takes the whole row.
+- The web page still has the button. Every way of asking goes through `session_answer()`
+  ([view.c](../../jbm/session/view.c)), which refuses there, in the menu and during a job. The session and the
+  job go on, the log says why, the page gets an error, and in the menu the watch and the page show "Not powered
+  off: this watch might not turn on again."
+- A wake-up from power-off that is not to turn the watch on does so all the same
+  ([power.c](../../jbm/start/power.c)). This one goes by the model alone.
 
 ## Taking the watch over
 
@@ -442,14 +463,15 @@ in either order, and `not_a_table` from no block that holds something else, whic
 byte. `not_back` has what is refused, with the reason the web page reads, `no_table` a chip
 JBM makes no table on, `strange` the restore of a layout nobody knows, and `not_offered` the menus without a
 restore, a watch taken over whose boot record is empty among them. `ram` loads a program into RAM on each
-kind of watch, and holds that nothing is written and no start counted.
+kind of watch, and holds that nothing is written and no start counted. `off` asks to power off each kind of
+watch, and holds that it is done on those of a model JBM knows or taken over, and refused on the others.
 
 The `stay_` tests are of a watch JBM installs nothing on, once for its model and once for its flash, where
 a client was allowed. A start with nobody there waits past several `CONFIG_JBM_PAGE_WAIT_S`, and three that
-end in a reset give the watch back. A client between them, ten ends from the menu in a row and five programs
-from RAM that reset the watch leave JBM there. A power cut and the confirmed restore end it. `stay_not` puts
-the bit on watches it is not for. `early_fault` and `early_spin` put a JBM on that ends as soon as its start
-is counted, and the fourth start gives the watch back.
+end in a reset give the watch back. A client between them, ten restarts from the menu in a row, with powering
+off refused before every other one, and five programs from RAM that reset the watch leave JBM there. A power
+cut and the confirmed restore end it. `stay_not` puts the bit on watches it is not for. `early_fault` and
+`early_spin` put a JBM on that ends as soon as its start is counted, and the fourth start gives the watch back.
 
 The programs run from their ELF files, not from the slots, so the host tells
 a simulated JBM which slot it was started from. Comparing the running program

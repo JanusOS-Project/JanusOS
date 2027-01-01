@@ -193,6 +193,13 @@ const char *wake(bool menu)
 	m = model_detect(&unknown);
 	/* Not before the screen: the model may take seconds to find */
 	charger_if_known(model_installable(m), unknown);
+	/*
+	 * Only where the pins that turn the watch on again are known to be the board's, by the same
+	 * two answers as the charger's setup (power.c). Another might stay off until its battery is
+	 * flat
+	 */
+	if (model_installable(m) || takeover_certain_raw())
+		session_can_power_off();
 	/* The tables read from the chip itself: there may be no flash device */
 	s_only_backed_up = !model_installable(m) && !takeover_begun_raw();
 	model_device_info(m, &s_info);

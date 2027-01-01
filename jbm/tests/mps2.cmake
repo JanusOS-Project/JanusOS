@@ -7,7 +7,7 @@
 set(jbm_scripts ${CMAKE_CURRENT_LIST_DIR})
 set(jbm_flashes "")
 foreach(t full sparse backup bench ram ram_refused unknown plus pick battery stop_abort wait_gone menu_shot rest keys client client_keys page
-          charger_unknown charger_known touch touch_broken touch_no_panel)
+          charger_unknown charger_known off_unknown off_known touch touch_broken touch_no_panel)
     set(${t}_flash ${CMAKE_BINARY_DIR}/jbm_q_${t}.bin)
     list(APPEND jbm_flashes ${${t}_flash})
 endforeach()
@@ -182,6 +182,17 @@ jbm_model_test(charger_unknown unknown 0 charger.bridge
 jbm_model_test(charger_known promaxplus 0x680000 charger.bridge
     "jbm: display on\n.*jbm: NAND .*jbm: model HK10 Pro Max[+].*charger: set up: .*jbm: charge current set to 8 mA, the screen on\n.*${charger_set}"
     FAIL "charger is left as it was found|charge current not set|${charger_twice}")
+# A watch JBM does not know might not turn on again: no "Power off" in its menu, Restart where it was,
+# and powering off refused whoever asks (12: DFU_ERR_UNEXPECT_STATE), the question, the backup and the
+# menu going on. One it knows is powered off by the same finger
+set(off_note "power off refused: the watch might not turn on again\n")
+set(off_page "the web page answers 10\n[^\n]*${off_note}[^\n]*answer 10: 12\n")
+jbm_model_test(off_unknown unknown 0 off_unknown.bridge
+    "off 1 menu\n.*${off_page}.* why 'Not powered off: this watch might not turn on again.'\n.*${off_page}[^\n]*${off_note}.*screen: menu.*off 2 question\n.*${off_page}.*screen: restore_ask.*off 3 backup\n.*backup offered\n.*${off_page}.*${off_page}.*screen: backing_up.*backup done\n.*screen: menu.*off 4 finger\n.*jbm: answered 9\n.*the watch restarts\n.*screen: menu.*bridge done"
+    FAIL "answer 10: 0|answered 10|powering off|board: power off|backup stopped|bridge: QEMU exited")
+jbm_model_test(off_known promaxplus 0x680000 off_known.bridge
+    "screen: menu.*jbm: answered 10\n.*jbm: powering off\n.*board: power off\n.*bridge: QEMU exited, status 0"
+    FAIL "power off refused|answered 9")
 # A program into RAM on a watch JBM installs nothing on, off the charger with the battery empty; the
 # web page is told that JBM takes one (DEVICE_INFO, bit 0 of its flags). In a build without it, refused
 if(CONFIG_JBM_RAM_LOAD)

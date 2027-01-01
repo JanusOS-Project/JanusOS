@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A watch JBM knows, powered off by a finger on the menu's "Power off".
+
+x screen
+until 30000 screen: menu
+wait 300
+shot off_known_menu.png
+p 298 310
+wait 60
+r
+until 10000 board: power off
+wait 3000

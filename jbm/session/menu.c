@@ -1184,7 +1184,7 @@ struct session_result session_backup_only(bool readable, const char *not_back)
 			break;
 		default:
 			LOG_INF("the flash %s", readable ? "is only read: nothing is installed" :
-							   "does not read: restart or power off");
+							   "does not read: only a restart is left");
 			break;
 		}
 	}

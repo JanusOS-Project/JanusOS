@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A watch JBM does not know, which might not turn on again: nobody can power it off. Its menu has
+# Restart in the whole row, which a finger finds where "Power off" is on other watches. The web page,
+# and a button as the watch's own, ask for it in the menu, over the restore's question and while a
+# backup waits and runs: refused, and all goes on. The shots are to be looked at.
+
+x screen
+until 30000 screen: menu
+wait 300
+shot off_unknown_menu.png
+
+x echo off 1 menu
+until 3000 off 1 menu
+x remote_answer shut_down
+until 3000 answer 10: 
+x remote_view
+until 3000 why '
+wait 300
+shot off_unknown_note.png
+x remote_answer2 shut_down shut_down
+until 3000 answer 10: 
+wait 500
+x screen
+until 3000 screen: menu
+
+x echo off 2 question
+until 3000 off 2 question
+x remote_answer restore_item
+wait 500
+x remote_answer shut_down
+until 3000 answer 10: 
+wait 500
+x screen
+until 3000 screen: restore_ask
+x remote_answer cancel
+wait 500
+
+x echo off 3 backup
+until 3000 off 3 backup
+x remote_answer backup
+until 30000 jbm: backup offered
+x remote_answer shut_down
+until 3000 answer 10: 
+wait 500
+x backup_pull
+wait 1000
+x remote_answer shut_down
+until 3000 answer 10: 
+x screen
+until 3000 screen: backing_up
+until 90000 jbm: backup done
+x screen
+until 3000 screen: menu
+
+x echo off 4 finger
+until 3000 off 4 finger
+wait 300
+p 298 310
+wait 60
+r
+until 10000 the watch restarts
+until 30000 jbm: menu published
+wait 300
+x screen
+until 3000 screen: menu
+x echo bridge done
+until 3000 bridge done

@@ -126,14 +126,19 @@ struct jbm_view {
 	/*
 	 * The flash is only read, its chip one the raw NAND does not know or with no flash
 	 * device over it: the menu has nothing but the backup, the restore, unless the watch is
-	 * taken over, the restart and powering off
+	 * taken over, the restart and, if can_power_off, powering off
 	 */
 	bool backup_only;
 	/*
 	 * Of those, a flash that cannot even be read, its chip's size not known: no backup and no
-	 * restore either, the menu has the restart and powering off only
+	 * restore either, the menu has the restart only
 	 */
 	bool no_backup;
+	/*
+	 * Whether the watch may be powered off (session_can_power_off()). If not, the menu has no
+	 * such item, and session_answer() refuses it, whoever asks and on whatever screen
+	 */
+	bool can_power_off;
 	/*
 	 * On JBM_BACKING_UP and JBM_WAITING: whether the web page is connected, a client the user
 	 * has allowed (link/client.h); and on JBM_BACKING_UP whether it has begun reading

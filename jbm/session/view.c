@@ -285,8 +285,23 @@ void session_restore_ask(void)
 }
 
 /*
+ * Powering off asked for on a watch that might not turn on again, under session_lock: why not, in
+ * the log and on the menu, as what was tried last. Nothing else changes, a job under way goes on
+ */
+static void refuse_power_off(void)
+{
+	LOG_WRN("power off refused: the watch might not turn on again");
+	if (s_view.screen != JBM_MENU)
+		return;
+	snprintf(s_view.why, sizeof(s_view.why),
+		 "Not powered off: this watch might not turn on again.");
+	s_view.seq++;
+}
+
+/*
  * An answer, the screen's or the web page's. A client's question takes its own, the watch's
- * alone, and changes nothing below it. The restore's screens take their own, Restore
+ * alone, and changes nothing below it. Powering off a watch that may not be is refused here, where
+ * every way of asking for it comes through. The restore's screens take their own, Restore
  * and Cancel; any other goes to the screen below, which the restore's question hid, the
  * question dropped. Under way, the restore takes none; failed, only Restart. The restart,
  * powering off and the menu are kept apart, for whichever wait comes first to act on them. Of
@@ -302,6 +317,11 @@ void session_answer(enum jbm_answer a)
 		return;
 	}
 	osal_mutex_lock(session_lock, OSAL_WAIT_FOREVER);
+	if (a == JBM_SHUT_DOWN && !s_view.can_power_off) {
+		refuse_power_off();
+		osal_mutex_unlock(session_lock);
+		return;
+	}
 	if (s_restore == RESTORE_RUNNING) {
 		go = a == JBM_REBOOT && s_restore_screen == JBM_RESTORE_FAILED;
 		osal_mutex_unlock(session_lock);
@@ -454,6 +474,13 @@ void session_unknown(void)
 {
 	osal_mutex_lock(session_lock, OSAL_WAIT_FOREVER);
 	s_unknown = true;
+	osal_mutex_unlock(session_lock);
+}
+
+void session_can_power_off(void)
+{
+	osal_mutex_lock(session_lock, OSAL_WAIT_FOREVER);
+	s_view.can_power_off = true;
 	osal_mutex_unlock(session_lock);
 }
 

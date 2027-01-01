@@ -217,6 +217,9 @@ static void draw_menu(const struct jbm_view *v)
 	lv_obj_set_style_text_color(lv_obj_get_child(s_ui.items[ITEM_BOOT], 0),
 				    lv_color_hex(v->can_boot ? COLOR_TEXT : COLOR_DIM), 0);
 	set_button(s_ui.items[ITEM_RESTORE], restore ? s_items[ITEM_RESTORE].text : NULL);
+	/* Without it Restart has the row to itself */
+	set_button(s_ui.items[ITEM_POWER_OFF],
+		   v->can_power_off ? s_items[ITEM_POWER_OFF].text : NULL);
 	/* A fourth action adds a row, so tighten the two gaps between groups. */
 	lv_obj_set_style_pad_row(s_ui.menu, boot && restore ? 14 : GROUP_GAP, 0);
 }

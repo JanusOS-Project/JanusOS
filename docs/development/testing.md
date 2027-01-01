@@ -90,7 +90,13 @@ once its model is known, its current going with the screen. `jbm_chain_charger`
 looks at that over whole starts, a watch taken over and a silent start among
 them. All three check that a start looks for the model once at most, and with
 the screen on by then. The simulator has no reset cause, so none of them wakes
-up from power-off. JBM's simulator has the watch's touch controller, emulated, and its driver. Its supply comes
+up from power-off. `jbm_q_off_unknown` asks a watch JBM does not know to power
+off, as the web page and as a button of the watch, in the menu, over the
+restore's question and during a backup: all of it is refused, the backup ends
+whole, and a finger where other menus have "Power off" finds "Restart".
+`jbm_q_off_known` has the same finger power off a watch JBM knows, and
+`jbm_chain_off` asks each kind of watch. JBM's simulator has the watch's touch
+controller, emulated, and its driver. Its supply comes
 on with the simulated panel, and every finger goes through both. `jbm_q_touch` checks that the
 controller is started after the panel and before the model is looked for, that no reset came without
 the supply, that a finger allows a client, and that one on the dark screen only lights it.

@@ -84,7 +84,8 @@ static int answer(uint8_t a, uint8_t screen, void *user)
 		return DFU_ERR_PARAMETER_INVALID;
 	LOG_INF("the web page answers %u", a);
 	session_answer((enum jbm_answer)a);
-	return DFU_ERR_NONE;
+	/* Refused there, and the page, which has the button all the same, is told that it was */
+	return a == JBM_SHUT_DOWN && !v.can_power_off ? DFU_ERR_UNEXPECT_STATE : DFU_ERR_NONE;
 }
 
 const struct dfu_remote remote_jbm = {

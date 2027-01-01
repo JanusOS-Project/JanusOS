@@ -50,7 +50,7 @@ set(chain_taken_tests self self_back self_twin self_cut_receive self_cut_trial b
     janus_cut)
 set(chain_tests given_back given_back_cut torn_vendor torn_menu torn_pages not_a_table no_page
     not_back no_table strange not_offered ram stay_not given_back_wrong
-    given_back_wrong_menu_a given_back_wrong_menu_b charger)
+    given_back_wrong_menu_a given_back_wrong_menu_b off charger)
 # A watch JBM installs nothing on, for its model or for its flash, and stays on
 foreach(t wait client off ram cut restore)
     list(APPEND chain_tests stay_${t}_model stay_${t}_flash)

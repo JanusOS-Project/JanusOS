@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A watch that might not turn on again: powering off is refused, and the menu goes on, which the
+# watch is then restarted from.
+
+x screen
+until 30000 screen: menu
+x remote_answer shut_down
+until 3000 answer 10: 
+wait 4000
+x screen
+until 3000 screen: menu
+x remote_view
+until 3000 why '
+x remote_answer reboot
+until 10000 the watch restarts
+wait 3000

@@ -190,7 +190,8 @@
 #                   writes nothing. It hangs, and is reset twice as it waits: back, and the bit gone
 #     stay_client   a client let in after two such starts, and gone again: it takes three more until it
 #                   goes back
-#     stay_off      powered off and restarted from the menu, ten times in a row: still JBM
+#     stay_off      restarted from the menu, ten times in a row, and powering off refused before every
+#                   other one: still JBM
 #     stay_ram      a program started from RAM that resets the watch, five times: still JBM
 #     stay_cut      the power gone, and the bit with it: as a watch on which nobody was ever allowed
 #     stay_restore  the restore confirmed in the menu gives the watch back, and the bit is gone
@@ -204,6 +205,10 @@
 #                   does not read; off the charger with the battery empty, twice in a row, and after a
 #                   backup. Nothing is written, and none of JBM's starts is counted any more; the
 #                   next start is as before
+#   off             who may be powered off: a watch of a model JBM knows, and one taken over for certain,
+#                   also with its flash only read or in the old places, whichever slot 0x0 runs. Of a
+#                   model it does not know, with a flash only read, where no table reads or where
+#                   nothing reads, the web page is refused, and the menu goes on and restarts it
 #   charger         whose charger JBM sets up (jbm/start/power.c), over whole starts: that of a watch
 #                   just put on a model it knows, and of one taken over, for certain: also as it
 #                   starts JanusOS without a word, by then; its flash only read; the table at 0x0 or
@@ -1666,6 +1671,7 @@ STAY = os.path.join(HERE, 'stay.bridge')
 WAITS = os.path.join(HERE, 'waits.bridge')
 LET_IN = os.path.join(HERE, 'let_in.bridge')
 OFF = os.path.join(HERE, 'off.bridge')
+OFF_REFUSED = os.path.join(HERE, 'off_refused.bridge')
 RESTART = os.path.join(HERE, 'restart.bridge')
 FULL = os.path.join(HERE, 'full.bridge')
 # The bit of the boot state's word that says so (boot/include/boot/state.h)
@@ -1758,9 +1764,12 @@ def case_stay_off(w, kind):
     jbm = stayer(w, kind, page=True)
     before = w.flash.chip()
     for k in range(1, 11):
-        script, says = ((RESTART, 'jbm: the watch restarts'), (OFF, 'board: power off'))[k % 2]
-        s = w.start(script)
-        s.expect(s.end == RESET and s.has(says), f'time {k}: not ended from the menu')
+        if k % 2:
+            s = powers_off(w, False, f'time {k}')
+        else:
+            s = w.start(RESTART)
+            s.expect(s.end == RESET and s.has('jbm: the watch restarts'),
+                     f'time {k}: not restarted from the menu')
         still_there(w, s, jbm, f'time {k}')
     expect(w.flash.chip() == before, 'an end from the menu wrote')
 
@@ -1893,6 +1902,54 @@ def case_ram(w):
     on('a chip only read')
     just_put(w, chip='no-size')
     on('a flash that does not read', backup=False)
+
+
+# ---- powering off, on a watch of JBM's only: another might not turn on again
+
+NOT_OFF = 'Not powered off: this watch might not turn on again.'
+
+
+def powers_off(w, may, what):
+    """A start to the menu, powering off asked for: done if it may be, else refused, the web page and
+    the menu told, and the watch restarted from there."""
+    s = w.start(OFF if may else OFF_REFUSED)
+    s.expect(s.end == RESET and s.has('jbm: menu published'), f'{what}: not ended from the menu')
+    s.expect(s.has('board: power off') == may and s.has('jbm: powering off') == may and
+             s.has('link: answer 10: 0') == may and s.has('jbm: power off refused: ') != may,
+             f'{what}: {"not " if may else ""}powered off')
+    s.expect(may or s.has(f"why '{NOT_OFF}'") and s.has('jbm: the watch restarts'),
+             f'{what}: refused without a word, or not restarted')
+    return s
+
+
+def case_off(w):
+    taken = Flash(w.a.start_from, w.a.record)
+    for tables in ('promax', 'promaxplus'):
+        just_put(w, 'A', tables, tables)
+        powers_off(w, True, f'just put on, {tables}')
+    just_put(w, 'A', 'unknown', 'ultra')
+    powers_off(w, False, 'a model JBM does not know')
+    just_put(w)
+    w.flash.play('unlisted')
+    powers_off(w, False, 'a model JBM knows, the flash only read')
+    just_put(w)
+    w.flash.tear(0)
+    w.flash.tear(BLOCK)
+    w.first = w.flash.first()
+    powers_off(w, False, 'neither table reads, and nothing else says whose it is')
+    just_put(w, chip='no-size')
+    powers_off(w, False, 'a flash that does not read')
+
+    w.fresh()
+    powers_off(w, True, 'taken over')
+    w.fresh()
+    w.flash.play('unlisted')
+    powers_off(w, True, 'taken over, the flash only read')
+    for jbm, tables, more in (('A', 'old_a', 'erased'), ('B', 'old_b', 'jbm')):
+        just_put(w, jbm, tables, 'none', more=('--other', more))
+        for at in (DEVINFO, w.a.record):
+            w.flash.write(at, taken.read(at, BLOCK))
+        powers_off(w, True, f'in the old places, {tables}')
 
 
 # ---- the charger, set up on a watch of JBM's, else left as it was found
@@ -2730,7 +2787,7 @@ CASES = {'self': case_self, 'self_back': case_self_back,
          'torn_pages': case_torn_pages, 'not_a_table': case_not_a_table,
          'no_page': case_no_page, 'not_back': case_not_back, 'no_table': case_no_table,
          'strange': case_strange, 'not_offered': case_not_offered, 'ram': case_ram,
-         'charger': case_charger,
+         'off': case_off, 'charger': case_charger,
          **{f'{name}_{kind}': functools.partial(case, kind=kind)
             for name, case in STAY_CASES.items() for kind in STAYERS},
          'stay_not': case_stay_not,
