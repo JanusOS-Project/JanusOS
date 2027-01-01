@@ -520,6 +520,7 @@ static int power_on(const struct device *dev)
 	return 0;
 }
 
+#ifdef CONFIG_PM_DEVICE
 static int power_off(const struct device *dev)
 {
 	const struct sh8603_config *config = dev->config;
@@ -549,6 +550,7 @@ static int power_off(const struct device *dev)
 	}
 	return rc;
 }
+#endif
 
 static int reset(const struct device *dev)
 {
