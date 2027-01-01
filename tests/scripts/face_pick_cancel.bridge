@@ -17,7 +17,7 @@ x wm
 until 2000 pm: depth
 
 # Tap right edge to scroll to Minimal without selecting it
-p 390 250
+p {w-20} 250
 r
 wait 1500
 

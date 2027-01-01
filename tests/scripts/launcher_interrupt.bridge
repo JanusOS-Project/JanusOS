@@ -50,7 +50,7 @@ until 10000 clock stepped 160
 x launcher viewport
 until 3000 grid
 # White is the clock's icon alone; the face is still over it
-x pixel 195 262
+x pixel {w/2-10} {h/2+15}
 until 3000 pixel
 shot launcher_interrupt_face_offscreen.png
 # Drawn whole again, the frame must not change.
@@ -61,7 +61,7 @@ x clock step 40
 until 5000 clock stepped 40
 x launcher viewport
 until 3000 grid
-x pixel 195 262
+x pixel {w/2-10} {h/2+15}
 until 3000 pixel
 shot launcher_interrupt_home_closing.png
 # Held longer than the 1400 ms after which the launcher's motion snaps

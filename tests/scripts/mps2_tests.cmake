@@ -46,7 +46,7 @@ endif()
 add_test(NAME qemu_flash_files_new COMMAND ${CMAKE_COMMAND} -E rm -f ${flash_files})
 set_tests_properties(qemu_flash_files_new PROPERTIES FIXTURES_SETUP qemu_flash_files)
 
-# From the start to the watch face no frame lights more than a face does, some 30000 of the 199188
+# From the start to the watch face no frame lights more than a face does, some 30000 of the 200000
 # pixels inside the corners: the screen under the pages, bare until the face is read, is black
 add_test(NAME qemu_hello
          COMMAND ${bridge} --shot ${CMAKE_BINARY_DIR}/qemu_hello.png --flash ${hello_flash} ${fw})
@@ -67,12 +67,15 @@ set(about_shot "clock held\n.*clock redrawn\n.*shot: settings_@.png, [1-9][0-9]+
 foreach(shot root_en about_en about_indicator about_end about_woken about_zh root_zh root_back)
     string(REPLACE "@" ${shot} shot_${shot} "${about_shot}")
 endforeach()
-set(check_about "about 1 root\n.*layers: root launcher launched\n.*pm: depth 0\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*lv_obj .22,84 366x84. clickable\n.*lv_label .46,[0-9]+ [0-9]+x[0-9]+. .About.\n.*system/storage_refresh command count=1 subs=0 provided\n.*${shot_root_en}")
+# A row leaves 22 px on each side, and the list ends 90 px below the top of its last line
+math(EXPR row_w "${screen_w} - 44")
+math(EXPR list_end "${screen_h} - 90")
+set(check_about "about 1 root\n.*layers: root launcher launched\n.*pm: depth 0\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*lv_obj .22,84 ${row_w}x84. clickable\n.*lv_label .46,[0-9]+ [0-9]+x[0-9]+. .About.\n.*system/storage_refresh command count=1 subs=0 provided\n.*${shot_root_en}")
 string(APPEND check_about "about 2 opened\n.*layers: root launcher launched app\n.*pm: depth 1\n.*system/device: version=([^ \n]+) model=QEMU MPS2-AN521 serial=[^\n]*\n.*system/storage: state=1 total_kib=79232 used_kib=512 [^\n]*\n.*lv_label .54,30 [0-9]+x[0-9]+. .About.\n.*.Janus Watch.\n.*.JanusOS Version.\n.*.QEMU MPS2-AN521.\n.*.Serial Number.\n.*offscreen .512 KB / 77.4 MB.\n.*${shot_about_en}")
 # A pulse's line comes before or after the console's for its turn, which the script waits for
 string(APPEND check_about "about 3 end\n.*svc_haptics: play detent\n.*${shot_about_indicator}about 3 past\n.*svc_haptics: play edge\n.*lv_label .46,[0-9]+ [0-9]+x[0-9]+. .512 KB / 77.4 MB.\n.*${shot_about_end}")
 string(APPEND check_about "about 4 dark\n.*the screen off\n.*the screen on\n.*pm: depth 1\n.*${shot_about_woken}")
-string(APPEND check_about "about 5 language\n.*settings/locale_set: status=0\n.*pm: depth 1\n.*.关于.\n.*.名称.\n.*.JanusOS 版本.\n.*.型号.\n.*.序列号.\n.*.存储空间.\n.*lv_label .46,404 [0-9]+x[0-9]+. .512 KB / 77.4 MB.\n.*${shot_about_zh}")
+string(APPEND check_about "about 5 language\n.*settings/locale_set: status=0\n.*pm: depth 1\n.*.关于.\n.*.名称.\n.*.JanusOS 版本.\n.*.型号.\n.*.序列号.\n.*.存储空间.\n.*lv_label .46,${list_end} [0-9]+x[0-9]+. .512 KB / 77.4 MB.\n.*${shot_about_zh}")
 string(APPEND check_about "about 6 back\n.*pm: close S:system/preferences/about.xml\n.*layers: root launcher launched\n.*pm: depth 0\n.*${shot_root_zh}settings/locale_set: status=0\n.*${shot_root_back}")
 string(APPEND check_about "about 7 swipe\n.*pm: depth 1\n.*layer: drag right from 20,250, edge left: app takes it: back\n.*layers: root launcher launched\n.*pm: depth 0\n.*")
 string(APPEND check_about "about 8 press\n.*pm: depth 1\n.*crown press: app taken\n.*layers: root launcher\n.*foreground: none\n.*pm: depth 0\n.*about done")
@@ -142,6 +145,11 @@ endfunction()
 function(datetime_rows var date day time minute)
     set(${var} "clickable\n +lv_label .46,106 [^\n]*. .${date}.\n[^\n]*\n[^\n]*. .${day}.\n[^\n]*\n[^\n]*\n +lv_label .46,200 [^\n]*. .${time}.\n[^\n]*\n[^\n]*. .${minute}.\n.*" PARENT_SCOPE)
 endfunction()
+# The fields' frames, by which the one the crown turns is known
+math(EXPR day_x "${screen_w} / 2 + 133")
+math(EXPR month_x "${screen_w} / 2 + 25")
+math(EXPR hour_x "${screen_w} / 2 - 100")
+math(EXPR minute_x "${screen_w} / 2 + 99")
 datetime_edit(first 2026 12 31 17 10 29)
 datetime_edit(first_later 2026 12 31 17 11 29)
 datetime_edit(first_after 2026 12 31 18 10 29)
@@ -165,12 +173,12 @@ set(close_time "pm: close S:system/preferences/time.xml\n.*pm: depth 1\n.*")
 set(is_set "notice: @settings.time_set\n.*")
 set(check_datetime "datetime 1 opened\n.*lv_label .46,200 [0-9]+x[0-9]+. .Date & Time.\n.*${shot_datetime_root_en}${open_datetime}preferences/clock: mode=0 automatic=0\n.*.Date & Time.\n.*${first_rows}${shot_datetime_en}")
 string(APPEND check_datetime "datetime 2 follows\n.*${eve_rows}${new_year_rows}")
-string(APPEND check_datetime "datetime 3 date\n.*${open_edit}${first}.Date.\n.*.Tap a field, turn the crown.\n.*.2026.\n.*.Year.\n.*.12.\n.*.Month.\n.*.Cancel.\n.*.Set.\n.*pixel 338 163: 30D058\npixel 230 163: 181818\n.*${shot_date_en}${january}")
-string(APPEND check_datetime "datetime 4 month\n.*pixel 338 163: 181818\npixel 230 163: 30D058\n.*${shot_date_chosen}${play}${leap}${shot_date_clamped}")
+string(APPEND check_datetime "datetime 3 date\n.*${open_edit}${first}.Date.\n.*.Tap a field, turn the crown.\n.*.2026.\n.*.Year.\n.*.12.\n.*.Month.\n.*.Cancel.\n.*.Set.\n.*pixel ${day_x} 163: 30D058\npixel ${month_x} 163: 181818\n.*${shot_date_en}${january}")
+string(APPEND check_datetime "datetime 4 month\n.*pixel ${day_x} 163: 181818\npixel ${month_x} 163: 30D058\n.*${shot_date_chosen}${play}${leap}${shot_date_clamped}")
 string(APPEND check_datetime "datetime 5 year\n.*${play}${common}datetime 6 kept\n.*time/set_local: status=0\n.*${common}")
 string(APPEND check_datetime "datetime 7 cancel\n.*${close_date}${july}${open_edit}${july}")
 string(APPEND check_datetime "datetime 8 set\n.*${play}${july_after}pm: close S:system/preferences/date.xml\n.*${is_set}${open_datetime}${july_after}time/clock: [^\n]* year=2029 month=7 day=15 weekday=0 hour=8 minute=5 [^\n]*\n.*${july_rows}")
-string(APPEND check_datetime "datetime 9 time\n.*${open_edit}${july_after}.Time.\n.*.Tap a field, turn the crown.\n.*.05.\n.*.Min.\n.*pixel 105 163: 30D058\npixel 304 163: 181818\n.*${shot_time_en}${play}${july_evening}pixel 105 163: 181818\npixel 304 163: 30D058\n.*${play}${july_night}${shot_time_chosen}pm: close S:system/preferences/time.xml\n.*${is_set}${open_datetime}${july_night}time/clock: [^\n]* year=2029 month=7 day=15 weekday=0 hour=21 minute=59 [^\n]*\n.*")
+string(APPEND check_datetime "datetime 9 time\n.*${open_edit}${july_after}.Time.\n.*.Tap a field, turn the crown.\n.*.05.\n.*.Min.\n.*pixel ${hour_x} 163: 30D058\npixel ${minute_x} 163: 181818\n.*${shot_time_en}${play}${july_evening}pixel ${hour_x} 163: 181818\npixel ${minute_x} 163: 30D058\n.*${play}${july_night}${shot_time_chosen}pm: close S:system/preferences/time.xml\n.*${is_set}${open_datetime}${july_night}time/clock: [^\n]* year=2029 month=7 day=15 weekday=0 hour=21 minute=59 [^\n]*\n.*")
 string(APPEND check_datetime "datetime 10 chevron\n.*.日期与时间.\n.*${zh_rows}${shot_datetime_zh}${open_edit}${play}${first_after}.日期.\n.*.点选一格，转动表冠.\n.*.年.\n.*.月.\n.*.取消.\n.*.设定.\n.*${shot_date_zh}${close_date}${first}${open_edit}.时间.\n.*.点选一格，转动表冠.\n.*.分.\n.*.取消.\n.*.设定.\n.*${shot_time_zh}${close_time}pm: close S:system/preferences/datetime.xml\n.*pm: depth 0\n.*${shot_datetime_root_zh}")
 string(APPEND check_datetime "datetime 11 swipe\n.*${open_edit}${play}${first_later}.*layer: drag right from 20,250, edge left: app takes it: back\n.*${open_datetime}${first}")
 string(APPEND check_datetime "datetime 12 press\n.*${open_edit}${play}${first_later}crown press: app taken\n.*layers: root launcher\n.*pm: depth 0\n.*${open_datetime}${first}${shot_datetime_back}datetime done")
@@ -232,12 +240,16 @@ set(clock_by_hand "preferences/clock: mode=1 automatic=0\n.*")
 set(clock_automatic "preferences/clock: mode=2 automatic=1\n.*")
 set(set_on "settings/time: zone=[^ \n]+ automatic=1\n.*")
 set(set_off "settings/time: zone=[^ \n]+ automatic=0\n.*")
-set(switch_row "lv_label .46,106 [^\n]*. .Set Automatically.\n +lv_switch .292,104 72x44.\n")
+# The switch is at the right of its row; the pixels are those its knob leaves, on and off
+math(EXPR switch_x "${screen_w} - 118")
+math(EXPR switch_on "${screen_w} - 110")
+math(EXPR switch_off "${screen_w} - 54")
+set(switch_row "lv_label .46,106 [^\n]*. .Set Automatically.\n +lv_switch .${switch_x},104 72x44.\n")
 # The note is the last thing on the page: what follows these is the script's next line
 set(phone_rows "${switch_row}[^\n]*. .Your phone sets the date and time..\n")
 set(hand_rows "${switch_row}[^\n]*\n +lv_label .46,200 [^\n]*. .Date.\n.*.Dec 17, 2026.\n.*lv_label .46,294 [^\n]*. .Time.\n.*.10:29 AM.\n.*")
-set(check_automatic "automatic 1 on\n.*${open_datetime}${clock_automatic}${set_on}${phone_rows}pixel 300 126: 30D058\n.*${shot_automatic_en}")
-string(APPEND check_automatic "automatic 2 off\n.*${clock_by_hand}${set_off}${hand_rows}pixel 356 126: 383838\n.*${shot_by_hand_en}")
+set(check_automatic "automatic 1 on\n.*${open_datetime}${clock_automatic}${set_on}${phone_rows}pixel ${switch_on} 126: 30D058\n.*${shot_automatic_en}")
+string(APPEND check_automatic "automatic 2 off\n.*${clock_by_hand}${set_off}${hand_rows}pixel ${switch_off} 126: 383838\n.*${shot_by_hand_en}")
 string(APPEND check_automatic "automatic 3 by hand\n.*${open_edit}${play}${first_later}pm: close S:system/preferences/time.xml\n.*${is_set}${open_datetime}time/clock: epoch=1797506940 [^\n]*\n.*${clock_automatic}${set_on}${phone_rows}${shot_automatic_again}")
 string(APPEND check_automatic "automatic 4 taken\n.*${shot_automatic_zh}${clock_by_hand}${shot_by_hand_zh}${open_edit}${play}${first_later}${close_time}${clock_automatic}${first}")
 string(APPEND check_automatic "automatic 5 forgotten\n.*${open_datetime}${clock_none}${set_on}${first_rows}")
@@ -260,8 +272,10 @@ foreach(shot root_en en failed zh back root_zh launcher_zh again root_again laun
     string(REPLACE "@" language_${shot} shot_${shot} "${about_shot}")
 endforeach()
 set(names "lv_label .46,106 [0-9]+x[0-9]+. .English.\n.*lv_label .46,200 [0-9]+x[0-9]+. .简体中文.\n.*")
-set(in_en "settings/locale: language=en [^\n]*\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Language.\n.*${names}pixel 346 125: 30D058\npixel 346 219: 181818\n.*")
-set(in_zh "settings/locale: language=zh [^\n]*\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .语言.\n.*${names}pixel 346 125: 181818\npixel 346 219: 30D058\n.*")
+# The mark, at the right of a row
+math(EXPR mark_x "${screen_w} - 64")
+set(in_en "settings/locale: language=en [^\n]*\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Language.\n.*${names}pixel ${mark_x} 125: 30D058\npixel ${mark_x} 219: 181818\n.*")
+set(in_zh "settings/locale: language=zh [^\n]*\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .语言.\n.*${names}pixel ${mark_x} 125: 181818\npixel ${mark_x} 219: 30D058\n.*")
 set(root_zh "lv_label .54,30 [0-9]+x[0-9]+. .设置.\n.*lv_label .46,106 [0-9]+x[0-9]+. .关于.\n.*lv_label .46,200 [0-9]+x[0-9]+. .日期与时间.\n.*lv_label .46,294 [0-9]+x[0-9]+. .语言.\n.*")
 set(launcher "crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*pm: depth 0\n.*")
 set(check_language "language 1 opened\n.*${shot_root_en}${in_en}${shot_en}")
@@ -305,10 +319,10 @@ own_language(no_phone_zh 0 zh zh 1)
 set(rows_en "lv_label .54,30 [^\n]*. .Language.\n.*lv_label .46,106 [^\n]*. .Same as Phone.\n.*lv_label .46,200 [^\n]*. .English.\n.*lv_label .46,294 [^\n]*. .简体中文.\n.*")
 set(rows_zh "lv_label .54,30 [^\n]*. .语言.\n.*lv_label .46,106 [^\n]*. .跟随手机.\n.*lv_label .46,200 [^\n]*. .English.\n.*lv_label .46,294 [^\n]*. .简体中文.\n.*")
 # The marks of the three rows, and what is at the third's place without the phone's: nothing
-set(mark_first "pixel 346 125: 30D058\npixel 346 219: 181818\npixel 346 313: 181818\n.*")
-set(mark_second "pixel 346 125: 181818\npixel 346 219: 30D058\npixel 346 313: 181818\n.*")
-set(mark_third "pixel 346 125: 181818\npixel 346 219: 181818\npixel 346 313: 30D058\n.*")
-set(mark_last_of_two "pixel 346 125: 181818\npixel 346 219: 30D058\npixel 346 313: 000000\n.*")
+set(mark_first "pixel ${mark_x} 125: 30D058\npixel ${mark_x} 219: 181818\npixel ${mark_x} 313: 181818\n.*")
+set(mark_second "pixel ${mark_x} 125: 181818\npixel ${mark_x} 219: 30D058\npixel ${mark_x} 313: 181818\n.*")
+set(mark_third "pixel ${mark_x} 125: 181818\npixel ${mark_x} 219: 181818\npixel ${mark_x} 313: 30D058\n.*")
+set(mark_last_of_two "pixel ${mark_x} 125: 181818\npixel ${mark_x} 219: 30D058\npixel ${mark_x} 313: 000000\n.*")
 set(check_own "own 1 english\n.*${of_phone_en}${rows_en}${mark_first}${shot_phone_en}")
 string(APPEND check_own "own 2 chosen\n.*${chosen_en}${rows_en}${mark_second}${shot_chosen_en}")
 string(APPEND check_own "own 3 back\n.*${of_phone_en}${rows_en}${mark_first}")
@@ -459,13 +473,15 @@ foreach(shot unset_hours today_en hours_en days_en days_end hours_back today_bac
 endforeach()
 set(turn_on "crown turn 7 28: launched taken\n.*")
 set(turn_back "crown turn -7 -28: launched taken\n.*")
+# The parts stand in the middle, drawn for a width of 342 px
+math(EXPR part_x "(${screen_w} - 342) / 2")
 set(check_steps "steps 1 unset\n.*layers: root launcher launched\n.*foreground: steps\n.*pm: depth 0\n.*steps/days: before=0,0,0,0,0,0,0 today=0,0,0,0,0,0,0 full=10000 goal=10000 mean=0 [^\n]* state=0\n.*.8,432.\n.*.Goal 10,000.\n.*offscreen .Set the time to see when you walked.\n.*${turn_on}${shot_unset_hours}${turn_back}")
 string(APPEND check_steps "steps 2 week\n.*health/steps: steps=6450 goal=10000 [^\n]*\n.*steps/hours: values=0,0,0,0,0,0,320,1180,2010,860,310,420,1350,0,0,0,0,0,0,0,0,0,0,0 full=3000 half=1500 from=8 to=9 state=2\n.*steps/days: before=9120,6480,10310,0,5210,8460,0 today=0,0,0,0,0,0,6450 full=10310 goal=10000 mean=6576 day0=5 day1=6 day2=0 day3=1 day4=2 day5=3 day6=4 state=2\n.*${shot_today_en}")
-string(APPEND check_steps "steps 3 crown\n.*${turn_on}lv_label .34,72 [0-9]+x[0-9]+. .Today by Hour.\n.*.Most from 8:00 to 9:00 .\n.*.18:00.\n.*${shot_hours_en}${turn_on}lv_label .34,72 [0-9]+x[0-9]+. .Last 7 Days.\n.*.6,576 a day on average.\n.*.Fri.\n.*.Thu.\n.*${shot_days_en}${turn_on}${shot_days_end}${turn_back}${shot_hours_back}${turn_back}${shot_today_back}crown turn 1 4: launched taken\n.*lv_label .34,408 [0-9]+x[0-9]+. .Today by Hour.\n.*${shot_between_en}")
+string(APPEND check_steps "steps 3 crown\n.*${turn_on}lv_label .${part_x},72 [0-9]+x[0-9]+. .Today by Hour.\n.*.Most from 8:00 to 9:00 .\n.*.18:00.\n.*${shot_hours_en}${turn_on}lv_label .${part_x},72 [0-9]+x[0-9]+. .Last 7 Days.\n.*.6,576 a day on average.\n.*.Fri.\n.*.Thu.\n.*${shot_days_en}${turn_on}${shot_days_end}${turn_back}${shot_hours_back}${turn_back}${shot_today_back}crown turn 1 4: launched taken\n.*lv_label .${part_x},408 [0-9]+x[0-9]+. .Today by Hour.\n.*${shot_between_en}")
 string(APPEND check_steps "steps 4 finger\n.*${shot_days_up}${shot_today_down}")
 string(APPEND check_steps "steps 5 dark\n.*${turn_on}the screen off\n.*the screen on\n.*${shot_hours_woken}${turn_back}")
 string(APPEND check_steps "steps 6 goal\n.*steps/today: reached=0 wide=0 counted=1\n.*settings/health_set: status=0\n.*alert_goal shown\n.*crown press: alert taken\n.*steps/today: reached=1 wide=0 counted=1\n.*.8,050.\n.*.Goal Reached.\n.*${shot_goal_en}steps/today: reached=1 wide=1 counted=1\n.*${shot_wide_en}")
-string(APPEND check_steps "steps 7 chinese\n.*${shot_wide_zh}crown press: launched taken\n.*${shot_today_zh}${turn_on}.12,345.\n.*.目标达成.\n.*lv_label .34,72 [0-9]+x[0-9]+. .今天每小时.\n.*.13 时到 14 时走得最多.\n.*.18 时.\n.*.步数.\n.*.13:15.\n.*${shot_hours_zh}${shot_hours_zh12}${turn_on}.下午1 时到 2 时走得最多.\n.*.下午6时.\n.*lv_label .34,72 [0-9]+x[0-9]+. .最近七天.\n.*.平均每天 7,418 步.\n.*.目标 8,000.\n.*.周五.\n.*.今天.\n.*.1:15.\n.*${shot_days_zh}${turn_back}${shot_hours_en12}")
+string(APPEND check_steps "steps 7 chinese\n.*${shot_wide_zh}crown press: launched taken\n.*${shot_today_zh}${turn_on}.12,345.\n.*.目标达成.\n.*lv_label .${part_x},72 [0-9]+x[0-9]+. .今天每小时.\n.*.13 时到 14 时走得最多.\n.*.18 时.\n.*.步数.\n.*.13:15.\n.*${shot_hours_zh}${shot_hours_zh12}${turn_on}.下午1 时到 2 时走得最多.\n.*.下午6时.\n.*lv_label .${part_x},72 [0-9]+x[0-9]+. .最近七天.\n.*.平均每天 7,418 步.\n.*.目标 8,000.\n.*.周五.\n.*.今天.\n.*.1:15.\n.*${shot_days_zh}${turn_back}${shot_hours_en12}")
 string(APPEND check_steps "steps 8 press\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*pm: depth 0\n.*${shot_launcher}")
 string(APPEND check_steps "steps 9 nothing\n.*foreground: steps\n.*steps/today: reached=0 wide=0 counted=0\n.*.—.\n.*${shot_nothing_en}steps done")
 add_test(NAME qemu_steps
@@ -594,6 +610,14 @@ set_tests_properties(qemu_control_motion PROPERTIES FIXTURES_REQUIRED qemu_flash
 # it is drawn again as its second goes on, twice; the layers are the root's alone after the tap.
 # Minimal is tried as the system starts, and the picker tries no face as it opens
 # The touch reader's lines of the next tap may come before the console's "frame"
+set(frame_pixels "")
+foreach(at "0 61" "0 391" "-138 227" "136 227" "-125 74" "124 74" "-125 379" "124 379")
+    separate_arguments(at)
+    list(GET at 0 x)
+    list(GET at 1 y)
+    math(EXPR x "${screen_w} / 2 + ${x}")
+    string(APPEND frame_pixels "pixel ${x} ${y}: 383838\n")
+endforeach()
 add_test(NAME qemu_face_pick_close
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/face_pick_close.bridge
                  --flash ${face_pick_close_flash} ${fw})
@@ -601,7 +625,7 @@ set_tests_properties(qemu_face_pick_close PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 90
     PASS_REGULAR_EXPRESSION
-        "face: 1 faces tried in [0-9]+ ms\n.*picker: minimal live\n.*picker opened\npixel 205 61: 383838\npixel 205 391: 383838\npixel 67 227: 383838\npixel 341 227: 383838\npixel 80 74: 383838\npixel 329 74: 383838\npixel 80 379: 383838\npixel 329 379: 383838\n([^\n]*screen: [^\n]*\n)*frame\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*minimal live\n.*picker: minimal on, [0-9]+ ms after the tap\n.*put on\n.*picker opened again\n.*layer: drag right from 5,247, edge left: nobody takes it, no rule of picker's fits\n.*layers: root picker\n.*edge kept\n.*picker: minimal on, [0-9]+ ms after the tap\n.*layers: root\n.*bridge done"
+        "face: 1 faces tried in [0-9]+ ms\n.*picker: minimal live\n.*picker opened\n${frame_pixels}([^\n]*screen: [^\n]*\n)*frame\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*picker: minimal drawn while scrolling, second [0-9]+\n.*minimal live\n.*picker: minimal on, [0-9]+ ms after the tap\n.*put on\n.*picker opened again\n.*layer: drag right from 5,247, edge left: nobody takes it, no rule of picker's fits\n.*layers: root picker\n.*edge kept\n.*picker: minimal on, [0-9]+ ms after the tap\n.*layers: root\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "No memory|cannot|does not|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|faces tried as it opens")
 
@@ -978,15 +1002,21 @@ set_tests_properties(qemu_lang_switch_power_diff PROPERTIES
     WILL_FAIL TRUE)
 
 # What the default face says of the steps and the battery, or that there is nothing to say
+# The ring is at the right of the screen: pixels of its left side, of where it starts, of its right
+# side and of its foot
+math(EXPR ring_left "${screen_w} - 131")
+math(EXPR ring_start "${screen_w} - 59")
+math(EXPR ring_right "${screen_w} - 29")
+math(EXPR ring_foot "${screen_w} - 80")
 string(CONCAT check_face_data
     "steps=8432 goal=10000.*face some\n.*\"8,432\".*\"Goal 10,000\".*\"86\""
-    ".*pixel 50 404: F8D408\n.*pixel 236 404: 383838\n.*pixel 279 372: 30D058\n"
-    ".*face saver\n.*\"8,432\".*\"86\".*pixel 279 372: 30D058\n"
+    ".*pixel 50 404: F8D408\n.*pixel 236 404: 383838\n.*pixel ${ring_left} 372: 30D058\n"
+    ".*face saver\n.*\"8,432\".*\"86\".*pixel ${ring_left} 372: 30D058\n"
     ".*face goal\n.*\"12,345\".*\"Goal reached\".*pixel 236 404: F8D408\n"
     ".*face low zh\n.*\"12,345\".*\"目标 20,000\".*\"15\""
-    ".*pixel 351 326: F8D408\n.*pixel 381 372: 282828\n"
+    ".*pixel ${ring_start} 326: F8D408\n.*pixel ${ring_right} 372: 282828\n"
     ".*face charging zh\n.*\"20,000\".*\"目标达成\".*\"64\""
-    ".*pixel 330 423: 30D058\n.*pixel 279 372: 282828\n"
+    ".*pixel ${ring_foot} 423: 30D058\n.*pixel ${ring_left} 372: 282828\n"
     ".*face zero zh\n.*\"0\".*\"目标 8,000\".*\"100\".*pixel 50 404: 383838\n"
     ".*face none zh\n.*\"—\".*\"步数\""
     ".*face none\n.*\"—\".*\"Steps\".*pixel 50 404: 383838\n.*bridge done")

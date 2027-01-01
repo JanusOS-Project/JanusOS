@@ -61,104 +61,104 @@ wait 800
 # still the next frame is that of the face's next second
 x echo control motion 6 finger
 until 3000 control motion 6 finger
-p 205 486
+p 205 {h-8}
 wait 200
 x finger none 700
-m 205 479
+m 205 {h-15}
 wait 16
-m 205 472
+m 205 {h-22}
 wait 16
-m 205 465
+m 205 {h-29}
 wait 16
-m 205 458
+m 205 {h-36}
 wait 16
-m 205 451
+m 205 {h-43}
 wait 16
-m 205 444
+m 205 {h-50}
 wait 16
-m 205 437
+m 205 {h-57}
 wait 16
-m 205 430
+m 205 {h-64}
 wait 16
-m 205 423
+m 205 {h-71}
 wait 16
-m 205 416
+m 205 {h-78}
 wait 16
-m 205 409
+m 205 {h-85}
 wait 16
-m 205 402
+m 205 {h-92}
 wait 16
-m 205 395
+m 205 {h-99}
 wait 16
-m 205 388
+m 205 {h-106}
 wait 16
-m 205 381
+m 205 {h-113}
 wait 16
-m 205 374
+m 205 {h-120}
 wait 16
-m 205 367
+m 205 {h-127}
 wait 16
-m 205 360
+m 205 {h-134}
 wait 16
-m 205 353
+m 205 {h-141}
 wait 16
-m 205 346
+m 205 {h-148}
 wait 16
-m 205 339
+m 205 {h-155}
 wait 16
-m 205 332
+m 205 {h-162}
 wait 16
-m 205 325
+m 205 {h-169}
 wait 16
-m 205 318
+m 205 {h-176}
 wait 16
-m 205 311
+m 205 {h-183}
 wait 16
-m 205 304
+m 205 {h-190}
 wait 16
-m 205 297
+m 205 {h-197}
 wait 16
-m 205 290
+m 205 {h-204}
 wait 16
-m 205 283
+m 205 {h-211}
 wait 16
-m 205 276
+m 205 {h-218}
 wait 16
-m 205 269
+m 205 {h-225}
 wait 16
-m 205 262
+m 205 {h-232}
 wait 16
-m 205 255
+m 205 {h-239}
 wait 16
-m 205 248
+m 205 {h-246}
 wait 16
-m 205 241
+m 205 {h-253}
 wait 16
-m 205 234
+m 205 {h-260}
 wait 16
-m 205 227
+m 205 {h-267}
 wait 16
-m 205 220
+m 205 {h-274}
 wait 16
-m 205 213
+m 205 {h-281}
 wait 16
-m 205 206
+m 205 {h-288}
 wait 16
-m 205 199
+m 205 {h-295}
 wait 16
-m 205 192
+m 205 {h-302}
 wait 16
-m 205 185
+m 205 {h-309}
 wait 16
-m 205 178
+m 205 {h-316}
 wait 16
-m 205 171
+m 205 {h-323}
 wait 16
-m 205 164
+m 205 {h-330}
 wait 16
-m 205 157
+m 205 {h-337}
 wait 16
-m 205 150
+m 205 {h-344}
 wait 16
 r
 wait 700

@@ -672,6 +672,11 @@ instead, for a test in which it matters that drawing takes time.
   `until 3000 pm: depth` after `x wm`; `x tree` has none and needs no wait. A
   `wait` is for a gesture, or for a motion whose end the board does not print.
 - `shot` saves the last whole frame while the board stands still.
+- `{w}` and `{h}` in a line are the screen's size, and `{w-64}`, `{w/2+133}` or
+  `{w*220+512/1024}` what is worked out from it, one step after another from the
+  left. Name a place so that goes by the right or the bottom edge or by the
+  middle, in an `until` line too. In the checks of the CTests `screen_w` and
+  `screen_h` are the same ([the ULTRA3's screen](#the-ultra3s-screen)).
 
 `--shot FILE` runs without a script and saves the first frame the board
 stays still on. It also prints the most lit pixels any whole frame had until

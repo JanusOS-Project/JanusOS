@@ -62,26 +62,26 @@ until 3000 layers: root
 # A finger from the lower edge of the face: given back, and then up. In the launcher it brings nothing
 x echo control rise
 until 3000 control rise
-p 205 486
+p 205 {h-8}
 wait 100
-m 205 470
+m 205 {h-24}
 until 3000 control center follows the finger
-m 205 440
+m 205 {h-54}
 wait 30
-m 205 410
+m 205 {h-84}
 wait 300
 shot control_drawn.png
 r
 until 3000 control center closed
 x wm
 until 3000 layers: root
-p 205 486
+p 205 {h-8}
 wait 30
-m 205 420
+m 205 {h-74}
 until 3000 control center follows the finger
-m 205 330
+m 205 {h-164}
 wait 30
-m 205 240
+m 205 {h-254}
 wait 30
 r
 wait 800
@@ -92,11 +92,11 @@ until 3000 control center closed
 x crown press
 until 3000 crown press: root taken
 wait 900
-p 205 486
+p 205 {h-8}
 wait 100
-m 205 400
+m 205 {h-94}
 until 3000 nobody takes it, no rule of launcher's fits
-m 205 300
+m 205 {h-194}
 wait 30
 r
 wait 900

@@ -17,27 +17,27 @@ x echo picker opened
 until 5000 picker opened
 # The frame of the card in the middle, whole round its picture once the zoom is over: the middle
 # of each side, and a point of each rounded corner
-x pixel 205 61
-until 5000 pixel 205 61:
-x pixel 205 391
-until 5000 pixel 205 391:
-x pixel 67 227
-until 5000 pixel 67 227:
-x pixel 341 227
-until 5000 pixel 341 227:
-x pixel 80 74
-until 5000 pixel 80 74:
-x pixel 329 74
-until 5000 pixel 329 74:
-x pixel 80 379
-until 5000 pixel 80 379:
-x pixel 329 379
-until 5000 pixel 329 379:
+x pixel {w/2} 61
+until 5000 pixel {w/2} 61:
+x pixel {w/2} 391
+until 5000 pixel {w/2} 391:
+x pixel {w/2-138} 227
+until 5000 pixel {w/2-138} 227:
+x pixel {w/2+136} 227
+until 5000 pixel {w/2+136} 227:
+x pixel {w/2-125} 74
+until 5000 pixel {w/2-125} 74:
+x pixel {w/2+124} 74
+until 5000 pixel {w/2+124} 74:
+x pixel {w/2-125} 379
+until 5000 pixel {w/2-125} 379:
+x pixel {w/2+124} 379
+until 5000 pixel {w/2+124} 379:
 x echo frame
 until 5000 frame
 # Minimal, beside the middle, scrolled there: live. Held half way through a drag, the strip
 # scrolling, it is drawn again as its second goes on; back where it was, then tapped: it is put on
-p 390 250
+p {w-20} 250
 r
 wait 1500
 p 300 250
@@ -134,7 +134,7 @@ until 5000 pm: depth
 x echo edge kept
 until 5000 edge kept
 # Minimal, scrolled away, tapped back to the middle; the face in use, tapped, zooms back
-p 390 250
+p {w-20} 250
 r
 wait 1500
 p 205 247

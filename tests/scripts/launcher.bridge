@@ -98,7 +98,8 @@ x wm
 until 2000 pm: depth
 x crown press
 wait 600
-p 293 247
+# Drawn on by one icon, 220/1024 of the width
+p {w*220+512/1024+205} 247
 wait 65
 m 205 247
 wait 140
@@ -121,7 +122,7 @@ until 2000 crown press: root taken
 wait 600
 x launcher viewport
 until 2000 grid 0 0 zoom 220 preview 0
-p 293 247
+p {w*220+512/1024+205} 247
 wait 65
 m 205 247
 wait 140
@@ -129,7 +130,7 @@ r
 until 2000 sim_screen: release 205 247
 wait 600
 x launcher viewport
-until 2000 grid -88 0 zoom 220 preview 0
+until 2000 grid -{w*220+512/1024} 0 zoom 220 preview 0
 x crown 3
 wait 180
 x launcher viewport
