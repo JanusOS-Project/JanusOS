@@ -132,22 +132,22 @@ for app in main jbm; do
 		fail "build of $app for hk10promax"
 	fi
 done
-# The Pro Max+'s variant: its own files are its board's, found through the fallback in
-# cmake/janus_app_board.cmake, and its model its variant's (main/Kconfig)
-for app in main jbm; do
-	dir=$out/${app}_hk10promax_plus
+# The variants of the Pro Max+ and, for JBM, the ULTRA3: their own files are their board's, found
+# through the fallback in cmake/janus_app_board.cmake, and their model their variant's (main/Kconfig)
+for built in main:plus jbm:plus jbm:ultra3; do
+	app=${built%:*}
+	variant=${built#*:}
+	dir=$out/${app}_hk10promax_$variant
 	rm -rf "$dir"
-	if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b hk10promax/sf32lb525uc6/plus -d "$dir" \
-	   "$tests/../$app"; then
-		ctest --test-dir "$dir" --output-on-failure || fail "ctest of $app on hk10promax/plus"
+	if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b "hk10promax/sf32lb525uc6/$variant" \
+	   -d "$dir" "$tests/../$app"; then
+		ctest --test-dir "$dir" --output-on-failure || fail "ctest of $app on hk10promax/$variant"
 	else
-		fail "build of $app for hk10promax/plus"
+		fail "build of $app for hk10promax/$variant"
 	fi
 done
-# The ULTRA3's variant, which JanusOS runs on from RAM, with the shell, whose lcd command knows its
-# panel. That panel's driver is there alone, and in no other watch's program: nothing tells its IC
-# from every other one. The charger is set up and the processor's supply goes with its clock, as on
-# the Pro Max+
+# JanusOS for the ULTRA3, as a RAM image, with the shell, whose lcd command knows its panel. The
+# charger is set up and the processor's supply goes with its clock, as on the Pro Max+
 dir=$out/main_hk10promax_ultra3
 rm -rf "$dir"
 if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b hk10promax/sf32lb525uc6/ultra3 -d "$dir" \
@@ -162,11 +162,24 @@ for line in CONFIG_JANUS_MODEL=\"hk10ultra3\" CONFIG_DISPLAY_SH8603=y CONFIG_CHA
 done
 ! grep -q '^CONFIG_CHARGER_ETA4662_AS_FOUND=y$' "$dir/zephyr/.config" ||
 	fail "main on hk10promax/ultra3: the charger is left as it is found"
-! grep -qE '^CONFIG_DISPLAY_(ILI8688F|FT2308)=y$' "$dir/zephyr/.config" ||
-	fail "main on hk10promax/ultra3: another watch's panel"
-for dir in main_hk10promax jbm_hk10promax main_hk10promax_plus jbm_hk10promax_plus; do
-	! grep -q '^CONFIG_DISPLAY_SH8603=y$' "$out/$dir/zephyr/.config" ||
-		fail "$dir: the ULTRA3's panel"
+# Each program has the panels of its own watches and no other's: nothing tells the ULTRA3's IC from
+# every other one, and that watch has none of the others. And each JBM installs on the watches whose
+# panel it has, and on those alone (jbm/Kconfig.watches)
+for built in hk10promax hk10promax_plus hk10promax_ultra3; do
+	panels='CONFIG_DISPLAY_FT2308=y CONFIG_DISPLAY_ILI8688F=y '
+	serves='CONFIG_JBM_SERVES_PROMAX=y '
+	if [[ $built == hk10promax_ultra3 ]]; then
+		panels='CONFIG_DISPLAY_SH8603=y '
+		serves='CONFIG_JBM_SERVES_ULTRA3=y '
+	fi
+	for app in main jbm; do
+		got=$(grep -E '^CONFIG_DISPLAY_(FT2308|ILI8688F|SH8603)=y$' \
+			"$out/${app}_$built/zephyr/.config" | sort | tr '\n' ' ' || true)
+		[[ $got == "$panels" ]] || fail "${app}_$built: its panels are $got"
+	done
+	got=$(grep -E '^CONFIG_JBM_SERVES_\w+=y$' "$out/jbm_$built/zephyr/.config" | sort |
+		tr '\n' ' ' || true)
+	[[ $got == "$serves" ]] || fail "jbm_$built: it serves $got"
 done
 JANUS_BOARD_BUILD_MAIN="$out/main_${board//\//_}" \
 	JANUS_BOARD_BUILD_WATCH="$out/main_hk10promax" \
@@ -215,7 +228,7 @@ for dir in jbm_hk10promax_dev jbm_hk10promax_plus_dev; do
 	! grep -q '^CONFIG_JANUS_SCREEN_TOUCH=y$' "$out/$dir/zephyr/.config" ||
 		fail "$dir: screen touch is enabled"
 done
-for dir in jbm_hk10promax jbm_hk10promax_plus; do
+for dir in jbm_hk10promax jbm_hk10promax_plus jbm_hk10promax_ultra3; do
 	grep -q '^CONFIG_INPUT_FT3168=y$' "$out/$dir/zephyr/.config" ||
 		fail "$dir: touch driver is not enabled"
 done

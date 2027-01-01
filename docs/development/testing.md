@@ -62,7 +62,7 @@ runs the fixture check early and runs `RealBoardBuilds` against its own fresh
 | JanusOS and JBM CTest | Script assertions, screenshots, boot and recovery behavior |
 | CTest label `companion`, in builds of their own | The link to a phone over a virtual radio ([below](#a-phone-for-qemu)). Not part of `tests/run.sh` |
 | `.github/ci.sh e2e`, in builds of its own | A watch from its first JBM on, with JBM, JanusOS and the web page's library ([below](#the-life-of-a-watch)). Not part of `tests/run.sh` |
-| Watch builds and host-side checks | Both model variants, image layout and development configuration. For the HK10 ULTRA3 JanusOS alone, as a RAM image |
+| Watch builds and host-side checks | Every model's variant, image layout and development configuration, and that each program has its own watches' panels and each JBM serves those watches alone. JanusOS for the HK10 ULTRA3 as a RAM image |
 
 The application lifecycle test keeps the watch face in view for a full
 cycle of its ten second digits before opening apps. This exercises the
