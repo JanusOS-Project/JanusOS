@@ -837,8 +837,34 @@ static bool breathe_icon(int *x, int *y)
 
 /* ---------------------------------------------------------------- the rows */
 
-/* The window whose launcher every later one has to be like */
-#define LAUNCHER 1
+/* The launcher at rest, with the icon of what it was left for last in the middle, or the face's as
+ * it opens from that, and nothing missing */
+static bool rests_with(const char *name, char *note, size_t size)
+{
+	bool drawn = all_drawn();
+
+	return ws_launcher_rests(name, note, size) && drawn;
+}
+
+static bool at_face(char *note, size_t size)
+{
+	return rests_with(NULL, note, size);
+}
+
+static bool at_settings(char *note, size_t size)
+{
+	return rests_with(WS_SETTINGS, note, size);
+}
+
+static bool at_steps(char *note, size_t size)
+{
+	return rests_with("steps", note, size);
+}
+
+static bool at_breathe(char *note, size_t size)
+{
+	return rests_with("breathe", note, size);
+}
 
 /* The control center after a side press, which the layer on top leaves: over the destination in
  * front, with so many pages open over that one's own */
@@ -890,15 +916,14 @@ static bool breathe_icon(int *x, int *y)
 	IN_APP(what_, WS_TAP, name_, target_, value_, check_, .at = (icon_), .label = "title", \
 	       .text = (title_), __VA_ARGS__)
 
-/* The launcher as it was, after a press that the layer on top takes */
-#define TO_LAUNCHER(what_, taker_) \
-	{ .what = (what_),         \
-	  .event = WS_PRESS,       \
-	  .taker = (taker_),       \
-	  .layer = "launcher",     \
-	  .front = ws_none,        \
-	  .view = LAUNCHER,        \
-	  .check = none_missing }
+/* The launcher, after a press that the layer on top takes */
+#define TO_LAUNCHER(what_, taker_, check_) \
+	{ .what = (what_),                 \
+	  .event = WS_PRESS,               \
+	  .taker = (taker_),               \
+	  .layer = "launcher",             \
+	  .front = ws_none,                \
+	  .check = (check_) }
 
 /* The part of Steps that so many parts of a turn bring */
 #define STEPS_TURN(what_, parts_, part_, check_)                                           \
@@ -990,16 +1015,16 @@ static bool breathe_icon(int *x, int *y)
 		CENTER(l_ " about", "preferences", 1, none_missing),                              \
 		ABOUT(l_ " about again", WS_SIDE_PRESS, about_, LIST_STEP, .taker = "control",    \
 		      .until = center_gone),                                                      \
-		TO_LAUNCHER(l_ " about press", "app")
+		TO_LAUNCHER(l_ " about press", "app", at_settings)
 
 /* The launcher, which is as it was, and Settings from there */
 #define OVER_LAUNCHER(l_, settings_)                                                         \
 	CENTER(l_ " launcher", ws_none, 0, none_missing),                                    \
 		UNDER(l_ " launcher again", WS_SIDE_PRESS, "control", "launcher", ws_none,   \
-		      .view = LAUNCHER),                                                     \
+		      .check = at_settings),                                                 \
 		OPEN_APP(l_ " settings", settings_icon, "preferences", settings_, "list", 0, \
 			 text_drawn),                                                        \
-		TO_LAUNCHER(l_ " settings press", "launched")
+		TO_LAUNCHER(l_ " settings press", "launched", at_settings)
 
 /* Steps with what the watch has counted, a part at a time, and back with a week made up */
 #define PAGES_OF_STEPS(l_, steps_)                                                                 \
@@ -1013,7 +1038,8 @@ static bool breathe_icon(int *x, int *y)
 		IN_APP(l_ " days walked", WS_ACTION, "steps", "pages", 2 * STEPS_PART * LIST_STEP, \
 		       days, .action = walk),                                                      \
 		STEPS_TURN(l_ " hours walked", -1, 1, hours),                                      \
-		STEPS_TURN(l_ " today", -1, 0, today), TO_LAUNCHER(l_ " steps press", "launched")
+		STEPS_TURN(l_ " today", -1, 0, today),                                             \
+		TO_LAUNCHER(l_ " steps press", "launched", at_steps)
 
 /* A session of Breathe with each tap of its rhythm up to the third breath out, and the center over
  * it. A window after that may last into the fourth breath */
@@ -1032,7 +1058,7 @@ static bool breathe_icon(int *x, int *y)
 		       .until = over, .score = WS_ANY, .score_ms = TAP_MS),                        \
 		IN_APP(l_ " tap ok", WS_TAP, "breathe", "minutes", 1, text_drawn, .id = "ok",      \
 		       .label = "title", .text = (breathe_)),                                      \
-		TO_LAUNCHER(l_ " breathe press", "launched")
+		TO_LAUNCHER(l_ " breathe press", "launched", at_breathe)
 
 /* What the health service has to say while nobody looks: it lights the screen, is felt once and
  * goes by itself */
@@ -1079,7 +1105,7 @@ static bool breathe_icon(int *x, int *y)
  * of that one */
 #define PAGES_OF_SETTINGS(l_, settings_, display_, timeout_, vibration_, quiet_, from_, sit_,    \
 			  interval_)                                                             \
-	TO_LAUNCHER(l_ " face press", "root"),                                                   \
+	TO_LAUNCHER(l_ " face press", "root", at_face),                                          \
 		OPEN_APP(l_ " settings", settings_icon, "preferences", settings_, "list", 0,     \
 			 text_drawn),                                                            \
 		ROOT_END(l_ " settings turn +40", WS_TURN, settings_, PAST_THE_END("launched")), \
@@ -1105,17 +1131,12 @@ static bool breathe_icon(int *x, int *y)
 		SETTING(l_ " tap interval", WS_TAP, 2, "list", interval_, .id = "interval"),     \
 		SETTING(l_ " interval back", WS_TAP, 1, "list", sit_, .id = "back"),             \
 		ROOT_END(l_ " sit back", WS_TAP, settings_, .id = "back"),                       \
-		TO_LAUNCHER(l_ " settings press", "launched"),                                   \
+		TO_LAUNCHER(l_ " settings press", "launched", at_settings),                      \
 		FACE(l_ " tap face", WS_TAP, text_drawn, .at = face_icon),                       \
 		FACE(l_ " staging", WS_NOTHING, staged)
 
 static const struct ws_step s_steps[] = {
-	/* The launcher at rest, to compare each later one with */
-	{ .what = "face crown press",
-	  .event = WS_PRESS,
-	  .taker = "root",
-	  .layer = "launcher",
-	  .front = ws_none },
+	TO_LAUNCHER("face crown press", "root", at_face),
 	{ .what = "launcher crown press",
 	  .event = WS_PRESS,
 	  .taker = "launcher",

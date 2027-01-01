@@ -188,10 +188,10 @@ shot settings_language_launcher_zh.png
 x clock run
 until 3000 clock running
 
-# Settings, whose icon is where it was, and Language built in Chinese; to English from there
+# Settings, whose icon is in the middle now, and Language built in Chinese; to English from there
 x echo language 6 again
 until 3000 language 6 again
-p 293 247
+p {w/2} {h/2}
 wait 60
 r
 wait 1000

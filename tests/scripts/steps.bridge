@@ -378,7 +378,7 @@ until 3000 clock running
 x crown press
 until 3000 crown press: launched taken
 wait 1500
-p 249 323
+p {w/2} {h/2}
 wait 60
 r
 wait 2500
@@ -456,7 +456,7 @@ x echo steps 9 nothing
 until 3000 steps 9 nothing
 x dc set health/steps steps=0 goal=0
 wait 100
-p 249 323
+p {w/2} {h/2}
 wait 60
 r
 wait 2500

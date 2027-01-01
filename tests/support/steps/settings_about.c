@@ -240,8 +240,9 @@ static const struct ws_step s_steps[] = {
 	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
-	/* 9: the press is a launched destination's back: the launcher, as Settings found it */
-	PRESS("9 settings crown press", "launched", "launcher", 1),
+	/* 9: the press is a launched destination's back: the launcher as it was under Settings,
+	 * whose icon is in the middle */
+	PRESS("9 settings crown press", "launched", "launcher", 2),
 	/* 10: and the next one opens the face */
 	PRESS("10 launcher crown press", "launcher", "root", 0),
 };

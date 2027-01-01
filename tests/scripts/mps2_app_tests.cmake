@@ -8,7 +8,7 @@
 include(${CMAKE_CURRENT_LIST_DIR}/mps2_launcher.cmake)
 
 # Each test on a flash file of its own, removed first, as in mps2_tests.cmake
-set(launcher_cases contact home interrupt nested crown press)
+set(launcher_cases contact home interrupt nested crown press rest)
 if(CONFIG_JANUS_LAUNCHER_ICON_KB GREATER 0)
     list(APPEND launcher_cases cache)
 endif()
@@ -128,8 +128,6 @@ endforeach()
 # In Chinese its Latin letters are Noto Sans SC's, so the comparisons above can tell
 set_tests_properties(qemu_strip_language_zh PROPERTIES WILL_FAIL TRUE)
 
-# How far the grid goes from one icon to the next at rest: 220/1024 of the width
-math(EXPR pitch "(${screen_w} * 220 + 512) / 1024")
 add_test(NAME qemu_launcher
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/launcher.bridge --flash ${launcher_flash} ${fw})
 set_tests_properties(qemu_launcher PROPERTIES
@@ -150,6 +148,10 @@ set(check_interrupt "foreground: hello1.*clock held\n.*crown turn 12 48: launche
 set(check_press "crown turn 0 1: launcher ignored\ncrown press: launcher taken\ncrown turn 0 1: (launcher|root) ignored\n.*layers: root\nroot: .face..*press one\n.*grid -${pitch} 0 zoom 220.*crown turn 0 -1: launcher ignored\ncrown press: launcher taken\ncrown turn 0 5: launcher ignored\ncrown up\ncrown turn 0 1: launcher ignored\ncrown turn 0 -1: (launcher|root) ignored\n.*layers: root\nroot: .face..*press two\n.*layers: root\nroot: .face..*grid 0 0 zoom 220.*layers: root\nroot: .face..*press done")
 set(check_nested "layers: root launcher launched power\n.*pm: depth 0.*layers: root launcher launched\n.*pm: depth 0.*layers: root launcher launched app\n.*pm: depth 1.*layers: root launcher launched app power.*foreground: hello0.*pm: depth 1\n.*crown turn -2 -8: power ignored\n.*crown press: power taken\n.*layers: root launcher launched app\n.*pm: depth 1\n.*crown press: app taken\n.*crown press: app taken\n.*shot: launcher_nested_resumed.png, [1-9][0-9]+ lit pixels\n.*layers: root launcher launched app\n.*pm: depth 1\n.*crown press: app taken\n.*layers: root launcher\n.*pm: depth 0\n.*crown press: launcher taken\n.*layers: root\n.*pm: depth 0\n.*nested done")
 set(check_crown "crown turn 3 12: root ignored\ncrown press: root taken\n.*preview [1-9][0-9]+.*zoom 220 preview 0.*preview [1-9][0-9]+.*layers: root launcher\n.*zoom 220 preview 0.*layers: root launcher\n.*preview [1-9][0-9]+.*layers: root launcher\n.*preview [1-9][0-9]+.*layers: root launcher launched.*foreground: hello0.*crown turn -1 -4: launched ignored\ncrown press: launched taken\n.*layers: root launcher\n.*layers: root launcher launched.*foreground: hello0.*layers: root\nroot: .face..*detents done")
+# A grid that is panned: it goes as far as the finger, and stays there
+math(EXPR left_x "(${pitch} * 128 + 128) / 256 + 60")
+math(EXPR left_y "(${pitch} * 222 + 128) / 256 + 6")
+rest_check(check_rest hello0 hello1 "-${left_x} -${left_y}" "-${left_x} -${left_y}")
 
 launcher_tests(${launcher_cases})
 
@@ -158,3 +160,4 @@ compare_grid(standby initial restored)
 compare_grid(standby cold after_wake)
 compare_grid(nested detail resumed)
 compare_grid(interrupt face_offscreen face_redrawn)
+compare_rest()

@@ -373,7 +373,7 @@ which they do not compile. The others expect the firmware's own launcher.
 | `daily_pages` | What a day opens, in English and then in Chinese: the [control center](../architecture/control-center.md) over the face, a page of Settings, the launcher, [Steps](../architecture/steps.md) and a session of [Breathe](../architecture/breathing.md), its buttons and pages, and the side key, the crown and a pull down that end it, with what is under it as it was; the parts of Steps by the crown, also with a week made up; 24 s of a session with each pulse of its rhythm; the [reminder to get up and the step goal](../architecture/alerts.md) in the dark, gone by themselves; and Settings' pages for the display, vibration, Do Not Disturb and the reminder, with those under them. No missing glyph, no page that does not open, the staging peak of each language in the log, and the settings put back. It takes 2 min 40 s |
 | `daily_speed` | The [performance budgets](../architecture/performance.md#budgets) for the same pages, with `-DCONFIG_JANUS_GUI_PROFILE=y`: the control center within 100 ms of the side key over the face, the launcher and a session of Breathe, also in the middle of a breath; its sheet, the content of Steps under a finger and the crown, and Breathe's flower at the pace of the launcher's grid |
 | `early_light` | The panel's [power before the light](../architecture/power-management.md#power-before-the-light): 100 turns of the wrist that come to nothing, one without an end, and raises with and without a turn before them, with the time from each to its first frame. An arm that is put back ends each of these looks, but not one at a watch that was used |
-| `launcher_settings` | Settings [opened from the launcher](../architecture/system-surfaces.md#watch-test) by a tap, the watch face by the crown, and both left by crown presses |
+| `launcher_settings` | Settings [opened from the launcher](../architecture/system-surfaces.md#watch-test) by a tap, the watch face by the crown, and both left by crown presses, with the icon of the one that was left in the middle |
 | `music` | [Now Playing](../architecture/now-playing.md) with the table in the phone's place, in an image without `companion.conf`: the sign on the face, the page by it and both ways back, a title that runs, the control center over that, the volume, a pause, the next track twice, the second one Chinese unless `JANUS_RAM_IMAGE_SKIP_FONTS` leaves its font out, and the page from the launcher. The log has how long each cover took from its bytes to the page and, with `-DCONFIG_JANUS_GUI_PROFILE=y`, the pace of the running title |
 | `page_close` | `hello3`'s second page [closed](../architecture/system-surfaces.md#watch-test) by its back button and by an edge swipe, and the system notice, replaced, tapped through, and gone by itself and with the panel |
 | `settings_about` | Settings' [About page](../architecture/system-surfaces.md#watch-test) against the watch's topics, its scroll indicator after a detent and gone 1.5 s later, its list past its end by the crown and back at it, and the root by the chevron |
@@ -860,32 +860,43 @@ less than a second since the hold. Both frames are identical in every run.
 For repeated JBM transfer tests, run CTest
 anew for each iteration so the fixture recreates the flash image.
 
-The Settings launcher test, `qemu_launcher_settings`, opens Settings, the
-system surface, twice by a tap on its icon beside the watch face's. Each time
-`x wm` must show `preferences` in front and
-`x tree` its translated title, and a crown press must return to the
-launcher as it was. `qemu_launcher_settings_again` compares the two redrawn
-launcher frames, `launcher_settings_tapped.png` and
-`launcher_settings_again.png`. `qemu_launcher_pair` checks what a
-[grid that is seen whole](../architecture/window-management.md#the-grid-of-the-launcher)
-does: a drag, a turn of the crown that opens nothing and a tap taken back
-during its slide each leave it where it was, which three tests compare by
-pixels, and one press or a whole turn opens the watch face from rest, from an
-overview and under a finger. The crown opening an application's icon, and a
-grid that is panned, are for the build with the
-[tests' applications](#the-tests-applications). The
-`wm` Twister suite covers the same destination rules without QEMU's
-bridge: catalog validation, cell placement, letter tiles and the app
-manager's rows for a surface, through a test surface that can refuse to
-enter. It also changes the language under an open launcher, whose cached
-letter must be the new title's; `qemu_launcher_standby` changes it with the
-launcher closed, whose kept picture must go. Its `janus.wm.turn`
-configuration has a watch face and a display that keeps LVGL waiting as long
-as the watch's. It turns the crown on the launcher at several paces and
-checks in every frame that the page to open is there, up to date, and grows
-without a jump. The configuration with the control center opens the face picker,
-too: a name must not show before all its glyphs are there, a scroll must not begin
-the next card anew, and from the second opening on no card may be black.
+The Settings launcher test, `qemu_launcher_settings`, opens Settings, the system
+surface, twice by a tap on its icon beside the watch face's. Each time `x wm`
+must show `preferences` in front and `x tree` its translated title, and a crown
+press must return to the launcher with its icon in the middle.
+`qemu_launcher_settings_again` compares the two redrawn launcher frames,
+`launcher_settings_tapped.png` and `launcher_settings_again.png`.
+`qemu_launcher_pair` checks what a [grid that is seen
+whole](../architecture/window-management.md#the-grid-of-the-launcher) does: a
+drag, a turn of the crown that opens nothing and a tap taken back during its
+slide each leave it where it was, which three tests compare by pixels, and one
+press or a whole turn opens the watch face from rest, from an overview and under
+a finger.
+
+`qemu_launcher_rest` has the icon of the application that was left in the
+middle. It opens one from the rim of the grid, the same one from the middle and
+a second one. The frame right after a page has closed must be the one that is
+there a second later. A drag, a turn taken back and a whole turn work from
+there, one press opens the watch face from there, and from that the launcher
+opens as at first. `qemu_launcher_rest_left` and its like compare the frames. It
+runs in both builds: the plain one's grid is seen whole, that of the [tests'
+applications](#the-tests-applications) is panned. Run it on both sizes of screen
+after a change to the grid.
+
+The `wm` Twister suite covers the same destination rules without QEMU's bridge:
+catalog validation, cell placement, letter tiles and the app manager's rows for
+a surface, through a test surface that can refuse to enter. It also changes the
+language under an open launcher, whose cached letter must be the new title's;
+`qemu_launcher_standby` changes it with the launcher closed, whose kept picture
+must go. Its `janus.wm.turn` configuration has a watch face and a display that
+keeps LVGL waiting as long as the watch's. It turns the crown on the launcher at
+several paces and checks in every frame that the page to open is there, up to
+date, and grows without a jump. It leaves applications of a grid that is panned
+and of one that is seen whole, and checks in every frame that the page closes
+into its icon in the middle and that the grid does not move after it. The
+configuration with the control center opens the face picker, too: a name must
+not show before all its glyphs are there, a scroll must not begin the next card
+anew, and from the second opening on no card may be black.
 
 `qemu_breathe` runs the sessions of [Breathe](../architecture/breathing.md).
 The crown sets two minutes, and the session's shots must have as many lit

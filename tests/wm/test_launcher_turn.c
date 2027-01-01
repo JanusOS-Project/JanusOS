@@ -5,7 +5,8 @@
  * wm tests: the picture of the page that a turn of the crown opens from the launcher's grid. It is
  * there before the zoom has got to where it shows, however fast the turn and however soon after
  * the press that opens the menu, and shows the page as it is now. One that comes late, of a page
- * that had to be built first, starts as large as the icon.
+ * that had to be built first, starts as large as the icon. And where the grid is once a page has
+ * gone back into its icon, in a group of icons that is seen whole as in one that is panned.
  *
  * Built apart from the other groups (testcase.yaml, janus.wm.turn), with a strip that has a watch
  * face, and on a display that keeps LVGL waiting as the watch's does: a frame takes a while to
@@ -29,6 +30,7 @@
 #include "wm/input.h"
 #include "wm/launcher.h"
 #include "wm/layer.h"
+#include "wm/navigation.h"
 #include "wm/root.h"
 #include "wm/wm.h"
 
@@ -112,10 +114,13 @@ static unsigned differs(gui_surface_t id, lv_obj_t *page)
 	return n;
 }
 
+/* There is no memory for a picture of a page */
+static bool s_no_picture;
+
 /* The launcher's page is the scene's plane 1, through the linker (CMakeLists.txt) */
 bool __wrap_gui_scene_snapshot(struct gui_scene *s, unsigned i, gui_surface_t image)
 {
-	bool taken = __real_gui_scene_snapshot(s, i, image);
+	bool taken = !(i == 1 && s_no_picture) && __real_gui_scene_snapshot(s, i, image);
 
 	if (i == 1 && taken) {
 		s_page.there = true;
@@ -417,9 +422,8 @@ static void swipe_on(void)
 	CHECK_EQ(root_index(), from + 1);
 }
 
-/* A tap on the icon of a slot, the grid at rest, opens that app; back again the grid, which is too
- * large to be seen whole, has it in the middle */
-static void centre(unsigned slot)
+/* Where the icon of a slot is drawn now, for a grid at its normal size */
+static struct honey_cell icon_of(unsigned slot)
 {
 	struct launcher_model model = { 0 };
 	struct honey_cell c = { 0 };
@@ -429,14 +433,261 @@ static void centre(unsigned slot)
 	model.grid.y = launcher_viewport().y;
 	CHECK(honey_cell_at(&model.grid, slot, &c));
 	launcher_model_close(&model);
+	return c;
+}
+
+static void tap(unsigned slot)
+{
+	struct honey_cell c = icon_of(slot);
+
 	finger(0, c.x, c.y, true);
 	go(70);
 	finger(0, c.x, c.y, false);
+}
+
+/* A tap on the icon of a slot, the grid at rest, opens that app; back again the grid has it in the
+ * middle */
+static void centre(unsigned slot)
+{
+	tap(slot);
 	go(1500);
 	CHECK(on_top("launched"));
 	key();
 	go(1500);
 	CHECK(on_top("launcher"));
+}
+
+/* The launcher's catalog with no more icons than are seen whole, instead of the real one */
+static bool s_few;
+
+const struct apps_catalog *__real_apps_catalog(void);
+const struct apps_catalog *__wrap_apps_catalog(void);
+
+const struct apps_catalog *__wrap_apps_catalog(void)
+{
+	static const char *const names[] = { "hello0", "hello1", "tsurface", "hello3" };
+	static const struct apps_desc *items[DC_ARRAY_SIZE(names)];
+	static const struct apps_catalog few = { items, DC_ARRAY_SIZE(names) };
+
+	if (!s_few)
+		return __real_apps_catalog();
+	for (size_t i = 0; i < few.count; i++) {
+		items[i] = apps_find(__real_apps_catalog(), names[i]);
+		CHECK(items[i] != NULL);
+	}
+	return &few;
+}
+
+static unsigned slot_of(const char *name)
+{
+	const struct apps_catalog *c = apps_catalog();
+	unsigned slot = 1;
+
+	for (size_t i = 0; i < c->count; i++) {
+		if (!strcmp(c->items[i]->name, name))
+			return slot;
+		slot += !(c->items[i]->flags & APP_HIDDEN);
+	}
+	CHECK(false);
+	return 0;
+}
+
+/* The grid is at rest with that icon in the middle, and nothing moves it any more */
+static void rests_with(unsigned slot, unsigned line)
+{
+	int before = test_failures;
+	struct launcher_view is = launcher_viewport();
+
+	CHECK(on_top("launcher"));
+	CHECK_EQ(is.zoom, HONEY_NORMAL_ZOOM);
+	CHECK(!is.preview && is.reveal < 0);
+	CHECK_EQ(icon_of(slot).x, PANEL_W / 2);
+	CHECK_EQ(icon_of(slot).y, PANEL_H / 2);
+	for (int i = 0; i < 60; i++) {
+		struct launcher_view now;
+
+		go(10);
+		now = launcher_viewport();
+		if (now.x != is.x || now.y != is.y || now.zoom != is.zoom) {
+			CHECK(!"the grid moved");
+			break;
+		}
+	}
+	if (test_failures != before)
+		printf("  with slot %u, line %u\n", slot, line);
+}
+
+/* A page on its way into its icon: its circle in the frames, from one to the next ever smaller */
+static struct {
+	unsigned frames, grew, aside;
+	int radius;
+} s_closing;
+
+static void follow_page(void)
+{
+	const lv_area_t *at = &s_page.at.bounds;
+
+	look();
+	if (!s_page.there || !s_page.at.opacity)
+		return;
+	s_closing.frames++;
+	s_closing.grew += s_closing.radius && s_page.at.radius > s_closing.radius;
+	s_closing.radius = s_page.at.radius;
+	/* About the middle of the screen, where its icon is from the first frame to the last */
+	s_closing.aside += LV_ABS(at->x1 + at->x2 + 1 - PANEL_W) > 2 ||
+			   LV_ABS(at->y1 + at->y2 + 1 - PANEL_H) > 2;
+}
+
+/* The crown leaves for the grid, whose icon the page ends on is in the middle from then on */
+static void leave(unsigned slot, unsigned line)
+{
+	int before = test_failures;
+
+	CHECK(on_top("launched"));
+	memset(&s_closing, 0, sizeof(s_closing));
+	frame_hook = follow_page;
+	key();
+	for (int i = 0; i < 100 && launcher_animating(); i++)
+		go(5);
+	frame_hook = look;
+	CHECK(s_closing.frames > 1);
+	CHECK_EQ(s_closing.grew, 0);
+	CHECK_EQ(s_closing.aside, 0);
+	if (test_failures != before)
+		printf("  slot %u closing, line %u\n", slot, line);
+	rests_with(slot, line);
+}
+
+/* The crown takes a launch back as its page grows out of the icon */
+static void take_back(unsigned slot, unsigned line)
+{
+	for (int i = 0; i < 100 && !(s_page.there && s_page.at.opacity > 100); i++)
+		go(5);
+	CHECK(s_page.there && on_top("launcher"));
+	key();
+	go(1500);
+	rests_with(slot, line);
+}
+
+/* A finger pulls a grid that is seen whole, and lets go */
+static void pull(unsigned slot, unsigned line)
+{
+	int x = launcher_viewport().x;
+
+	swipe(300, 420, -60, -10, 4, 20, false);
+	CHECK(launcher_viewport().x < x);
+	go(1500);
+	rests_with(slot, line);
+}
+
+static int no_page(const char *path)
+{
+	return strncmp(path, "S:apps/hello1/", 14) ? 1 : -1;
+}
+
+/* An application that something over the screen opens, which may come to nothing */
+static int launch_unseen(const char *name)
+{
+	int rc = 0;
+
+	for (int i = 0; i < 300 && !(rc = nav_menu_launch(name)); i++)
+		go(5);
+	go(300);
+	return rc;
+}
+
+/* Where the grid rests: with the icon in the middle that it was left for last, whatever became of
+ * that, and with the face's as it opens from the face */
+static void rests_where_left(bool few)
+{
+	unsigned hello0, hello1, hello3;
+
+	s_few = few;
+	/* The picture kept of the closed menu is one of the other catalog */
+	launcher_reclaim();
+	hello0 = slot_of("hello0");
+	hello1 = slot_of("hello1");
+	hello3 = slot_of("hello3");
+	open_menu(1500);
+	rests_with(0, __LINE__);
+
+	/* From the rim, from the middle, and another one after it */
+	tap(hello0);
+	go(1500);
+	leave(hello0, __LINE__);
+	tap(hello0);
+	go(1500);
+	leave(hello0, __LINE__);
+	tap(hello1);
+	go(1500);
+	leave(hello1, __LINE__);
+
+	/* Taken back by the crown as its page grows: that had its icon in the middle too. And as
+	 * the icon still slides there: back to where it was */
+	tap(hello0);
+	take_back(hello0, __LINE__);
+	tap(hello1);
+	go(40);
+	CHECK(launcher_animating() && !(s_page.there && s_page.at.opacity));
+	key();
+	go(1500);
+	rests_with(hello0, __LINE__);
+
+	/* A page that cannot be built opens nothing. A grid that is panned stays where the slide
+	 * has taken it */
+	page_step_hook = no_page;
+	tap(hello1);
+	go(1500);
+	rests_with(few ? hello0 : hello1, __LINE__);
+
+	/* Opened by what covers the screen, as from its icon; and one of these that comes to
+	 * nothing leaves the grid as it was, for a finger too: it cannot be built, or refuses to
+	 * enter */
+	CHECK_EQ(launch_unseen("hello3"), 1);
+	leave(hello3, __LINE__);
+	CHECK_EQ(launch_unseen("hello1"), -1);
+	rests_with(hello3, __LINE__);
+	page_step_hook = NULL;
+	test_surface_answer = -1;
+	CHECK_EQ(launch_unseen("tsurface"), -1);
+	test_surface_answer = 0;
+	rests_with(hello3, __LINE__);
+	if (few)
+		pull(hello3, __LINE__);
+
+	/* One press: to the face's icon, and the face, which is taken back as any other. The next
+	 * one opens the menu there */
+	key();
+	take_back(0, __LINE__);
+	tap(hello0);
+	go(1500);
+	leave(hello0, __LINE__);
+
+	/* So is the menu as it goes off the face, which it does without a picture of that */
+	s_no_picture = true;
+	key();
+	for (int i = 0; i < 100 && launcher_viewport().reveal < 0; i++)
+		go(5);
+	CHECK(launcher_viewport().reveal >= 0);
+	key();
+	go(1500);
+	s_no_picture = false;
+	rests_with(0, __LINE__);
+	if (few)
+		pull(0, __LINE__);
+	tap(hello0);
+	go(1500);
+	leave(hello0, __LINE__);
+	key();
+	go(1500);
+	CHECK(on_top("root"));
+	open_menu(1500);
+	rests_with(0, __LINE__);
+	key();
+	go(1500);
+	CHECK(on_top("root"));
+	s_few = false;
+	launcher_reclaim();
 }
 
 void test_launcher_turn(void)
@@ -511,6 +762,9 @@ void test_launcher_turn(void)
 	go(1500);
 	CHECK(on_top("root"));
 	launcher_reclaim();
+	go(1000);
+	rests_where_left(false);
+	rests_where_left(true);
 	go(1000);
 
 	/* The face, where the strip has moved on: another one is built for the picture */

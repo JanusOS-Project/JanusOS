@@ -78,11 +78,13 @@ static struct gui_motion reveal, expand, recenter, gliding;
 static lv_point_t pan_from, pan_to;
 static bool dial_launch;
 /* The app that menu_launch() launches, which nobody sees, and what it found for one that comes to
- * nothing: whether the menu was open, with its grid where, and the app that was launched from it */
+ * nothing: whether the menu was open, with its grid where and resting with which icon in the
+ * middle, and the app that was launched from it */
 static const char *unseen;
 static struct {
 	bool open;
 	lv_point_t place;
+	unsigned rest;
 	const char *app;
 } found;
 static unsigned selection;
@@ -474,10 +476,11 @@ static void capture_app(void *unused)
 }
 
 /* An icon opens out of the grid while the crown still turns that: the grid stays as it is seen now,
- * and the page comes from where the icon is. How fast the preview was growing, 0 for a grid at
- * rest */
+ * and the page comes from where the icon is. From here on the grid rests with that icon in the
+ * middle, for the page to go back to. How fast the preview was growing, 0 for a grid at rest */
 static int hold_grid(unsigned index)
 {
+	honey_rest_with(&model.grid, index);
 	honey_cell_at(&model.grid, index, &origin);
 	if (!gliding.active)
 		return 0;
@@ -625,6 +628,7 @@ static void return_home(void)
 {
 	/* Even without snapshot memory the hidden root must stay covered. The slide to the clock
 	 * has ended, or ends here. */
+	honey_rest_with(&model.grid, 0);
 	if (!dial_launch) {
 		gui_motion_stop(&recenter);
 		model.grid.x = model.grid.y = 0;
@@ -1295,6 +1299,7 @@ static int undo_launch(void)
 	}
 	model.grid.x = found.place.x;
 	model.grid.y = found.place.y;
+	honey_rest_with(&model.grid, found.rest);
 	lv_obj_invalidate(canvas);
 	expect_target(false);
 	if (app)
@@ -1319,6 +1324,7 @@ static int menu_launch(const char *name)
 		return 1;
 	found.open = canvas != NULL;
 	found.place = (lv_point_t){ model.grid.x, model.grid.y };
+	found.rest = model.grid.rest;
 	found.app = app ? app->name : NULL;
 	if (committed) {
 		gui_motion_set(&expand, 0, 0);

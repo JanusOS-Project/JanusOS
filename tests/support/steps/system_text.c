@@ -93,7 +93,7 @@ static bool settings_cell(int *x, int *y)
 }
 
 /* The face, the launcher, Settings, About and back to the face in one language, whose windows
- * start at first_: the launcher is as Settings found it */
+ * start at first_: the launcher is as it was under Settings */
 #define LANGUAGE(name_, set_, title_, about_, first_)                                \
 	{ .what = name_ " face",                                                     \
 	  .event = WS_ACTION,                                                        \
@@ -131,7 +131,7 @@ static bool settings_cell(int *x, int *y)
 		  .taker = "app",                                                    \
 		  .layer = "launcher",                                               \
 		  .front = ws_none,                                                  \
-		  .view = (first_) + 1 },                                            \
+		  .view = (first_) + 2 },                                            \
 	{                                                                            \
 		.what = name_ " face again", .event = WS_PRESS, .taker = "launcher", \
 		.layer = "root", .front = ws_none, .check = text_drawn               \

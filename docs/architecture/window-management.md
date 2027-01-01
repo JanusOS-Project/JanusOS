@@ -280,23 +280,35 @@ number of icons:
   that two icons stand side by side, three as a triangle and seven as a full
   ring. No icon moves to another place as others come after it.
 - A group that is seen whole at the normal size, clear of the lens at the
-  screen's edge, has nothing to pan to: it is at rest there alone. On a screen of
-  410x494 that is up to seven icons.
+  screen's edge, is not panned: a finger pulls it and it springs back. On a
+  screen of 410x494, and on one of 412x496, that is up to seven icons.
 - A larger group is panned.
 
-The home place of both is the one with the first icon, the watch face, in the
-middle. The launcher opens there every time. Only an application that was opened
-from the grid, and is left again, finds it where it was.
+Where the grid rests does not depend on how many icons there are:
+
+- The home place is the one with the first icon, the watch face, in the middle. The
+  launcher opens there every time.
+- An application that was opened from the grid has its icon in the middle from
+  then on, where its page has grown out of it and goes back into it. So has one
+  that is opened behind what covers the screen, as Settings from the
+  [control center](control-center.md): it is [launched](../../wm/include/wm/navigation.h)
+  as if from its icon.
+- That holds until another application is opened, a larger group is panned, or the
+  launcher closes to the watch face.
 
 | Input | A group seen whole | A larger one |
 | --- | --- | --- |
-| Finger drags | Follows less than the finger and springs back | Pans, and coasts on |
-| Tap on an icon | The icon slides to the middle at once, while its page is prepared, and opens from there. The page returns into the icon at its own place | The same, and the grid stays with that icon in the middle |
+| Finger drags | Follows less than the finger and springs back to where it rested | Pans, and coasts on |
+| Tap on an icon | The icon slides to the middle at once, while its page is prepared, and opens from there. The page returns into it there, and the grid stays | The same |
 | Crown turns out | An overview about the middle | The same |
-| Crown turns in | The watch face's page grows out of its icon and opens | At the home place the same, elsewhere the icon nearest to the middle |
-| Crown press | Opens the watch face at once, whatever a finger or a turn is doing: its icon is there already | At the home place the same, elsewhere as by a tap on its icon, which slides to the middle first, from out of sight too |
+| Crown turns in | The page of the icon in the middle grows out of it and opens: at the home place the watch face's | The same, with the icon nearest to the middle |
+| Crown press | Opens the watch face, whatever a finger or a turn is doing: at the home place at once, elsewhere as by a tap on its icon, which slides to the middle first | The same, from out of sight too |
 
-A press of the crown as an icon still slides takes the grid back to where it was.
+A launch that is given up as its icon still slides takes the grid back to where it
+was. One that is taken back as its page grows leaves its icon in the middle, as an
+application that is left does. One whose page cannot be built takes a group that is
+seen whole back to where it rested, and a larger one stays where it is. A second press
+of the crown takes the way to the watch face back in the same manner.
 
 A turn chooses its icon as it takes the grid from its size
 (`honey_target()`) and keeps it until the grid is back. From the zoom at which
@@ -316,7 +328,7 @@ swipe, a control's `close="true"`, `pm_back()` and `pm_close()` take the top
 nested page off by the same slide, as [close a page](system-surfaces.md#close-a-page)
 describes. However a page opened over another ends, a system surface that asks
 is [told once](system-surfaces.md#know-that-a-page-closed). Leaving a
-launcher destination should reveal the grid where it was. The face shortcut
+launcher destination reveals the grid with its icon in the middle. The face shortcut
 uses the system face path. A press on the root opens the menu, and a press
 on a launched app or a nested page returns to it, through the
 `nav_menu_ops` the launcher registers with navigation. During [a visit](#a-visit) it returns to the
@@ -329,8 +341,8 @@ For an off-center tap, the launcher starts a grid slide on release while
 navigation prepares the first page. The aperture opens only after the
 grid arrives and the page is ready. A crown press during the slide
 returns to the starting viewport. A press during expansion closes the
-aperture over the icon, which goes along if the grid goes back to its place
-meanwhile. [The grid of the launcher](#the-grid-of-the-launcher) says where that is.
+aperture over the icon, which goes along if the grid goes back to its size
+meanwhile. [The grid of the launcher](#the-grid-of-the-launcher) says where it rests.
 
 A tap during a crown turn takes over at the current scale. Slide to the
 selected tile at that same scale. On cancellation, finish reversing the

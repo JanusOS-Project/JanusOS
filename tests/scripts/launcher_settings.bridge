@@ -2,8 +2,8 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # Open Settings, a system surface, from the launcher as an application opens, twice by a tap on its
-# icon beside the watch face's. Each time its root shows its title, and a crown press returns to the
-# launcher as it was, drawn the same both times.
+# icon: beside the watch face's, and then in the middle, where the first time has left it. Each time
+# its root shows its title, and a crown press returns to the launcher, drawn the same both times.
 
 wait 550
 x crown press
@@ -29,7 +29,7 @@ until 3000 clock redrawn
 shot launcher_settings_tapped.png
 x clock run
 until 3000 clock running
-p 293 247
+p {w/2} {h/2}
 wait 60
 r
 wait 1000

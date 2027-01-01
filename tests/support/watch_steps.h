@@ -129,6 +129,17 @@ extern const char ws_none[];
 bool ws_launcher_icon(const char *name, int *x, int *y);
 
 /**
+ * @brief Tell whether the launcher is at rest with a destination's icon in the middle of the
+ *        screen: the one it was left for last, or the watch face's as it opens from that.
+ *
+ * @param name Its name in the catalog, NULL for the watch face.
+ * @param note Where to write what was seen, as a ws_step::check does.
+ * @param size The size of @p note, in bytes.
+ * @return True if it is.
+ */
+bool ws_launcher_rests(const char *name, char *note, size_t size);
+
+/**
  * @brief Report a finger at a point of the touch panel, or its lift there.
  *
  * For a step's action whose touches no event has: it reports the contacts and the lift itself.

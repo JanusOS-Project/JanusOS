@@ -81,7 +81,7 @@ x echo breathe 6 again
 until 3000 breathe 6 again
 
 # The minutes are those of the last time
-p 161 323
+p {w/2} {h/2}
 wait 60
 r
 wait 1200

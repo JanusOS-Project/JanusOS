@@ -73,12 +73,14 @@ zephyr_link_libraries(-Wl,--wrap=gui_page_step -Wl,--wrap=gui_text_settled)
 zephyr_link_libraries(-Wl,--wrap=osal_time_ms -Wl,--wrap=osal_timer_create
                       -Wl,--wrap=osal_timer_delete)
 # The picture a turn of the crown opens, apart from the other groups (testcase.yaml): what the
-# launcher gives the compositor, and the time a page takes the watch to draw, through the linker
+# launcher gives the compositor, the time a page takes the watch to draw, and a catalog of few
+# icons, through the linker
 if(TEST_TURN)
 	target_compile_definitions(app PRIVATE TEST_TURN)
 	target_sources(app PRIVATE test_launcher_turn.c)
 	zephyr_link_libraries(-Wl,--wrap=gui_scene_snapshot -Wl,--wrap=gui_scene_move
-	                      -Wl,--wrap=gui_scene_remove -Wl,--wrap=lv_obj_redraw)
+	                      -Wl,--wrap=gui_scene_remove -Wl,--wrap=lv_obj_redraw
+	                      -Wl,--wrap=apps_catalog)
 	# A face of the test's own, and one to change to
 	janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 		faces/tturn/face.txt

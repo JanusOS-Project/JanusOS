@@ -20,7 +20,7 @@ if(CONFIG_JANUS_RESOURCE_EDITOR)
     set_tests_properties(qemu_resources PROPERTIES FIXTURES_REQUIRED qemu_flash_files
                         TIMEOUT 60 PASS_REGULAR_EXPRESSION "resource check: 0")
 endif()
-set(launcher_cases settings pair)
+set(launcher_cases settings pair rest)
 if(CONFIG_JANUS_USAGE)
     list(APPEND flash_files ${CMAKE_BINARY_DIR}/qemu_usage.flash.bin)
 endif()
@@ -103,8 +103,8 @@ set(name_at ".*lv_label .46,@ [0-9]+x[0-9]+. .Name.\n.*")
 string(REPLACE "@" 44 name_rests "${name_at}")
 string(REPLACE "@" 30 name_moved "${name_at}")
 set(check_settings_press "crown turn 1 4: app taken\n.*press 1 alone\n.*shot: settings_press_rest.png, [1-9][0-9]+ lit pixels\n${name_rests}crown turn 0 1: app ignored\nclock stepped 60\nshot: settings_press_waiting.png, [1-9][0-9]+ lit pixels\nclock stepped 600\n${name_moved}crown turn 0 -1: app ignored\n.*shot: settings_press_returned.png, [1-9][0-9]+ lit pixels\n")
-string(APPEND check_settings_press ".*press 2 finger\n.*crown turn 0 1: app ignored\n.*crown turn 0 1: app ignored\n.*shot: settings_press_before.png, [1-9][0-9]+ lit pixels\ncrown press: app taken\ncrown turn 0 3: [a-z]+ ignored\n.*crown turn 0 -9: [a-z]+ ignored\n.*crown up\ncrown turn 0 -1: [a-z]+ ignored\n.*crown turn 0 -1: [a-z]+ ignored\n.*shot: settings_press_finger.png, [1-9][0-9]+ lit pixels\nclock stepped 1100\ngrid 0 0 zoom 220 preview 0\nlayers: root launcher\n.*pm: depth 0\n")
-string(APPEND check_settings_press ".*press 3 clean\n.*pm: depth 1\n.*crown press: app taken\n.*shot: settings_press_clean.png, [1-9][0-9]+ lit pixels\nclock stepped 1100\ngrid 0 0 zoom 220 preview 0\nlayers: root launcher\n.*pm: depth 0\n.*press done")
+string(APPEND check_settings_press ".*press 2 finger\n.*crown turn 0 1: app ignored\n.*crown turn 0 1: app ignored\n.*shot: settings_press_before.png, [1-9][0-9]+ lit pixels\ncrown press: app taken\ncrown turn 0 3: [a-z]+ ignored\n.*crown turn 0 -9: [a-z]+ ignored\n.*crown up\ncrown turn 0 -1: [a-z]+ ignored\n.*crown turn 0 -1: [a-z]+ ignored\n.*shot: settings_press_finger.png, [1-9][0-9]+ lit pixels\nclock stepped 1100\ngrid -${pitch} 0 zoom 220 preview 0\nlayers: root launcher\n.*pm: depth 0\n")
+string(APPEND check_settings_press ".*press 3 clean\n.*pm: depth 1\n.*crown press: app taken\n.*shot: settings_press_clean.png, [1-9][0-9]+ lit pixels\nclock stepped 1100\ngrid -${pitch} 0 zoom 220 preview 0\nlayers: root launcher\n.*pm: depth 0\n.*press done")
 add_test(NAME qemu_settings_press
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_press.bridge
                  --flash ${settings_press_flash} ${fw})
@@ -560,7 +560,7 @@ string(APPEND check_control ".*control question\n.*phone panel pairing\n.*side p
 string(APPEND check_control ".*control brightness\n.*layers: root control control_brightness\n.*settings/display: brightness=[^\n]*\n.*crown press: control_brightness taken\n.*${control_layers}")
 string(APPEND check_control ".*control light\n.*layers: root control control_light\n.*side press: control_light taken\n.*${control_layers}.*${center_closed}")
 string(APPEND check_control ".*control launcher\n.*side press: launcher taken\n.*${center_opens}.*layers: root launcher control\n.*${center_closed}.*layers: root launcher\n.*layers: root\n.*side press: launcher taken\n.*${center_opens}.*${center_closed}.*layers: root launcher\n")
-string(APPEND check_control ".*control settings\n.*${center_opens}.*${center_closed}.*foreground: preferences\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*crown press: launched taken\n.*layers: root launcher\n")
+string(APPEND check_control ".*control settings\n.*${center_opens}.*${center_closed}.*foreground: preferences\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*crown press: launched taken\n.*layers: root launcher\n.*grid -${pitch} 0 zoom 220 preview 0\n")
 string(APPEND check_control ".*control steps\n.*side press: launched taken\n.*${center_opens}.*${center_closed}.*foreground: steps\n")
 string(APPEND check_control ".*control breathe\n.*side press: launched taken\n.*${center_opens}.*layers: root launcher launched control\n.*${center_closed}breathe/session: [^\n]* state=1 .*wm: breathe: left\n.*${center_closed}.*control silent\n.*foreground: preferences\n.*crown press: launched taken\n.*layers: root\n")
 string(APPEND check_control ".*control chinese\n.*${center_opens}.*crown press: control_light taken\n.*${center_closed}.*control done")
@@ -909,7 +909,7 @@ endforeach()
 
 # Each script owns its flash image and its screenshot names. A comparison
 # requires the run that produced both frames, including for filtered CTest runs.
-set(check_settings "crown press: root taken\n.*grid 0 0 zoom 220 preview 0\n.*layers: root launcher launched\n.*foreground: preferences\n.*grid 0 0 zoom 220 preview 0\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*grid 0 0 zoom 220 preview 0\n.*shot: launcher_settings_tapped.png, [1-9][0-9]+ lit pixels\n.*layers: root launcher launched\n.*foreground: preferences\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*grid 0 0 zoom 220 preview 0\n.*shot: launcher_settings_again.png, [1-9][0-9]+ lit pixels\n.*settings done")
+set(check_settings "crown press: root taken\n.*grid 0 0 zoom 220 preview 0\n.*layers: root launcher launched\n.*foreground: preferences\n.*grid -${pitch} 0 zoom 220 preview 0\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*grid -${pitch} 0 zoom 220 preview 0\n.*shot: launcher_settings_tapped.png, [1-9][0-9]+ lit pixels\n.*layers: root launcher launched\n.*foreground: preferences\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*grid -${pitch} 0 zoom 220 preview 0\n.*shot: launcher_settings_again.png, [1-9][0-9]+ lit pixels\n.*settings done")
 # The grid of the firmware given out, whose few icons are seen whole around the first, the watch
 # face in the middle. Whatever takes it from its place, it comes back to it: a finger, a turn of the crown both ways, a tap taken back. A turn all
 # the way opens the watch face, and so does one press, at rest, in an overview and under a finger.
@@ -924,12 +924,16 @@ string(APPEND check_pair "pair 4 overview\n.*grid 0 0 zoom 1[0-9]+ preview 0\n.*
 string(APPEND check_pair "pair 5 finger\n.*crown press: root taken\n.*${pair_away}crown press: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 6 open\n.*crown press: root taken\n.*crown turn 7 28: launcher taken\n.*layers: root\nroot: .face.\n.*")
 string(APPEND check_pair "pair 7 press\n.*crown press: root taken\n.*${pair_home}clock held\n.*crown press: launcher taken\n.*clock stepped 60\ngrid 0 0 zoom 220 preview 0\n.*clock running\n.*layers: root\nroot: .face.\n.*pair done")
+# The same grid, left for an application: it goes half as far as the finger, and back to that one
+rest_check(check_rest preferences steps "-7[0-9] -8[0-9]" "")
 
 launcher_tests(${launcher_cases})
 compare_grid(settings tapped again)
 compare_grid(pair rest pulled)
 compare_grid(pair rest turned)
 compare_grid(pair rest interrupted)
+compare_rest()
+compare_grid(rest second pulled)
 
 # What the user saw reaches the power diary under its name, each stay in front counted once, and
 # the diary answers through the link's entry. The panel does not go dark in a script, so its table of

@@ -300,10 +300,11 @@ static const struct ws_step s_steps[] = {
 	OPEN_TIME("open for swipe"),
 	CHANGE("hour +1"),
 	{ LIST("edge swipe", WS_EDGE_SWIPE) },
-	/* 31 to 33: the press, a launched destination's back: the launcher, as Settings found it */
+	/* 31 to 33: the press, a launched destination's back: the launcher as it was under
+	 * Settings, whose icon is in the middle */
 	OPEN_TIME("open for press"),
 	CHANGE("hour +1"),
-	PRESS("page crown press", "app", "launcher", 1),
+	PRESS("page crown press", "app", "launcher", 2),
 	/* 34: the face */
 	PRESS("launcher crown press", "launcher", "root", 0),
 };

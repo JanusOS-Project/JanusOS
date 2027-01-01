@@ -804,9 +804,9 @@ shares with the battery panel:
   it, another question after a no, a question that ends in the dark, the
   order of the panels, and nothing left of them.
 - QEMU: open and leave Settings by tap and crown press, return to the
-  launcher's grid where it was, About by its row and back by the chevron, an
-  edge swipe and a crown press, the same frame of it after the screen has
-  been off, its scroll indicator after a crown turn, the switch of Date &
+  launcher's grid with its icon in the middle, About by its row and back by
+  the chevron, an edge swipe and a crown press, the same frame of it after the
+  screen has been off, its scroll indicator after a crown turn, the switch of Date &
   Time by a tap and from elsewhere, crown editing of a date and a time and
   Cancel, the clock after Set over the end of a year, on a clamped day and in
   summer time, language switching without a phone and with one, a failed write
@@ -822,10 +822,11 @@ panel. A crown press on the face opens the launcher at rest, the watch face's
 icon in the middle of the screen, Settings' at its right and those of the others
 around it. A tap on Settings' icon opens it: it is in front, and its root's
 `title` reads "Settings" in the image's English. A crown press returns to the
-launcher as it was. A turn of seven
-detents, the zoom's whole travel, requests one `detent` and opens the watch
-face. From the launcher again Settings opens a second time and returns, and one
-press opens the face. Each window also checks the event's delivery, the layer on top and
+launcher, which has Settings' icon in the middle of the screen now, and one more
+goes back to the face's icon and opens the face. From there the launcher has that in
+the middle again. A turn of seven detents, the zoom's whole travel, requests one
+`detent` and opens the watch face. Then Settings opens a second time and returns, and
+one press opens the face. Each window also checks the event's delivery, the layer on top and
 the pulses started; a pulse or crown event outside every window fails
 the run. Build it with `-DJANUS_TEST_RAM_STEPS=launcher_settings`
 ([testing](../development/testing.md#step-tables-on-the-watch)). Only a
@@ -840,8 +841,8 @@ scroll indicator whole once it has and gone at most 1.5 s later; a long turn
 takes it past its end, where the last pulse is an `edge`, and it comes back to
 the end, where the storage's sizes are measured and on the screen; one more turn
 there is not felt again; the title "About" stays on the screen throughout. A tap on the chevron returns to the root,
-a crown press to the launcher as Settings found it, and one more to the
-face. The log has the serial number's first and last two characters only.
+a crown press to the launcher with Settings' icon in the middle, and one more
+to the face. The log has the serial number's first and last two characters only.
 A person watching judges the slide to About and back, that nothing in the
 list is cut by the panel's corners at either end, and the contrast of the
 rows, the chevron and the values; that the list gives past its ends and comes back
@@ -866,7 +867,7 @@ and the year to 2029, which takes the day to the 28th, and over 2099 to
 2000. Every window compares the fields with `preferences/edit`, whose value
 is in its line. The chevron leaves that page, and an edge swipe the page for
 the time after the hour has been turned once more; a crown press from it goes
-to the launcher as Settings found it, and one more to the face. Set is not
+to the launcher with Settings' icon in the middle, and one more to the face. Set is not
 tapped, and the clock is never set. Build it with
 `-DJANUS_TEST_RAM_STEPS=settings_datetime`. A person watching judges that
 the values scroll under the crown without a jump, that the values beside
@@ -894,8 +895,8 @@ row, and taps 简体中文: the page's title, the check mark and the root's
 title and rows under it must be Chinese at once, with every label on the
 page as high as a line of the font it has and no code point missing from
 the start of the run. The chevron returns to the root, a crown press to
-the launcher as Settings found it, and one more to the face, all in
-Chinese. A swipe brings in `hello0`, an application of the
+the launcher with Settings' icon in the middle, and one more to the face, all
+in Chinese. A swipe brings in `hello0`, an application of the
 tests, whose page was built before the
 change: its title must have Noto Sans SC first, the family of a text
 style in Chinese, and the face after an edge swipe back Instrument Sans,
