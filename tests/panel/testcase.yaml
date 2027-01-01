@@ -23,6 +23,7 @@ common:
     - CONFIG_LV_COLOR_FORMAT_RGB565=y
     - CONFIG_LV_DEF_REFR_PERIOD=16
     - CONFIG_LV_FONT_MONTSERRAT_16=y
+    - CONFIG_LV_USE_SNAPSHOT=y
     - CONFIG_JANUS_SCREEN=y
 tests:
   # A frame in strips, as JBM sends it, and JanusOS when memory is short

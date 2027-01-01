@@ -9,6 +9,7 @@
  * asked for and when, which pictures there are, and what a launch shows first.
  */
 #include "harness.h"
+#include "panel.h"
 #include "settings_pages.h"
 
 #include "../gui/jpegs.h"
@@ -884,6 +885,107 @@ static void leaves(void)
 	}
 }
 
+/* ---------------------------------------------------------------- what the panel has */
+
+/* The px of the bar that are filled, along its middle */
+static int32_t bar_px(void)
+{
+	lv_area_t at;
+	int32_t n = 0;
+
+	lv_obj_get_coords(part(s_page, "crown"), &at);
+	for (int32_t y = at.y1; y <= at.y2; y++)
+		n += panel_at((at.x1 + at.x2) / 2, y) == 0xffff;
+	return n;
+}
+
+static void watched(uint32_t ms, unsigned int line)
+{
+	uint32_t from = osal_time_ms();
+
+	do {
+		run_for(5);
+		dc_exec_run(s_ex);
+		panel_look(__FILE__, line);
+	} while (osal_time_ms() - from < ms);
+}
+
+/* The crown by contacts, four to a detent, as the driver tells of them */
+static void contacts(int phases, uint32_t ms, unsigned int line)
+{
+	const struct wm_input ev = { .kind = WM_INPUT_CROWN_TURN,
+				     .steps = phases / 4,
+				     .phases = phases };
+
+	CHECK(pm_page_turn(s_base, &ev));
+	watched(ms, line);
+}
+
+/* Slowly to an end: the last px of the way is gone as soon as the others, and is not left there
+ * alone until the motion has come to rest */
+static void arrives(int way, unsigned int line)
+{
+	const int32_t all = lv_obj_get_height(part(s_page, "crown")), end = way > 0 ? all : 0;
+	uint32_t from, since = 0, longest = 0;
+
+	for (int i = 0; i < 3; i++)
+		contacts(4 * way, 320, line);
+	contacts(4 * way, 5, line);
+	from = osal_time_ms();
+	while (osal_time_ms() - from < 600) {
+		watched(5, line);
+		if (LV_ABS(bar_px() - end) != 1)
+			since = 0;
+		else if (since == 0)
+			since = osal_time_ms();
+		else
+			longest = LV_MAX(longest, osal_time_ms() - since);
+	}
+	CHECK_EQ(bar_px(), end);
+	printf("  the last px %s for %u ms\n", way > 0 ? "to come" : "to go", longest);
+	CHECK(longest < 80);
+}
+
+/* The volume under the crown, and the page that runs meanwhile, on a panel of this size */
+static void drawn(int32_t w, int32_t h, int32_t align)
+{
+	lv_display_set_resolution(lv_display_get_default(), w, h);
+	cover_comes(1);
+	track("Wind by the Sea", 1);
+	says();
+	if (!enter())
+		return;
+	comes(COVER, 2000, __LINE__);
+	turn(300);
+	if (panel_start(align)) {
+		/* One contact after another, slowly and fast, each way and to both ends */
+		for (int i = 0; i < 12; i++)
+			contacts(1, 40, __LINE__);
+		for (int i = 0; i < 30; i++)
+			contacts(-1, 15, __LINE__);
+		for (int i = 0; i < 12; i++)
+			contacts(8, 20, __LINE__);
+		for (int i = 0; i < 14; i++)
+			contacts(-12, 20, __LINE__);
+		contacts(16, 400, __LINE__);
+		arrives(-1, __LINE__);
+		contacts(64, 400, __LINE__);
+		arrives(1, __LINE__);
+		for (int i = 0; i < 24; i++)
+			contacts(i % 3 ? 2 : -2, 30, __LINE__);
+		/* It rests until the bar has gone, and turns the other way while it goes */
+		watched(REST_MS + 500, __LINE__);
+		contacts(4, REST_MS + 100, __LINE__);
+		for (int i = 0; i < 8; i++)
+			contacts(-4, 30, __LINE__);
+		watched(REST_MS + 150, __LINE__);
+		contacts(24, 60, __LINE__);
+		watched(REST_MS + 600, __LINE__);
+		panel_stop("the volume", 100);
+	}
+	leave();
+}
+
 /* A launch from the launcher, whose pictures are of the page long before the player is entered: it
  * has the track where it is now, and not where the visit before left it. Nobody looks yet, and a
  * launch that is given up leaves nothing behind */
@@ -964,6 +1066,9 @@ void test_music(void)
 	covers();
 	leave();
 	leaves();
+	drawn(PANEL_W, PANEL_H, 2);
+	drawn(412, 496, 4);
+	lv_display_set_resolution(lv_display_get_default(), PANEL_W, PANEL_H);
 	launched();
 	dc_unsubscribe(sub);
 }

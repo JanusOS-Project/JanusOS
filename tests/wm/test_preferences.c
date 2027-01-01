@@ -13,6 +13,7 @@
  * when it is on, or would be, as the service has it, in either language and with either clock.
  */
 #include "harness.h"
+#include "panel.h"
 #include "settings_pages.h"
 
 #include "datacenter/datacenter.h"
@@ -591,6 +592,30 @@ static void brightness(lv_obj_t *page)
 	test_log_watch(NULL);
 	shows(page, "brightness_value", "55%", __LINE__);
 	run_for(1100);
+}
+
+/* After each frame of a turn to both ends the panel has the page as it is, also as the bar goes
+ * back to the setting, which stays */
+static void brightness_drawn(lv_obj_t *page)
+{
+	const struct wm_input up = { .kind = WM_INPUT_CROWN_TURN, .steps = 1, .phases = 4 };
+	const struct wm_input down = { .kind = WM_INPUT_CROWN_TURN, .steps = -2, .phases = -8 };
+	unsigned int n = s_ask.count;
+
+	if (part(page, "level") == NULL || !panel_start(2))
+		return;
+	for (int i = 0; i < 480; i++) {
+		if (i < 200 && i % 10 == 0)
+			CHECK(wm_input(i < 100 ? &up : &down));
+		run_for(5);
+		dc_exec_run(s_ex);
+		if (s_ask.count != n)
+			CHECK_EQ(dc_reply(s_ask.call, DC_OK, NULL), DC_OK);
+		n = s_ask.count;
+		panel_look(__FILE__, __LINE__);
+	}
+	panel_stop("the brightness in Settings", 25);
+	shows(page, "brightness_value", "55%", __LINE__);
 }
 
 /* ------------------------------------------------------------------ a time of the day */
@@ -1236,6 +1261,7 @@ void test_preferences(void)
 	in_all(page, __LINE__);
 	switches(page, "raise", "raise_switch", &dc_settings_display, "raise_to_wake");
 	brightness(page);
+	brightness_drawn(page);
 	deeper = over(page, "timeout", __LINE__);
 	choices(deeper, seconds, DC_ARRAY_SIZE(seconds), &dc_settings_display, "timeout_s");
 	back(deeper);

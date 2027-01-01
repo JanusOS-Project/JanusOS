@@ -22,6 +22,7 @@ project(wm_test)
 
 target_sources(app PRIVATE
 	main.c
+	panel.c
 	test_layer.c
 	test_no_touch.c
 	test_am.c
@@ -58,8 +59,8 @@ target_sources(app PRIVATE
 get_property(warnings GLOBAL PROPERTY JANUS_C_WARNINGS)
 target_compile_options(app PRIVATE ${warnings})
 target_include_directories(app PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../wm)
-target_link_libraries(app PRIVATE janus_wm janus_apps janus_gui janus_runtime janus_datacenter
-                      janus_osal janus_lvgl)
+target_link_libraries(app PRIVATE janus_wm janus_apps janus_gui janus_screen janus_runtime
+                      janus_datacenter janus_osal janus_lvgl)
 # The launcher's calls into the data center, through the linker, so that test_launcher_haptics.c
 # sees the haptics a turn asks for before any handler takes them, and what the data center
 # answered. Every call goes on to the data center unchanged

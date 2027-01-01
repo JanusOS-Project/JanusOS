@@ -203,7 +203,7 @@ static void show(struct slider *s)
 {
 	int32_t value = value_at(s, s->at.pos);
 
-	shape_show(&s->shape, s->at.pos);
+	shape_show(&s->shape, s->at.pos, s->at.target);
 	if (value == s->value)
 		return;
 	s->value = value;
@@ -242,7 +242,7 @@ static void slide(void *owner, int32_t place, bool final)
 		return;
 	}
 	gui_follow_set(&s->at, place);
-	shape_show(&s->shape, place);
+	shape_show(&s->shape, place, s->motion.target);
 }
 
 static void slide_to(struct slider *s, int32_t value, uint32_t ms)
@@ -358,7 +358,7 @@ static void finish(struct slider *s)
 		gui_motion_stop(&s->motion);
 		gui_follow_set(&s->at, s->at.target);
 		s->value = value_at(s, s->at.pos);
-		shape_show(&s->shape, s->at.pos);
+		shape_show(&s->shape, s->at.pos, s->at.target);
 	} else {
 		gui_motion_finish(&s->motion);
 	}
