@@ -138,6 +138,16 @@ config JANUS_RAM_TEST_FAULT_S
 	  watchdog is then the one that runs since the start, and is fed
 	  by nobody.
 
+config JANUS_RAM_TEST_PROBE
+	bool "TEST ONLY: shell commands for a watch whose display nobody knows"
+	depends on JANUS_RAM_TEST && JANUS_SHELL
+	help
+	  "probe" on the development shell (shell/shell.conf), in an image
+	  with a lease: the pads, the chip and the I2C buses read, and the
+	  panel's bus, supplies, reset and tearing effect signal worked by
+	  hand, to find the panel's ID and try an init sequence
+	  (docs/development/ram-image.md, "A display nobody knows").
+
 endmenu
 
 source "Kconfig.zephyr"

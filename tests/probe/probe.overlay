@@ -1,0 +1,79 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The watch's two panels on a bus and pins that main.c makes, and an EEPROM on the I2C bus.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	chosen {
+		zephyr,display = &test_ili8688f;
+	};
+
+	lcd_pins: lcd-pins {
+		compatible = "janus,test-pins";
+		gpio-controller;
+		#gpio-cells = <2>;
+		ngpios = <10>;
+	};
+
+	lcd_io: lcd-io {
+		compatible = "regulator-fixed";
+		regulator-name = "lcd-io";
+		enable-gpios = <&lcd_pins 9 GPIO_ACTIVE_HIGH>;
+	};
+
+	lcd_bus: lcd-bus {
+		compatible = "janus,test-lcd-bus";
+		read-gpios = <&lcd_pins 0 GPIO_ACTIVE_LOW>, <&lcd_pins 1 GPIO_ACTIVE_HIGH>,
+			     <&lcd_pins 2 GPIO_ACTIVE_HIGH>, <&lcd_pins 3 GPIO_ACTIVE_HIGH>,
+			     <&lcd_pins 4 GPIO_ACTIVE_HIGH>, <&lcd_pins 5 GPIO_ACTIVE_HIGH>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		test_ili8688f: panel@0 {
+			compatible = "ilitek,ili8688f";
+			reg = <0>;
+			mspi-max-frequency = <48000000>;
+			mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+			mspi-endian = "MSPI_BIG_ENDIAN";
+			width = <410>;
+			height = <494>;
+			pixel-align = <2>;
+			reset-gpios = <&lcd_pins 6 GPIO_ACTIVE_LOW>;
+			te-gpios = <&lcd_pins 7 GPIO_ACTIVE_HIGH>;
+			supply-gpios = <&lcd_pins 8 GPIO_ACTIVE_HIGH>;
+			iovcc-supply = <&lcd_io>;
+			zephyr,deferred-init;
+		};
+
+		test_ft2308: panel@1 {
+			compatible = "focaltech,ft2308";
+			reg = <1>;
+			mspi-max-frequency = <40000000>;
+			mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+			mspi-data-rate = "MSPI_DATA_RATE_S_S_D";
+			mspi-endian = "MSPI_BIG_ENDIAN";
+			width = <410>;
+			height = <494>;
+			pixel-align = <2>;
+			reset-gpios = <&lcd_pins 6 GPIO_ACTIVE_LOW>;
+			te-gpios = <&lcd_pins 7 GPIO_ACTIVE_HIGH>;
+			supply-gpios = <&lcd_pins 8 GPIO_ACTIVE_HIGH>;
+			iovcc-supply = <&lcd_io>;
+			zephyr,deferred-init;
+		};
+	};
+};
+
+&sim_i2c {
+	eeprom: eeprom@50 {
+		compatible = "atmel,at24";
+		reg = <0x50>;
+		size = <256>;
+		pagesize = <8>;
+		address-width = <8>;
+		timeout = <5>;
+	};
+};

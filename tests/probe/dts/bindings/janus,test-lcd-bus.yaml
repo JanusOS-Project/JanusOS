@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The panel's bus of the probe's test, with its lines as GPIOs like the watch's LCDC.
+
+description: MSPI controller of the probe's test
+
+compatible: "janus,test-lcd-bus"
+
+include: mspi-controller.yaml
+
+properties:
+  read-gpios:
+    type: phandle-array
+    required: true

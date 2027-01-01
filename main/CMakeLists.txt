@@ -145,6 +145,11 @@ if(CONFIG_JANUS_RAM_TEST)
     if(NOT CONFIG_JANUS_RAM_FAULT_NONE)
         target_sources(app PRIVATE ram_fault.c)
     endif()
+    if(CONFIG_JANUS_RAM_TEST_PROBE)
+        target_sources(app PRIVATE ram_probe.c)
+        target_sources_ifdef(CONFIG_SOC_SERIES_SF32LB52X app PRIVATE
+                             ../ports/ram_probe_sf32lb52.c)
+    endif()
     if(CONFIG_JANUS_RAM_TEST_FAULT_NO_RADIO)
         # An interface option, which every link of app carries: app itself is a library
         target_link_options(app INTERFACE LINKER:--wrap=bt_enable)

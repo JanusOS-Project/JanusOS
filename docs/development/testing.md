@@ -263,6 +263,10 @@ Run `tests/panel` after a change to a panel's driver or to `screen/`. It takes t
 back with JBM's draw buffer and with JanusOS's. Each time the panel has to show the frame that was
 drawn, and black if a part of it is missing.
 
+Run `tests/probe` after a change to [`probe`](ram-image.md#a-display-nobody-knows), the commands for a watch
+whose display nobody knows. It runs each as a line of the shell, against a panel on simulated pins: what is
+refused, what goes out on the bus, and that the output is whole.
+
 ### The RAM image
 
 The tests on a watch run in a [RAM image](ram-image.md), a JanusOS that JBM loads into RAM and that

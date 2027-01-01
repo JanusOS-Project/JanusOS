@@ -180,6 +180,45 @@ CONFIG_JANUS_RAM_TEST_FAULT_S=30
 
 With 0 s it fails before `main()`.
 
+## A display nobody knows
+
+A watch without one of the panels that JanusOS has drivers for runs without a screen. `probe`, on the
+[development shell](../../shell/shell.conf), works such a panel's bus by hand, to find its ID and try an init
+sequence a command at a time. It needs the shell, [the lease](#without-a-hand-on-the-watch) and
+
+```
+CONFIG_JANUS_RAM_TEST_PROBE=y
+```
+
+| Command | Effect |
+| --- | --- |
+| `probe pins` | Each pad's register, function, pull, drive and input enable, and a GPIO's output and level. Only reads |
+| `probe chip` | The chip, the memory in its package, how that runs, the supplies and the clocks. Only reads |
+| `probe i2c [BUS [FIRST]]` | The addresses that answer a read of one byte, from `FIRST` (`08`) to `77`, on each bus or on one |
+| `probe lcd open [HZ]`, `close` | Takes the bus, for writes and pixels at `HZ` (10000000), and gives it back. Refused when a driver has found its panel |
+| `probe lcd power on\|off` | The supplies, with the reset held |
+| `probe lcd reset [LOW_MS HIGH_MS]` | A reset (`10 120`) |
+| `probe lcd read CMD LEN [DUMMY]` | `03 00 CMD 00`, then `LEN` bytes, after `DUMMY` clocks |
+| `probe lcd read1 3\|4 CMD LEN [DUMMY]` | The same as an SPI panel with 3 wires has it, or with 4 and D/C on D1 |
+| `probe lcd write CMD [BYTES...]` | `02 00 CMD 00`, then the bytes, or a zero without any |
+| `probe lcd fill X Y W H RGB565` | `2A`, `2B` and `2C` with one colour, on four lines |
+| `probe lcd te [MS]` | The edges of the tearing effect signal in `MS` (1000), and their period |
+
+`CMD`, `BYTES`, `FIRST` and the colour are hexadecimal, all other numbers decimal. Bytes may be written together,
+and a `CMD` above `ff` is sent with 16 bits. The pins are those the board gives its own display, so a panel that is
+wired otherwise stays silent.
+
+The CPU clocks a read itself, once with pull-ups and once with pull-downs, and prints all four lines: one that
+follows the pull `floats`, and nobody drives it. A panel has to be powered, reset and told its pixel format
+(`probe lcd write 3a 55`) before it shows a fill:
+
+```
+probe lcd open
+probe lcd power on
+probe lcd reset
+probe lcd read da 3
+```
+
 ## Options
 
 | Option | Effect |
@@ -192,6 +231,7 @@ With 0 s it fails before `main()`.
 | `-DCONFIG_CHARGER_ETA4662_AS_FOUND=y` | The charger is only read, for [a watch nobody knows](#a-watch-nobody-knows) |
 | `-DCONFIG_POWEROFF=n -DCONFIG_JANUS_RAM_TEST_LEASE_S=<s>` | The watch goes back to JBM [by itself](#without-a-hand-on-the-watch) when no client is there |
 | `-DCONFIG_JANUS_RAM_TEST_LIFE_S=<s>` | And so long after its start, whoever is there |
+| `-DCONFIG_JANUS_RAM_TEST_PROBE=y` | Shell commands for [a display nobody knows](#a-display-nobody-knows) |
 
 ## The volume
 
