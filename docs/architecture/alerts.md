@@ -68,8 +68,8 @@ The health service counts how long its wearer has not walked. When that reaches
 It is off until somebody turns `settings/sit.on` on, on a new watch and on one that was updated
 from a version without it. The interval is an hour then and the period 9:00 to 21:00, unless they
 were chosen otherwise. A version without the reminder drops its settings from the storage, so
-that it is off again after a way back. [Settings](system-surfaces.md#settings) has a page to turn it
-on and choose the rest, which says that it is off by default, and a phone can do the same
+that it is off again after a way back. [Settings](system-surfaces.md#settings) has a page under Health
+to turn it on and choose the rest, which says that it is off by default, and a phone can do the same
 ([protocol](companion-protocol.md#settings-0x0004)).
 
 | What happens | The count |

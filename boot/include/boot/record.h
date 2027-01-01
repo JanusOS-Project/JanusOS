@@ -167,6 +167,8 @@ int boot_rec_scan_raw(int (*read)(uint32_t off, void *buf, size_t len), struct b
  * @param version    For IMAGE_OK: JanusOS's version, NULL for none; ignored else.
  * @param seq_out    The seq written, may be NULL: for PREPARED, the image_seq of what follows.
  *
+ * The first record of all erases its block first, whatever another firmware has left there.
+ *
  * @retval 0       Written.
  * @retval -EINVAL A target or a type this version does not write.
  * @retval -ENOENT CONFIRMED, ABANDONED or IMAGE_OK of a target with no PREPARED.

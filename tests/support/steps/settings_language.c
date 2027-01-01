@@ -5,15 +5,15 @@
  * The watch test of Settings' Language page, docs/architecture/system-surfaces.md, "Watch test",
  * for the development RAM image of the HK10 Pro Max+ only
  * (-DJANUS_TEST_RAM_STEPS=settings_language), as steps of the watch step runner (watch_steps.h):
- * from the face in English, Settings opened from the launcher, Language by its row, and Chinese by
- * its own; then Settings' root by the chevron and the launcher and the face by the crown, all in
- * Chinese; and the same way back to English, as tests/scripts/settings_language.bridge does on
- * QEMU. The image starts without the phones the watch is paired with, so the page has no row for a
- * phone's language. The open page and the root under it must change in place, each label as high as
- * a line of the font it has, and no font may lack a code point the text asks for. After each change
- * the strip is swiped to hello0 and back: its page, which was built before the change, must have
- * the fonts of the language in use, and the face those it declares. The run sets English first and
- * at the end the language it found.
+ * from the face in English, Settings opened from the launcher, General and Language by their rows,
+ * and Chinese by its own; then General and Settings' root by the chevron and the launcher and the
+ * face by the crown, all in Chinese; and the same way back to English, as
+ * tests/scripts/settings_language.bridge does on QEMU. The image starts without the phones the
+ * watch is paired with, so the page has no row for a phone's language. The open page and the two
+ * under it must change in place, each label as high as a line of the font it has, and no font may
+ * lack a code point the text asks for. After each change the strip is swiped to hello0 and back:
+ * its page, which was built before the change, must have the fonts of the language in use, and the
+ * face those it declares. The run sets English first and at the end the language it found.
  */
 #include "../watch_steps.h"
 
@@ -39,14 +39,15 @@
 #define INSTRUMENT "S:fonts/instrument-sans/"
 #define NOTO	   "S:fonts/noto-sans-sc/"
 
-/* What a language says of Settings: its titles, and with them its root's rows; and the family a
- * text style has first in it */
+/* What a language says of Settings: its root's title and General's, with the rows of that; and the
+ * family a text style has first in it */
 struct words {
-	const char *code, *settings, *about, *datetime, *language, *family;
+	const char *code, *settings, *general, *about, *datetime, *language, *family;
 };
 
-static const struct words en = { "en", "Settings", "About", "Date & Time", "Language", INSTRUMENT };
-static const struct words zh = { "zh", "设置", "关于", "日期与时间", "语言", NOTO };
+static const struct words en = { "en",		"Settings", "General", "About",
+				 "Date & Time", "Language", INSTRUMENT };
+static const struct words zh = { "zh", "设置", "通用", "关于", "日期与时间", "语言", NOTO };
 
 /* The language of the volume as the run found it */
 static struct dc_settings_locale s_found;
@@ -79,28 +80,37 @@ static bool restored(void)
 	return in_use(s_found.language);
 }
 
-/* Settings' root, on top or under the page open: the page whose list has the About row */
-static lv_obj_t *settings_root(void)
+/* The page of Settings whose list has the row of that name, on top or under the page open */
+static lv_obj_t *page_with(const char *row)
 {
-	lv_obj_t *row = lv_obj_find_by_name(lv_screen_active(), "about");
+	lv_obj_t *obj = lv_obj_find_by_name(lv_screen_active(), row);
 
-	return row ? lv_obj_get_parent(lv_obj_get_parent(row)) : NULL;
+	while (obj && !lv_obj_find_by_name(obj, "title")) {
+		obj = lv_obj_get_parent(obj);
+	}
+	return obj;
 }
 
-/* Whether the label of that name on a page, or the first in the row of that name, is text */
+/* Whether the label of that name on a page, or one in the row of that name, is text */
 static bool shows(lv_obj_t *page, const char *name, const char *text)
 {
-	lv_obj_t *obj = lv_obj_find_by_name(page, name);
+	lv_obj_t *obj = lv_obj_find_by_name(page, name), *label;
 
-	if (obj && !lv_obj_check_type(obj, &lv_label_class)) {
-		obj = lv_obj_get_child(obj, 0);
+	if (obj && lv_obj_check_type(obj, &lv_label_class)) {
+		return !strcmp(lv_label_get_text(obj), text);
 	}
-	return obj && lv_obj_check_type(obj, &lv_label_class) &&
-	       !strcmp(lv_label_get_text(obj), text);
+	for (uint32_t i = 0; obj && i < lv_obj_get_child_count(obj); i++) {
+		label = lv_obj_get_child(obj, (int32_t)i);
+		if (lv_obj_check_type(label, &lv_label_class) &&
+		    !strcmp(lv_label_get_text(label), text)) {
+			return true;
+		}
+	}
+	return false;
 }
 
-/* The labels a page has on the screen, each of one line, and those of them not as high as a line
- * of their font */
+/* The labels a page has on the screen, each of one line and as high as that needs, but for the
+ * tiles of the root's icons, and those of them not as high as a line of their font */
 struct lines {
 	unsigned all, off;
 };
@@ -109,7 +119,8 @@ static lv_obj_tree_walk_res_t count_line(lv_obj_t *obj, void *user)
 {
 	struct lines *lines = user;
 
-	if (lv_obj_check_type(obj, &lv_label_class) && lv_obj_is_visible(obj)) {
+	if (lv_obj_check_type(obj, &lv_label_class) && lv_obj_is_visible(obj) &&
+	    lv_obj_get_style_height(obj, LV_PART_MAIN) == LV_SIZE_CONTENT) {
 		lines->all++;
 		if (lv_obj_get_content_height(obj) !=
 		    lv_font_get_line_height(lv_obj_get_style_text_font(obj, LV_PART_MAIN))) {
@@ -119,17 +130,23 @@ static lv_obj_tree_walk_res_t count_line(lv_obj_t *obj, void *user)
 	return LV_OBJ_TREE_WALK_NEXT;
 }
 
-/* What every window of Settings must show: its root, on top or under the page open, in the
- * language, the lines of the page on top as high as their fonts, and no code point missing */
+/* What every window of Settings must show: its root and General, on top or under the page open, in
+ * the language, the lines of the page on top as high as their fonts, and no code point missing */
 static bool settings_in(const struct words *words, char *note, size_t size)
 {
-	lv_obj_t *root = settings_root();
+	lv_obj_t *root = page_with("general"), *general = page_with("about");
 	struct lines lines = { 0 };
 
 	if (!root || !shows(root, "title", words->settings) ||
-	    !shows(root, "about", words->about) || !shows(root, "datetime", words->datetime) ||
-	    !shows(root, "language", words->language)) {
+	    !shows(root, "general", words->general)) {
 		snprintk(note, size, "the root is not in %s", words->code);
+		return false;
+	}
+	if (pm_depth() && (!general || !shows(general, "title", words->general) ||
+			   !shows(general, "about", words->about) ||
+			   !shows(general, "datetime", words->datetime) ||
+			   !shows(general, "language", words->language))) {
+		snprintk(note, size, "General is not in %s", words->code);
 		return false;
 	}
 	lv_obj_tree_walk(pm_depth() ? pm_settle() : root, count_line, &lines);
@@ -340,20 +357,25 @@ static bool settings_cell(int *x, int *y)
 	.what = (what_), .event = WS_TAP, .layer = "launched", .front = "preferences", \
 	.target = "list", .label = "title", .text = (title_), .check = (check_)
 
-/* A tap on the object id_ that leaves the Language page in front, its list the crown's target */
-#define PAGE(what_, id_, title_, check_)                                                       \
+/* A tap on the object id_ that leaves General or the Language page over it in front, its list the
+ * crown's target */
+#define PAGE(what_, id_, depth_, title_, check_)                                               \
 	.what = (what_), .event = WS_TAP, .id = (id_), .layer = "app", .front = "preferences", \
-	.depth = 1, .target = "list", .label = "title", .text = (title_), .check = (check_)
+	.depth = (depth_), .target = "list", .label = "title", .text = (title_), .check = (check_)
 
 /* From the face in one language to the face in the other, whose windows start at first_ */
-#define SWITCH(from, to, from_settings, from_language, to_settings, to_language, first_)          \
-	PRESS(#from " face crown press", "root", "launcher", 0, launcher_##from),                 \
-		{ ROOT(#from " tap settings", from_settings, root_##from), .at = settings_cell }, \
-		{ PAGE(#from " tap language", "language", from_language, page_##from) },          \
-		{ PAGE(#from " tap " #to, #to, to_language, page_##to), .until = to##_in_use },   \
-		{ ROOT(#to " tap back", to_settings, root_##to), .id = "back" },                  \
-		PRESS(#to " settings crown press", "launched", "launcher", (first_) + 1,          \
-		      launcher_##to),                                                             \
+#define SWITCH(from, to, from_settings, from_general, from_language, to_settings, to_general,      \
+	       to_language, first_)                                                                \
+	PRESS(#from " face crown press", "root", "launcher", 0, launcher_##from),                  \
+		{ ROOT(#from " tap settings", from_settings, root_##from), .at = settings_cell },  \
+		WS_TO_GENERAL(from_settings, from_general),                                        \
+		{ PAGE(#from " tap language", "language", 2, from_language, page_##from) },        \
+		{ PAGE(#from " tap " #to, #to, 2, to_language, page_##to), .until = to##_in_use }, \
+		{ PAGE(#to " tap back", "back", 1, to_general, root_##to) },                       \
+		{ ROOT(#to " tap back again", to_settings, root_##to), .id = "back",               \
+		  .from_end = true },                                                              \
+		PRESS(#to " settings crown press", "launched", "launcher", (first_) + 1,           \
+		      launcher_##to),                                                              \
 		PRESS(#to " face", "launcher", "root", 0, face_##to)
 
 /* From the face to hello0 beside it, whose page was there before the change, and back */
@@ -378,15 +400,15 @@ static const struct ws_step s_steps[] = {
 	  .until = en_in_use,
 	  .layer = "root",
 	  .check = face_en },
-	/* 2 to 8: to Chinese; the launcher is as it was under Settings */
-	SWITCH(en, zh, "Settings", "Language", "设置", "语言", 2),
-	/* 9 and 10: hello0 in Chinese */
+	/* 2 to 11: to Chinese; the launcher is as it was under Settings */
+	SWITCH(en, zh, "Settings", "General", "Language", "设置", "通用", "语言", 2),
+	/* 12 and 13: hello0 in Chinese */
 	STRIP(zh),
-	/* 11 to 17: and back */
-	SWITCH(zh, en, "设置", "语言", "Settings", "Language", 11),
-	/* 18 and 19: hello0 in English */
+	/* 14 to 23: and back */
+	SWITCH(zh, en, "设置", "通用", "语言", "Settings", "General", "Language", 14),
+	/* 24 and 25: hello0 in English */
 	STRIP(en),
-	/* 20: the language found */
+	/* 26: the language found */
 	{ .what = "restore",
 	  .event = WS_ACTION,
 	  .action = restore,

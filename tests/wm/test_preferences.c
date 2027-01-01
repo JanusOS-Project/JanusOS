@@ -13,6 +13,7 @@
  * when it is on, or would be, as the service has it, in either language and with either clock.
  */
 #include "harness.h"
+#include "panel.h"
 #include "settings_pages.h"
 
 #include "datacenter/datacenter.h"
@@ -593,6 +594,30 @@ static void brightness(lv_obj_t *page)
 	run_for(1100);
 }
 
+/* After each frame of a turn to both ends the panel has the page as it is, also as the bar goes
+ * back to the setting, which stays */
+static void brightness_drawn(lv_obj_t *page)
+{
+	const struct wm_input up = { .kind = WM_INPUT_CROWN_TURN, .steps = 1, .phases = 4 };
+	const struct wm_input down = { .kind = WM_INPUT_CROWN_TURN, .steps = -2, .phases = -8 };
+	unsigned int n = s_ask.count;
+
+	if (part(page, "level") == NULL || !panel_start(2))
+		return;
+	for (int i = 0; i < 480; i++) {
+		if (i < 200 && i % 10 == 0)
+			CHECK(wm_input(i < 100 ? &up : &down));
+		run_for(5);
+		dc_exec_run(s_ex);
+		if (s_ask.count != n)
+			CHECK_EQ(dc_reply(s_ask.call, DC_OK, NULL), DC_OK);
+		n = s_ask.count;
+		panel_look(__FILE__, __LINE__);
+	}
+	panel_stop("the brightness in Settings", 25);
+	shows(page, "brightness_value", "55%", __LINE__);
+}
+
 /* ------------------------------------------------------------------ a time of the day */
 
 /* The Pickers of the page, and which of its two lines is over them */
@@ -1111,7 +1136,7 @@ static void root_list(const struct pm_page *base)
 {
 	lv_obj_t *root = pm_page_host(base);
 	struct wm_input turn = { .kind = WM_INPUT_CROWN_TURN, .steps = 10, .phases = 40 };
-	lv_obj_t *first = part(root, "about"), *last = part(root, "sit");
+	lv_obj_t *first = part(root, "phone"), *last = part(root, "general");
 	lv_area_t at, was;
 
 	if (first == NULL || last == NULL)
@@ -1135,18 +1160,22 @@ static void root_list(const struct pm_page *base)
 static void unknown(lv_obj_t *root)
 {
 	static const struct {
-		const char *page, *name;
-	} off[] = { { "vibration", "vibration_switch" },
-		    { "sit", "sit_switch" },
-		    { "quiet", "daily_switch" } };
+		/* The page with its row, or NULL for the root */
+		const char *from, *page, *name;
+	} off[] = { { NULL, "vibration", "vibration_switch" },
+		    { "health", "sit", "sit_switch" },
+		    { NULL, "quiet", "daily_switch" } };
 
 	for (size_t i = 0; i < DC_ARRAY_SIZE(off); i++) {
-		lv_obj_t *page = over(root, off[i].page, __LINE__);
+		lv_obj_t *from = off[i].from ? over(root, off[i].from, __LINE__) : root;
+		lv_obj_t *page = over(from, off[i].page, __LINE__);
 
 		is_on(page, off[i].name, false, __LINE__);
 		if (!strcmp(off[i].page, "quiet"))
 			quiet_row(page, false, "Off", __LINE__);
 		back(page);
+		if (from != root)
+			back(from);
 	}
 }
 
@@ -1164,7 +1193,7 @@ void test_preferences(void)
 	const unsigned int others = followers();
 	lv_mem_monitor_t before = { 0 }, after = { 0 };
 	struct pm_page *base;
-	lv_obj_t *root, *page, *deeper;
+	lv_obj_t *root, *health, *page, *deeper;
 	unsigned int idle;
 
 	s_ex = dc_exec_create(kick, NULL);
@@ -1204,7 +1233,9 @@ void test_preferences(void)
 	switches(page, "vibration", "vibration_switch", &dc_settings_haptics, "on");
 	back(page);
 
-	page = over(root, "sit", __LINE__);
+	health = over(root, "health", __LINE__);
+	in_all(health, __LINE__);
+	page = over(health, "sit", __LINE__);
 	in_all(page, __LINE__);
 	switches(page, "sit", "sit_switch", &dc_settings_sit, "on");
 	shows(page, "interval_value", "60 min", __LINE__);
@@ -1214,6 +1245,7 @@ void test_preferences(void)
 	shows(page, "interval_value", "120 min", __LINE__);
 	period(page, &dc_settings_sit);
 	back(page);
+	back(health);
 
 	page = over(root, "quiet", __LINE__);
 	switches(page, "daily", "daily_switch", &dc_settings_quiet, "automatic");
@@ -1229,6 +1261,7 @@ void test_preferences(void)
 	in_all(page, __LINE__);
 	switches(page, "raise", "raise_switch", &dc_settings_display, "raise_to_wake");
 	brightness(page);
+	brightness_drawn(page);
 	deeper = over(page, "timeout", __LINE__);
 	choices(deeper, seconds, DC_ARRAY_SIZE(seconds), &dc_settings_display, "timeout_s");
 	back(deeper);

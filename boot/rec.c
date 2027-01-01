@@ -396,22 +396,14 @@ int boot_rec_append(enum boot_rec_type type, enum boot_target target,
 	}
 	seq = st.seq + 1;
 	/*
-	 * The block whose BLOCK is the latest goes on; with none, an empty record, the first one,
-	 * which gets its BLOCK first. A full block, or one with no BLOCK, rolls over into the
-	 * other.
+	 * The block whose BLOCK is the latest goes on, and a full one rolls over into the other.
+	 * With none, an empty record, it begins in the first one, which is erased whatever it looks
+	 * like: the watch's own firmware has used it, and a power cut in the erase leaves a block
+	 * whose first page reads erased and the others do not.
 	 */
 	b = blk[1].taken > blk[0].taken ? 1 : 0;
 	page = blk[b].used;
-	if (blk[b].taken == 0 && page == 0) {
-		struct rec m = { .type = BOOT_REC_BLOCK,
-				 .seq = seq++,
-				 .target = BOOT_TARGET_NONE,
-				 .sys_target = BOOT_TARGET_NONE };
-
-		rc = put(fa, b, page++, &m);
-		if (rc != 0)
-			goto out;
-	} else if (page >= PAGES || blk[b].taken == 0) {
+	if (page >= PAGES || blk[b].taken == 0) {
 		b = blk[b].taken == 0 ? b : 1 - b;
 		rc = roll_over(fa, b, &st, &seq, &page);
 		if (rc != 0)

@@ -98,9 +98,23 @@ static int32_t steps(int32_t part, int32_t all)
 			LV_MAX(all - 1, 1));
 }
 
+static int32_t whole(const struct shape *s)
+{
+	return s->ring ? TURN : shape_length(s);
+}
+
 static int32_t extent(const struct shape *s, int32_t part)
 {
-	return steps(part, s->ring ? TURN : shape_length(s));
+	return steps(part, whole(s));
+}
+
+/* Where it is on its way: at an end from less than a step on. The one step that stays next to an
+ * end is for a value that rests there; here it would stay alone until the motion is at rest */
+static int32_t passing(const struct shape *s, int32_t part, int32_t to)
+{
+	int64_t left = to > part ? to - part : part - to;
+
+	return (to <= 0 || to >= SHAPE_WHOLE) && left * whole(s) < SHAPE_WHOLE ? to : part;
 }
 
 /* ------------------------------------------------------------------ a ring */
@@ -286,12 +300,12 @@ static lv_area_t bar_change(const struct shape *s, int32_t from, int32_t to)
 
 /* ------------------------------------------------------------------ either */
 
-void shape_show(struct shape *s, int32_t part)
+void shape_show(struct shape *s, int32_t part, int32_t to)
 {
 	int32_t was, now;
 	lv_area_t area;
 
-	part = LV_CLAMP(0, part, SHAPE_WHOLE);
+	part = LV_CLAMP(0, passing(s, part, to), SHAPE_WHOLE);
 	was = extent(s, s->shown);
 	now = extent(s, part);
 	if (was == now) {

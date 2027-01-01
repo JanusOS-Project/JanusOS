@@ -275,7 +275,9 @@ the driver, breaks the controller in each way and mends it.
 
 Run `tests/panel` after a change to a panel's driver or to `screen/`. It takes the screen dark and
 back with JBM's draw buffer and with JanusOS's. Each time the panel has to show the frame that was
-drawn, and black if a part of it is missing.
+drawn, and black if a part of it is missing. Then a bar grows, shrinks and fades beside a line that moves,
+in areas of a few pixels, over a bus that reads them late. After each frame the panel has to have the
+screen as it is drawn whole.
 `janus.panel.sh8603` does so with the panel of the [HK10 ULTRA3](../hardware/hk10promax.md#the-ultra3), and looks at
 what its driver sends: the start to the byte and with its waits, windows on multiples of four pixels wherever
 LVGL draws, the brightness, and the panel off and on again. An IC that answers anything else after its reset is
@@ -370,21 +372,21 @@ which they do not compile. The others expect the firmware's own launcher.
 | Name | Test |
 |---|---|
 | `crown_pages` | The [page crown test](../architecture/input.md#page-crown-test-on-the-watch) on `hello3`'s pages |
-| `daily_pages` | What a day opens, in English and then in Chinese: the [control center](../architecture/control-center.md) over the face, a page of Settings, the launcher, [Steps](../architecture/steps.md) and a session of [Breathe](../architecture/breathing.md), its buttons and pages, and the side key, the crown and a pull down that end it, with what is under it as it was; the parts of Steps by the crown, also with a week made up; 24 s of a session with each pulse of its rhythm; the [reminder to get up and the step goal](../architecture/alerts.md) in the dark, gone by themselves; and Settings' pages for the display, vibration, Do Not Disturb and the reminder, with those under them. No missing glyph, no page that does not open, the staging peak of each language in the log, and the settings put back. It takes 2 min 40 s |
+| `daily_pages` | What a day opens, in English and then in Chinese: the [control center](../architecture/control-center.md) over the face, a page of Settings, the launcher, [Steps](../architecture/steps.md) and a session of [Breathe](../architecture/breathing.md), its buttons and pages, and the side key, the crown and a pull down that end it, with what is under it as it was; the parts of Steps by the crown, also with a week made up; 24 s of a session with each pulse of its rhythm; the [reminder to get up and the step goal](../architecture/alerts.md) in the dark, gone by themselves; and Settings' pages for Do Not Disturb, the display, vibration, and health with the reminder, with those under them. No missing glyph, no page that does not open, the staging peak of each language in the log, and the settings put back. It takes 2 min 40 s |
 | `daily_speed` | The [performance budgets](../architecture/performance.md#budgets) for the same pages, with `-DCONFIG_JANUS_GUI_PROFILE=y`: the control center within 100 ms of the side key over the face, the launcher and a session of Breathe, also in the middle of a breath; its sheet, the content of Steps under a finger and the crown, and Breathe's flower at the pace of the launcher's grid |
 | `early_light` | The panel's [power before the light](../architecture/power-management.md#power-before-the-light): 100 turns of the wrist that come to nothing, one without an end, and raises with and without a turn before them, with the time from each to its first frame. An arm that is put back ends each of these looks, but not one at a watch that was used |
 | `launcher_settings` | Settings [opened from the launcher](../architecture/system-surfaces.md#watch-test) by a tap, the watch face by the crown, and both left by crown presses, with the icon of the one that was left in the middle |
 | `music` | [Now Playing](../architecture/now-playing.md) with the table in the phone's place, in an image without `companion.conf`: the sign on the face, the page by it and both ways back, a title that runs, the control center over that, the volume, a pause, the next track twice, the second one Chinese unless `JANUS_RAM_IMAGE_SKIP_FONTS` leaves its font out, and the page from the launcher. The log has how long each cover took from its bytes to the page and, with `-DCONFIG_JANUS_GUI_PROFILE=y`, the pace of the running title |
 | `page_close` | `hello3`'s second page [closed](../architecture/system-surfaces.md#watch-test) by its back button and by an edge swipe, and the system notice, replaced, tapped through, and gone by itself and with the panel |
-| `settings_about` | Settings' [About page](../architecture/system-surfaces.md#watch-test) against the watch's topics, its scroll indicator after a detent and gone 1.5 s later, its list past its end by the crown and back at it, and the root by the chevron |
+| `settings_about` | Settings' [About page](../architecture/system-surfaces.md#watch-test) against the watch's topics, its scroll indicator after a detent and gone 1.5 s later, its list past its end by the crown and back at it, and General and the root by their chevrons, whose list is where it was |
 | `settings_datetime` | Settings' [pages for a new date and a new time](../architecture/system-surfaces.md#watch-test) on the watch's clock, each of their five fields chosen by a tap and turned by the crown, the day kept within its month, and the edit dropped by Cancel, the chevron, an edge swipe and a crown press |
-| `settings_language` | Chinese chosen on Settings' [Language page](../architecture/system-surfaces.md#watch-test) and English again, the page, the root under it, the launcher and the face following in place, `hello0` on the strip in the language's fonts, no missing glyph, and the language found set again |
-| `settings_quiet` | Settings' [Do Not Disturb page](../architecture/system-surfaces.md#watch-test) at the end of the root's list: an hour chosen and turned off, the period on and off, and an end of it turned and dropped, each against the quiet service and the setting |
+| `settings_language` | Chinese chosen on Settings' [Language page](../architecture/system-surfaces.md#watch-test) and English again, the page, General and the root under it, the launcher and the face following in place, `hello0` on the strip in the language's fonts, no missing glyph, and the language found set again |
+| `settings_quiet` | Settings' [Do Not Disturb page](../architecture/system-surfaces.md#watch-test): an hour chosen and turned off, the period on and off, and an end of it turned and dropped, each against the quiet service and the setting |
 | `settings_time_set` | [Set](#a-table-that-sets-the-clock) on those two pages: an hour on and then a day, each read back from the RTC, and the clock put right; without a correction, a reading of the RTC alone |
-| `touches` | [Touches as fingers and sleepers make them](../architecture/system-surfaces.md#watch-test): a contact that stays on the face, which must not keep the panel lit nor open anything after it, and taps that roll, last, or land beside a row of Settings, in the corner of the screen or under a title |
+| `touches` | [Touches as fingers and sleepers make them](../architecture/system-surfaces.md#watch-test): a contact that stays on the face, which must not keep the panel lit nor open anything after it, and taps that roll, last, or land beside a row of Settings' root and of General, in the corner of the screen or under a title |
 | `launcher_preview` | The [launcher's preview](../architecture/window-management.md): the crown opens the launcher and turns into the face, slowly and quickly, after a rest and while the launcher still opens, and each time the face's picture shows before the face is entered; the same into Settings |
-| `ui_speed` | The [performance budgets](../architecture/performance.md#budgets), with `-DCONFIG_JANUS_GUI_PROFILE=y`: the launcher's grid dragged as the reference, a list of Settings dragged at its pace, and pages of Settings opened for the first time, again, and by a tap while the one before still slides away |
-| `system_text` | The face, the launcher, Settings and About in Chinese and in English again on the [image's volume](ram-image.md#the-volume): translated, no missing glyph, body lines 34 px high, and the staging peak in the log |
+| `ui_speed` | The [performance budgets](../architecture/performance.md#budgets), with `-DCONFIG_JANUS_GUI_PROFILE=y`: the launcher's grid dragged as the reference, a list of Settings dragged at its pace, and pages of Settings, General and those over it, opened for the first time, again, and by a tap while the one before still slides away |
+| `system_text` | The face, the launcher, Settings, General and About in Chinese and in English again on the [image's volume](ram-image.md#the-volume): translated, no missing glyph, body lines 34 px high, and the staging peak in the log |
 
 Configuration rejects a name without a table and lists the tables. It
 also rejects another board, `JANUS_TEST_RAM_HAPTICS` in the same image, a
@@ -916,21 +918,23 @@ With a critical battery it must, and the motor be silent for more than a breath,
 as after a restart in the middle of a session.
 
 `qemu_settings_about` opens Settings, which must send exactly one
-`system/storage_refresh`, and its About page, whose labels must show what
-`system/device` and `system/storage` hold. The crown moves the list with a
-`detent` and takes it past its end with an `edge`, from where it comes back.
-The screen goes off and on
-through `system/screen`, and the language changes to Chinese and back, with
-the page left open. About is closed by its chevron, by an edge swipe and
-by a crown press to the launcher. Each page is saved in both languages with
-the GUI clock held, as `settings_root_*.png` and `settings_about_*.png`,
-and the frames are identical in every run of a build within the first
-minute of the board's clock. About's frames come once its scroll indicator
-has faded, except `settings_about_indicator.png`, which shows it after the
-crown's turn has moved the list. `qemu_settings_about_woken` compares the end
-of the list before the screen went off and after it came on, and
-`qemu_settings_about_back` the root before and after About. The `wm` suite
-runs the controller and the same pages without the bridge.
+`system/storage_refresh`, turns the root to its end, and opens General and then
+About, whose labels must show what `system/device` and `system/storage` hold.
+The crown moves the list with a `detent` and takes it past its end with an
+`edge`, from where it comes back. The screen goes off and on through
+`system/screen`, and the language changes to Chinese and back, with the page
+left open. About is closed by its chevron, by an edge swipe and by a crown
+press to the launcher. Each page is saved in both languages with the GUI clock
+held, as `settings_root_*.png`, `settings_general_*.png` and
+`settings_about_*.png`, and the frames are identical in every run of a build
+within the first minute of the board's clock. About's frames come once its
+scroll indicator has faded, except `settings_about_indicator.png`, which shows
+it after the crown's turn has moved the list. `qemu_settings_about_woken`
+compares the end of the list before the screen went off and after it came on,
+and `qemu_settings_about_back` the root, turned to its end, before General was
+opened and after it, and `qemu_settings_about_general` General before and after
+About. The `wm` suite runs the controller and the same pages without the
+bridge.
 
 `qemu_settings_press` presses the crown on the About page as a finger does,
 with contacts before the press, while the key is down and after it, placed
@@ -944,7 +948,7 @@ are `settings_press_*.png`.
 
 `qemu_settings_datetime` sets the board's clock with `time/set_local`, takes
 the phone away that the board makes up (`x dc set phone/link state=1`), and
-opens Settings' Date & Time page. The page must have the date and the time
+opens Settings' Date & Time page from General. The page must have the date and the time
 as the clock goes over midnight into a new year, and no switch. Each has a
 page of its own, where the script reads `preferences/edit` after each step:
 the clock goes on under the page; the crown turns the day, the month and the
@@ -984,11 +988,11 @@ page, without the phone that the board makes up.
 what a tap on a row of that code would; the settings service refuses a code
 with capitals, so the notice must come and `settings/locale`, the labels
 and the check mark, read as pixels, stay. A tap on the Chinese row changes
-the page and the root under it in place, and one on the English row back:
+the page, General and the root under it in place, and one on the English row back:
 `qemu_settings_language_back` compares the page with its first frame. The
 script then goes in Chinese to the launcher and into Settings again, and
-back to English from a page built in Chinese. It saves the page, the root,
-the launcher and the notice as `settings_language_*.png`. Replies too late
+back to English from a page built in Chinese. It saves the page, General, the
+root, the launcher and the notice as `settings_language_*.png`. Replies too late
 or missing, and a second tap while a change waits, are the `wm` suite's.
 
 `qemu_settings_language_phone` is the same page with that phone. The first row
@@ -1001,15 +1005,16 @@ languages, with the phone's language as `settings_language_phone_*.png` and with
 a chosen one as `settings_language_chosen_*.png`. With a real phone the same is
 `qemu_link_whole_language`'s ([a phone for QEMU](#a-phone-for-qemu)).
 
-`qemu_settings_daily` turns the root to its end, where the rows for what is
-used from day to day are, and changes something on each page but Do Not
-Disturb: the brightness by two detents of the crown, raise to wake by its row,
+`qemu_settings_daily` changes something on each page of what is used from day
+to day but Do Not Disturb, by the rows of the root, turned to its end, and of
+Health: the brightness by two detents of the crown, raise to wake by its row,
 the time-out by a choice; the motor off, after which a turn of the root's list
 must ask for no pulse, and on again; the reminder to get up, its interval, and
 an end of its period on the page for a time of the day. Each change is read
-back from its `settings/` topic. The pages are saved as `settings_root_end_*.png`,
-`settings_display_*.png`, `settings_timeout_en.png`, `settings_vibration_*.png`,
-`settings_sit_*.png`, `settings_interval_en.png` and `settings_daytime_en.png`.
+back from its `settings/` topic. The pages are saved as
+`settings_root_end_*.png`, `settings_display_*.png`, `settings_timeout_en.png`,
+`settings_vibration_*.png`, `settings_health_*.png`, `settings_sit_*.png`,
+`settings_interval_en.png` and `settings_daytime_en.png`.
 
 `qemu_settings_quiet` is the Do Not Disturb page with the quiet service, from
 21:30 on: an hour, turned off again; the period from 22:00 to 7:00, whose night
@@ -1072,16 +1077,16 @@ crown and by a finger from the edge, and the sign must be gone while nothing pla
 `music_*.png`, in both languages. When the phone is asked for what, and what it answers, is the `wm`
 suite's.
 
-`qemu_page_motion` moves pages with a finger that goes by the board's clock, `x finger drag X0 Y0
-X1 Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loop, so a page that
-is late looks as if it followed. This finger makes a point every 5 ms whatever the loop does, and
-[says at the end](../../ports/mps2/finger.c) when the page first moved, how far, and how far behind
-the finger it was. `page_motion.cmake` holds the three pages of Settings, a page of `hello3` and the
-root strip against the same limits, dragged slowly, at 600 px/s and fast, and closed by a tap. It fails
-when a page is drawn as its slide starts, when it jumps after the finger, or when what lies under
-the finger is drawn first. It runs with `--shift 4`, an instruction taking four times as long as
-in the other tests, as drawing then takes about as long as on the watch. The times compare one
-firmware with another and are no measurement of the watch.
+`qemu_page_motion` moves pages with a finger that goes by the board's clock, `x finger drag X0 Y0 X1
+Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loop, so a page that is
+late looks as if it followed. This finger makes a point every 5 ms whatever the loop does, and [says
+at the end](../../ports/mps2/finger.c) when the page first moved, how far, and how far behind the
+finger it was. `page_motion.cmake` holds General and the three pages of Settings over it, a page of
+`hello3` and the root strip against the same limits, dragged slowly, at 600 px/s and fast, and
+closed by a tap. It fails when a page is drawn as its slide starts, when it jumps after the finger,
+or when what lies under the finger is drawn first. It runs with `--shift 4`, an instruction taking
+four times as long as in the other tests, as drawing then takes about as long as on the watch. The
+times compare one firmware with another and are no measurement of the watch.
 
 `qemu_control_center` presses the side key with `x side press` over the face, the launcher, Settings,
 Steps and a session of Breathe, draws the center up over the face with a finger, and goes through the
@@ -1431,7 +1436,15 @@ against a watch made up from what we think JBM does. This is where that is check
 | [case.py](../../tests/e2e/case.py) | A watch and a page together, what a user does there, and what the flash file has to hold afterwards |
 
 After each case the flash file is looked at: both partition tables, the boot record, the
-slots and `/sys` byte for byte, and that what is not JanusOS's is as it was.
+slots and `/sys` byte for byte, and that what is not JanusOS's is as it was. A watch at the
+start of a case has its own firmware's data wherever JanusOS will have something of its own,
+as a real one does.
+
+Each case is of one watch, with its tables, its own JBM and JanusOS, and that watch picked at
+the page. It is an HK10 Pro Max. With `ultra3-` before the name of a case it is an HK10 ULTRA3,
+whose JanusOS is built at the [size of its screen](#the-ultra3s-screen): `ultra3-update`,
+`ultra3-cut:code:lost:hcpu.260+`. There are four builds for that watch, a JBM and a JanusOS and
+the next of each, so the cases with a program that hangs or crashes are the Pro Max's alone.
 
 It needs Bumble (above), the key directory `mkpkg.mjs` needs, and a checkout of
 Janus-WebOTA, which is only read:
@@ -1462,23 +1475,43 @@ again. That alone does not show a sound watch: after a cut in the takeover or in
 update, JBM's update also has to go in, and the watch has to go back from the new JBM as
 from one that hangs.
 
-No cut is let through. `takeover-cuts` and `takeover-cuts-b` end the power in every write and
-erase of the takeover, but for most of the pages it copies out of slot B. A watch that nothing
+No cut is let through. `takeover-cuts` and `takeover-cuts-b`, and `ultra3-takeover-cuts-b`, end
+the power in every write and erase of the takeover, but for most of the pages it copies out of slot
+B. A watch that nothing
 starts again fails any case, and so does a change to the block of the table at 0x0
 ([boot-manager.md](../architecture/boot-manager.md#taking-the-watch-over)).
 
-Two things are as they were designed, and the refusals are checked with them:
+`ultra3-jbm-foreign` is an ULTRA3 on which its own update has put the JBM of the Pro Max, which
+[does not serve it](../architecture/boot-manager.md#the-watches-a-jbm-serves) and leaves its screen
+dark. The case goes the way out:
+
+1. The page is let in with the two keys, as nothing can be seen on the watch. It says
+   `jbm-foreign` and lets no package be sent, of either watch.
+2. A page without rules sends them all the same. JBM refuses each, and nothing is written.
+3. The user has the page restore the watch's own firmware. The backup table is then what it was
+   before that JBM came, and nothing else is written.
+4. The watch's own update puts the right JBM there, and JanusOS is installed.
+
+The library sends a JBM only over an older one, unless the package is a file the user picked.
+`self` and `self-mend` go back to the older JBM and give it as such a file. `self` also holds that
+it is refused if it is not one.
+
+Three things are as they were designed, and the refusals are checked with them:
 
 - JBM gives the other slot up for an install in the boot record when it is asked for one,
   before it has seen the package; the library looks through the package before it asks.
 - A package says nothing to the watch of the model it is for, so only the page can refuse
-  another model's.
+  another model's. JBM refuses a package only if the page tells it that another model is picked.
+- So a JBM for other watches goes in if its package says that it is for this one. It sees on its
+  trial that it is not and restarts the watch, and the JBM before it gives it up
+  (`refuse-foreign`). A JanusOS for another screen does not look: it starts and is kept.
 
 ### How it stands in for the watch
 
 - The programs run from their ELF files. Which one is started is read out of the slot: its
   bytes have to be, whole, those of one of the programs the test was given. Anything else
   there is a watch that is dead, and the case fails.
+- Each JBM serves the watches of its kind alone, as the watches' own do.
 - JBM's builds have `CONFIG_JBM_TEST_WHOLE`. The takeover then copies the whole program,
   not a page of a made up one, and JBM knows its slot by comparing its own bytes, as on
   the watch.
@@ -1505,9 +1538,9 @@ away. So the page's key goes into the next program through the log RAM, as on th
 is lost with the power: the watch then asks again, and JBM may be at its second address.
 
 The step from the watch's own firmware to JBM cannot run here, as that firmware does not.
-A case begins with the flash as that step leaves it. Nor does this show the radio's real
-speed, what Chrome and the phone's own Bluetooth remember of a watch, or anything of the
-watch's controller.
+The flash is made as that step leaves it, before a case or in the middle of one. Nor does this
+show the radio's real speed, what Chrome and the phone's own Bluetooth remember of a watch, or
+anything of the watch's controller.
 
 ## The simulator's page
 

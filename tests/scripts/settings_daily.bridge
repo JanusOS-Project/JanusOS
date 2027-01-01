@@ -2,9 +2,9 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # Settings' root, longer than the screen, to its end by the crown; and the pages it has there but
-# for Do Not Disturb (settings_quiet.bridge): the brightness by the crown, the wrist and the
-# time-out, the motor turned off, so that a detent is not felt, and on again, and the reminder to get
-# up with its interval and an end of its period. Each change is in its setting as well. The shots
+# for General: the brightness by the crown, the wrist and the time-out, the motor turned off, so that
+# a detent is not felt, and on again, and Health with the reminder to get up, its interval and an end
+# of its period. Each change is in its setting as well. The shots
 # are drawn with the GUI's clock held, the same frame each run. Commands go one at a time: the
 # board takes one per turn.
 
@@ -182,15 +182,34 @@ wait 1000
 x wm
 until 3000 pm: depth 0
 
-# The reminder to get up, off at first: on and off, after 90 min, and to 8:00 PM instead of 9:00 PM
-x echo daily 4 sit
-until 3000 daily 4 sit
-p 205 412
+# Health, and the reminder to get up there, off at first: on and off, after 90 min, and to 8:00 PM
+# instead of 9:00 PM
+x echo daily 4 health
+until 3000 daily 4 health
+p 205 318
 wait 60
 r
 wait 1000
 x wm
 until 3000 pm: depth 1
+x tree
+# The indicator the page opened with, gone
+wait 1000
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_health_en.png
+x clock run
+until 3000 clock running
+x echo daily 4 sit
+until 3000 daily 4 sit
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
 x tree
 wait 100
 # The indicator the page opened with, gone
@@ -219,7 +238,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 p 205 408
 wait 60
 r
@@ -245,7 +264,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x crown -1
 until 3000 crown turn -1 -4: app taken
 wait 1200
@@ -263,7 +282,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get settings/sit
 until 3000 settings/sit: on=
 x tree
@@ -276,6 +295,21 @@ until 3000 clock held
 x clock redraw
 until 3000 clock redrawn
 shot settings_sit_zh.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/sit.xml
+wait 1000
+x wm
+until 3000 pm: depth 1
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_health_zh.png
 x clock run
 until 3000 clock running
 x echo daily done

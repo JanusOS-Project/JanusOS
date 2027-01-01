@@ -60,7 +60,8 @@ Test missing files, invalid bindings, unknown page names and a valid retry.
 Exercise incompatible versions, bounded parsing, cancellation and retry.
 Check that replacing a resource invalidates the intended view.
 After changing a shape run `test_shapes.c`, which compares the panel with the page drawn as a whole
-after each change, and after changing a `Slider` `test_slider.c`.
+after each change, and after changing a `Slider` `test_slider.c`. The pages that have one are compared
+after each frame of a turn in `tests/wm` (`panel.h`).
 After changing how content moves run `test_scroller.c` and `test_indicator.c` in
 `tests/gui/`, and compare the turns of the [step tables](../../docs/development/testing.md#step-tables-on-the-watch).
 

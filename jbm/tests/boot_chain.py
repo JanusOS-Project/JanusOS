@@ -294,10 +294,10 @@ BACKUP_ONLY, NO_BACKUP, TAKEN_OVER = 0x10, 0x20, 0x40
 LEAST_RECEIVE, LEAST_TRIAL, LEAST_BACK = 6, 9, 8
 # An install of JanusOS's: PREPARED, the slot's block, three pages, /sys's block, two pages, IMAGE_OK
 INSTALL_WRITES = 9
-# The takeover's: the new record's first page and PREPARED, the device info's block and page,
-# IMAGE_OK, from slot B the copy's block and page before that; then the backup table's block, its
-# six pages and its state's; then CONFIRMED
-BEFORE_TABLE = {'A': 5, 'B': 7}
+# The takeover's: the new record's block, its first page and PREPARED, the device info's block and
+# page, IMAGE_OK, from slot B the copy's block and page before that; then the backup table's block,
+# its six pages and its state's; then CONFIRMED
+BEFORE_TABLE = {'A': 6, 'B': 8}
 TABLE_WRITES = 8
 # The pages of the backup table, its state's the last
 TABLE_PAGES = 7
@@ -828,8 +828,8 @@ def nothing_more(w, slot):
 def just_put(w, jbm='A', tables='promax', model='promax', more=(), chip='known', bbm=True):
     """FLASH made a watch whose own firmware has just put JBM on it, into slot jbm: of tables,
     the build's, its own firmware in the other slot saying that it is a model, or as
-    vendor_watch.py's more has it; with a flash chip of this kind, and bbm, sifli_bbm's table on
-    it."""
+    vendor_watch.py's more has it; what that firmware kept where the record and the device info
+    will be; with a flash chip of this kind, and bbm, sifli_bbm's table on it."""
     expect(w.a.tables, f'{w.a.command} needs --tables')
     simnand.new(w.flash.path)
     if bbm:
@@ -840,6 +840,8 @@ def just_put(w, jbm='A', tables='promax', model='promax', more=(), chip='known',
     r = subprocess.run([sys.executable, '-I', VENDOR_WATCH, 'put', SIMNAND, w.flash.path, *tables,
                         '--jbm', jbm, '--model', model, *more], capture_output=True, text=True)
     expect(r.returncode == 0, f'vendor_watch: {r.stdout}{r.stderr}')
+    for n, off in enumerate((w.a.record, w.a.record + BLOCK, DEVINFO)):
+        w.flash.write(off, vendor_watch.old_data(n))
     w.first = w.flash.first()
     w.flash.play(chip)
 
@@ -2347,7 +2349,7 @@ def case_take_hangs(w, tables, jbm, half):
     for n in range(1, BEFORE_TABLE[jbm] + 1)[half::2]:
         for what, _ in cut_start(w, base, n, TAKE):
             begun = w.flash.record()['A'] is not None
-            expect(begun == (n > 2), f'{what}: the record')
+            expect(begun == (n > 3), f'{what}: the record')
             before = w.flash.chip()
             w.programs = dict.fromkeys(PART, w.a.stalled)
             for k in range(START_LIMIT):

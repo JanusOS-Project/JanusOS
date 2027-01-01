@@ -7,7 +7,8 @@
  * CONFIG_JANUS_GUI_PROFILE and the tests' applications, whose launcher has a grid to drag), from
  * RAM or, with -DJANUS_TEST_STEPS_INSTALLED=ON, from the flash as on a watch in use, as
  * steps of the watch step runner (watch_steps.h): the launcher's grid dragged as the reference,
- * then Settings, the one destination with pages to open, lists to drag and pages to close. A page
+ * then Settings, the one destination with pages to open, lists to drag and pages to close, those
+ * over its root and those over its page General. A page
  * opened for the first time since the boot has 200 ms from the finger's lift to its first motion
  * and 100 ms every time after; a list keeps up with the launcher. One step closes a page and taps
  * the next row while the first still slides away.
@@ -16,6 +17,7 @@
 
 #include "lvgl.h"
 #include "osal/osal.h"
+#include "wm/page_manager.h"
 
 #include <zephyr/sys/util.h>
 
@@ -32,11 +34,13 @@
 /* The pages' titles, in the language of the run */
 #if JANUS_TEST_CHINESE
 #define SETTINGS "设置"
+#define GENERAL	 "通用"
 #define ABOUT	 "关于"
 #define DATETIME "日期与时间"
 #define LANGUAGE "语言"
 #else
 #define SETTINGS "Settings"
+#define GENERAL	 "General"
 #define ABOUT	 "About"
 #define DATETIME "Date & Time"
 #define LANGUAGE "Language"
@@ -56,7 +60,7 @@ static struct {
 
 static bool note(const char *id, int *x, int *y)
 {
-	lv_obj_t *obj = lv_obj_find_by_name(lv_screen_active(), id);
+	lv_obj_t *page = pm_settle(), *obj = page ? lv_obj_find_by_name(page, id) : NULL;
 	lv_area_t a;
 
 	if (!obj || !lv_obj_is_visible(obj)) {
@@ -108,23 +112,26 @@ static int back_and_on(void)
 }
 
 /* Settings' root in front */
-#define ROOT(what_, within_, check_)                                                   \
-	.what = (what_), .event = WS_TAP, .layer = "launched", .front = "preferences", \
-	.target = "list", .label = "title", .text = SETTINGS, .respond_ms = (within_), \
-	.check = (check_)
+#define ROOT(what_, event_, within_)                                                     \
+	.what = (what_), .event = (event_), .layer = "launched", .front = "preferences", \
+	.target = "list", .label = "title", .text = SETTINGS, .respond_ms = (within_)
 
-/* A page of Settings in front, its target_ the crown's */
-#define PAGE(what_, event_, title_, target_)                                                    \
-	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 1, \
-	.target = (target_), .any_value = true, .label = "title", .text = (title_)
+/* General, or a page of its rows over it, in front, its target_ the crown's */
+#define PAGE(what_, event_, depth_, title_, target_)                                 \
+	.what = (what_), .event = (event_), .layer = "app", .front = "preferences",  \
+	.depth = (depth_), .target = (target_), .any_value = true, .label = "title", \
+	.text = (title_)
 
-#define OPEN(what_, id_, title_, target_, within_, check_)                            \
-	{ PAGE(what_, WS_TAP, title_, target_), .id = (id_), .respond_ms = (within_), \
+#define OPEN(what_, id_, title_, target_, within_, check_)                               \
+	{ PAGE(what_, WS_TAP, 2, title_, target_), .id = (id_), .respond_ms = (within_), \
 	  .check = (check_) }
-#define BACK(what_, check_) { ROOT(what_, AGAIN, check_), .id = "back" }
+#define OPEN_GENERAL(what_, within_, check_)                                                 \
+	{ PAGE(what_, WS_TAP, 1, GENERAL, "list"), .id = "general", .respond_ms = (within_), \
+	  .check = (check_) }
+#define BACK(what_) { PAGE(what_, WS_TAP, 1, GENERAL, "list"), .id = "back", .respond_ms = AGAIN }
 
 /* The list of the page in front dragged */
-#define DRAG(what_, event_, title_) { PAGE(what_, event_, title_, "list"), .pace_as = REFERENCE }
+#define DRAG(what_, event_, title_) { PAGE(what_, event_, 2, title_, "list"), .pace_as = REFERENCE }
 
 /* A press of the crown that leaves the launcher or the face on top, no destination in front */
 #define PRESS(what_, taker_, layer_, within_) \
@@ -143,29 +150,34 @@ static const struct ws_step s_steps[] = {
 	PRESS("1 face crown press", "root", "launcher", FIRST),
 	GRID("2 drag the grid up", WS_DRAG_UP),
 	GRID("3 drag the grid down", WS_DRAG_DOWN),
-	{ ROOT("4 tap settings", FIRST, row_noted), .at = settings_cell },
-	OPEN("5 tap about", "about", ABOUT, "list", FIRST, back_noted),
-	DRAG("6 drag about up", WS_DRAG_UP, ABOUT),
-	DRAG("7 drag about down", WS_DRAG_DOWN, ABOUT),
-	BACK("8 tap back", NULL),
-	OPEN("9 tap date", "datetime", DATETIME, "list", FIRST, NULL),
-	BACK("10 tap back", NULL),
-	OPEN("11 tap language", "language", LANGUAGE, "list", FIRST, NULL),
-	BACK("12 tap back", NULL),
+	{ ROOT("4 tap settings", WS_TAP, FIRST), .at = settings_cell },
+	{ ROOT("5 settings turn +40", WS_TURN, 0), .contacts = WS_DETENTS(40), .taker = "launched",
+	  .from_end = true, .pulse = "edge", .several = true },
+	OPEN_GENERAL("6 tap general", FIRST, row_noted),
+	OPEN("7 tap about", "about", ABOUT, "list", FIRST, back_noted),
+	DRAG("8 drag about up", WS_DRAG_UP, ABOUT),
+	DRAG("9 drag about down", WS_DRAG_DOWN, ABOUT),
+	BACK("10 tap back"),
+	OPEN("11 tap date", "datetime", DATETIME, "list", FIRST, NULL),
+	BACK("12 tap back"),
+	OPEN("13 tap language", "language", LANGUAGE, "list", FIRST, NULL),
+	BACK("14 tap back"),
 	/* Everything has been open once */
-	OPEN("13 tap about", "about", ABOUT, "list", AGAIN, NULL),
-	{ PAGE("14 back and date", WS_ACTION, DATETIME, "list"), .action = back_and_on,
+	OPEN("15 tap about", "about", ABOUT, "list", AGAIN, NULL),
+	{ PAGE("16 back and date", WS_ACTION, 2, DATETIME, "list"), .action = back_and_on,
 	  .respond_ms = AGAIN },
-	BACK("15 tap back", NULL),
-	OPEN("16 tap language", "language", LANGUAGE, "list", AGAIN, NULL),
-	BACK("17 tap back", NULL),
-	OPEN("18 tap date", "datetime", DATETIME, "list", AGAIN, NULL),
-	BACK("19 tap back", NULL),
-	PRESS("20 settings press", "launched", "launcher", AGAIN),
-	{ ROOT("21 tap settings", AGAIN, NULL), .at = settings_cell },
-	PRESS("22 settings press", "launched", "launcher", AGAIN),
+	BACK("17 tap back"),
+	OPEN("18 tap language", "language", LANGUAGE, "list", AGAIN, NULL),
+	BACK("19 tap back"),
+	OPEN("20 tap date", "datetime", DATETIME, "list", AGAIN, NULL),
+	BACK("21 tap back"),
+	{ ROOT("22 tap back again", WS_TAP, AGAIN), .id = "back", .from_end = true },
+	OPEN_GENERAL("23 tap general", AGAIN, NULL),
+	PRESS("24 general press", "app", "launcher", AGAIN),
+	{ ROOT("25 tap settings", WS_TAP, AGAIN), .at = settings_cell },
+	PRESS("26 settings press", "launched", "launcher", AGAIN),
 	/* The grid slides back to the face's icon, and the face opens */
-	PRESS("23 launcher press", "launcher", "root", AGAIN),
+	PRESS("27 launcher press", "launcher", "root", AGAIN),
 };
 
 const struct ws_test ws_table = {

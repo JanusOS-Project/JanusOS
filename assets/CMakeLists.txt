@@ -44,7 +44,8 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}
                       system/alert_sat.xml system/alert_goal.xml system/signs.xml
                       system/control/home.xml system/control/quiet.xml
                       system/control/light.xml system/control/brightness.xml
-                      system/preferences/root.xml system/preferences/about.xml
+                      system/preferences/root.xml system/preferences/health.xml
+                      system/preferences/general.xml system/preferences/about.xml
                       system/preferences/datetime.xml system/preferences/date.xml
                       system/preferences/time.xml system/preferences/language.xml
                       system/preferences/phone.xml system/preferences/forget.xml

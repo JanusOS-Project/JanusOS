@@ -232,7 +232,7 @@ phone() {
 # The web page's library against JBM and JanusOS, start after start (docs/development/testing.md,
 # "The life of a watch"). No workflow has it: it needs a checkout of janus-webota
 e2e() {
-	local name app conf cases=${1:-quick} part=${2:-1/1}
+	local name kind app conf dts options pid builds=() cases=${1:-quick} part=${2:-1/1}
 	local overlay="$root/jbm/boards/mps2_chain.overlay;$root/tests/e2e/radio.overlay"
 	local jbm="$root/jbm/boards/mps2_chain.conf;$root/jbm/boards/mps2_radio.conf;$root/tests/e2e/jbm.conf"
 	local janus="$root/main/boards/mps2_radio.conf;$root/main/companion.conf;$root/tests/e2e/janus.conf"
@@ -244,14 +244,32 @@ e2e() {
 		[janus-hang]='-DCONFIG_JANUS_VERSION="0.9.2" -DCONFIG_JANUS_TEST_FAULT_MS=3000 -DCONFIG_JANUS_TEST_FAULT_HANG=y')
 	"${JANUS_BUMBLE_PYTHON:?is not set: the Python that has Bumble}" -c 'import bumble'
 	: "${JANUS_WEBOTA:?is not set: a checkout of janus-webota}" "${SIFLI02_KEYS:?is not set}"
-	for name in jbm jbm-next jbm-hang janus janus-next janus-crash janus-hang; do
-		[ "$cases:${name#*-}" != quick:hang ] || continue
-		conf=$janus app=main
-		[ "${name%%-*}" != jbm ] || conf=$jbm app=jbm
+	# The HK10 Pro Max's, and those of the ULTRA3, whose JBM and JanusOS are others
+	for name in jbm jbm-next jbm-hang janus janus-next janus-crash janus-hang \
+		ultra3-jbm ultra3-jbm-next ultra3-janus ultra3-janus-next; do
+		# What only the long set has a case for
+		[[ $cases != quick || $name != *-hang && $name != ultra3-*-next ]] || continue
+		kind=${name#ultra3-}
+		options=${more[$kind]} dts=$overlay
+		case $name in
+		jbm*) app=jbm conf=$jbm options+=" -DCONFIG_JBM_SERVES_ULTRA3=n" ;;
+		ultra3-jbm*) app=jbm conf=$jbm options+=" -DCONFIG_JBM_SERVES_PROMAX=n" ;;
+		janus*) app=main conf=$janus ;;
+		# At the size of its screen, as main-ultra3
+		ultra3-janus*) app=main conf=$janus options+=' -DCONFIG_JANUS_MODEL="hk10ultra3"'
+			dts+=";$root/main/boards/mps2_ultra3.overlay" ;;
+		esac
+		# Three at a time: none needs another, and much of each is one processor's work
+		if ((${#builds[@]} == 3)); then
+			wait "${builds[0]}"
+			builds=("${builds[@]:1}")
+		fi
 		# shellcheck disable=SC2086 # no value in them has a space
-		build "e2e-$name" $app "-DEXTRA_CONF_FILE=$conf" "-DEXTRA_DTC_OVERLAY_FILE=$overlay" \
-			${more[$name]}
+		(jobs=$((jobs > 3 ? jobs / 3 : 1)); build "e2e-$name" $app "-DEXTRA_CONF_FILE=$conf" \
+			"-DEXTRA_DTC_OVERLAY_FILE=$dts" $options) &
+		builds+=($!)
 	done
+	for pid in "${builds[@]}"; do wait "$pid"; done
 	"$JANUS_BUMBLE_PYTHON" tests/e2e/flows.py --builds build/ci --webota "$JANUS_WEBOTA" \
 		--out build/ci/e2e --part "$part" -j "$(((jobs + 1) / 2))" "$cases"
 }

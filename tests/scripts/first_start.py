@@ -54,18 +54,23 @@ SURFACES = {'steps': (44, 76), 'breathe': (-44, 76), 'music': (-88, 0)}
 # there, and lines for the script before the tap. Without a phone Date & Time has the pages to set
 # them by hand, and with one Phone has the page to forget it
 ALONE = 'x dc set phone/link state=1 name=\nwait 300\n'
-# The rows further down, with the list at its end
+# The rows further down the root, with the list at its end
 END = 'x crown 7\nwait 2600\n'
 PAIRED = 'x dc set phone/link state=3 name=Pixel\nwait 300\n'
-ROWS = (('about', (205, 126), (), ALONE),
-        ('datetime', (205, 220), (('date', (205, 126), (), ''), ('time', (205, 220), (), '')), ''),
-        ('language', (205, 314), (), ''),
-        ('phone', (205, 408), (('forget', (205, 400), (), 'x crown 4\nwait 1500\n'),), PAIRED),
+HEALTH, GENERAL = (205, 318), (205, 412)
+ROWS = (('phone', (205, 126), (('forget', (205, 400), (), 'x crown 4\nwait 1500\n'),), PAIRED),
+        ('quiet', (205, 220), (('quiet_for', (205, 132), (), ''), ('daytime', (205, 386), (), '')),
+         ''),
         ('display', (205, 130), (('timeout', (205, 396), (), ''),), END),
         ('vibration', (205, 224), (), ''),
-        ('quiet', (205, 318), (('quiet_for', (205, 132), (), ''), ('daytime', (205, 386), (), '')),
-         ''),
-        ('sit', (205, 412), (('interval', (205, 274), (), ''), ('daytime', (205, 370), (), '')), ''))
+        ('health', HEALTH,
+         (('sit', (205, 126), (('interval', (205, 274), (), ''), ('daytime', (205, 370), (), '')),
+           ''),), ''),
+        ('general', GENERAL,
+         (('about', (205, 126), (), ALONE),
+          ('datetime', (205, 220), (('date', (205, 126), (), ''), ('time', (205, 220), (), '')),
+           ''),
+          ('language', (205, 314), (), '')), ''))
 BACK = (60, 51)
 # The control center, a directory of assets/system too, comes over any of them by the side key: its
 # pages over the buttons, and where a finger taps for each

@@ -37,7 +37,7 @@ static void frame(void *owner, int32_t part, bool final)
 		gui_motion_finish(&g->motion);
 		return;
 	}
-	shape_show(&g->shape, part);
+	shape_show(&g->shape, part, g->motion.target);
 }
 
 static void go(struct gauge *g, uint32_t ms)

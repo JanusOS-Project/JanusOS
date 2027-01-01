@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * wm tests: Settings' Date & Time page (wm/settings/automatic.c), opened by its row in the root,
+ * wm tests: Settings' Date & Time page (wm/settings/automatic.c), opened by its row in General,
  * and the pages for the date and for the time over it (wm/settings/datetime.c), their Pickers
  * tapped by a finger and turned by the crown. The test is every service itself: it publishes
  * time/clock, minute by minute, phone/link and settings/time, and handles what comes of a tap, or
@@ -42,6 +42,12 @@
 #define CLOSED	    "pm: close S:system/preferences/"
 #define DATE_CLOSED CLOSED "date.xml"
 #define TIME_CLOSED CLOSED "time.xml"
+
+/* How many pages are open: General and the list over the root, and one of the two over that */
+enum {
+	LIST = 2,
+	PAGE
+};
 
 /* The Pickers in their pages' order, each named after the field it shows, and its first and last
  * value, the day's in a month of 31 */
@@ -487,19 +493,10 @@ static void words(lv_obj_t *page)
 	CHECK(lv_obj_get_scroll_bottom(page) <= 0 && lv_obj_get_scroll_right(page) <= 0);
 }
 
-/* The page of a row, over the page from, once the row has been tapped and it has slid in */
-static lv_obj_t *over(lv_obj_t *from, const char *row)
+/* The list, opened from the root alone */
+static lv_obj_t *over_general(lv_obj_t *root)
 {
-	size_t depth = pm_depth() + 1;
-
-	if (from == NULL)
-		return NULL;
-	tap(from, row);
-	for (int i = 0; i < 200 && pm_open_pending(); i++)
-		run_for(5);
-	run_for(CONFIG_JANUS_TR_SLIDE_MS + SLIDE_MARGIN_MS);
-	CHECK_EQ(pm_depth(), depth);
-	return pm_depth() == depth ? pm_settle() : NULL;
+	return open_page(open_page(root, "general"), "datetime");
 }
 
 /* The page over the list closed by its title */
@@ -512,7 +509,7 @@ static void back_to(lv_obj_t *list, lv_obj_t *page, const char *closed)
 	tap(page, "back");
 	CHECK_EQ(test_log_hits, 1);
 	test_log_watch(NULL);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	CHECK(pm_settle() == list);
 }
 
@@ -522,7 +519,7 @@ static lv_obj_t *dirty_page(lv_obj_t *list, unsigned int line)
 	lv_obj_t *page;
 
 	clock_at(2026, 1, 31, 10, 29);
-	page = over(list, "time");
+	page = open_page(list, "time");
 	if (page == NULL)
 		return NULL;
 	holds(page, "year=2026 month=1 max_day=31 day=31 hour=10 minute=29", line);
@@ -559,9 +556,9 @@ static void ways_out(lv_obj_t *root, lv_obj_t *list, unsigned int idle)
 	test_log_watch(NULL);
 	/* The page slides away with the values it had */
 	run_for(CONFIG_JANUS_TR_SLIDE_MS / 2);
-	CHECK_EQ(pm_depth(), 2);
+	CHECK_EQ(pm_depth(), PAGE);
 	holds(page, "year=2026 month=1 max_day=31 day=31 hour=12 minute=29", __LINE__);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	dropped(__LINE__);
 	page = dirty_page(list, __LINE__);
 	back_to(list, page, TIME_CLOSED);
@@ -570,21 +567,21 @@ static void ways_out(lv_obj_t *root, lv_obj_t *list, unsigned int idle)
 	/* A swipe let go too early springs back, and the edit stays; the next goes all the way */
 	page = dirty_page(list, __LINE__);
 	swipe(5, 250, PANEL_W / 5, 0, 8, 50, false);
-	slid(2, __LINE__);
+	slid(PAGE, __LINE__);
 	holds(page, "year=2026 month=1 max_day=31 day=31 hour=12 minute=29", __LINE__);
 	swipe(5, 250, PANEL_W / 2, 0, 8, 50, false);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	dropped(__LINE__);
 
 	CHECK(dirty_page(list, __LINE__) != NULL);
 	CHECK_EQ(pm_back(), 0);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	dropped(__LINE__);
 
 	/* The other page opens on the clock's time as well, not on what this one was changed to */
 	page = dirty_page(list, __LINE__);
 	back_to(list, page, TIME_CLOSED);
-	page = over(list, "date");
+	page = open_page(list, "date");
 	CHECK(page != NULL && chosen(page, "day"));
 	holds(page, "year=2026 month=1 max_day=31 day=31 hour=10 minute=30", __LINE__);
 	back_to(list, page, DATE_CLOSED);
@@ -598,7 +595,7 @@ static void ways_out(lv_obj_t *root, lv_obj_t *list, unsigned int idle)
 	CHECK_EQ(controller->enter(), 0);
 	holds(NULL, "year=2026 month=2 max_day=28 day=1 hour=0 minute=0", __LINE__);
 	/* ... and with the page closed as it does */
-	page = dirty_page(over(root, "datetime"), __LINE__);
+	page = dirty_page(over_general(root), __LINE__);
 	if (page == NULL)
 		return;
 	tap(page, "cancel");
@@ -676,7 +673,7 @@ static void reply(int status)
 static void kept(lv_obj_t *page, const char *want, unsigned int line)
 {
 	run_for(CONFIG_JANUS_TR_SLIDE_MS + SLIDE_MARGIN_MS);
-	CHECK(pm_depth() == 2 && pm_settle() == page);
+	CHECK(pm_depth() == PAGE && pm_settle() == page);
 	clock_at(2026, 1, 31, 10, 31);
 	holds(page, want, line);
 }
@@ -727,10 +724,10 @@ static void replies(lv_obj_t *page)
 	test_log_watch(TIME_CLOSED);
 	reply(DC_OK);
 	CHECK_EQ(test_log_hits, 1);
-	CHECK_EQ(pm_depth(), 2);
+	CHECK_EQ(pm_depth(), PAGE);
 	holds(page, "year=2026 month=1 max_day=31 day=31 hour=13 minute=29", __LINE__);
 	noticed(IS_SET, __LINE__);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	clock_at(2026, 1, 31, 13, 30);
 	holds(NULL, "year=2026 month=1 max_day=31 day=31 hour=13 minute=30", __LINE__);
 	CHECK_EQ(test_log_hits, 1);
@@ -743,16 +740,16 @@ static void set_clean(lv_obj_t *list)
 	lv_obj_t *page;
 
 	clock_at(2026, 1, 31, 10, 29);
-	page = over(list, "time");
+	page = open_page(list, "time");
 	if (page == NULL)
 		return;
 	test_log_watch(TIME_CLOSED);
 	set(page, NULL, __LINE__);
 	CHECK_EQ(test_log_hits, 1);
 	run_for(CONFIG_JANUS_TR_SLIDE_MS / 2);
-	CHECK_EQ(pm_depth(), 2);
+	CHECK_EQ(pm_depth(), PAGE);
 	holds(page, "year=2026 month=1 max_day=31 day=31 hour=10 minute=29", __LINE__);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	CHECK_EQ(test_log_hits, 1);
 	test_log_watch(NULL);
 	noticed(NULL, __LINE__);
@@ -767,7 +764,7 @@ static void set_from(lv_obj_t *list, const char *row, const char *callback, cons
 	lv_obj_t *page;
 
 	clock_at(now[0], now[1], now[2], now[3], now[4]);
-	page = over(list, row);
+	page = open_page(list, row);
 	if (page == NULL)
 		return;
 	say(callback, value);
@@ -780,7 +777,7 @@ static void set_from(lv_obj_t *list, const char *row, const char *callback, cons
 	}
 	reply(DC_OK);
 	noticed(IS_SET, line);
-	slid(1, line);
+	slid(LIST, line);
 }
 
 /* A new date keeps the time of day, to the second it is as Set is tapped, and a new time starts its
@@ -813,28 +810,30 @@ static void keeps(lv_obj_t *list)
  * page open, which stays, and nothing is said */
 static void late(lv_obj_t *root, unsigned int line)
 {
-	lv_obj_t *about;
+	lv_obj_t *general, *about;
 
 	pm_unwind();
 	run_for(20);
-	about = open_page(root, "about");
+	general = open_page(root, "general");
+	about = open_page(general, "about");
 	if (about == NULL)
 		return;
 	reply(DC_OK);
 	run_for(CONFIG_JANUS_TR_SLIDE_MS + SLIDE_MARGIN_MS);
-	if (pm_depth() != 1 || pm_settle() != about) {
+	if (pm_depth() != 2 || pm_settle() != about) {
 		printf("  FAIL %s:%u: another page closed\n", __FILE__, line);
 		test_failures++;
 		return;
 	}
 	noticed(NULL, line);
-	go_back(root, about, "pm: close S:system/preferences/about.xml");
+	go_back(general, about, CLOSED "about.xml");
+	go_back(root, general, CLOSED "general.xml");
 }
 
 /* The page for the time over a new list, its edit sent */
 static lv_obj_t *waiting_page(lv_obj_t *root, unsigned int line)
 {
-	lv_obj_t *page = dirty_page(over(root, "datetime"), line);
+	lv_obj_t *page = dirty_page(over_general(root), line);
 
 	if (page != NULL)
 		set(page, DIRTY_SET, line);
@@ -849,12 +848,12 @@ static void set_and_left(lv_obj_t *root)
 	if (page == NULL)
 		return;
 	tap(page, "back");
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	late(root, __LINE__);
 
 	CHECK(waiting_page(root, __LINE__) != NULL);
 	swipe(5, 250, PANEL_W / 2, 0, 8, 50, false);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	late(root, __LINE__);
 
 	/* A crown press: Settings leaves the front and its pages go, in this order or the other */
@@ -873,7 +872,7 @@ static void set_and_left(lv_obj_t *root)
 	controller->leave();
 	reply(DC_OK);
 	noticed(NULL, __LINE__);
-	CHECK(pm_depth() == 2 && pm_settle() == page);
+	CHECK(pm_depth() == PAGE && pm_settle() == page);
 	pm_unwind();
 	CHECK_EQ(controller->enter(), 0);
 }
@@ -894,10 +893,10 @@ static void set_and_dragged(lv_obj_t *root)
 		test_log_watch(TIME_CLOSED);
 		reply(DC_OK);
 		noticed(IS_SET, __LINE__);
-		CHECK_EQ(pm_depth(), 2);
+		CHECK_EQ(pm_depth(), PAGE);
 		holds(page, DIRTY, __LINE__);
 		finger(50, 5 + dx, 250, false);
-		slid(far ? 1 : 2, __LINE__);
+		slid(far ? LIST : PAGE, __LINE__);
 		CHECK_EQ(test_log_hits, 0);
 		test_log_watch(NULL);
 		/* Clean: it follows the clock */
@@ -917,7 +916,7 @@ static void sets(lv_obj_t *root)
 
 	CHECK_EQ(dc_publish(&dc_system_screen, &on, sizeof(on)), DC_OK);
 	run_for(10);
-	list = over(root, "datetime");
+	list = over_general(root);
 	page = dirty_page(list, __LINE__);
 	if (page != NULL)
 		replies(page);
@@ -934,7 +933,7 @@ static void sets(lv_obj_t *root)
 	tap(page, "back");
 	reply(DC_OK);
 	noticed("已设定日期与时间", __LINE__);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	publish_language("en");
 	pm_unwind();
 	run_for(20);
@@ -1164,10 +1163,10 @@ static void row_gone(lv_obj_t *list)
 	finger(20, (at.x1 + at.x2) / 2, (at.y1 + at.y2) / 2, false);
 	run_for(400);
 	CHECK(!pm_open_pending());
-	CHECK_EQ(pm_depth(), 1);
-	if (pm_depth() != 1) {
+	CHECK_EQ(pm_depth(), LIST);
+	if (pm_depth() != LIST) {
 		pm_back();
-		slid(1, __LINE__);
+		slid(LIST, __LINE__);
 	}
 }
 
@@ -1188,17 +1187,17 @@ static void taken_over(lv_obj_t *list)
 	test_log_watch(TIME_CLOSED);
 	automatic_is(true);
 	CHECK_EQ(test_log_hits, 1);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	CHECK(pm_settle() == list);
 	lists(list, AUTOMATIC, __LINE__);
 	dropped(__LINE__);
 	automatic_is(false);
-	page = over(list, "date");
+	page = open_page(list, "date");
 	test_log_watch(DATE_CLOSED);
 	automatic_is(true);
 	CHECK_EQ(test_log_hits, 1);
 	test_log_watch(NULL);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 
 	/* Asked for and not there yet, sliding in, sliding out, and in the hand of a finger */
 	automatic_is(false);
@@ -1206,26 +1205,26 @@ static void taken_over(lv_obj_t *list)
 	CHECK(pm_open_pending());
 	automatic_is(true);
 	CHECK(!pm_open_pending());
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	automatic_is(false);
 	tap(list, "date");
 	for (int i = 0; i < 200 && pm_open_pending(); i++)
 		run_for(5);
 	run_for(CONFIG_JANUS_TR_SLIDE_MS / 3);
 	automatic_is(true);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	automatic_is(false);
-	page = over(list, "time");
+	page = open_page(list, "time");
 	tap(page, "cancel");
 	run_for(CONFIG_JANUS_TR_SLIDE_MS / 3);
 	automatic_is(true);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	automatic_is(false);
 	page = dirty_page(list, __LINE__);
 	swipe(5, 250, PANEL_W / 5, 0, 8, 50, true);
 	automatic_is(true);
 	finger(50, 5 + PANEL_W / 5, 250, false);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	CHECK(pm_settle() == list);
 	dropped(__LINE__);
 
@@ -1237,13 +1236,13 @@ static void taken_over(lv_obj_t *list)
 	CHECK_EQ(dc_publish(&dc_settings_time, &on, sizeof(on)), DC_OK);
 	run_for(20);
 	CHECK_EQ(s_set.count, before);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	/* The clock is being set as it goes on: nobody hears how that went */
 	automatic_is(false);
 	page = dirty_page(list, __LINE__);
 	set(page, DIRTY_SET, __LINE__);
 	automatic_is(true);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	reply(DC_OK);
 	noticed(NULL, __LINE__);
 	CHECK(pm_settle() == list);
@@ -1253,11 +1252,11 @@ static void taken_over(lv_obj_t *list)
 	phone_is(DC_PHONE_NONE);
 	page = dirty_page(list, __LINE__);
 	automatic_is(true);
-	slid(2, __LINE__);
+	slid(PAGE, __LINE__);
 	holds(page, DIRTY, __LINE__);
 	/* A phone is paired with meanwhile */
 	phone_is(DC_PHONE_CONNECTED);
-	slid(1, __LINE__);
+	slid(LIST, __LINE__);
 	lists(list, AUTOMATIC, __LINE__);
 }
 
@@ -1286,7 +1285,7 @@ static void list_words(lv_obj_t *list)
 
 static void who(lv_obj_t *root)
 {
-	lv_obj_t *list = over(root, "datetime");
+	lv_obj_t *list = over_general(root);
 
 	if (list == NULL)
 		return;
@@ -1315,7 +1314,7 @@ void test_datetime(void)
 	size_t split = lv_tlsf_block_size_min() + lv_tlsf_alloc_overhead();
 	struct pm_page *base;
 	unsigned int others = count().subscribers, idle;
-	lv_obj_t *root, *list, *page;
+	lv_obj_t *root, *general, *list, *page;
 	uint32_t boxes;
 
 	publish_language("en");
@@ -1333,8 +1332,8 @@ void test_datetime(void)
 	CHECK_EQ(settings_desc.system->enter(), 0);
 	holds(NULL, "year=2000 month=1 max_day=31 day=1 hour=0 minute=0", __LINE__);
 	clock_at(2026, 12, 17, 10, 29);
-	list = over(root, "datetime");
-	page = over(list, "date");
+	list = over_general(root);
+	page = open_page(list, "date");
 	if (page != NULL) {
 		CHECK(chosen(page, "day"));
 		holds(page, "year=2026 month=12 max_day=31 day=17 hour=10 minute=29", __LINE__);
@@ -1344,7 +1343,7 @@ void test_datetime(void)
 		back_to(list, page, DATE_CLOSED);
 	}
 	clock_at(2026, 12, 17, 10, 29);
-	page = over(list, "time");
+	page = open_page(list, "time");
 	if (page != NULL) {
 		CHECK(chosen(page, "hour"));
 		words(page);
@@ -1364,12 +1363,14 @@ void test_datetime(void)
 	for (int round = 0; round < 2; round++) {
 		run_for(100);
 		lv_mem_monitor(&before);
-		list = over(root, "datetime");
+		general = open_page(root, "general");
+		list = open_page(general, "datetime");
 		page = dirty_page(list, __LINE__);
 		if (page == NULL)
 			break;
 		back_to(list, page, TIME_CLOSED);
-		go_back(root, list, CLOSED "datetime.xml");
+		go_back(general, list, CLOSED "datetime.xml");
+		go_back(root, general, CLOSED "general.xml");
 		run_for(100);
 		lv_mem_monitor(&after);
 	}

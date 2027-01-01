@@ -5,7 +5,7 @@
  * The watch test of Settings' Do Not Disturb page, docs/architecture/system-surfaces.md, "Watch
  * test", for the development RAM image of the HK10 Pro Max+ only
  * (-DJANUS_TEST_RAM_STEPS=settings_quiet), as steps of the watch step runner (watch_steps.h): the
- * root's list to its end by the crown, the page, an hour chosen from the ways to turn it on and
+ * page, by its row at the start of the root's list, an hour chosen from the ways to turn it on and
  * turned off again, the period on and off, and an end of it turned and dropped. What the page
  * says is compared with what the quiet service and the settings have at that moment. The volatile
  * volume begins without a period, so Do Not Disturb is off, and nothing is left on.
@@ -145,29 +145,26 @@ static bool still_ten(char *note, size_t size)
 static const struct ws_step s_steps[] = {
 	PRESS("1 face crown press", "root", "launcher"),
 	{ ROOT("2 tap settings", WS_TAP), .at = settings_icon },
-	/* 3: past the end of the list, felt last, from where it comes back */
-	{ ROOT("3 settings turn +40", WS_TURN), .contacts = WS_DETENTS(40), .taker = "launched",
-	  .from_end = true, .pulse = "edge", .several = true },
-	/* 4 to 7: the page, the ways to turn it on, an hour, which closes them, and off */
-	QUIET("4 tap do not disturb", "quiet", off),
-	{ PAGE("5 tap off", WS_TAP, 2, "list", "Do Not Disturb", hour_offered), .id = "now_off" },
-	QUIET("6 tap for an hour", "hour", on),
-	QUIET("7 tap on", "now_on", off),
-	/* 8 to 10: the period on and off, on the list's end */
-	{ PAGE("8 page turn +40", WS_TURN, 1, "list", "Do Not Disturb", NULL),
+	/* 3 to 6: the page, the ways to turn it on, an hour, which closes them, and off */
+	QUIET("3 tap do not disturb", "quiet", off),
+	{ PAGE("4 tap off", WS_TAP, 2, "list", "Do Not Disturb", hour_offered), .id = "now_off" },
+	QUIET("5 tap for an hour", "hour", on),
+	QUIET("6 tap on", "now_on", off),
+	/* 7 to 9: the period on and off, on the list's end */
+	{ PAGE("7 page turn +40", WS_TURN, 1, "list", "Do Not Disturb", NULL),
 	  .contacts = WS_DETENTS(40), .taker = "app", .from_end = true, .pulse = "edge",
 	  .several = true },
-	QUIET("9 tap every day", "daily", period_on),
-	QUIET("10 tap every day", "daily", period_off),
-	/* 11 to 13: its beginning an hour on, and dropped */
-	{ PAGE("11 tap from", WS_TAP, 2, "hour", "From", still_ten), .id = "from", .value = 22 },
-	{ PAGE("12 hour +1", WS_TURN, 2, "hour", "From", still_ten), .contacts = WS_DETENTS(1),
+	QUIET("8 tap every day", "daily", period_on),
+	QUIET("9 tap every day", "daily", period_off),
+	/* 10 to 12: its beginning an hour on, and dropped */
+	{ PAGE("10 tap from", WS_TAP, 2, "hour", "From", still_ten), .id = "from", .value = 22 },
+	{ PAGE("11 hour +1", WS_TURN, 2, "hour", "From", still_ten), .contacts = WS_DETENTS(1),
 	  .taker = "app", .value = 23, .pulse = "detent" },
-	QUIET("13 tap cancel", "cancel", still_ten),
-	/* 14 to 16: the chevron, the root where it was left, and the crown back to the face */
-	{ ROOT("14 tap back", WS_TAP), .id = "back", .from_end = true },
-	PRESS("15 settings crown press", "launched", "launcher"),
-	PRESS("16 launcher crown press", "launcher", "root"),
+	QUIET("12 tap cancel", "cancel", still_ten),
+	/* 13 to 15: the chevron, the root where it was left, and the crown back to the face */
+	{ ROOT("13 tap back", WS_TAP), .id = "back" },
+	PRESS("14 settings crown press", "launched", "launcher"),
+	PRESS("15 launcher crown press", "launcher", "root"),
 };
 
 const struct ws_test ws_table = {

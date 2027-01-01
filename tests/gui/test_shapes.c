@@ -14,6 +14,7 @@
 #include "gui/gui.h"
 #include "gui/still.h"
 #include "loader/loader.h"
+#include "loader/shape.h"
 
 #include "datacenter/topics/topics.h"
 
@@ -596,6 +597,80 @@ static void check_drawn(void)
 	shut();
 }
 
+/* A bar like that of the volume, 8 px by 150 from the bottom up, by itself */
+#define TALL 150
+
+static void draw_tall(lv_event_t *e)
+{
+	shape_draw(lv_event_get_user_data(e), lv_event_get_layer(e));
+}
+
+/* The px of it that are filled, along its middle, after the frame that shows so much of it. The
+ * edges of what is shorter than its round ends are soft: more than half of a px is one */
+static int32_t tall_at(struct shape *s, int32_t part, int32_t to)
+{
+	lv_area_t a;
+	int32_t n = 0;
+
+	shape_show(s, part, to);
+	lv_refr_now(NULL);
+	lv_obj_get_coords(s->obj, &a);
+	while (n < TALL && (*(uint16_t *)lv_draw_buf_goto_xy(s_panel, (uint32_t)(a.x1 + a.x2) / 2,
+							     (uint32_t)(a.y2 - n)) >>
+				    5 &
+			    63) >= 32)
+		n++;
+	return n;
+}
+
+static int32_t px_of(int32_t quarters)
+{
+	return quarters * (SHAPE_WHOLE / 4) / TALL + (quarters > 0 && quarters < 4 * TALL);
+}
+
+/* On its way to an end a bar is there once less than a px is left, and that px is not left alone.
+ * At rest so close to an end it is not there, and on its way to anywhere else neither. And whatever
+ * it went from and to, the panel has it as if it had been drawn whole */
+static void check_last_px(void)
+{
+	static const uint8_t places[] = { 0,   1,   2,	 3,   4,   5,	6,   7,	  8,
+					  9,   10,  11,	 37,  75,  113, 139, 140, 141,
+					  142, 143, 144, 145, 146, 147, 148, 149, 150 };
+	struct shape s = { .up = true, .tracked = true };
+
+	s.color = lv_color_hex(GREEN);
+	s.track = lv_color_hex(TRACK);
+	s.obj = lv_obj_create(lv_screen_active());
+	CHECK(s.obj != NULL);
+	if (!s.obj)
+		return;
+	shape_reset(s.obj);
+	lv_obj_set_pos(s.obj, 101, 33);
+	lv_obj_set_size(s.obj, 8, TALL);
+	lv_obj_add_event_cb(s.obj, draw_tall, LV_EVENT_DRAW_MAIN, &s);
+	for (int32_t i = 1; i <= 12; i++) {
+		int32_t part = px_of(i), px = LV_MAX((i + 2) / 4, 1);
+
+		CHECK_EQ(tall_at(&s, part, 0), i < 4 ? 0 : px);
+		CHECK_EQ(tall_at(&s, part, part), px);
+		CHECK_EQ(tall_at(&s, part, SHAPE_WHOLE / 2), px);
+		CHECK_EQ(tall_at(&s, SHAPE_WHOLE - part, SHAPE_WHOLE), TALL - (i < 4 ? 0 : px));
+		CHECK_EQ(tall_at(&s, SHAPE_WHOLE - part, SHAPE_WHOLE - part), TALL - px);
+		CHECK_EQ(tall_at(&s, SHAPE_WHOLE - part, SHAPE_WHOLE / 2), TALL - px);
+	}
+	for (size_t i = 0; i < DC_ARRAY_SIZE(places); i++) {
+		for (size_t k = 0; k < DC_ARRAY_SIZE(places); k++) {
+			CHECK_EQ(tall_at(&s, px_of(4 * places[i]), px_of(4 * places[i])),
+				 places[i]);
+			CHECK_EQ(tall_at(&s, px_of(4 * places[k]), px_of(4 * places[k])),
+				 places[k]);
+			check_whole();
+		}
+	}
+	lv_obj_delete(s.obj);
+	lv_refr_now(NULL);
+}
+
 /* ------------------------------------------------------------------ Bars */
 
 /* A column's height: how much of it has its color from the bottom up, or minus that of a stub */
@@ -765,6 +840,7 @@ void test_values_as_shapes(void)
 	check_halves();
 	check_opening();
 	check_drawn();
+	check_last_px();
 	check_bars();
 	lv_display_remove_event_cb_with_user_data(display, flushed, display);
 	lv_draw_buf_destroy(s_panel);

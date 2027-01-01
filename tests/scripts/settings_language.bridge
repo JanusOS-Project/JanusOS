@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Settings' Language page: opened by its row in the root, it marks English, the language in use. A
+# Settings' Language page: opened by its row in General, it marks English, the language in use. A
 # change the settings service refuses, for a language of no form it takes, sent as the page sends
 # one, says so in a notice and changes nothing. A tap on the other row changes the page in place,
-# and the root under it, and one back does too, the page then as it was. In Chinese to the
+# and the two under it, and one back does too, the page then as it was. In Chinese to the
 # launcher and into Settings again, and to English from the page as it opens there. The shots are
 # drawn with the GUI's clock held, the same frame each run. Commands go one at a time: the board
 # takes one per turn. The board makes up a phone, which would add its row to the page
@@ -19,10 +19,17 @@ x crown press
 until 3000 crown press: root taken
 wait 500
 
-# Settings, right of the face: its root, then its Language row
+# Settings, right of the face: its root, then General there, then the Language row of that
 x echo language 1 opened
 until 3000 language 1 opened
 p 293 247
+wait 60
+r
+wait 1000
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 600
+p 205 428
 wait 60
 r
 wait 1000
@@ -30,7 +37,7 @@ x clock hold
 until 3000 clock held
 x clock redraw
 until 3000 clock redrawn
-shot settings_language_root_en.png
+shot settings_language_general_en.png
 x clock run
 until 3000 clock running
 p 205 314
@@ -40,7 +47,7 @@ wait 1000
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 x pixel {w-64} 125
 until 3000 pixel {w-64} 125:
@@ -71,7 +78,7 @@ wait 1300
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 x pixel {w-64} 125
 until 3000 pixel {w-64} 125:
@@ -100,7 +107,7 @@ wait 800
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 x pixel {w-64} 125
 until 3000 pixel {w-64} 125:
@@ -117,7 +124,7 @@ wait 800
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 x pixel {w-64} 125
 until 3000 pixel {w-64} 125:
@@ -141,7 +148,7 @@ wait 800
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 x pixel {w-64} 125
 until 3000 pixel {w-64} 125:
@@ -155,7 +162,7 @@ shot settings_language_back.png
 x clock run
 until 3000 clock running
 
-# Chinese again: the root by the chevron, the launcher by the crown
+# Chinese again: General and the root by the chevron, the launcher by the crown
 x echo language 5 around
 until 3000 language 5 around
 p 205 220
@@ -166,6 +173,19 @@ p 60 51
 wait 60
 r
 until 3000 pm: close S:system/preferences/language.xml
+wait 700
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_language_general_zh.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/general.xml
 wait 700
 x tree
 x clock hold
@@ -196,6 +216,14 @@ wait 60
 r
 wait 1000
 x tree
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 600
+p 205 428
+wait 60
+r
+wait 1000
+x tree
 p 205 314
 wait 60
 r
@@ -207,7 +235,7 @@ wait 800
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 x pixel {w-64} 125
 until 3000 pixel {w-64} 125:
@@ -224,6 +252,12 @@ p 60 51
 wait 60
 r
 until 3000 pm: close S:system/preferences/language.xml
+wait 700
+x tree
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/general.xml
 wait 700
 x tree
 x clock hold
