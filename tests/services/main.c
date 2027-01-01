@@ -282,6 +282,7 @@ static void runner(void *arg)
 	run("settings: automatic language", test_settings_locale_automatic);
 	run("settings: device name", test_settings_device);
 	run("settings: the reminder to get up", test_settings_sit);
+	run("settings: the heart rate", test_settings_heart);
 	run("settings: periods of the day", test_settings_periods);
 	run("quiet: set", test_quiet_set);
 	run("quiet: minutes", test_quiet_minutes);
@@ -294,8 +295,7 @@ static void runner(void *arg)
 #ifndef TEST_NO_HEALTH_SENSOR
 	run("health: boot", test_health_boot);
 	run("health: readings", test_health_readings);
-	run("health: at", test_health_at);
-	run("health: measure", test_health_measure);
+	run("health: no heart rate", test_health_no_heart);
 	run("history: count", test_history_count);
 	run("history: full", test_history_full);
 	run("history: lowered", test_history_lower);
@@ -314,6 +314,7 @@ static void runner(void *arg)
 	run("sitting: charger", test_sitting_charger);
 #else
 	run("health: no sensor", test_health_no_sensor);
+	run("health: no heart rate", test_health_no_heart);
 #endif
 	/*
 	 * The only group to publish system/screen. In order: each one starts from what the one

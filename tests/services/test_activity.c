@@ -69,7 +69,7 @@ static uint32_t s_count = PRESET;
 static void walk(uint32_t steps)
 {
 	s_count += steps;
-	sim_health_set(72, s_count, true);
+	sim_health_set(s_count);
 	osal_sleep_ms(POLL_MS);
 }
 

@@ -25,7 +25,7 @@ _Static_assert((int)COMPANION_PLATFORM_UNKNOWN == (int)jcp_PLATFORM_UNSPECIFIED 
 static const jcp_ServiceInfo s_services[] = {
 	{ .id = JCP_DEVICE, .version = 1, .features = 1 << 0 },
 	{ .id = JCP_TIME, .version = 1 },
-	{ .id = JCP_ACTIVITY, .version = 1 },
+	{ .id = JCP_ACTIVITY, .version = 2 },
 	{ .id = JCP_SETTINGS, .version = 1 },
 	{ .id = JCP_MEDIA, .version = 1 },
 	{ .id = JCP_UPDATE, .version = 1 },

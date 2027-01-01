@@ -12,7 +12,7 @@ set(EXTRA_CONF_FILE ${CMAKE_CURRENT_LIST_DIR}/services.conf)
 # The flash and its partitions, as the firmware has them
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/janus_app_board.cmake)
 janus_app_board_overlay(${CMAKE_CURRENT_LIST_DIR}/../../main EXTRA_DTC_OVERLAY_FILE)
-# A board without the heart rate sensor's alias (testcase.yaml)
+# A board without the step sensor's alias (testcase.yaml)
 if(TEST_NO_HEALTH_SENSOR)
     list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/no_health_sensor.overlay)
 endif()

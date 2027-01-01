@@ -365,6 +365,17 @@ static int on_history(const void *key, void *buf, size_t size, size_t *len, void
 	return DC_OK;
 }
 
+/* The heart rate's: nothing measures it yet */
+static int on_heart_history(const void *key, void *buf, size_t size, size_t *len, void *user)
+{
+	(void)key;
+	(void)buf;
+	(void)size;
+	(void)len;
+	(void)user;
+	return DC_ENODATA;
+}
+
 /* ---------------------------------------------------------------- kept across a restart */
 
 #ifdef CONFIG_JANUS_HEALTH_HISTORY_SAVE
@@ -571,6 +582,7 @@ int activity_start(void)
 {
 	s_lock = osal_mutex_create();
 	if (s_lock == NULL || dc_query_provide(&dc_health_history, on_history, NULL) != DC_OK ||
+	    dc_query_provide(&dc_health_hr_history, on_heart_history, NULL) != DC_OK ||
 	    dc_subscribe(&dc_time_clock, svc_system_ex(), on_clock, NULL) == NULL ||
 	    dc_subscribe(&dc_settings_health, svc_system_ex(), on_goal, NULL) == NULL) {
 		LOG_ERR("cannot count the day's steps");

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# The health service's options: how often it reads the sensor, how long a measurement takes, the
-# daily step goal, and the history of the last days' steps.
+# The health service's options: how often it reads a step sensor, the daily step goal, and the
+# history of the last days' steps.
 
 menu "health"
 
@@ -11,17 +11,9 @@ config JANUS_HEALTH_POLL_S
 	range 1 3600
 	default 5
 	help
-	  How often health reads the heart rate and step sensor, and
-	  publishes health/hr or health/steps when what it read changed.
-	  To be set again on the watch, by what the sensor costs in power.
-
-config JANUS_HEALTH_MEASURE_MS
-	int "Length of a heart rate measurement, in ms"
-	range 500 60000
-	default 3000
-	help
-	  How long health/hr_start takes, from health/hr_measure saying
-	  MEASURING to the reading it ends with.
+	  How often health reads a sensor that counts steps itself, as the
+	  simulator's does. Steps counted from the wrist's movement
+	  (JANUS_MOTION) come as they are made, and nothing is read.
 
 config JANUS_HEALTH_STEP_GOAL
 	int "Daily step goal"

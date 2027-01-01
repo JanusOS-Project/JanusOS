@@ -32,6 +32,7 @@ enum feature_setting {
 	FEATURE_SIT_INTERVAL = 1 << 14, /**< sit_interval_min */
 	FEATURE_SIT_FROM = 1 << 15, /**< sit_from_min */
 	FEATURE_SIT_TO = 1 << 16, /**< sit_to_min */
+	FEATURE_HEART = 1 << 17, /**< heart. Not on a watch without the sensor */
 };
 
 /** @brief Values of settings: those whose bit is in has. The others are 0. */
@@ -58,6 +59,8 @@ struct feature_settings {
 	bool haptics;
 	/** There is a reminder to get up. */
 	bool sit;
+	/** The heart rate is measured now and then while the watch is worn. */
+	bool heart;
 	/** Raising the wrist turns the screen on. */
 	bool raise_to_wake;
 	/** The 12-hour clock. */
@@ -84,7 +87,8 @@ int feature_settings(struct feature_settings *out);
 typedef void (*feature_settings_done)(int rc, void *user);
 
 /**
- * @brief Change the settings that @p in has, all of them or none.
+ * @brief Change the settings that @p in has, all of them or none. One that the watch does not have
+ * changes nothing, as one that it does not know.
  *
  * A language without auto_language beside it is the phone's own, which counts only while the user
  * leaves the language to the phone. With it, either value, it is what the user wants.

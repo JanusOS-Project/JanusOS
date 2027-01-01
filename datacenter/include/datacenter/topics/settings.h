@@ -273,6 +273,28 @@ struct dc_settings_sit_set {
 	struct dc_settings_sit v;
 };
 
+/** Fields of struct dc_settings_heart, by number: bit i of a heart_set mask is field i. */
+enum {
+	DC_HEART_ON, /**< on */
+};
+
+/**
+ * The heart rate through the day. It is there on every watch: whether this one has the sensor is
+ * for "health/hr_measure" to say, and a page or a phone leaves the setting out without it.
+ */
+struct dc_settings_heart {
+	/** 1 to measure now and then while the watch is worn. 0: only while its page is open. */
+	uint8_t on;
+};
+
+/** Arguments of "settings/heart_set": only the fields marked in mask change. */
+struct dc_settings_heart_set {
+	/** Bit i set: field i (DC_HEART_*) of @c v is the new value. */
+	uint32_t mask;
+	/** The new values of the marked fields. */
+	struct dc_settings_heart v;
+};
+
 /** State "settings/display". */
 extern const struct dc_topic dc_settings_display;
 /** State "settings/keys". */
@@ -291,6 +313,8 @@ extern const struct dc_topic dc_settings_quiet;
 extern const struct dc_topic dc_settings_haptics;
 /** State "settings/sit". */
 extern const struct dc_topic dc_settings_sit;
+/** State "settings/heart". */
+extern const struct dc_topic dc_settings_heart;
 /**
  * Command "settings/display_set": change some display settings. Arguments: struct
  * dc_settings_display_set; no result. #DC_EINVAL, changing nothing, for a mask of 0, a bit
@@ -332,6 +356,10 @@ extern const struct dc_topic dc_settings_quiet_set;
 extern const struct dc_topic dc_settings_haptics_set;
 /** Command "settings/sit_set": as settings/quiet_set. Arguments: struct dc_settings_sit_set. */
 extern const struct dc_topic dc_settings_sit_set;
+/**
+ * Command "settings/heart_set": as settings/display_set. Arguments: struct dc_settings_heart_set.
+ */
+extern const struct dc_topic dc_settings_heart_set;
 
 #ifdef __cplusplus
 }

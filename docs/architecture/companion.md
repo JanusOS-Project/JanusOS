@@ -254,7 +254,7 @@ value, and end in a data center command, state or query.
 | --- | --- | --- |
 | Device | Identity, battery, draw attention | `system/device`, [`system/boot_manager`](device-info.md#systemboot_manager), `power/battery`, `phone/locate` |
 | Time | Set clock and zone together, to the full second, if the user leaves it to the phone | `time/set`, `time/clock`, `time/zone`, `settings/time`, `settings/time_set` |
-| Activity | Today, history from a moment on, the daily goal | `health/steps`, `health/hr`, `health/history`, `settings/health` |
+| Activity | Today, the histories of the steps and the heart rate from a moment on, the resting rates, the daily goal | `health/steps`, `health/hr`, `health/hr_day`, `health/history`, `health/hr_history`, `settings/health` |
 | Settings | Read all, change some, hear of changes; [the phone's own language](#whose-language-the-watch-speaks), if the user leaves it to the phone | `settings/*` |
 | Phone | Who is connected, [what they can do](phone-features.md), ring the phone | `phone/link`, `phone/features`, `phone/find` |
 | Media | What the phone plays with its cover, commands to it ([Now Playing](now-playing.md)) | `phone/music`, `phone/cover`, `phone/cover_read`, `phone/music_ctl`, `phone/music_follow` |
@@ -263,8 +263,10 @@ The limits of a protocol stay in the protocol: how many buckets fit a message is
 no business of the activity feature, which hands out one bucket at a time.
 
 A feature includes data center topics and nothing of a service. What the topics did not
-have for it became one: `health/history` and `time/zone` are queries, whose answer goes
-straight into the asker's memory. The only thing a feature takes from elsewhere is
+have for it became one: `health/history`, `health/hr_history` and `time/zone` are queries,
+whose answer goes straight into the asker's memory. Whether there is a heart rate sensor is
+known from `health/hr_measure` having a value: without one the feature has neither its history
+nor its setting. The only thing a feature takes from elsewhere is
 the list of languages, `lang/index.txt`, which the language page reads too.
 
 ### Set the time

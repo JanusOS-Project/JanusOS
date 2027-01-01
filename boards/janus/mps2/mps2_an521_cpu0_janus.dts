@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * mps2/an521/cpu0 with the watch's parts: the NAND, the battery and the heart rate sensor
+ * mps2/an521/cpu0 with the watch's parts: the NAND, the battery and the step sensor
  * (../janus-sim.dtsi), and memory as the watch's. The machine has 16 MB of RAM and no more, so
  * the NAND is a file of the host, flash.bin in the directory QEMU runs in, which the program reads
  * and writes through semihosting (CONFIG_SEMIHOST); the screen bridge, and the build for

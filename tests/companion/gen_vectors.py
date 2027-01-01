@@ -20,7 +20,7 @@ import jcp  # noqa: E402
 import vectors  # noqa: E402
 
 # The types whose list or bytes the firmware does not keep, but hands through a function
-HISTORY = 'ReadHistoryResponse'
+HISTORIES = {'ReadHistoryResponse': 'history', 'ReadHeartHistoryResponse': 'heart'}
 COVER = 'ReadCoverResponse'
 
 
@@ -93,24 +93,25 @@ def initializer(message_type, value):
 
 
 def payload(tables, types, kind, value):
-    """The members type, size, value, history and cover of a struct vector_payload."""
+    """The initializers of a struct vector_payload."""
     if kind is None or value is None:
-        return 'NULL, 0, NULL, NULL, NULL'
+        return '0'
     message_type = types[kind].DESCRIPTOR
     if kind == COVER:
         data = tables.octets(base64.b64decode(value.get('data', '')).hex())
         v = tables.value('struct vector_cover', f'{{ {value.get("total", 0)}, {data} }}')
-        return f'NULL, 0, NULL, NULL, {v}'
-    if kind != HISTORY:
+        return f'.cover = {v}'
+    if kind not in HISTORIES:
         v = tables.value(f'jcp_{kind}', initializer(message_type, value))
-        return f'jcp_{kind}_fields, sizeof(jcp_{kind}), {v}, NULL, NULL'
+        return f'.type = jcp_{kind}_fields, .size = sizeof(jcp_{kind}), .value = {v}'
     bucket = message_type.fields_by_name['buckets'].message_type
     rest = {k: v for k, v in value.items() if k != 'buckets'}
-    buckets = tables.array('jcp_Bucket',
+    buckets = tables.array(f'jcp_{bucket.name}',
                            [initializer(bucket, b) for b in value.get('buckets', [])])
-    v = tables.value('struct vector_history',
+    member = HISTORIES[kind]
+    v = tables.value(f'struct vector_{member}',
                      f'{{ {initializer(message_type, rest)}, {buckets} }}')
-    return f'NULL, 0, NULL, {v}, NULL'
+    return f'.{member} = {v}'
 
 
 def close_of(text):

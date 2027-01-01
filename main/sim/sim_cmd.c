@@ -838,18 +838,17 @@ static bool cmd_dc(const char *cmd, const char *args, int *rc)
 /* More than a day's walk: a watch face has room for five figures */
 #define STEPS_MOST 99999
 
-/* "health BPM [STEPS]": what the fake heart rate sensor reads, and its step count */
+/* "health STEPS": what the fake step sensor has counted */
 static int cmd_health(const char *args)
 {
-	unsigned int bpm, steps;
-	int n;
+	unsigned int steps;
+	char more;
 
-	n = sscanf(args, "%u %u", &bpm, &steps);
-	if (n < 1 || bpm > UINT16_MAX) {
-		sim_echo_error("health: expected BPM (0 to 65535) [STEPS]\n");
+	if (sscanf(args, "%u%c", &steps, &more) != 1) {
+		sim_echo_error("health: expected STEPS\n");
 		return -1;
 	}
-	sim_health_set(bpm, n == 2 ? steps : 0, n == 2);
+	sim_health_set(steps);
 	return 0;
 }
 

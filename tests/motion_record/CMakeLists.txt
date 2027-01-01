@@ -28,7 +28,7 @@ if(TEST_CUT)
 else()
     target_sources(app PRIVATE test_window.c)
     if(CONFIG_JANUS_RECORD_DAY AND NOT TEST_REFUSED)
-        # The service reads the simulated health sensor
+        # The simulated step sensor, which the devicetree has
         target_sources(app PRIVATE test_pack.c test_service.c ${root}/drivers/sensor/sim_health.c)
     endif()
 endif()

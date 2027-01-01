@@ -116,6 +116,48 @@
    "hex": "010000000100020008011a0708801010081804223a0a0f51454d55204d5053322d414e3532311205302e302e32220b4a616e75732057617463682a13302e302e312d316132623363342b64656275672a060801100118012a04080210012a04080310012a0408041001"
   },
   {
+   "name": "Hello answered, the watch gives the heart rate's history",
+   "kind": "RESPONSE",
+   "status": "OK",
+   "service": 0,
+   "method": 1,
+   "id": 3,
+   "type": "HelloResponse",
+   "payload": {
+    "major": 1,
+    "limits": {
+     "max_message": 2048,
+     "window": 8,
+     "max_requests": 4
+    },
+    "device": {
+     "model": "QEMU MPS2-AN521",
+     "firmware": "0.0.3",
+     "name": "Janus Watch"
+    },
+    "services": [
+     {
+      "id": 1,
+      "version": 1,
+      "features": 1
+     },
+     {
+      "id": 2,
+      "version": 1
+     },
+     {
+      "id": 3,
+      "version": 2
+     },
+     {
+      "id": 4,
+      "version": 1
+     }
+    ]
+   },
+   "hex": "010000000100030008011a070880101008180422250a0f51454d55204d5053322d414e3532311205302e302e33220b4a616e75732057617463682a060801100118012a04080210012a04080310022a0408041001"
+  },
+  {
    "name": "Subscribe",
    "kind": "REQUEST",
    "status": "OK",
@@ -435,6 +477,118 @@
    "hex": "0100030002000e00080710840720ecfeb2d90628ecfeb2d906"
   },
   {
+   "name": "ReadHeartHistory",
+   "kind": "REQUEST",
+   "status": "OK",
+   "service": 3,
+   "method": 3,
+   "id": 32,
+   "type": "ReadHistoryRequest",
+   "payload": {
+    "from": 1798092000
+   },
+   "hex": "000003000300200008e0e9b2d906"
+  },
+  {
+   "name": "ReadHeartHistory answered, there is more",
+   "kind": "RESPONSE",
+   "status": "OK",
+   "service": 3,
+   "method": 3,
+   "id": 32,
+   "type": "ReadHeartHistoryResponse",
+   "payload": {
+    "history_id": 3405691582,
+    "bucket_s": 900,
+    "buckets": [
+     {
+      "start": 1798092000,
+      "utc_offset_min": 480,
+      "low": 58,
+      "high": 74,
+      "mean": 63,
+      "count": 4,
+      "resting": 59
+     },
+     {
+      "start": 1798092900,
+      "utc_offset_min": -210,
+      "low": 96,
+      "high": 131,
+      "mean": 112,
+      "count": 2
+     }
+    ],
+    "covered_until": 1798093800,
+    "next": 1798093800,
+    "more": true
+   },
+   "hex": "010003000300200008bef5fad70c1084071a1308e0e9b2d90610c007183a204a283f3004383b1a1208e4f0b2d90610a30318602083012870300220e8f7b2d90628e8f7b2d9063001"
+  },
+  {
+   "name": "ReadHeartHistory answered, the last page",
+   "kind": "RESPONSE",
+   "status": "OK",
+   "service": 3,
+   "method": 3,
+   "id": 33,
+   "type": "ReadHeartHistoryResponse",
+   "payload": {
+    "history_id": 3405691582,
+    "bucket_s": 900,
+    "buckets": [
+     {
+      "start": 1798093800,
+      "utc_offset_min": 480,
+      "low": 200,
+      "high": 210,
+      "mean": 205,
+      "count": 15
+     }
+    ],
+    "covered_until": 1798093800,
+    "next": 1798093800,
+    "resting": [
+     {
+      "day": 20261224,
+      "bpm": 57
+     },
+     {
+      "day": 20261222,
+      "bpm": 61
+     }
+    ]
+   },
+   "hex": "010003000300210008bef5fad70c1084071a1408e8f7b2d90610c00718c80120d20128cd01300f20e8f7b2d90628e8f7b2d9063a0708e8d2d40910393a0708e6d2d409103d"
+  },
+  {
+   "name": "ReadHeartHistory, nothing there",
+   "kind": "RESPONSE",
+   "status": "OK",
+   "service": 3,
+   "method": 3,
+   "id": 34,
+   "type": "ReadHeartHistoryResponse",
+   "payload": {
+    "history_id": 7,
+    "bucket_s": 900,
+    "covered_until": 1798094700,
+    "next": 1798094700
+   },
+   "hex": "0100030003002200080710840720ecfeb2d90628ecfeb2d906"
+  },
+  {
+   "name": "ReadHeartHistory, a watch without the sensor",
+   "kind": "RESPONSE",
+   "status": "NOT_FOUND",
+   "service": 3,
+   "method": 3,
+   "id": 35,
+   "type": null,
+   "payload": {},
+   "hex": "0108030003002300"
+  },
+  {
    "name": "GetSettings answered",
    "kind": "RESPONSE",
    "status": "OK",
@@ -490,6 +644,62 @@
     ]
    },
    "hex": "0100040001000f000a440a0608281001200a12080a027a68100018011a0d0a0b4a616e7573205761746368220308c03e2a0208013208080110a80a18a4033a020801420a0801103c189c0420ec09120d0a02656e1207456e676c69736812120a027a68120ce7ae80e4bd93e4b8ade69687"
+  },
+  {
+   "name": "GetSettings answered, the watch has a heart rate sensor",
+   "kind": "RESPONSE",
+   "status": "OK",
+   "service": 4,
+   "method": 1,
+   "id": 36,
+   "type": "GetSettingsResponse",
+   "payload": {
+    "settings": {
+     "display": {
+      "brightness": 40,
+      "raise_to_wake": true,
+      "timeout_s": 10
+     },
+     "locale": {
+      "language": "zh",
+      "hour12": false,
+      "automatic": true
+     },
+     "device": {
+      "name": "Janus Watch"
+     },
+     "goals": {
+      "steps": 8000
+     },
+     "time": {
+      "automatic": true
+     },
+     "quiet": {
+      "automatic": true,
+      "from_min": 1320,
+      "to_min": 420
+     },
+     "haptics": {
+      "on": true
+     },
+     "sit": {
+      "on": true,
+      "interval_min": 60,
+      "from_min": 540,
+      "to_min": 1260
+     },
+     "heart": {
+      "on": true
+     }
+    },
+    "languages": [
+     {
+      "code": "en",
+      "name": "English"
+     }
+    ]
+   },
+   "hex": "01000400010024000a480a0608281001200a12080a027a68100018011a0d0a0b4a616e7573205761746368220308c03e2a0208013208080110a80a18a4033a020801420a0801103c189c0420ec094a020801120d0a02656e1207456e676c697368"
   },
   {
    "name": "SetSettings, one value, and that one 0",
@@ -583,6 +793,21 @@
     }
    },
    "hex": "0000040002001800420408011078"
+  },
+  {
+   "name": "SetSettings, no heart rate through the day",
+   "kind": "REQUEST",
+   "status": "OK",
+   "service": 4,
+   "method": 2,
+   "id": 37,
+   "type": "Settings",
+   "payload": {
+    "heart": {
+     "on": false
+    }
+   },
+   "hex": "00000400020025004a020800"
   },
   {
    "name": "SettingsChanged",

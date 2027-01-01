@@ -60,6 +60,10 @@ static const struct dc_field sit_fields[] = {
 	[DC_SIT_TO_MIN] = DC_FIELD(struct dc_settings_sit, to_min, DC_U16),
 };
 
+static const struct dc_field heart_fields[] = {
+	[DC_HEART_ON] = DC_FIELD(struct dc_settings_heart, on, DC_BOOL),
+};
+
 DC_STATE_DEFINE(dc_settings_display, "settings/display", struct dc_settings_display,
 		display_fields);
 DC_STATE_DEFINE(dc_settings_keys, "settings/keys", struct dc_settings_keys, keys_fields);
@@ -71,6 +75,7 @@ DC_STATE_DEFINE(dc_settings_quiet, "settings/quiet", struct dc_settings_quiet, q
 DC_STATE_DEFINE(dc_settings_haptics, "settings/haptics", struct dc_settings_haptics,
 		haptics_fields);
 DC_STATE_DEFINE(dc_settings_sit, "settings/sit", struct dc_settings_sit, sit_fields);
+DC_STATE_DEFINE(dc_settings_heart, "settings/heart", struct dc_settings_heart, heart_fields);
 DC_SET_DEFINE(dc_settings_display_set, "settings/display_set", struct dc_settings_display,
 	      display_fields);
 DC_SET_DEFINE(dc_settings_keys_set, "settings/keys_set", struct dc_settings_keys, keys_fields);
@@ -85,6 +90,7 @@ DC_SET_DEFINE(dc_settings_quiet_set, "settings/quiet_set", struct dc_settings_qu
 DC_SET_DEFINE(dc_settings_haptics_set, "settings/haptics_set", struct dc_settings_haptics,
 	      haptics_fields);
 DC_SET_DEFINE(dc_settings_sit_set, "settings/sit_set", struct dc_settings_sit, sit_fields);
+DC_SET_DEFINE(dc_settings_heart_set, "settings/heart_set", struct dc_settings_heart, heart_fields);
 
 /* The headers' argument structs are what the commands take */
 _Static_assert(sizeof(struct dc_settings_display_set) ==
@@ -107,3 +113,5 @@ _Static_assert(sizeof(struct dc_settings_haptics_set) ==
 	       "settings/haptics_set arguments");
 _Static_assert(sizeof(struct dc_settings_sit_set) == DC_SET_ARGS_SIZE(struct dc_settings_sit),
 	       "settings/sit_set arguments");
+_Static_assert(sizeof(struct dc_settings_heart_set) == DC_SET_ARGS_SIZE(struct dc_settings_heart),
+	       "settings/heart_set arguments");

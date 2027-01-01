@@ -251,7 +251,8 @@ void test_hello(void)
 	CHECK_EQ(r.services_count, DC_ARRAY_SIZE(served));
 	for (unsigned int i = 0; i < r.services_count; i++) {
 		CHECK_EQ(r.services[i].id, served[i]);
-		CHECK_EQ(r.services[i].version, 1);
+		/* The activity service with the heart rate's history, the others as they began */
+		CHECK_EQ(r.services[i].version, served[i] == 3 ? 2 : 1);
 		CHECK_EQ(r.services[i].features, i == 0 ? 1 : 0);
 	}
 

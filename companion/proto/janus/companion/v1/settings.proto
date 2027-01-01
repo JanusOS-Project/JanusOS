@@ -63,6 +63,11 @@ message SitSettings {
   optional uint32 to_min = 4;
 }
 
+message HeartSettings {
+  // The watch measures the heart rate now and then while it is worn.
+  optional bool on = 1;
+}
+
 message Settings {
   DisplaySettings display = 1;
   LocaleSettings locale = 2;
@@ -72,6 +77,8 @@ message Settings {
   QuietSettings quiet = 6;
   HapticsSettings haptics = 7;
   SitSettings sit = 8;
+  // Absent on a watch without a heart rate sensor.
+  HeartSettings heart = 9;
 }
 
 message Language {

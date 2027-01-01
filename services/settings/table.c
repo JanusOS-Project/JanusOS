@@ -71,6 +71,10 @@ static const struct dc_settings_sit sit_defaults = {
 	.to_min = 21 * 60,
 };
 
+static const struct dc_settings_heart heart_defaults = {
+	.on = 1,
+};
+
 /* Whether a string field is terminated within its array */
 static bool terminated(const char *s, size_t size)
 {
@@ -250,6 +254,13 @@ static uint32_t check_haptics(const void *value)
 	return h->on > 1 ? BIT(DC_HAPTICS_ON) : 0;
 }
 
+static uint32_t check_heart(const void *value)
+{
+	const struct dc_settings_heart *h = value;
+
+	return h->on > 1 ? BIT(DC_HEART_ON) : 0;
+}
+
 static uint32_t check_sit(const void *value)
 {
 	const struct dc_settings_sit *s = value;
@@ -275,6 +286,7 @@ const struct stg_item stg_items[] = {
 	{ &dc_settings_haptics, &dc_settings_haptics_set, "haptics", &haptics_defaults,
 	  check_haptics },
 	{ &dc_settings_sit, &dc_settings_sit_set, "sit", &sit_defaults, check_sit },
+	{ &dc_settings_heart, &dc_settings_heart_set, "heart", &heart_defaults, check_heart },
 };
 
 const size_t stg_item_count = DC_ARRAY_SIZE(stg_items);
@@ -289,6 +301,7 @@ _Static_assert(sizeof(struct dc_settings_health) <= sizeof(union stg_value), "he
 _Static_assert(sizeof(struct dc_settings_quiet) <= sizeof(union stg_value), "quiet");
 _Static_assert(sizeof(struct dc_settings_haptics) <= sizeof(union stg_value), "haptics");
 _Static_assert(sizeof(struct dc_settings_sit) <= sizeof(union stg_value), "sit");
+_Static_assert(sizeof(struct dc_settings_heart) <= sizeof(union stg_value), "heart");
 _Static_assert(CONFIG_JANUS_HEALTH_STEP_GOAL >= DC_STEP_GOAL_MIN &&
 		       CONFIG_JANUS_HEALTH_STEP_GOAL <= DC_STEP_GOAL_MAX,
 	       "CONFIG_JANUS_HEALTH_STEP_GOAL out of range");

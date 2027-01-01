@@ -1279,6 +1279,7 @@ credit and reports a watch that does not.
 | Session | Hello and what comes before it, limits, unknown messages, the order of answers, the end from either side and at each packet |
 | Features | Time, battery, locate, today, history, settings, ringing and forgetting, with the services' own answers and refusals; who sets the clock, asked before and after the wait, and a watch without a phone |
 | Media | What plays in every state, texts at and over their limits, commands and the volumes that are passed over, who looks, a cover in pieces, replaced in the middle, resumed, wrong in every way and named again, a command that passes a cover, a session cut after every packet, hours in which nobody looks, and answers that come twice, too early or too late |
+| Heart rate | Nothing of it on a watch without the sensor. With one its history in every size of page, the resting rates with the last page alone and over the ends of months, its setting, and a phone that knows only version 1 of the activity service |
 | Events | The shortest time between two and those that do not wait for it, one event for many changes, the latest value after waiting for credit |
 | Lines | The second protocol, on its own endpoint beside ours |
 | Hostile | Random bytes, messages, answers and flipped bits, a phone that is silent or takes nothing, the stack's lowest mark |

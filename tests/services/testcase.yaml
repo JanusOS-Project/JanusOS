@@ -21,7 +21,7 @@ tests:
   janus.services.boot_charging:
     extra_args: EXTRA_CFLAGS=-DTEST_BOOT_CHARGING
     timeout: 300
-  # A board without the heart rate sensor
+  # A board without a sensor that counts steps
   janus.services.no_health_sensor:
     timeout: 300
     extra_args: TEST_NO_HEALTH_SENSOR=1

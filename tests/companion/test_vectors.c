@@ -206,6 +206,38 @@ static void check_history(const struct vector_history *want, const uint8_t *data
 	}
 }
 
+static void check_heart(const struct vector_heart *want, const uint8_t *data, size_t len)
+{
+	jcp_ReadHeartHistoryResponse got;
+	jcp_HeartBucket buckets[4];
+	size_t count;
+
+	CHECK(phone_decode_heart(data, len, &got, buckets, 4, &count));
+	CHECK_EQ(got.history_id, want->response.history_id);
+	CHECK_EQ(got.bucket_s, want->response.bucket_s);
+	CHECK_EQ(got.covered_until, want->response.covered_until);
+	CHECK_EQ(got.next, want->response.next);
+	CHECK_EQ(got.more, want->response.more);
+	CHECK_EQ(got.resting_count, want->response.resting_count);
+	for (size_t i = 0; i < got.resting_count && i < want->response.resting_count; i++) {
+		CHECK_EQ(got.resting[i].day, want->response.resting[i].day);
+		CHECK_EQ(got.resting[i].bpm, want->response.resting[i].bpm);
+	}
+	CHECK_EQ(count, want->bucket_count);
+	for (size_t i = 0; i < count && i < want->bucket_count; i++) {
+		const jcp_HeartBucket *a = &buckets[i], *b = &want->buckets[i];
+
+		CHECK_EQ(a->start, b->start);
+		CHECK_EQ(a->utc_offset_min, b->utc_offset_min);
+		CHECK_EQ(a->low, b->low);
+		CHECK_EQ(a->high, b->high);
+		CHECK_EQ(a->mean, b->mean);
+		CHECK_EQ(a->count, b->count);
+		CHECK_EQ(a->has_resting, b->has_resting);
+		CHECK_EQ(a->resting, b->resting);
+	}
+}
+
 /* A piece's bytes are not kept in the message's struct but go where they belong */
 static bool take_data(pb_istream_t *in, const pb_field_iter_t *field, void **arg)
 {
@@ -247,6 +279,8 @@ void test_vectors_messages(void)
 			check_value(&v->payload, d + 8, v->bytes.len - 8);
 		else if (v->payload.history != NULL)
 			check_history(v->payload.history, d + 8, v->bytes.len - 8);
+		else if (v->payload.heart != NULL)
+			check_heart(v->payload.heart, d + 8, v->bytes.len - 8);
 		else if (v->payload.cover != NULL)
 			check_cover(v->payload.cover, d + 8, v->bytes.len - 8);
 		else

@@ -117,6 +117,11 @@ It never lights the screen, never vibrates, and never holds up what the user doe
 | `NOT_WORN` | There is no skin under it | Says to put it on |
 | `FAILED` | The sensor does not answer | Says that it cannot be measured |
 
+  It has a value if and only if the watch has the sensor, from before the first page is built. That is
+  how the page, the settings and the phone know.
+- `health/hr_day` has today's lowest and highest and the resting rates of the week, and says which day
+  today is: whoever gives a rate to a day needs no clock for it, which could be a day on already.
+
 - The pulse module is given light and motion at the same moments, and nothing else. It is pure, counts
   in integers, and knows no clock, no topic and no sensor. Motion is what it is most often wrong by:
   steps make a rhythm of their own in the light. A rhythm that motion has too is believed only if the
@@ -159,4 +164,5 @@ Three parts below each other, as in [Steps](steps.md):
 
 `Today.heart` is the last reading. `activity.ReadHeartHistory` gives the quarters, by the rules of
 `ReadHistory`. `settings.heart.on` is the switch. All three are absent on a watch without a sensor, and the app
-then shows nothing of heart rate. One with a sensor but an older app behaves as before.
+then shows nothing of heart rate: `ReadHeartHistory` is answered with `NOT_FOUND`. One with a sensor but
+an older app behaves as before.

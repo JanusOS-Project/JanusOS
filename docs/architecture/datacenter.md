@@ -47,6 +47,7 @@ caller's thread:
 | Query | Key | Answer |
 | --- | --- | --- |
 | `health/history` | A moment | The [buckets of steps](services.md#activity-history) from there on, as many as fit, and the key to go on with |
+| `health/hr_history` | A moment | The same for the [heart rate](heart-rate.md#the-history) |
 | `time/zone` | A zone's name and a moment | Its offset from UTC then. `DC_ENODATA` for a zone the watch does not know |
 
 A long answer is read in pages. Each names the key of the next one, so the owner
@@ -69,6 +70,9 @@ is the estimated uptime of the confirming accelerometer sample. The GUI
 discards stale requests, so a delayed callback cannot wake a later blank
 screen. The current step total remains a separate `health/steps` state. Its goal
 is the setting `settings/health`, changed with `settings/health_set`.
+The topics of the [heart rate](heart-rate.md#what-a-reading-is) are there on every watch, and
+on one without the sensor none of them ever has a value: `health/hr_measure` has one if and only
+if there is a sensor, and `health/hr_live` is answered with `DC_ENOENT` without one.
 The `health/turn` event says that a wrist has begun to turn toward its
 wearer on a blank display, so that the panel can be made [ready](power-management.md#power-before-the-light),
 and with `over` that this came to nothing.

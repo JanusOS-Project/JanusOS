@@ -168,7 +168,7 @@ def packet_vectors():
     return {'receive': into, 'send': out}
 
 
-# Every method and event of version 1, with values that show the encoding: (name, kind, status,
+# Every method and event, with values that show the encoding: (name, kind, status,
 # service, method, request number, message, fields)
 R, A, E = jcp.Kind.REQUEST, jcp.Kind.RESPONSE, jcp.Kind.EVENT
 S = jcp.Service
@@ -180,6 +180,8 @@ SETTINGS = {'display': {'brightness': 40, 'raise_to_wake': True, 'timeout_s': 10
             'quiet': {'automatic': True, 'from_min': 1320, 'to_min': 420},
             'haptics': {'on': True},
             'sit': {'on': True, 'interval_min': 60, 'from_min': 540, 'to_min': 1260}}
+# Of a watch with a heart rate sensor
+HEART_SETTINGS = {**SETTINGS, 'heart': {'on': True}}
 # A track with everything there is of one, while the watch follows
 TRACK = {'status': 'MEDIA_STATUS_TRACK', 'playing': True, 'title': 'Wind by the Sea',
          'artist': 'Sam Lee', 'player': 'Music', 'position_ms': 84000, 'duration_ms': 238000,
@@ -201,6 +203,12 @@ MESSAGES = [
                  'boot_manager': '0.0.1-1a2b3c4+debug'},
       'services': [{'id': 1, 'version': 1, 'features': 1}, {'id': 2, 'version': 1},
                    {'id': 3, 'version': 1}, {'id': 4, 'version': 1}]}),
+    ("Hello answered, the watch gives the heart rate's history", A, 0, S.CORE, 1, 3,
+     'HelloResponse',
+     {'major': 1, 'limits': {'max_message': 2048, 'window': 8, 'max_requests': 4},
+      'device': {'model': 'QEMU MPS2-AN521', 'firmware': '0.0.3', 'name': 'Janus Watch'},
+      'services': [{'id': 1, 'version': 1, 'features': 1}, {'id': 2, 'version': 1},
+                   {'id': 3, 'version': 2}, {'id': 4, 'version': 1}]}),
     ('Subscribe', R, 0, S.CORE, 2, 2, 'SubscribeRequest',
      {'subscriptions': [{'service': 1, 'min_interval_ms': 60000},
                         {'service': 3, 'min_interval_ms': 1000}]}),
@@ -242,9 +250,32 @@ MESSAGES = [
       'covered_until': 1798094700, 'next': 1798093800, 'more': False}),
     ('ReadHistory, nothing there', A, 0, S.ACTIVITY, 2, 14, 'ReadHistoryResponse',
      {'history_id': 7, 'bucket_s': 900, 'covered_until': 1798094700, 'next': 1798094700}),
+    ('ReadHeartHistory', R, 0, S.ACTIVITY, 3, 32, 'ReadHistoryRequest', {'from': 1798092000}),
+    ('ReadHeartHistory answered, there is more', A, 0, S.ACTIVITY, 3, 32,
+     'ReadHeartHistoryResponse',
+     {'history_id': 3405691582, 'bucket_s': 900,
+      'buckets': [{'start': 1798092000, 'utc_offset_min': 480, 'low': 58, 'high': 74, 'mean': 63,
+                   'count': 4, 'resting': 59},
+                  {'start': 1798092900, 'utc_offset_min': -210, 'low': 96, 'high': 131,
+                   'mean': 112, 'count': 2}],
+      'covered_until': 1798093800, 'next': 1798093800, 'more': True}),
+    ('ReadHeartHistory answered, the last page', A, 0, S.ACTIVITY, 3, 33,
+     'ReadHeartHistoryResponse',
+     {'history_id': 3405691582, 'bucket_s': 900,
+      'buckets': [{'start': 1798093800, 'utc_offset_min': 480, 'low': 200, 'high': 210,
+                   'mean': 205, 'count': 15}],
+      'covered_until': 1798093800, 'next': 1798093800,
+      'resting': [{'day': 20261224, 'bpm': 57}, {'day': 20261222, 'bpm': 61}]}),
+    ('ReadHeartHistory, nothing there', A, 0, S.ACTIVITY, 3, 34, 'ReadHeartHistoryResponse',
+     {'history_id': 7, 'bucket_s': 900, 'covered_until': 1798094700, 'next': 1798094700}),
+    ('ReadHeartHistory, a watch without the sensor', A, jcp.Status.NOT_FOUND, S.ACTIVITY, 3, 35,
+     None, {}),
     ('GetSettings answered', A, 0, S.SETTINGS, 1, 15, 'GetSettingsResponse',
      {'settings': SETTINGS, 'languages': [{'code': 'en', 'name': 'English'},
                                           {'code': 'zh', 'name': '简体中文'}]}),
+    ('GetSettings answered, the watch has a heart rate sensor', A, 0, S.SETTINGS, 1, 36,
+     'GetSettingsResponse',
+     {'settings': HEART_SETTINGS, 'languages': [{'code': 'en', 'name': 'English'}]}),
     ('SetSettings, one value, and that one 0', R, 0, S.SETTINGS, 2, 16, 'Settings',
      {'display': {'timeout_s': 0}}),
     ('SetSettings, the user sets the clock', R, 0, S.SETTINGS, 2, 19, 'Settings',
@@ -257,6 +288,8 @@ MESSAGES = [
      S.SETTINGS, 2, 23, 'Settings', {'quiet': {'automatic': False, 'from_min': 0}}),
     ('SetSettings, a reminder every two hours', R, 0, S.SETTINGS, 2, 24, 'Settings',
      {'sit': {'on': True, 'interval_min': 120}}),
+    ('SetSettings, no heart rate through the day', R, 0, S.SETTINGS, 2, 37, 'Settings',
+     {'heart': {'on': False}}),
     ('SettingsChanged', E, 0, S.SETTINGS, 0x8001, 0, 'Settings', SETTINGS),
     ('Ring', R, 0, S.PHONE, 1, 1, 'RingRequest', {'duration_s': 30}),
     ('Ring answered', A, 0, S.PHONE, 1, 1, None, {}),

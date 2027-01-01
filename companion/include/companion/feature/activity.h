@@ -13,6 +13,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/**
+ * @brief Whether the watch has a heart rate sensor. Without one it has no history of it and no
+ * setting for it, and a phone is told of neither.
+ *
+ * @return Whether it has.
+ */
+bool feature_has_heart(void);
+
 /** @brief What the watch shows for its local day. What it cannot measure is not there. */
 struct feature_today {
 	/** Year * 10000 + month * 100 + day. */
@@ -44,18 +52,34 @@ int feature_today(struct feature_today *out);
 /** Seconds a bucket lasts, and starts at a multiple of */
 #define FEATURE_BUCKET_S 900
 
-/** @brief The steps of a quarter of an hour. */
+/** @brief The heart rate of a quarter of an hour, in beats per minute. */
+struct feature_heart {
+	/** The lowest and the highest reading, and their mean. */
+	uint8_t low, high, mean;
+	/** The mean of those at rest, 0 if there is none. */
+	uint8_t resting;
+	/** How many readings, at least 1. */
+	uint16_t count;
+};
+
+/** @brief A quarter of an hour of a history: the steps' or the heart rate's. */
 struct feature_bucket {
 	/** When it started, seconds since 1970. */
 	uint32_t start;
-	/** Steps counted, at least 1. */
-	uint32_t steps;
-	/** Local time minus UTC when they were counted, in minutes. */
+	union {
+		/** Steps counted, at least 1. */
+		uint32_t steps;
+		/** The heart rate. */
+		struct feature_heart heart;
+	};
+	/** Local time minus UTC at that time, in minutes. */
 	int16_t utc_offset_min;
 };
 
-/** @brief A walk through the history, from a moment on. Its members are the feature's. */
+/** @brief A walk through a history, from a moment on. Its members are the feature's. */
 struct feature_history {
+	/** The heart rate's, and not the steps'. */
+	bool heart;
 	/** Another number than before: the watch has lost its history. */
 	uint32_t id;
 	/** The buckets read ahead, and the one the walk is at. */
@@ -73,7 +97,7 @@ struct feature_history {
 };
 
 /**
- * @brief Begin with the first bucket that starts at or after a moment.
+ * @brief Begin with the first bucket of the steps that starts at or after a moment.
  *
  * @param h    The walk.
  * @param from The moment, seconds since 1970.
@@ -81,6 +105,34 @@ struct feature_history {
  * clock.
  */
 int feature_history_begin(struct feature_history *h, uint32_t from);
+
+/**
+ * @brief Begin with the first bucket of the heart rate that starts at or after a moment.
+ *
+ * @param h    The walk.
+ * @param from The moment, seconds since 1970.
+ * @return As feature_history_begin(), or -ENODEV: the watch has no sensor for it.
+ */
+int feature_heart_begin(struct feature_history *h, uint32_t from);
+
+/** @brief The resting rate of a day. */
+struct feature_resting {
+	/** As feature_today::day. */
+	uint32_t day;
+	/** Beats per minute, at least 1. */
+	uint32_t bpm;
+};
+
+/** Most days of which the watch still knows the resting rate */
+#define FEATURE_RESTING_MAX 7
+
+/**
+ * @brief Get the resting rates of the days that the watch still knows, today's first.
+ *
+ * @param out Set to them.
+ * @return How many there are. A day without one is left out.
+ */
+unsigned int feature_resting(struct feature_resting out[FEATURE_RESTING_MAX]);
 
 /**
  * @brief Get the bucket the walk is at.
