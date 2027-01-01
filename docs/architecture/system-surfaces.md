@@ -894,7 +894,7 @@ row, and taps 简体中文: the page's title, the check mark and the root's
 title and rows under it must be Chinese at once, with every label on the
 page as high as a line of the font it has and no code point missing from
 the start of the run. The chevron returns to the root, a crown press to
-the launcher as Settings found it, and two more to the face, all in
+the launcher as Settings found it, and one more to the face, all in
 Chinese. A swipe brings in `hello0`, an application of the
 tests, whose page was built before the
 change: its title must have Noto Sans SC first, the family of a text

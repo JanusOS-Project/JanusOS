@@ -93,7 +93,7 @@ Crown press keeps the earlier user-visible behavior, but splits what
 | System overlay (`power`, `battery`, `picker`) | Closes itself. |
 | [Control center](control-center.md#the-control-center) and its pages | The center closes, a page goes back to the buttons. |
 | App (`launched`, nested `app`) | Calls `nav_menu_back()`: the app shrinks into the honeycomb. |
-| Launcher menu (`launcher`) | Goes to the watch face from the grid's [home place](window-management.md#the-grid-of-the-launcher), and from any other brings the grid back there, whatever the crown or a finger is doing to the grid. A grid of few icons has the home place alone. While it opens or closes something, reverses that. |
+| Launcher menu (`launcher`) | Goes to the watch face, whatever the crown or a finger is doing to the grid: with the face's icon in the middle at once, from [any other place](window-management.md#the-grid-of-the-launcher) as by a tap on that icon, which slides to the middle first. While it opens or closes something, reverses that. |
 | Root strip / watch face (`root`) | Calls `nav_menu_open()`: the launcher opens. |
 
 Navigation owns `struct nav_menu_ops`
@@ -988,10 +988,11 @@ option stepping for `Picker`.
   launched app, a nested list, an overlay and a `Picker`. The target must stay
   where it is in every frame, and the press must do its work once.
 - `tests/wm/test_launcher_haptics.c` checks a real turn without a handler
-  (`DC_ENOENT`), then counts requests and checks their timestamps, patterns
-  and silence across reversals, boundaries, presses, touch and transitions.
-  It presses with such contacts too, as the menu opens, closes, turns back and
-  slides to the clock: the grid keeps its size and no pulse is asked for. WM has no link dependency on `services/`.
+  (`DC_ENOENT`), then counts requests and checks their timestamps, patterns and
+  silence across reversals, boundaries, presses, touch and transitions. It
+  presses with such contacts too, as the menu opens, closes and turns back: the
+  grid keeps its size and no pulse is asked for. WM has no link dependency on
+  `services/`.
 - `tests/gui/test_source.c` (implemented): crown, focused-state, haptic and
   `Picker` range/wrap attribute validation; single target without
   `crownDefault` accepted; multiple targets with one `crownDefault="true"`

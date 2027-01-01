@@ -76,9 +76,7 @@ static void start_glide(void);
 /* The last steps the grid itself: a turn's zoom and its end, a finger's throw */
 static struct gui_motion reveal, expand, recenter, gliding;
 static lv_point_t pan_from, pan_to;
-/* The zoom at both ends of a slide: a press takes the grid back to its resting size on the way */
-static int zoom_from, zoom_to;
-static bool open_after_pan, dial_launch;
+static bool dial_launch;
 /* The app that menu_launch() launches, which nobody sees, and what it found for one that comes to
  * nothing: whether the menu was open, with its grid where, and the app that was launched from it */
 static const char *unseen;
@@ -349,25 +347,6 @@ static void rest_grid(void)
 	honey_tick(&model.grid, &pan, 1401);
 }
 
-/* Where the grid comes to rest from where it is now, once what goes on has been taken back */
-static lv_point_t resting_place(void)
-{
-	struct honeycomb grid = model.grid;
-	struct honey_motion motion = pan;
-
-	honey_restore(&grid, &motion, 0);
-	honey_tick(&grid, &motion, 1401);
-	return (lv_point_t){ grid.x, grid.y };
-}
-
-/* The grid at its home place, or on its way from it and back */
-static bool at_home(void)
-{
-	lv_point_t place = resting_place();
-
-	return !place.x && !place.y;
-}
-
 /*
  * What a turn of the crown would open now (honey_target()): the watch face at the grid's home
  * place, or the destination in the middle. Its page, if there is one already, has its picture made
@@ -598,26 +577,31 @@ static void catch_up(void *user, int32_t value, bool done)
 
 static void recenter_frame(void *user, int32_t value, bool done);
 
-static void center_tap(unsigned index)
+/* How long an icon takes to the middle, in ms: one that is seen, and one from out of sight, which
+ * has farther to go */
+#define SLIDE_MS     106
+#define FAR_SLIDE_MS 210
+
+static void center_icon(unsigned index)
 {
 	struct honeycomb centered = model.grid;
+	struct honey_cell cell;
+	bool seen = honey_cell_at(&model.grid, index, &cell);
 
 	/* Move the live grid while navigation stages the view. Pixel position
 	 * and hit testing therefore use the same coordinates on interruption. */
 	if (dial_launch)
 		return;
-	/* The slide takes over from what else moved the grid */
+	/* The slide takes over from what else moved the grid, one on its way back among it */
+	gui_motion_stop(&recenter);
 	pan = (struct honey_motion){ 0 };
 	honey_center(&centered, index);
-	honey_cell_at(&centered, index, &origin);
 	if (centered.x == model.grid.x && centered.y == model.grid.y)
 		return;
 	pan_from = (lv_point_t){ model.grid.x, model.grid.y };
 	pan_to = (lv_point_t){ centered.x, centered.y };
-	zoom_from = zoom_to = model.grid.zoom;
-	open_after_pan = false;
 	gui_motion_set(&recenter, 0, 0);
-	gui_motion_to(&recenter, TR_ONE, 106, recenter_frame, NULL);
+	gui_motion_to(&recenter, TR_ONE, seen ? SLIDE_MS : FAR_SLIDE_MS, recenter_frame, NULL);
 }
 
 static void expand_preview(void)
@@ -776,7 +760,8 @@ static void tell_late(unsigned index)
 static void launch(unsigned index, bool dial)
 {
 	const struct apps_desc *target = launcher_target(&model, index);
-	if ((index && !target) || !honey_cell_at(&model.grid, index, &origin))
+
+	if (index && !target)
 		return;
 	selection = index;
 	dial_launch = dial;
@@ -787,7 +772,7 @@ static void launch(unsigned index, bool dial)
 		/* Continue the exact capture started on contact. Its final
 		 * callback owns the handoff if the surface is still pending. */
 		opening = true;
-		center_tap(index);
+		center_icon(index);
 		tell_late(index);
 		if (scene.planes[1].surface && !recenter.active)
 			expand_preview();
@@ -798,7 +783,7 @@ static void launch(unsigned index, bool dial)
 		/* Use the same face image and atomic handoff as a crown launch. */
 		opening = true;
 		ask_preview(0);
-		center_tap(index);
+		center_icon(index);
 		prepare_preview(NULL);
 		tell_late(index);
 		return;
@@ -808,20 +793,20 @@ static void launch(unsigned index, bool dial)
 		opening = true;
 		asked = lv_tick_get();
 		strips = 0;
-		center_tap(index);
+		center_icon(index);
 		tell_late(index);
 		advance(NULL);
 	}
 }
 
-/* Returning the grid to the clock and entering it are separate actions.
- * Direct manipulation takes over at the last painted position. */
+/* The slide of an icon to the middle, and back if its launch is given up. A turn of the crown or a
+ * finger takes over from the way back at the last painted position. */
 static void recenter_frame(void *user, int32_t value, bool done)
 {
 	(void)user;
-	honey_set_zoom(&model.grid, zoom_from + (zoom_to - zoom_from) * value / TR_ONE);
 	model.grid.x = pan_from.x + (pan_to.x - pan_from.x) * value / TR_ONE;
 	model.grid.y = pan_from.y + (pan_to.y - pan_from.y) * value / TR_ONE;
+	place_preview();
 	lv_obj_invalidate(canvas);
 	if (!done || layer_top() != &menu)
 		return;
@@ -830,9 +815,6 @@ static void recenter_frame(void *user, int32_t value, bool done)
 			advance(NULL);
 		else if (scene.planes[1].surface)
 			expand_preview();
-	} else if (open_after_pan) {
-		open_after_pan = false;
-		launch(0, false);
 	} else if (!restore_grid()) {
 		/* The finger can take over partway between detents. The slide
 		 * finishes before the scale is restored about its final center. */
@@ -841,26 +823,14 @@ static void recenter_frame(void *user, int32_t value, bool done)
 	}
 }
 
-/* The menu's press on its grid: to the clock from the home place, else back to that place. The
- * press comes before all the grid may be doing. The zoom of a turn that goes on, a finger's drag
- * and what is left of them end here, and the grid goes back to its size on the way. */
+/* The menu's press on its grid: to the clock, as by a tap on its icon, wherever that is. The press
+ * comes before all the grid may be doing. The zoom of a turn that goes on, a finger's drag and what
+ * is left of them end here. */
 static void press_grid(void)
 {
-	bool home = at_home();
-
 	gui_motion_stop(&gliding);
 	pan = (struct honey_motion){ 0 };
-	if (home) {
-		launch(0, false);
-		return;
-	}
-	pan_from = (lv_point_t){ model.grid.x, model.grid.y };
-	pan_to = (lv_point_t){ 0 };
-	zoom_from = model.grid.zoom;
-	zoom_to = HONEY_NORMAL_ZOOM;
-	open_after_pan = false;
-	gui_motion_set(&recenter, 0, 0);
-	gui_motion_to(&recenter, TR_ONE, 210, recenter_frame, NULL);
+	launch(0, false);
 }
 
 static void glide_step(uint32_t now)
@@ -1489,15 +1459,11 @@ static void crown_press(void)
  * which is still the turn's that launched it. What it does follows the menu's state. */
 static void launcher_press(void)
 {
-	if (recenter.active) {
-		if (opening) {
-			/* Before arrival, unwind only the slide. Once centered,
-			 * a reversal closes just the aperture at that same tile. */
-			cancel_hint();
-			gui_motion_to(&recenter, 0, 110, recenter_frame, NULL);
-		} else if (recenter.target && !pan_to.x && !pan_to.y) {
-			open_after_pan = true;
-		}
+	if (recenter.active && opening) {
+		/* Before arrival, unwind only the slide. Once centered,
+		 * a reversal closes just the aperture at that same tile. */
+		cancel_hint();
+		gui_motion_to(&recenter, 0, 110, recenter_frame, NULL);
 		return;
 	}
 	if (expanding_face) {
@@ -1528,7 +1494,7 @@ static void launcher_press(void)
 		return;
 	}
 	/* The clock that already grows out of its place goes on from there */
-	if (!canvas || candidate || !at_home() || !nav_menu_has_face())
+	if (!canvas || candidate || !nav_menu_has_face())
 		cancel_hint();
 	if (current) {
 		animate_app(expand.target == 0);

@@ -75,13 +75,10 @@ until 2000 crown press: app taken
 wait 900
 x wm
 until 2000 pm: depth
-# Back in the menu, on the app's tile: a press centers the grid, the next closes it
+# Back in the menu, on the app's tile: one press goes to the clock's and opens the face
 x crown press
 until 2000 crown press: launcher taken
-wait 700
-x crown press
-until 2000 crown press: launcher taken
-wait 700
+wait 900
 x wm
 until 2000 pm: depth
 x echo nested done

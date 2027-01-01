@@ -85,15 +85,9 @@ x launcher viewport
 until 2000 grid
 x wm
 until 2000 pm: depth
-# Center first, enter only on the next press.
+# One press on the grid: to the clock, which opens.
 x crown press
-wait 400
-x launcher viewport
-until 2000 grid
-x wm
-until 2000 pm: depth
-x crown press
-wait 550
+wait 750
 x wm
 until 2000 pm: depth
 x crown press

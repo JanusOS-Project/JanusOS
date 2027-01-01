@@ -354,9 +354,7 @@ static bool settings_cell(int *x, int *y)
 		{ ROOT(#to " tap back", to_settings, root_##to), .id = "back" },                  \
 		PRESS(#to " settings crown press", "launched", "launcher", (first_) + 1,          \
 		      launcher_##to),                                                             \
-		PRESS(#to " launcher crown press", "launcher", "launcher", (first_),              \
-		      launcher_##to),                                                             \
-		PRESS(#to " face", "launcher", "root", (first_), face_##to)
+		PRESS(#to " face", "launcher", "root", 0, face_##to)
 
 /* From the face to hello0 beside it, whose page was there before the change, and back */
 #define STRIP(in_)                                                                          \
@@ -380,15 +378,15 @@ static const struct ws_step s_steps[] = {
 	  .until = en_in_use,
 	  .layer = "root",
 	  .check = face_en },
-	/* 2 to 9: to Chinese; the launcher is as Settings found it, then as the face opened it */
+	/* 2 to 8: to Chinese; the launcher is as it was under Settings */
 	SWITCH(en, zh, "Settings", "Language", "设置", "语言", 2),
-	/* 10 and 11: hello0 in Chinese */
+	/* 9 and 10: hello0 in Chinese */
 	STRIP(zh),
-	/* 12 to 19: and back */
-	SWITCH(zh, en, "设置", "语言", "Settings", "Language", 12),
-	/* 20 and 21: hello0 in English */
+	/* 11 to 17: and back */
+	SWITCH(zh, en, "设置", "语言", "Settings", "Language", 11),
+	/* 18 and 19: hello0 in English */
 	STRIP(en),
-	/* 22: the language found */
+	/* 20: the language found */
 	{ .what = "restore",
 	  .event = WS_ACTION,
 	  .action = restore,

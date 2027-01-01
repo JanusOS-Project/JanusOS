@@ -506,11 +506,9 @@ void test_launcher_turn(void)
 	opens("app not there", s_fast, ANY, "launched", __LINE__);
 	key();
 	go(1500);
-	/* The grid back with the face in its middle, and out */
+	/* One press, and the grid goes back to the face's icon and that opens */
 	key();
 	go(1500);
-	key();
-	go(800);
 	CHECK(on_top("root"));
 	launcher_reclaim();
 	go(1000);

@@ -232,9 +232,8 @@ static const struct ws_step s_steps[] = {
 	UNDER("26 side key again", "launched", "breathe", 0, .settle_ms = 10000, RHYTHM),
 	/* The session ends with its page */
 	PRESS("27 breathe press", "launched", "launcher", AGAIN),
-	/* The first press slides the grid back to the face's cell, the second opens the face */
-	PRESS("28 launcher press", "launcher", "launcher", 0),
-	PRESS("29 launcher press", "launcher", "root", AGAIN),
+	/* The grid slides back to the face's icon, and the face opens */
+	PRESS("28 launcher press", "launcher", "root", AGAIN),
 };
 
 const struct ws_test ws_table = {

@@ -164,9 +164,8 @@ static const struct ws_step s_steps[] = {
 	PRESS("20 settings press", "launched", "launcher", AGAIN),
 	{ ROOT("21 tap settings", AGAIN, NULL), .at = settings_cell },
 	PRESS("22 settings press", "launched", "launcher", AGAIN),
-	/* The first press slides the grid back to the face's cell, the second opens the face */
-	PRESS("23 launcher press", "launcher", "launcher", 0),
-	PRESS("24 launcher press", "launcher", "root", AGAIN),
+	/* The grid slides back to the face's icon, and the face opens */
+	PRESS("23 launcher press", "launcher", "root", AGAIN),
 };
 
 const struct ws_test ws_table = {

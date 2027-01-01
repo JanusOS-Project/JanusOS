@@ -294,7 +294,9 @@ from the grid, and is left again, finds it where it was.
 | Tap on an icon | The icon slides to the middle at once, while its page is prepared, and opens from there. The page returns into the icon at its own place | The same, and the grid stays with that icon in the middle |
 | Crown turns out | An overview about the middle | The same |
 | Crown turns in | The watch face's page grows out of its icon and opens | At the home place the same, elsewhere the icon nearest to the middle |
-| Crown press | Opens the watch face at once, whatever a finger or a turn is doing: its icon is there already | At the home place the same, elsewhere slides back to it |
+| Crown press | Opens the watch face at once, whatever a finger or a turn is doing: its icon is there already | At the home place the same, elsewhere as by a tap on its icon, which slides to the middle first, from out of sight too |
+
+A press of the crown as an icon still slides takes the grid back to where it was.
 
 A turn chooses its icon as it takes the grid from its size
 (`honey_target()`) and keeps it until the grid is back. From the zoom at which
@@ -333,9 +335,8 @@ meanwhile. [The grid of the launcher](#the-grid-of-the-launcher) says where that
 A tap during a crown turn takes over at the current scale. Slide to the
 selected tile at that same scale. On cancellation, finish reversing the
 slide before restoring the resting scale. Running both position writers
-at once would move the target underneath the gesture. A crown press is the
-exception: its slide to the clock restores the scale on the way, as one
-motion that owns both.
+at once would move the target underneath the gesture. A crown press is such a
+tap on the clock's icon.
 
 The crown opens the icon it zooms to as soon as its preview is large enough,
 without waiting for the crown to rest. The grid stays as it is seen at that

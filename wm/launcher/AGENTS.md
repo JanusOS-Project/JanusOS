@@ -11,8 +11,8 @@ coordination in the launcher. Standby captures are disposable.
 - Place icons by the grid's rule for any number of them (`honey_init()`), never by a condition on
   how many there are. A group that is seen whole has one place: whatever moves it, let
   `restore_grid()` or `honey_bound()` take it back there.
-- Ask `honey_target()` what the crown opens, and `at_home()` what a press does. The icon nearest to
-  the middle is not always it.
+- Ask `honey_target()` what the crown opens: the icon nearest to the middle is not always it. A press
+  goes to the watch face from anywhere, as a tap on its icon does.
 - Take the crown only through the menu layer's `input` handler and the
   `nav_menu_ops` registered with navigation. Ports and other layers never
   call the launcher.

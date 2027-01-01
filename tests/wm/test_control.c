@@ -464,10 +464,10 @@ static void swipe_to(int32_t dx)
 	go(900);
 }
 
-/* From the menu to the face: its grid goes to the clock first, if it is elsewhere */
+/* From the menu to the face, by one press wherever its grid is */
 static void home(void)
 {
-	for (int i = 0; i < 3 && !strcmp(top(), "launcher"); i++) {
+	if (!strcmp(top(), "launcher")) {
 		CHECK(crown());
 		go(1200);
 	}
