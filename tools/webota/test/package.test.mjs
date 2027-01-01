@@ -15,7 +15,7 @@ import { SPARSE_END, SPARSE_MAGIC, checkHcpu, imageData, makePackage, readPackag
   writeZip } from '../src/package.js';
 import { packageKind } from '../src/kind.js';
 import { IMG, PACKET_HEAD, put32, u32 } from '../src/protocol.js';
-import { MODELS, loadKeys } from '../mkpkg.mjs';
+import { MODELS, loadKeys, modelOf } from '../mkpkg.mjs';
 import { scenarios, testImages } from '../record.mjs';
 
 const keys = process.env.SIFLI02_KEYS;
@@ -47,8 +47,35 @@ test('a package says which watch it is for, or does not', async () => {
   assert.equal((await kind(undefined)).model, null);
 });
 
-test('the watches a package may be for', () => {
+test('the watch a package is for: as it is told, and as JanusOS has it', () => {
   assert.deepEqual(MODELS, ['hk10promax', 'hk10promaxplus', 'hk10ultra3']);
+  // Linked for the watch, or for QEMU
+  const linked = (reset, ...strings) => {
+    const d = new Uint8Array(5000).fill(0x5a);
+    put32(d, 0, 0x60639a30);
+    put32(d, 4, reset);
+    d.set(new TextEncoder().encode(`\0${strings.join('\0')}\0`), 3001);
+    return d;
+  };
+  const WATCH = 0x100038f9, QEMU = 0x401;
+  for (const own of MODELS) {
+    const janus = linked(WATCH, 'JanusOS 0.0.1', own);
+    assert.equal(modelOf(janus, undefined), own);
+    for (const given of MODELS) {
+      if (given === own) assert.equal(modelOf(janus, given), own);
+      else assert.throws(() => modelOf(janus, given), new RegExp(`built for the model ${own}, not ${given}$`));
+      // The end-to-end tests make one that says another watch on purpose
+      assert.equal(modelOf(linked(QEMU, 'JanusOS 0.0.1', own), given), given);
+    }
+    assert.equal(modelOf(linked(QEMU, 'JanusOS 0.0.1', own), undefined), undefined);
+  }
+  // A JBM has the keys of all it knows, or of one: it does not say whose it is
+  for (const keys of [MODELS, ['hk10promax'], []]) {
+    const jbm = linked(WATCH, 'Janus Boot Manager 0.0.1', ...keys);
+    assert.equal(modelOf(jbm, undefined), undefined);
+    assert.equal(modelOf(jbm, 'hk10ultra3'), 'hk10ultra3');
+  }
+  for (const none of ['', 'hk10', 'unsupported']) assert.throws(() => modelOf(linked(WATCH), none), /no model/);
 });
 
 test('/sys in pages: pages of 0xff left out wherever they are, and put back', () => {
