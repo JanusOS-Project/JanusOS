@@ -43,12 +43,13 @@
  * A number not allowed ends the walk's connects: it is not asked for again.
  *
  * $PICK is what the chooser picks by its name, a regular expression (Janus; for the watch's own
- * firmware its own name, as '^HK10 PRO MAX', a space at its end, as another may be in
- * reach), $PICK_ID its address too, as Chrome gives it, or several, by commas, as
+ * firmware its own name, as '^HK10 PRO MAX ' or '^HK10 ULTRA3', the first with its space at the end, as
+ * another may be in reach), $PICK_ID its address too, as Chrome gives it, or several, by commas, as
  * those of a watch whose JBM and JanusOS are at two: the walk then picks again, by the name the page
  * asks for, wherever a step has the watch restart into the other. $PORT is Chrome's (9333), $PAGE the
- * page's address (http://127.0.0.1:8777/#hk10promax), $WATCH the watch's Bluetooth address, for
- * droppart, $DOWNLOADS where backups are saved (/tmp/cdp-dl). Exits 1 if a step failed.
+ * page's address, the watch's model in it (http://127.0.0.1:8777/#hk10promax), $WATCH the watch's
+ * Bluetooth address, for droppart, $DOWNLOADS where backups are saved (/tmp/cdp-dl). Exits 1 if a
+ * step failed.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';

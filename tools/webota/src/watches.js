@@ -10,9 +10,10 @@
  * JBM read of the watch's own firmware's partition table, and the boot table in effect. Offsets
  * are from the NAND's start, as the ftab has them less 0x62000000.
  *
- * The Pro Max and the Pro Max+ are the ones known. Any other watch, an Ultra 3 too, is the
- * model the page does not know: nothing checked, JBM deciding what may be done with it (its menu):
- * back it up, run a program from RAM, put the watch's own firmware back.
+ * The Pro Max, the Pro Max+ and the ULTRA3 are the ones known. Each has a JBM and a JanusOS of its own:
+ * the ULTRA3's panel is another one than the others', and stays dark with their programs. Any other
+ * watch is the model the page does not know: nothing checked, JBM deciding what may be done with it (its
+ * menu): back it up, run a program from RAM, put the watch's own firmware back.
  */
 import { DfuError, Endpoint, ERR, MSG, u16, u32 } from './protocol.js';
 
@@ -42,6 +43,15 @@ export const WATCHES = [
     // The watch's own firmware's name, with its space at the end where it pads one
     ble: ['HK10 PRO MAX+'],
     peer: 'hk10promaxplus',
+    checks: true,
+    janus: true,
+  },
+  {
+    key: 'hk10ultra3',
+    name: 'HK10 ULTRA3',
+    // The watch's own firmware's name, without a space at its end
+    ble: ['HK10 ULTRA3'],
+    peer: 'hk10ultra3',
     checks: true,
     janus: true,
   },
@@ -84,11 +94,27 @@ export function watchByKey(key) {
   return WATCHES.find((w) => w.key === key) || null;
 }
 
-// The name of the watch a package is for, model as it says it (kind.js), if that is another one
-// than watch; '' if it is for watch or does not say, or nothing of watch is checked
-export function packageFor(watch, model) {
-  if (!model || !watch?.checks || model === watch.key) return '';
-  return watchByKey(model)?.name ?? model;
+/*
+ * The watch that answers, by its own word, null if it says none the page knows. What its own firmware is
+ * called comes first, as JBM read it or as its Bluetooth name: a JBM from before a watch was known has that
+ * right too. Then what the program takes the watch for, which for a JanusOS is the one it was built for
+ */
+export function watchOf(facts) {
+  const own = watchByName(facts.vendor?.name || facts.name || '');
+  return own ?? WATCHES.find((w) => w.checks && w.key === facts.model) ?? null;
+}
+
+/*
+ * Why a package does not go to the watch, model the one it says it is for (kind.js), or '' if it does. The
+ * programs of one watch are none for another, and so a package that does not say whose it is goes to none
+ * the page knows. The watch is the one that answers, whatever was picked, or the one picked where it does
+ * not say. One the page does not know takes any package, as JBM has it
+ */
+export function packageWhy(watch, model, facts = {}) {
+  const is = watchOf(facts) ?? (watch?.checks ? watch : null);
+  if (!is || model === is.key) return '';
+  if (!model) return `This package does not say which watch it is for: make it again with --model ${is.key}`;
+  return `This package is for another watch, the ${watchByKey(model)?.name ?? model}`;
 }
 
 // The watch whose original Bluetooth name this is, or null. Chrome on Linux has BlueZ's name,
@@ -118,7 +144,8 @@ export function parseFtab(b) {
  * mismatch. Each of the facts may be missing.
  *
  * @param facts  name: its Bluetooth name, checked only if its own firmware's (HK10…); model:
- *               JBM's take, from askDevice()
+ *               JBM's take, or the watch a JanusOS was built for, program 'janus' then; vendor: what
+ *               JBM read of the watch's own firmware; the last three from askDevice()
  */
 export function checkWatch(watch, facts) {
   const warn = [], bad = [];
@@ -136,21 +163,27 @@ export function checkWatch(watch, facts) {
     } else if (other) {
       bad.push(`the watch calls itself "${facts.name}", which is the ${other.name}`);
     } else if (facts.name.startsWith('HK10')) {
-      // Not JBM's: the watch's own firmware of another HK10, a Pro Max+ or an Ultra 3,
-      // which the page has nothing for
+      // Not JBM's: the watch's own firmware of another HK10, which the page has nothing for
       bad.push(`the watch calls itself "${facts.name}", not the ${watch.name}`);
     }
   }
   if (facts.model) {
     const other = watchByKey(facts.model);
+    // What the watch's own firmware is called, where JBM does not know the watch by it
+    const name = facts.vendor?.name?.trimEnd(), own = name ? watchByName(name) : null;
     if (facts.model === watch.key) {
       // as it should be
     } else if (other) {
-      bad.push(`JBM takes the watch for the ${other.name}`);
-    } else if (watch.janus) {
-      bad.push(`JBM cannot tell the model ("${facts.model}")`);
+      bad.push(facts.program === 'janus' ? `this JanusOS is made for the ${other.name}` : `JBM takes the watch for the ${other.name}`);
+    } else if (name && own !== watch) {
+      bad.push(own ? `the watch's own firmware is the ${own.name}'s` : `the watch's own firmware calls itself "${name}", not the ${watch.name}`);
+    } else if (own && !takenOver(facts.ftab ?? new Uint8Array(0))) {
+      // The watch picked, with a JBM for another or from before this one was known: no mismatch. What JBM does on
+      // a watch it does not know it may be asked for, the stock firmware back above all. One it took over it knows
+      warn.push(`JBM does not know the watch ("${facts.model}") and installs nothing on it. It may not be the JBM for the ${watch.name}: ` +
+        'then put the stock firmware back, and install that one');
     } else {
-      warn.push(`JBM cannot tell the model either ("${facts.model}")`);
+      bad.push(`JBM cannot tell the model ("${facts.model}")`);
     }
   }
   return { warn, bad };

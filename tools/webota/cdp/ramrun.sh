@@ -17,7 +17,7 @@
 #   PICK       regular expression for the Bluetooth chooser (Janus)
 #   PICK_ID    the addresses to pick from, by commas, if not any (walk.mjs)
 #   NUMBERS    the file with the number the watch shows, to hold the page's against (walk.mjs)
-#   PAGE       the web page URL (http://127.0.0.1:8777/#hk10promaxplus)
+#   PAGE       the web page URL, the watch's model in it (http://127.0.0.1:8777/#hk10promaxplus)
 #   DOWNLOADS  where Chrome writes downloads (/tmp/cdp-dl)
 #   PORT       Chrome's DevTools port (9333)
 set -eu

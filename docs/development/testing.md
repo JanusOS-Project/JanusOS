@@ -1523,6 +1523,9 @@ same made-up watch, without Bluetooth, and leaves pictures of it:
 node tools/webota/cdp/pagetest.mjs OUT [CASE...]
 ```
 
+`MODEL` is the watch, its packages and what is picked: `hk10promax` by default, `hk10promaxplus`, `hk10ultra3`, or
+`unsupported` for a watch whose model is not picked. Two runs at once need a `PORT` each.
+
 [`walk.mjs`](../../tools/webota/cdp/walk.mjs) drives the page against a real watch, on a machine with Bluetooth
 and with Chrome started by [`chrome.sh`](../../tools/webota/cdp/chrome.sh). Allow the page on the watch when it
 prints `walk: number NNNNNN`, within half a minute.

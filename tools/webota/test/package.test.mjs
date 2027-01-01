@@ -15,7 +15,7 @@ import { SPARSE_END, SPARSE_MAGIC, checkHcpu, imageData, makePackage, readPackag
   writeZip } from '../src/package.js';
 import { packageKind } from '../src/kind.js';
 import { IMG, PACKET_HEAD, put32, u32 } from '../src/protocol.js';
-import { loadKeys, modelsOf } from '../mkpkg.mjs';
+import { MODELS, loadKeys } from '../mkpkg.mjs';
 import { scenarios, testImages } from '../record.mjs';
 
 const keys = process.env.SIFLI02_KEYS;
@@ -47,9 +47,8 @@ test('a package says which watch it is for, or does not', async () => {
   assert.equal((await kind(undefined)).model, null);
 });
 
-test('the watches a package may be for: an ULTRA3 for a program from RAM alone', () => {
-  assert.deepEqual(modelsOf(false), ['hk10promax', 'hk10promaxplus']);
-  assert.deepEqual(modelsOf(true), ['hk10promax', 'hk10promaxplus', 'hk10ultra3']);
+test('the watches a package may be for', () => {
+  assert.deepEqual(MODELS, ['hk10promax', 'hk10promaxplus', 'hk10ultra3']);
 });
 
 test('/sys in pages: pages of 0xff left out wherever they are, and put back', () => {

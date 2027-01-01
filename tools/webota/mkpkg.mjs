@@ -14,10 +14,9 @@
  * with --res-whole (image 3), for a JBM from before pages (device info version 1);
  * --jbm JBM's own update, for a JBM that runs; --ram a program for JBM
  * to load into RAM and start there, nothing written, for development
- * (jbm/jobs/ram.h). --model is the watch the program is built for, hk10promax or
- * hk10promaxplus (src/watches.js): the page then does not send it to the other. A program for
- * RAM may be for an hk10ultra3 as well, which the page knows nothing of: it sends such a
- * package to neither of those two, and to a watch of a model it does not know. --keys is
+ * (jbm/jobs/ram.h). --model is the watch the program is built for, hk10promax, hk10promaxplus
+ * or hk10ultra3 (src/watches.js). Each has programs of its own, and the page sends a package to
+ * the watch it is for alone: one that does not say goes to none of the three. --keys is
  * SiFli's sifli02 key directory (s01.bin, sig_hash.bin, sig_pri.pem): the SDK's
  * tools/secureboot/sifli02, by default $SIFLI02_KEYS. The keys are SiFli's published
  * example keys; they are not kept in this repository.
@@ -31,13 +30,8 @@ import { packageKind } from './src/kind.js';
 import { makePackage, readPackage, sparse, writeZip, STOCK_VERSIONS } from './src/package.js';
 import { WATCHES } from './src/watches.js';
 
-// The watches JanusOS runs on from RAM alone: nothing is installed on them
-const RAM_MODELS = ['hk10ultra3'];
-
-// What --model may say of a package, for RAM or to install
-export function modelsOf(ram) {
-  return [...WATCHES.filter((w) => w.janus).map((w) => w.key), ...(ram ? RAM_MODELS : [])];
-}
+// What --model may say of a package, to install or for RAM
+export const MODELS = WATCHES.filter((w) => w.janus).map((w) => w.key);
 
 export function loadKeys(dir) {
   return {
@@ -71,9 +65,8 @@ async function main() {
       '       mkpkg.mjs --jbm|--ram zephyr.bin [--model KEY] [--keys DIR] -o out.zip');
     process.exit(2);
   }
-  const models = modelsOf(!!values.ram);
-  if (values.model !== undefined && !models.includes(values.model))
-    throw new Error(`no model ${values.model}: ${models.join(', ')}`);
+  if (values.model !== undefined && !MODELS.includes(values.model))
+    throw new Error(`no model ${values.model}: ${MODELS.join(', ')}`);
   const [[key, id]] = main;
   const images = [{ id, data: new Uint8Array(readFileSync(values[key])) }];
   if (values.res) {
