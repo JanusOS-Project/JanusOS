@@ -102,7 +102,7 @@ link and no command opens it by its name. `apps_present()` is the one place that
 
 The value itself does not matter, only that there is one (`dc_has_value()`). The service
 that owns the state publishes it when it starts, or never: services start before the GUI
-thread builds the first page ([bootstrap sequence](runtime-and-lifecycle.md)), so the
+thread builds the first page ([from reset to the first frame](startup.md)), so the
 answer is the same from the first frame to the last. The strip beside the watch face is
 made earlier, before the data center is. `apps_validate()` therefore refuses `only_with`
 without `APP_NO_ROOT`, and a topic that is no state.
