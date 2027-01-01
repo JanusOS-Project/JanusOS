@@ -886,24 +886,26 @@ person watching can judge what the panel shows: the slide, the circle
 growing from the cell and shrinking back, the gear and the title drawn
 whole, and how the pulse feels.
 
-The table `settings_about` opens Settings by the same tap and About by its
-row. About's five values must be what the watch's topics hold at that
-moment. One detent moves the list by 56 px with a `detent`, the list's
-scroll indicator whole once it has and gone at most 1.5 s later; a long turn
-takes it past its end, where the last pulse is an `edge`, and it comes back to
-the end, where the storage's sizes are measured and on the screen; one more turn
-there is not felt again; the title "About" stays on the screen throughout. A tap on the chevron returns to the root,
-a crown press to the launcher as Settings found it, and one more to the
-face. The log has the serial number's first and last two characters only.
-A person watching judges the slide to About and back, that nothing in the
-list is cut by the panel's corners at either end, and the contrast of the
-rows, the chevron and the values; that the list gives past its ends and comes back
-as smoothly for the crown as for a finger; and of the scroll indicator, that its
-track can just be seen, that its thumb follows without lag and presses against an
-end, and that it fades without a flicker.
+The table `settings_about` opens Settings by the same tap, turns its root past
+its end, where the last pulse is an `edge`, and opens General and then About by
+their rows. About's five values must be what the watch's topics hold at that
+moment. One detent moves the list by 56 px with a `detent`, the list's scroll
+indicator whole once it has and gone at most 1.5 s later; a long turn takes it
+past its end, where the last pulse is an `edge`, and it comes back to the end,
+where the storage's sizes are measured and on the screen; one more turn there
+is not felt again; the title "About" stays on the screen throughout. A tap on
+the chevron returns to General, another one to the root, whose list is at its
+end as it was left, a crown press to the launcher as Settings found it, and one
+more to the face. The log has the serial number's first and last two characters
+only. A person watching judges the slides to About and back, that nothing in
+the list is cut by the panel's corners at either end, and the contrast of the
+rows, the chevron and the values; that the list gives past its ends and comes
+back as smoothly for the crown as for a finger; and of the scroll indicator,
+that its track can just be seen, that its thumb follows without lag and presses
+against an end, and that it fades without a flicker.
 
-The table `settings_datetime` opens Settings by the same tap and Date &
-Time by its row. Its image starts [without the phones](../development/ram-image.md#what-is-lost-at-a-restart)
+The table `settings_datetime` opens Settings by the same tap, General at the
+end of its root, and Date & Time by its row there. Its image starts [without the phones](../development/ram-image.md#what-is-lost-at-a-restart)
 the watch is paired with, so the page has its rows for the date and the
 time. A tap opens the page for the time, whose two fields must show the
 watch's clock, with the hour chosen. The table then publishes on
@@ -941,36 +943,36 @@ within 1 s of it. Built without a correction it only reads the RTC.
 builds. A person watching judges that the notice is whole and read easily, and
 that the page goes as soon as Set is tapped.
 
-The table `settings_language` changes the language there and back. From
-the face in English it opens Settings by the same tap and Language by its
-row, and taps 简体中文: the page's title, the check mark and the root's
-title and rows under it must be Chinese at once, with every label on the
-page as high as a line of the font it has and no code point missing from
-the start of the run. The chevron returns to the root, a crown press to
-the launcher as Settings found it, and two more to the face, all in
-Chinese. A swipe brings in `hello0`, an application of the
-tests, whose page was built before the
-change: its title must have Noto Sans SC first, the family of a text
-style in Chinese, and the face after an edge swipe back Instrument Sans,
-which it declares. Then the same way goes back to English, where `hello0`
-must have Instrument Sans first. Its image starts without the phones the watch
-is paired with, too: the page has the languages alone. The launcher draws a gear
-for Settings and no text, so the table checks the title it has for it. The
-run sets English first and at the end the language it found. Build it with
-`-DJANUS_TEST_RAM_STEPS=settings_language -DCONFIG_JANUS_TEST_APPS=y`. A person watching judges that
-the row answers the finger at once, that the texts change together and
-without a blank or half-drawn frame, and that Chinese and Latin letters
-are whole and sit on one line in each row.
+The table `settings_language` changes the language there and back. From the
+face in English it opens Settings by the same tap, General at the end of its
+root and Language by its row there, and taps 简体中文: the page's title, the check
+mark, and the titles and rows of General and of the root under it must be
+Chinese at once, with every label on the page as high as a line of the font it
+has and no code point missing from the start of the run. The chevron returns to
+General, General's to the root at its end, a crown press to the launcher as
+Settings found it, and two more to the face, all in Chinese. A swipe brings in
+`hello0`, an application of the tests, whose page was built before the change:
+its title must have Noto Sans SC first, the family of a text style in Chinese,
+and the face after an edge swipe back Instrument Sans, which it declares. Then
+the same way goes back to English, where `hello0` must have Instrument Sans
+first. Its image starts without the phones the watch is paired with, too: the
+page has the languages alone. The launcher draws a gear for Settings and no
+text, so the table checks the title it has for it. The run sets English first
+and at the end the language it found. Build it with
+`-DJANUS_TEST_RAM_STEPS=settings_language -DCONFIG_JANUS_TEST_APPS=y`. A person
+watching judges that the row answers the finger at once, that the texts change
+together and without a blank or half-drawn frame, and that Chinese and Latin
+letters are whole and sit on one line in each row.
 
-The table `settings_quiet` opens Settings by the same tap and turns its root
-to the end, where the last pulse is an `edge`, for the Do Not Disturb page.
+The table `settings_quiet` opens Settings by the same tap and the Do Not Disturb
+page by its row, the second of the root.
 The volatile user volume begins without a period: the page is off with
 nothing to come. A tap on that row opens the ways to turn it on, whose hour
 must end when the quiet service says; a tap on it closes them, and the row
 says until when; a tap on that row turns it off. The switch for every day goes on
 and off again, each time with the setting. The beginning of the period is turned
 by one detent on its page and dropped by Cancel, and must be 22:00 still. The
-chevron returns to the root at its end, and three crown presses to the face.
+chevron returns to the root as it was, and two crown presses to the face.
 Every sentence with a moment in it is compared with the one that
 `moment_text()` makes of the service's value. Nothing is left on. Build it with
 `-DJANUS_TEST_RAM_STEPS=settings_quiet`. A person watching judges that the
@@ -999,15 +1001,15 @@ can judge the slides, the notice's pill and its text drawn whole, and
 the panel coming back.
 
 The table `touches` puts a contact on the face and leaves it there, as a
-sleeper's arm does. It opens the face picker, and the panel must go dark
-under it, at the latest the screen timeout and the 3 s of a resting
-contact after it came. The picker goes with the light. A crown press
-lights the panel on the face, and the contact, which still lies there,
-moves and lasts as long as a hold, must open nothing. After it has lifted
-a hold opens the picker again. Then taps that roll by 14 px on Settings' cell of the
-launcher and on the rows of its root, one that takes 0.3 s and rolls by
-17 px, one 3 px over a row and one beside it must all open their page, and
-one 3 px from the corner of the screen must close it. A drag of 24 px on a
-row must open nothing. Build it with `-DJANUS_TEST_RAM_STEPS=touches`. The
-touch panel itself reports none of these contacts: what its controller
-makes of a real arm or fingertip only a person can try.
+sleeper's arm does. It opens the face picker, and the panel must go dark under
+it, at the latest the screen timeout and the 3 s of a resting contact after it
+came. The picker goes with the light. A crown press lights the panel on the
+face, and the contact, which still lies there, moves and lasts as long as a
+hold, must open nothing. After it has lifted a hold opens the picker again.
+Then taps that roll by 14 px on Settings' cell of the launcher, on the root's
+row General and on the rows of that page, one that takes 0.3 s and rolls by 17
+px, one 3 px over a row and one beside it must all open their page, and one 3
+px from the corner of the screen must close it. A drag of 24 px on a row must
+open nothing. Build it with `-DJANUS_TEST_RAM_STEPS=touches`. The touch panel
+itself reports none of these contacts: what its controller makes of a real arm
+or fingertip only a person can try.

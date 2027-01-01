@@ -482,19 +482,19 @@ static bool settings_cell(int *x, int *y)
 
 /* Date & Time in front, whose list alone has the crown */
 #define LIST(what_, event_)                                                                     \
-	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 1, \
+	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 2, \
 	.target = "list", .label = "title", .text = "Date & Time"
 
 /* One of its pages in front, title_ "Time" or "Date", target_ the Picker the crown turns */
 #define PAGE(what_, event_, title_, target_, check_)                                            \
-	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 2, \
+	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 3, \
 	.target = (target_), .label = "title", .text = (title_), .any_value = true,             \
 	.check = (check_)
 
 static const struct ws_step s_steps[] = {
 	/* 1: the clock as it is, without which nothing is set */
 	{ .what = "read the rtc", .event = WS_ACTION, .action = read_and_check, .layer = "root" },
-	/* 2 to 4: Date & Time */
+	/* 2 to 6: General, the last row of Settings' root, and Date & Time there */
 	{ .what = "face crown press",
 	  .event = WS_PRESS,
 	  .taker = "root",
@@ -508,16 +508,17 @@ static const struct ws_step s_steps[] = {
 	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
+	WS_TO_GENERAL("Settings", "General"),
 	{ LIST("tap date & time", WS_TAP), .id = "datetime" },
-	/* 5, 6: the page for the time on the clock's, and an hour on, by a detent */
+	/* 7, 8: the page for the time on the clock's, and an hour on, by a detent */
 	{ PAGE("tap time", WS_TAP, "Time", "hour", opened), .id = "time", .until = follows },
 	{ PAGE("hour +1", WS_TURN, "Time", "hour", hour_on), .contacts = WS_DETENTS(1),
 	  .taker = "app", .pulse = "detent" },
-	/* 7, 8: Set, and what the RTC has then, also if the reply was that it is not set */
+	/* 9, 10: Set, and what the RTC has then, also if the reply was that it is not set */
 	{ LIST("tap set", WS_TAP), .at = set_button, .until = replied, .check = time_is_set,
 	  .settle_ms = REPLY_MS + 2000 },
 	{ LIST("read the rtc again", WS_ACTION), .action = read_test, .check = rtc_is_set },
-	/* 9 to 12: the page for the date, a day on, and the same */
+	/* 11 to 14: the page for the date, a day on, and the same */
 	{ PAGE("tap date", WS_TAP, "Date", "day", opened), .id = "date", .until = follows },
 	{ PAGE("day +1", WS_TURN, "Date", "day", day_on), .contacts = WS_DETENTS(1), .taker = "app",
 	  .pulse = "detent" },

@@ -143,7 +143,7 @@ static bool dark_in_time(char *note, size_t size)
 	return after >= timeout() && after <= timeout() + CONFIG_JANUS_GESTURE_REST_MS + 1000;
 }
 
-/* The place of a row of Settings' root, at rest */
+/* The place of a row of Settings' root or of General, at rest */
 static bool row(const char *id, lv_area_t *a)
 {
 	lv_obj_t *obj = lv_obj_find_by_name(lv_screen_active(), id);
@@ -180,6 +180,7 @@ static int on_row(const struct point *way, size_t n, const char *id)
 		return on_row(way_, ARRAY_SIZE(way_), id_); \
 	}
 
+ON_ROW(roll_general, s_roll, "general")
 ON_ROW(roll_about, s_roll, "about")
 ON_ROW(roll_date, s_roll, "datetime")
 ON_ROW(roll_language, s_roll, "language")
@@ -258,17 +259,17 @@ static bool corner(int *x, int *y)
 	  .panel = WS_DARK,    \
 	  .settle_ms = DARK_MS }
 
-/* Settings' root in front, its list where a drag has left it */
+/* Settings' root in front, its list at its end */
 #define ROOT(what_, event_)                                                              \
 	.what = (what_), .event = (event_), .layer = "launched", .front = "preferences", \
 	.target = "list", .any_value = true, .label = "title", .text = "Settings"
 
-/* A page of Settings in front */
-#define PAGE(what_, event_, title_)                                                             \
-	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 1, \
-	.target = "list", .any_value = true, .label = "title", .text = (title_)
+/* A page of Settings in front: General, whose list may have been dragged, or one over that */
+#define PAGE(what_, event_, depth_, title_)                                         \
+	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", \
+	.depth = (depth_), .target = "list", .any_value = true, .label = "title", .text = (title_)
 
-#define BACK(what_) { ROOT(what_, WS_TAP), .at = corner }
+#define BACK(what_) { PAGE(what_, WS_TAP, 1, "General"), .at = corner }
 
 /* A press of the crown that leaves the launcher or the face on top, no destination in front */
 #define PRESS(what_, taker_, layer_) \
@@ -291,21 +292,25 @@ static const struct ws_step s_steps[] = {
 	/* 3: taps that roll */
 	PRESS("3 face crown press", "root", "launcher"),
 	{ ROOT("3 roll settings", WS_ACTION), .action = roll_settings },
-	{ PAGE("3 roll about", WS_ACTION, "About"), .action = roll_about },
+	{ ROOT("3 settings turn +40", WS_TURN), .contacts = WS_DETENTS(40), .taker = "launched",
+	  .pulse = "edge", .several = true },
+	{ PAGE("3 roll general", WS_ACTION, 1, "General"), .action = roll_general },
+	{ PAGE("3 roll about", WS_ACTION, 2, "About"), .action = roll_about },
 	BACK("3 tap corner"),
-	{ PAGE("3 roll date", WS_ACTION, "Date & Time"), .action = roll_date },
+	{ PAGE("3 roll date", WS_ACTION, 2, "Date & Time"), .action = roll_date },
 	BACK("3 tap corner"),
-	{ PAGE("3 roll language", WS_ACTION, "Language"), .action = roll_language },
+	{ PAGE("3 roll language", WS_ACTION, 2, "Language"), .action = roll_language },
 	BACK("3 tap corner"),
-	{ PAGE("3 slow date", WS_ACTION, "Date & Time"), .action = slow_date },
+	{ PAGE("3 slow date", WS_ACTION, 2, "Date & Time"), .action = slow_date },
 	BACK("3 tap corner"),
 	/* 4: a drag is none */
-	{ ROOT("4 pull date", WS_ACTION), .action = pull_date },
+	{ PAGE("4 pull date", WS_ACTION, 1, "General"), .action = pull_date },
 	/* 5: taps beside a row */
-	{ PAGE("5 tap above date", WS_TAP, "Date & Time"), .at = above_date },
+	{ PAGE("5 tap above date", WS_TAP, 2, "Date & Time"), .at = above_date },
 	BACK("5 tap corner"),
-	{ PAGE("5 tap beside language", WS_TAP, "Language"), .at = beside_language },
+	{ PAGE("5 tap beside language", WS_TAP, 2, "Language"), .at = beside_language },
 	BACK("5 tap corner"),
+	{ ROOT("5 tap corner again", WS_TAP), .at = corner },
 	/* The title is not a row */
 	{ ROOT("5 tap under the title", WS_TAP), .at = under_title },
 	/* Out of Settings, and to the face */

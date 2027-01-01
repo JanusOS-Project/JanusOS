@@ -4,9 +4,10 @@
  *
  * The watch test of Settings' About page, docs/architecture/system-surfaces.md, "Watch test", for
  * the development RAM image of the HK10 Pro Max+ only (-DJANUS_TEST_RAM_STEPS=settings_about), as
- * steps of the watch step runner (watch_steps.h): Settings opened from the launcher, About by its
- * row, the crown down its list and past its end, from where it comes back, the chevron, and the
- * crown back to the face, as tests/scripts/settings_about.bridge does on QEMU. About must show what
+ * steps of the watch step runner (watch_steps.h): Settings opened from the launcher, General and
+ * About by their rows, the crown down its list and past its end, from where it comes back, the
+ * chevron to General and to the root, whose list is where it was left, and the crown back to the
+ * face, as tests/scripts/settings_about.bridge does on QEMU. About must show what
  * the system's topics hold at that moment, whatever that is on this watch, and at the end of its
  * list the storage's sizes, measured. The list's scroll indicator (gui/loader/indicator.h) is there
  * once the first detent has moved the list and gone 1.5 s later. The log never has the whole serial
@@ -180,7 +181,7 @@ static bool indicator_went(char *note, size_t size)
 
 /* About in front, its title on the screen wherever its list is, the crown's target */
 #define ABOUT                                                                                   \
-	.layer = "app", .front = "preferences", .depth = 1, .target = "list", .label = "title", \
+	.layer = "app", .front = "preferences", .depth = 2, .target = "list", .label = "title", \
 	.text = "About"
 #define ABOUT_TURN(what_, detents_, value_, end_, pulse_, check_) \
 	{ .what = (what_),                                        \
@@ -216,34 +217,47 @@ static const struct ws_step s_steps[] = {
 	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
-	/* 3: its About row opens About over it, at the start of its list */
-	{ .what = "3 tap about", .event = WS_TAP, .id = "about", ABOUT, .check = values },
-	/* 4: a detent's step down the list, which shows the indicator */
-	ABOUT_TURN("4 about turn +1", 1, 56, false, "detent", indicator_shown),
-	/* 5: nothing more, the list where it is: the indicator gone 1.5 s later at most */
-	{ .what = "5 indicator goes",
+	/* 3, 4: General, the last of its rows */
+	WS_TO_GENERAL("Settings", "General"),
+	/* 5: whose About row opens About over it, at the start of its list */
+	{ .what = "5 tap about", .event = WS_TAP, .id = "about", ABOUT, .check = values },
+	/* 6: a detent's step down the list, which shows the indicator */
+	ABOUT_TURN("6 about turn +1", 1, 56, false, "detent", indicator_shown),
+	/* 7: nothing more, the list where it is: the indicator gone 1.5 s later at most */
+	{ .what = "7 indicator goes",
 	  .event = WS_NOTHING,
 	  ABOUT,
 	  .value = 56,
 	  .until = indicator_gone,
 	  .check = indicator_went },
-	/* 6, 7: a turn past the list's end, felt last, from where it comes back; and another one
+	/* 8, 9: a turn past the list's end, felt last, from where it comes back; and another one
 	 * there, which is not felt again */
-	ABOUT_TURN("6 about turn +40", 40, 0, true, "edge", storage_shown),
-	ABOUT_TURN("7 about turn +1", 1, 0, true, NULL, storage_shown),
-	/* 8: the chevron closes About, whose title bar has stayed where it was: Settings' root */
-	{ .what = "8 tap back",
+	ABOUT_TURN("8 about turn +40", 40, 0, true, "edge", storage_shown),
+	ABOUT_TURN("9 about turn +1", 1, 0, true, NULL, storage_shown),
+	/* 10: the chevron closes About, whose title bar has stayed where it was: General */
+	{ .what = "10 tap back",
+	  .event = WS_TAP,
+	  .id = "back",
+	  .layer = "app",
+	  .front = "preferences",
+	  .depth = 1,
+	  .target = "list",
+	  .label = "title",
+	  .text = "General" },
+	/* 11: and General's closes that: Settings' root, its list at the end as before */
+	{ .what = "11 tap back again",
 	  .event = WS_TAP,
 	  .id = "back",
 	  .layer = "launched",
 	  .front = "preferences",
 	  .target = "list",
+	  .from_end = true,
 	  .label = "title",
 	  .text = "Settings" },
-	/* 9: the press is a launched destination's back: the launcher, as Settings found it */
-	PRESS("9 settings crown press", "launched", "launcher", 1),
-	/* 10: and the next one opens the face */
-	PRESS("10 launcher crown press", "launcher", "root", 0),
+	/* 12: the press is a launched destination's back: the launcher, as Settings found it */
+	PRESS("12 settings crown press", "launched", "launcher", 1),
+	/* 13: and the next one opens the face */
+	PRESS("13 launcher crown press", "launcher", "root", 0),
 };
 
 const struct ws_test ws_table = {
