@@ -93,3 +93,21 @@ config SENSOR_ACCEL_REPLAY_SPANS
 	  stretch takes 8 bytes of RAM.
 
 endif # SENSOR_ACCEL_REPLAY
+
+config SENSOR_SIM_PULSE
+	bool "Heart rate sensor without hardware"
+	depends on SENSOR && DT_HAS_JANUS_SIM_PULSE_ENABLED
+	default y
+	help
+	  For the simulator and for test images: a sensor device whose
+	  light is a pulse made by rule (janus/drivers/sim_pulse.h), or a
+	  recording that goes with the accelerometer's.
+
+config SENSOR_SIM_PULSE_SECONDS
+	int "Seconds a recording of the light holds at most"
+	depends on SENSOR_SIM_PULSE && SENSOR_ACCEL_REPLAY
+	range 1 86400
+	default 1200
+	help
+	  As long as the accelerometer's recording is by default. Each
+	  takes 56 bytes of RAM.

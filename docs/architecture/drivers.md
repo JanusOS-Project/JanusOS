@@ -473,3 +473,6 @@ without a limit. After a suspend whoever measured has to begin again.
 The driver writes 0x21 to register 0x85 and reads it back. No answer, or another one, and the device is not ready: one
 line in the log and nothing else. JanusOS defers it (`zephyr,deferred-init`), as a bus that hangs keeps the
 processor for some 130 ms: whoever wants it calls `device_init()` from a thread below the GUI.
+
+On the simulator and in a test image [`janus,sim-pulse`](../../dts/bindings/sensor/janus,sim-pulse.yaml) is
+[`heart0`](heart-rate.md#the-sensor). Change both when the contract with the backend changes.

@@ -1125,11 +1125,16 @@ lights have to be off, and no reading may stand in the place of another. It prin
 measurement, and has to count none without one. The variant `dark` has the part that JBM has.
 
 `tests/heart/` has both chips on one emulated bus, with their drivers, the accelerometer's collector and the
-[backend](../architecture/heart-rate.md#light-and-movement) that gives seconds of light and movement. Each sample of the emulated
-accelerometer tells when it was taken, by a clock that is 2 % slow or fast in two of the runs. The arm is
-still, the sensor fails or falls silent, the accelerometer ends, and the one who measures is slow, and stops and starts
-from every thread. `tests/heart_align/` has the alignment alone, with batches of 1 to 32 samples and clocks of
-up to 2 % apart. `tools/webota/test/pulse-align.test.mjs` runs the same program on this machine.
+[backend](../architecture/heart-rate.md#light-and-movement) that gives seconds of light and movement. Each
+sample of the emulated accelerometer tells when it was taken, by a clock that is 2 % slow or fast in two of the
+runs. The arm is still, the sensor fails or falls silent, the accelerometer ends, and the one who measures is
+slow, and stops and starts from every thread. `tests/heart_align/` has the alignment alone, with batches of 1 to
+32 samples and clocks of up to 2 % apart. `tools/webota/test/pulse-align.test.mjs` runs the same program on this
+machine.
+
+`tests/heart_sim/` counts the beats that the [simulated sensor](../architecture/heart-rate.md#the-sensor) makes
+at four rates, and puts a recording of light and movement in and gets it back, in real time and 20 times as
+fast.
 
 The motion tests run with and without power history. With history enabled
 they check gesture timestamps across uptime wrap, an interrupted lower,

@@ -51,6 +51,10 @@
  *   health BPM [STEPS]
  *             the fake heart rate sensor: the heart rate, and the steps counted if given; the
  *             health service sees them at its next reading
+ *   heart [rate N] [strength N] [breathing N] [movement N] [noise N] [skin 0|1] [error N]
+ *             what the fake sensor of the skin's light sees from the next second on (struct
+ *             sim_pulse, janus/drivers/sim_pulse.h), error N being -N; then "heart: on|off rate N
+ *             ...", whether its light is on and all of that
  *   steps N   the day's steps, 0 to 99999, more or fewer than were counted
  *             (services_set_steps())
  *   phone none|away|old|ok

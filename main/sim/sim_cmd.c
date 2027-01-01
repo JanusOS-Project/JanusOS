@@ -70,6 +70,9 @@
 #include "datacenter/topics/notify.h"
 #include "fake_data.h"
 #include "janus/drivers/sim_health.h"
+#ifdef CONFIG_SENSOR_SIM_PULSE
+#include "janus/drivers/sim_pulse.h"
+#endif
 #include "lvgl.h"
 #include "osal/osal.h"
 #ifdef CONFIG_JANUS_SERVICES
@@ -853,6 +856,50 @@ static int cmd_health(const char *args)
 	return 0;
 }
 
+#ifdef CONFIG_SENSOR_SIM_PULSE
+/* "heart [NAME N]...": what the sensor of the light sees */
+static int cmd_heart(const char *args)
+{
+	struct sim_pulse s;
+	bool on = sim_pulse_get(&s);
+	unsigned int value;
+	char name[12];
+	int n;
+
+	while (sscanf(args, " %11s %u%n", name, &value, &n) == 2 && value <= UINT16_MAX) {
+		args += n;
+		if (strcmp(name, "rate") == 0)
+			s.rate = value;
+		else if (strcmp(name, "strength") == 0)
+			s.strength = value;
+		else if (strcmp(name, "breathing") == 0)
+			s.breathing = value;
+		else if (strcmp(name, "movement") == 0)
+			s.movement = value;
+		else if (strcmp(name, "noise") == 0)
+			s.noise = value;
+		else if (strcmp(name, "skin") == 0)
+			s.skin = value != 0;
+		else if (strcmp(name, "error") == 0)
+			s.error = -(int)value;
+		else
+			break;
+		sim_pulse_set(&s);
+	}
+	if (args[strspn(args, " ")] != '\0') {
+		sim_echo_error("heart: expected [rate|strength|breathing|movement|noise|skin|error "
+			       "N]...\n");
+		return -1;
+	}
+	(void)sim_pulse_get(&s);
+	sim_echo("heart: %s rate %u strength %u breathing %u movement %u noise %u skin %u error "
+		 "%d\n",
+		 on ? "on" : "off", s.rate, s.strength, s.breathing, s.movement, s.noise, s.skin,
+		 -s.error);
+	return 0;
+}
+#endif
+
 /* After "battery" or "charger", which returned rc: the power service is to see it now */
 static int cmd_power(int rc)
 {
@@ -1475,6 +1522,10 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 		*rc = cmd_power(sim_cmd_charger(args));
 	else if (!strcmp(cmd, "health"))
 		*rc = cmd_health(args);
+#ifdef CONFIG_SENSOR_SIM_PULSE
+	else if (!strcmp(cmd, "heart"))
+		*rc = cmd_heart(args);
+#endif
 	else if (!strcmp(cmd, "steps"))
 		*rc = cmd_steps(args);
 	else if (!strcmp(cmd, "erase_user"))

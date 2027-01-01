@@ -56,8 +56,11 @@ time somebody asked for, its light too.
 `SENSOR_ATTR_SAMPLING_FREQUENCY` of 25 begins and 0 ends, and the trigger is `SENSOR_TRIG_FIFO_WATERMARK`, once a
 second, as with the accelerometer.
 
-On the simulator a device with the same channels plays a pulse made by rule: its rate, its strength, how much the arm
-moves, whether there is skin, or a recording put into it.
+On the simulator [`janus,sim-pulse`](../../drivers/sensor/sim_pulse.c) has the same channels and the same trigger.
+What its light sees is a pulse made by rule ([`sim_pulse.h`](../../drivers/include/janus/drivers/sim_pulse.h)): its rate and
+strength, breathing, how much the arm moves, noise, whether there is skin, or an error. Tests set it, and
+in a script `x heart rate 90 movement 300` does. In an image with
+[replayed movement](motion-recording.md#light) it plays a recording of the light along with it.
 
 ## Light and movement
 
