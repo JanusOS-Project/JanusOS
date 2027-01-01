@@ -275,7 +275,9 @@ the driver, breaks the controller in each way and mends it.
 
 Run `tests/panel` after a change to a panel's driver or to `screen/`. It takes the screen dark and
 back with JBM's draw buffer and with JanusOS's. Each time the panel has to show the frame that was
-drawn, and black if a part of it is missing.
+drawn, and black if a part of it is missing. Then a bar grows, shrinks and fades beside a line that moves,
+in areas of a few pixels, over a bus that reads them late. After each frame the panel has to have the
+screen as it is drawn whole.
 `janus.panel.sh8603` does so with the panel of the [HK10 ULTRA3](../hardware/hk10promax.md#the-ultra3), and looks at
 what its driver sends: the start to the byte and with its waits, windows on multiples of four pixels wherever
 LVGL draws, the brightness, and the panel off and on again. An IC that answers anything else after its reset is
