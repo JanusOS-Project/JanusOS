@@ -741,6 +741,11 @@ The simulator rounds areas with the function the watches do it with,
 [its devicetree](../../boards/hk/hk10promax/hk10promax_sf32lb525uc6_ultra3.dts),
 which no test in QEMU reads.
 
+After a change of a page look at it at both sizes. At 410x494 a number that
+should be half of the screen or all that is left of it looks right, and at
+412x496 it is off by a pixel or leaves two at the bottom
+([how to place things](../architecture/ui-format.md#values-and-interactions)).
+
 ### The tests' applications
 
 The firmware on QEMU is what a watch gets: the watch face alone on the strip, and

@@ -41,8 +41,8 @@
       </Stack>
       <!-- light_mode, small and large; and the bar, 12 px high in the middle of all the room there
            is for a finger -->
-      <Stack width="100%" height="70" direction="row" gap="14" cross="center" style="bare"
-          scrollable="false">
+      <Stack width="100%" height="70" direction="row" gap="14" main="spaceBetween" cross="center"
+          style="bare" scrollable="false">
         <Label text="&#xE518;" font="dim" style="muted"/>
         <Slider id="level" width="228" height="70" paddingY="29" min="5" max="100" step="5" color="0xffffff"
             trackColor="0x3a3a3c" crown="true" crownDefault="true"

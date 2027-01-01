@@ -29,7 +29,7 @@
   <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
   <Label id="hint" text="@settings.hint" y="80" width="100%" textStyle="footnote"
       textAlign="center" style="muted"/>
-  <Stack x="22" y="162" width="366" height="116" direction="row" gap="10" style="bare"
+  <Stack align="top" y="162" width="366" height="116" direction="row" gap="10" style="bare"
       scrollable="false">
     <Picker id="year" style="field" width="148" height="116" min="2000" max="2099" wrap="true"
         crown="true" bind="edit.year" onChange="setYear" caption="@settings.year"
@@ -44,7 +44,7 @@
         bind="edit.day" onChange="setDay" caption="@settings.day" captionTextStyle="footnote"
         captionTextColor="0x8e8e93" optionTextStyle="numeral" optionTextColor="0x8e8e93"/>
   </Stack>
-  <Stack x="40" y="358" width="330" height="64" direction="row" gap="12" style="bare"
+  <Stack align="top" y="358" width="330" height="64" direction="row" gap="12" style="bare"
       scrollable="false">
     <Row id="cancel" width="159" height="64" background="0x2c2c2e" pressedBackground="0x3a3a3c"
         style="pill" main="center" close="true">

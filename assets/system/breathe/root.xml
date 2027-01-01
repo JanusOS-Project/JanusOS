@@ -19,7 +19,7 @@
     <Style id="grey" background="0x2c2c2e" pressedBackground="0x3a3a3c" textColor="0xffffff"/>
     <Style id="muted" textColor="0x8e8e93"/>
   </Resources>
-  <Breath id="flower" width="410" height="494" petal="92" restPetal="48" restY="-51"
+  <Breath id="flower" width="100%" height="100%" petal="92" restPetal="48" restY="-51"
       bind="session.start" minutesBind="session.length">
     <When bind="session.flower" equals="1" hidden="true"/>
     <Label id="word" text="{session.phase|enum:breathe.word}" y="436" width="100%"
@@ -27,7 +27,7 @@
       <When bind="session.offer" equals="1" hidden="true"/>
     </Label>
   </Breath>
-  <Breath id="flowerDone" width="410" height="494" petal="92" restPetal="34" restY="-119"
+  <Breath id="flowerDone" width="100%" height="100%" petal="92" restPetal="34" restY="-119"
       bind="session.start" minutesBind="session.length">
     <When bind="session.flower" equals="0" hidden="true"/>
     <Label id="wordAgain" text="{session.phase|enum:breathe.word}" y="436" width="100%"
@@ -40,12 +40,16 @@
     <When bind="session.state" equals="2" hidden="true"/>
     <Label id="title" text="@breathe.title" x="54" y="30" textStyle="title" textColor="0x63e6e2"/>
     <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
-    <Picker id="minutes" x="99" y="288" width="160" height="96" min="1" max="5" crown="true"
-        crownDefault="true" bind="session.minutes" onChange="minutes" textAlign="center"
-        textStyle="numeralMedium" textColor="0xffffff" optionTextStyle="numeral"
-        optionTextColor="0x8e8e93" style="bare"/>
-    <Label id="unit" text="@breathe.unit" x="200" y="310" textStyle="numeralMedium"/>
-    <Row id="start" x="34" y="394" width="342" height="72" main="center" onTap="start"
+    <!-- As wide as the button below it -->
+    <Container align="top" y="288" width="342" height="96" scrollable="false" clickable="false"
+        style="bare">
+      <Picker id="minutes" x="65" width="160" height="96" min="1" max="5" crown="true"
+          crownDefault="true" bind="session.minutes" onChange="minutes" textAlign="center"
+          textStyle="numeralMedium" textColor="0xffffff" optionTextStyle="numeral"
+          optionTextColor="0x8e8e93" style="bare"/>
+      <Label id="unit" text="@breathe.unit" x="166" y="22" textStyle="numeralMedium"/>
+    </Container>
+    <Row id="start" align="top" y="394" width="342" height="72" main="center" onTap="start"
         style="pill tinted">
       <Label text="@breathe.start" textStyle="button"/>
     </Row>
@@ -56,7 +60,7 @@
     <When bind="session.state" equals="2" hidden="true"/>
     <Label id="left" text="{session.left|plural:breathe.left}" y="34" width="100%"
         textAlign="center" textStyle="footnote" style="muted"/>
-    <Row id="end" x="135" y="422" width="140" height="56" main="center" onTap="end"
+    <Row id="end" align="top" y="422" width="140" height="56" main="center" onTap="end"
         style="pill grey">
       <When bind="session.offer" equals="0" hidden="true"/>
       <Label text="@breathe.end" textStyle="button"/>
@@ -82,11 +86,11 @@
       <When bind="session.sum" equals="0" hidden="true"/>
       <When bind="session.sum" equals="1" hidden="true"/>
     </Label>
-    <Row id="again" x="34" y="312" width="342" height="72" main="center" onTap="start"
+    <Row id="again" align="top" y="312" width="342" height="72" main="center" onTap="start"
         style="pill tinted">
       <Label text="@breathe.again" textStyle="button"/>
     </Row>
-    <Row id="ok" x="34" y="394" width="342" height="72" main="center" onTap="ready"
+    <Row id="ok" align="top" y="394" width="342" height="72" main="center" onTap="ready"
         style="pill grey">
       <Label text="@breathe.ok" textStyle="button"/>
     </Row>

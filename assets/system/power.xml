@@ -19,7 +19,7 @@
   <Label id="battery" text="" align="topRight" x="-54" y="36" font="small" textColor="0x32d74b"
       checkedTextColor="0xffd60a" clickable="true"/>
   <Label id="charging" text="&#xEA0B;" y="40" font="bolt" textColor="0x32d74b"/>
-  <Container id="track" x="29" y="163" width="352" height="104" scrollable="false"
+  <Container id="track" align="top" y="163" width="352" height="104" scrollable="false"
       background="0x242426" style="pill">
     <Label id="prompt" text="@power.slide" align="center" x="46" y="-2" font="prompt"
         clickable="false"/>
@@ -28,7 +28,7 @@
       <Label text="&#xE8AC;" align="center" font="icons" clickable="false"/>
     </Container>
   </Container>
-  <Container id="cancel" x="133" y="326" width="144" height="120" scrollable="false"
+  <Container id="cancel" align="top" y="326" width="144" height="120" scrollable="false"
       clickable="true" padding="0" borderWidth="0" backgroundOpacity="0">
     <Container align="top" width="72" height="72" scrollable="false" clickable="false"
         background="0x29292b" style="pill">

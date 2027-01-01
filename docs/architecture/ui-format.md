@@ -300,6 +300,12 @@ from 0 to 255. Colors use six hexadecimal digits after `0x`.
   `paddingRight`, `paddingTop` and `paddingBottom`. The axis is `row` or
   `column`. `scrollable`, `snapX`, `snapY`, `onePage`, `scrollbar`, `elastic` and
   `clickable` describe interaction.
+- A page is for screens of more than one size. Place what stands in the middle by `align`,
+  with `x` as far from there as it is, and not by the `x` that one screen has it at. Give what goes
+  from one margin to the other `width="100%"` in an element with the margins as its padding. What ends at
+  the bottom edge below something has `height="100%"` in one with `paddingTop`, which has to be as high
+  as the page and takes no taps (`clickable="false"`), as the list of each page of Settings does. Look at
+  the page at [both sizes](../development/testing.md#the-ultra3s-screen).
 - `snapY="start"`, as `snapX` does across, has a finger leave a `Scroll` that runs down at the
   beginning of one of its children, and with `onePage="true"` at the next one at most. With
   `crownSnap="item"` the crown does the same. It is for pages that are as high as the `Scroll`.

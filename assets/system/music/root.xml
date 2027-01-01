@@ -30,31 +30,32 @@
     <When bind="phone/music.state" equals="3" hidden="true"/>
   </Label>
   <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+  <!-- What goes from one side to the other ends 40 px from each -->
   <Container id="track" width="100%" height="100%" scrollable="false" clickable="false"
-      style="bare">
+      style="bare" paddingX="40">
     <When bind="phone/music.state" equals="0" hidden="true"/>
     <When bind="phone/music.state" equals="1" hidden="true"/>
     <When bind="phone/music.state" equals="2" hidden="true"/>
-    <Picture id="cover" name="music.cover" scaleBind="player.size" x="121" y="82" width="168"
+    <Picture id="cover" name="music.cover" scaleBind="player.size" align="top" y="82" width="168"
         height="168"/>
-    <Marquee id="title" bind="phone/music.title" x="40" y="258" width="330" height="40"
+    <Marquee id="title" bind="phone/music.title" y="258" width="100%" height="40"
         textStyle="headline"/>
-    <Marquee id="artist" bind="phone/music.artist" x="40" y="294" width="330" height="34"
+    <Marquee id="artist" bind="phone/music.artist" y="294" width="100%" height="34"
         style="soft"/>
     <!-- A line is sung for some seconds only: a long one goes on sooner -->
-    <Marquee id="line" bind="phone/music.line" wait="500" speed="90" x="40" y="326" width="330"
+    <Marquee id="line" bind="phone/music.line" wait="500" speed="90" y="326" width="100%"
         height="34"/>
     <Gauge id="bar" bind="player.bar" min="0" max="1000" animated="false" color="0xffffff"
-        trackColor="0x5a5a5e" x="40" y="364" width="330" height="6"/>
-    <Label id="passed" bind="player.passed" x="40" y="374" textStyle="footnote" style="soft"/>
-    <Label id="left" bind="player.left" align="topRight" x="-40" y="374" textStyle="footnote"
+        trackColor="0x5a5a5e" y="364" width="100%" height="6"/>
+    <Label id="passed" bind="player.passed" y="374" textStyle="footnote" style="soft"/>
+    <Label id="left" bind="player.left" align="topRight" y="374" textStyle="footnote"
         style="soft"/>
-    <Container id="previous" x="52" y="386" width="96" height="96" scrollable="false" style="key"
-        pressedScale="86" onTap="previous">
+    <Container id="previous" align="top" x="-105" y="386" width="96" height="96"
+        scrollable="false" style="key" pressedScale="86" onTap="previous">
       <When bind="phone/music.can_prev" equals="0" style="dim"/>
       <Label text="&#xE045;" align="center" font="skip"/>
     </Container>
-    <Container id="toggle" x="157" y="386" width="96" height="96" scrollable="false" style="key"
+    <Container id="toggle" align="top" y="386" width="96" height="96" scrollable="false" style="key"
         pressedScale="86" onTap="toggle">
       <Label text="&#xE037;" align="center" font="play" style="there">
         <When bind="player.playing" equals="1" style="gone"/>
@@ -63,12 +64,12 @@
         <When bind="player.playing" equals="1" style="there"/>
       </Label>
     </Container>
-    <Container id="next" x="262" y="386" width="96" height="96" scrollable="false" style="key"
-        pressedScale="86" onTap="next">
+    <Container id="next" align="top" x="105" y="386" width="96" height="96"
+        scrollable="false" style="key" pressedScale="86" onTap="next">
       <When bind="phone/music.can_next" equals="0" style="dim"/>
       <Label text="&#xE044;" align="center" font="skip"/>
     </Container>
-    <Fade id="volume" bind="player.turning" x="392" y="134" width="8" height="150">
+    <Fade id="volume" bind="player.turning" align="topRight" x="30" y="134" width="8" height="150">
       <!-- At the phone's volume at once: it is seen only as a turn moves it -->
       <Slider id="crown" crown="true" step="5" bind="player.volume" onChange="volume" animated="false"
           direction="column" color="0xffffff" trackColor="0x5a5a5e" clickable="false" width="8"
