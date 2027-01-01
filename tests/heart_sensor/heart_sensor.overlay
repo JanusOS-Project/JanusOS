@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * A heart rate sensor with a supply of its own, and two addresses where the test has nothing and
+ * another chip answer. All three are started by the test (zephyr,deferred-init).
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	supplies {
+		compatible = "zephyr,fake-regulator";
+
+		supply: supply {};
+	};
+
+	cpus {
+		cpu@0 {
+			cpu-power-states = <&timer>, <&retained>;
+		};
+	};
+
+	/* As the watch's: the second one isolates the pads */
+	power-states {
+		timer: timer {
+			compatible = "zephyr,power-state";
+			power-state-name = "runtime-idle";
+			min-residency-us = <8000>;
+			exit-latency-us = <1000>;
+		};
+		retained: retained {
+			compatible = "zephyr,power-state";
+			power-state-name = "suspend-to-idle";
+			min-residency-us = <30000>;
+			exit-latency-us = <12000>;
+		};
+	};
+};
+
+&sim_i2c {
+	heart: heart-rate@39 {
+		compatible = "hk,bd1688";
+		reg = <0x39>;
+		vin-supply = <&supply>;
+		lamp-gpios = <&sim_gpio 4 GPIO_ACTIVE_HIGH>;
+		zephyr,disabling-power-states = <&retained>;
+		zephyr,deferred-init;
+	};
+
+	absent: heart-rate@3a {
+		compatible = "hk,bd1688";
+		reg = <0x3a>;
+		vin-supply = <&supply>;
+		lamp-gpios = <&sim_gpio 5 GPIO_ACTIVE_HIGH>;
+		zephyr,deferred-init;
+	};
+
+	other: heart-rate@3b {
+		compatible = "hk,bd1688";
+		reg = <0x3b>;
+		vin-supply = <&supply>;
+		lamp-gpios = <&sim_gpio 6 GPIO_ACTIVE_HIGH>;
+		zephyr,deferred-init;
+	};
+};

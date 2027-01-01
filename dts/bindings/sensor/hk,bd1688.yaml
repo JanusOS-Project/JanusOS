@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# I2C and lamp wiring for the BD1688.
+
+description: |
+  BD1688 heart rate sensor: a light and a receiver against the wrist, on I2C.
+
+  The name is the one the HK10's own firmware has for it. No data sheet says who
+  makes it, so it has the watch's prefix. What is known of its registers is in
+  docs/architecture/heart-rate.md.
+
+compatible: "hk,bd1688"
+include: [sensor-device.yaml, i2c-device.yaml]
+
+properties:
+  lamp-gpios:
+    type: phandle-array
+    required: true
+    description: |
+      Switches a second lamp beside the chip, which tells skin from anything
+      else. The driver lights it for one reading a second while it measures,
+      and keeps it off at any other time.

@@ -1116,6 +1116,14 @@ and reject the run if the session changed, even if counters are zero.
 their supply came on, or never, and on a bus that stays taken until it is recovered. Then it lets
 the health service bring up a chip that comes after 2 s and one that never does.
 
+`tests/heart_sensor/` runs the heart rate sensor's driver on an
+[emulated chip](../../drivers/sensor/emul_bd1688.c) that takes the time the watch's does. The light grows by
+one count a ms, so that each reading tells when it was taken. Every transfer of a start, a second and a stop
+fails once, and every one of them for good. The thread is held up for 3 to 250 ms in each of the 25 readings,
+and for 2.3 s. The chip's clock is set from 94 to 110 %. It stops and suspends in each reading. After each of these both
+lights have to be off, and no reading may stand in the place of another. It prints the transfers and the wake-ups of a
+measurement, and has to count none without one. The variant `dark` has the part that JBM has.
+
 The motion tests run with and without power history. With history enabled
 they check gesture timestamps across uptime wrap, an interrupted lower,
 a stale FIFO pulse and an autonomous restart without a display wake.

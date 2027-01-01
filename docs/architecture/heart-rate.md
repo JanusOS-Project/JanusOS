@@ -32,7 +32,8 @@ and steps.
 | 0x94, 0x95 | The result, 16 bits, little endian, read together |
 
 From a beginning to its result there are 2 ms and the cycles of both, 38.3 ms with 0xc7 and 0xf0, which its maker
-uses. So a reading every 40 ms fits, begun by the driver at that moment and read at the next.
+uses. So a reading every 40 ms fits, begun by the driver at that moment and read at the next. It fits by 4 %: a
+chip with a slower clock is [given less to wait](drivers.md#a-reading-every-40-ms).
 
 A pin of the processor lights a second lamp, to tell skin from anything else or nothing. It is lit for one
 conversion at a time and never left on, whatever fails: the driver sees to it, not who uses it.
@@ -47,7 +48,9 @@ time somebody asked for, its light too.
 | --- | --- |
 | `SENSOR_CHAN_GREEN` | Counts of a reading, the next of the second with each call, `PULSE_MISSING` for none |
 | `SENSOR_CHAN_AMBIENT_LIGHT` | Counts without light |
-| `SENSOR_CHAN_PROX` | 1 if that second was on skin, by the three readings. The limits are the driver's: they are of its lamps and its glass |
+| `SENSOR_CHAN_PROX` | 1 if that second was on skin, by the three readings. The limits are the driver's: they are of its lamps and its glass. As the second before if one of them is missing |
+| `JANUS_SENSOR_CHAN_SECOND_LAMP` | Counts with the second lamp alone |
+| `JANUS_SENSOR_CHAN_UPTIME` | When the light of the second's first reading was counted, which the [movement](#the-pulse) is matched by |
 
 `SENSOR_ATTR_SAMPLING_FREQUENCY` of 25 begins and 0 ends, and the trigger is `SENSOR_TRIG_FIFO_WATERMARK`, once a
 second, as with the accelerometer.
