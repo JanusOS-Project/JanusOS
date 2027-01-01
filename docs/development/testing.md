@@ -60,6 +60,7 @@ runs the fixture check early and runs `RealBoardBuilds` against its own fresh
 | Release scripts | The version of each program at each kind of commit, what stops a release and what stops its files from going out ([Releases](release.md)) |
 | Twister on QEMU | Full Cortex-M33 suite and portable power policy on Cortex-M3, with matching output on both runs |
 | JanusOS and JBM CTest | Script assertions, screenshots, boot and recovery behavior |
+| `tests/run.sh --ultra3`, in builds of its own | JanusOS's CTests at the size of the [ULTRA3's screen](#the-ultra3s-screen), which a run without the option leaves out |
 | CTest label `companion`, in builds of their own | The link to a phone over a virtual radio ([below](#a-phone-for-qemu)). Not part of `tests/run.sh` |
 | `.github/ci.sh e2e`, in builds of its own | A watch from its first JBM on, with JBM, JanusOS and the web page's library ([below](#the-life-of-a-watch)). Not part of `tests/run.sh` |
 | Watch builds and host-side checks | Both model variants, image layout and development configuration. For the HK10 ULTRA3 JanusOS alone, as a RAM image |
@@ -167,7 +168,7 @@ side by side and need no secret. What each does is in
 | --- | --- | --- |
 | Style and documents | `.github/ci.sh style` | The checker, clang-format among it, and its own tests |
 | Tools | `.github/ci.sh host` | The tests of the scripts, of the release scripts and of the browser tools, with SiFli's published example keys for signed packages |
-| QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-ram`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), and the [RAM image](#the-ram-image) with the JBM that starts it |
+| QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-ram`, `main-ultra3`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), with the [ULTRA3's screen](#the-ultra3s-screen), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), and the [RAM image](#the-ram-image) with the JBM that starts it |
 | QEMU, jbm-chain, 3 parts | `.github/ci.sh qemu jbm-chain 1/3` | JBM's [boot chain](#jbms-boot-chain), its four builds in each part. Without a part it runs all the tests |
 | Phone, one job each | `.github/ci.sh phone web`, `link`, `unowned`, `whole`, `ram` | JanusOS with a radio, and the CTests of the [link to a phone](#a-phone-for-qemu), the last with the address of the [RAM image](#the-ram-image). A run without Bumble fails here instead of being skipped |
 | Twister, 4 parts | `.github/ci.sh twister 1/4` | Every configuration under `tests/`, on the Cortex-M33 and the Cortex-M3 |
@@ -733,6 +734,18 @@ west build -b mps2/an521/cpu0/janus -d build/ultra3 main -- \
 ctest --test-dir build/ultra3 --output-on-failure
 west build -d build/ultra3 -t serve
 ```
+
+All of JanusOS's CTests pass at both sizes, those with the
+[tests' applications](#the-tests-applications) too. This runs the two builds and
+their tests, beside whatever else runs, and CI has it as a job:
+
+```sh
+tests/run.sh --ultra3
+.github/ci.sh qemu main-ultra3
+```
+
+On ten processors it takes 4 minutes, one of them for the tests. Without the
+option `tests/run.sh` leaves it out.
 
 An area that is not on the panel's multiple never gets to the screen. The port
 says so, `is not on 4 pixels`, and that line fails whatever CTest it comes in.
