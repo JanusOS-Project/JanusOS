@@ -97,9 +97,9 @@
 #                   after: slot A the record's, confirmed and not given up, an update goes into slot
 #                   B, from one there that hangs the watch goes back to A, and JanusOS goes in and
 #                   starts. take_cut_a and _b are of a JBM put into the Pro Max's slot A or B, in the
-#                   writes before the backup table's, plus_a and plus_b of the Pro Max+'s; these with
-#                   _table and _last after them in the backup table's, the first half and then its
-#                   state and the record's last word
+#                   writes before the backup table's, plus_a and plus_b of the Pro Max+'s, ultra3_a and
+#                   ultra3_b of the ULTRA3's; these with _table and _last after them in the backup
+#                   table's, the first half and then its state and the record's last word
 #   given_back      a flash chip JBM's driver does not know, only read: the restore confirmed in the
 #                   menu writes nothing and restarts, and the next start, before it brings
 #                   anything up, has the watch's own firmware run. On a model JBM knows and on one
@@ -790,7 +790,7 @@ def trial(w, slot):
     s = w.start()
     s.expect(s.slot == slot and s.by == 'handoff' and
              s.has(f'jbm_self: started as JBM {slot}, on trial'), f'JBM {slot} not on trial')
-    s.expect(s.up() and re.search(r'jbm: model HK10 Pro Max\+?:', s.text),
+    s.expect(s.up() and re.search(r'jbm: model HK10 (?:Pro Max\+?|ULTRA3):', s.text),
              f'JBM {slot} not up on its watch')
     s.expect(s.has(f'jbm_self: JBM {slot} confirmed, the backup table runs it') and
              w.flash.record()[slot]['confirmed'], f'JBM {slot} not confirmed')
@@ -1186,7 +1186,7 @@ def case_torn_back(w):
 # ---- a watch JBM was just put on, and its own firmware back
 
 # The watches: the tables, and the model the watch's own firmware says, if any
-WATCHES = (('promax', 'promax'), ('unknown', 'none'))
+WATCHES = (('promax', 'promax'), ('unknown', 'none'), ('ultra3', 'ultra3'))
 
 
 def expect_vendor(w, jbm, what):
@@ -1279,10 +1279,10 @@ def back_cuts(w, jbm, what, more=1):
 
 
 def case_given_back_cut(w):
-    for chip in ('unlisted', 'known'):
+    for tables, chip in (('promax', 'unlisted'), ('promax', 'known'), ('ultra3', 'known')):
         for jbm in PART:
-            what = f'a chip {chip}, JBM in {jbm}'
-            just_put(w, jbm, chip=chip)
+            what = f'{tables}, a chip {chip}, JBM in {jbm}'
+            just_put(w, jbm, tables, tables, chip=chip)
             for n in back_cuts(w, jbm, what):
                 if w.flash.loader()[0] == jbm and n in (1, LEAST_BACK - 1):
                     menu_back(w, jbm, chip, f'{what}, cut {n}')
@@ -1677,7 +1677,8 @@ FULL = os.path.join(HERE, 'full.bridge')
 # The bit of the boot state's word that says so (boot/include/boot/state.h)
 STAY_BIT = 1 << 15
 # Why JBM installs nothing: the tables, the model, the chip; and the slot JBM is in
-STAYERS = {'model': ('unknown', 'stranger', 'known', 'A'), 'flash': ('promax', 'promax', 'unlisted', 'B')}
+STAYERS = {'model': ('unknown', 'stranger', 'known', 'A'),
+           'flash': ('promax', 'promax', 'unlisted', 'B')}
 
 
 def stays(w):
@@ -1906,6 +1907,8 @@ def case_ram(w):
 
 # ---- powering off, on a watch of JBM's only: another might not turn on again
 
+# The models JBM knows, each with its own tables
+KNOWN = ('promax', 'promaxplus', 'ultra3')
 NOT_OFF = 'Not powered off: this watch might not turn on again.'
 
 
@@ -1924,7 +1927,7 @@ def powers_off(w, may, what):
 
 def case_off(w):
     taken = Flash(w.a.start_from, w.a.record)
-    for tables in ('promax', 'promaxplus'):
+    for tables in KNOWN:
         just_put(w, 'A', tables, tables)
         powers_off(w, True, f'just put on, {tables}')
     just_put(w, 'A', 'unknown', 'stranger')
@@ -2016,7 +2019,7 @@ def charger_is(w, ours, what):
 def case_charger(w):
     taken = Flash(w.a.start_from, w.a.record)
     state = BLOCK + vendor_watch.INFO_OFFSET
-    for tables in ('promax', 'promaxplus'):
+    for tables in KNOWN:
         just_put(w, 'A', tables, tables)
         charger_is(w, 'model', f'just put on, {tables}')
     just_put(w, 'A', 'unknown', 'stranger')
@@ -2070,7 +2073,8 @@ def case_charger(w):
 
 # The watches: the tables, and the slot the watch's own update put JBM into
 TAKES = {'a': ('promax', 'A'), 'b': ('promax', 'B'),
-         'plus_a': ('promaxplus', 'A'), 'plus_b': ('promaxplus', 'B')}
+         'plus_a': ('promaxplus', 'A'), 'plus_b': ('promaxplus', 'B'),
+         'ultra3_a': ('ultra3', 'A'), 'ultra3_b': ('ultra3', 'B')}
 
 
 def to_take(w, tables, jbm):

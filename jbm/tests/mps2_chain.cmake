@@ -60,7 +60,8 @@ set(chain_slots --jbm-slots ${chain_jbm_a_off},${chain_jbm_b_off},${chain_jbm_si
 set(chain_old_slots --jbm-slots 0xa40000,0xc40000,${chain_jbm_size})
 # The takeover cut, reset, or a block of it gone bad, wherever it writes: from each slot of each
 # watch, a few of its writes a test, so that none takes long
-foreach(watch a b plus_a plus_b)
+set(chain_takes a b plus_a plus_b ultra3_a ultra3_b)
+foreach(watch ${chain_takes})
     foreach(part cut_${watch} cut_${watch}_table cut_${watch}_last again_${watch}_1
                  again_${watch}_2 again_${watch}_3 reset_${watch} bad_${watch}
                  wrong_${watch})
@@ -69,9 +70,10 @@ foreach(watch a b plus_a plus_b)
 endforeach()
 if(JBM_CHAIN_STALL_BUILD)
     list(APPEND chain_taken_tests trial_hangs hangs_later hangs_alone mend_hangs)
-    list(APPEND chain_tests take_hangs_a_1 take_hangs_a_2
-         take_hangs_b_1 take_hangs_b_2 take_hangs_plus_a_1 take_hangs_plus_a_2 take_hangs_plus_b_1
-         take_hangs_plus_b_2 old_unknown)
+    list(APPEND chain_tests old_unknown)
+    foreach(watch ${chain_takes})
+        list(APPEND chain_tests take_hangs_${watch}_1 take_hangs_${watch}_2)
+    endforeach()
     list(APPEND chain_args --stalled ${JBM_CHAIN_STALL_BUILD}/zephyr/zephyr.elf)
 else()
     message(STATUS "jbm chain: no JBM_CHAIN_STALL_BUILD: no tests of a JBM that hangs")

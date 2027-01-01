@@ -459,7 +459,7 @@ backup table torn where the boot loader still goes by it. After each cut an
 update still has to go in, and the way back from it to work. After every start
 of every test the block of the table at 0x0 has to be what it was.
 
-The takeover's tests, `take_*`, start from both slots of both watches. `take_cut_*` ends the power in
+The takeover's tests, `take_*`, start from both slots of each watch JBM knows. `take_cut_*` ends the power in
 each of its writes and erases, `take_again_*` ends it in each write of the backup table and then in each
 write of the next start, and `take_reset_*` resets the board there, which keeps what a power cut does not.
 Where such a cut may leave the boot loader going by either table, both are gone on from. `take_bad_*`
