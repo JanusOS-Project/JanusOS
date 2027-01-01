@@ -4,8 +4,9 @@
  *
  * gui tests: the menu's honeycomb grid, arithmetic only, with nothing drawn. Where the cells are
  * and which one a point hits, that the first icon is in the middle of the screen, that a small
- * group stays there and a large one is panned, that all of them stay inside the rounded screen, how
- * a pan or a throw ends at the edges, and how the focus and a crown turn move.
+ * group stays there, or with the icon in the middle that it is told to rest with, and a large one
+ * is panned, that all of them stay inside the rounded screen, how a pan or a throw ends at the
+ * edges, and how the focus and a crown turn move.
  */
 
 #include "harness.h"
@@ -205,6 +206,120 @@ static void check_group_motion(void)
 		last = h.x;
 	}
 	CHECK(honey_resting(&h));
+}
+
+/* Whether the icon of a place is drawn in the middle of the screen, but for so many px */
+static bool near_middle(const struct honeycomb *h, unsigned index, int off)
+{
+	struct honey_cell c;
+
+	return honey_cell_at(h, index, &c) && LV_ABS(c.x - h->width / 2) <= off &&
+	       LV_ABS(c.y - h->height / 2) <= off;
+}
+
+static bool in_middle(const struct honeycomb *h, unsigned index)
+{
+	return near_middle(h, index, 0);
+}
+
+/* A grid that rests with a place in the middle: a finger, a turn of the crown out and one in that
+ * is taken back each leave it there, and a turn in opens that icon, out of the middle. What moves
+ * is in whole px, and may be one off */
+static void check_rest_motion(struct honeycomb *h, unsigned index)
+{
+	struct honey_motion m = { 0 };
+	int cx = h->width / 2, cy = h->height / 2, zoom = HONEY_OVERVIEW_ZOOM + 20;
+	struct honeycomb rest = *h;
+
+	CHECK(honey_resting(h));
+	CHECK(in_middle(h, index));
+	CHECK_EQ(honey_target(h, &m), (int)index);
+	check_view(h);
+	for (int way = -1; way <= 1; way += 2) {
+		honey_grab(h, &m, 0);
+		honey_pan(h, &m, way * 90, 50, 20);
+		honey_pan(h, &m, way * 30, 20, 40);
+		CHECK((h->x - rest.x) * way > 20 && h->y > rest.y);
+		honey_release(h, &m, 40);
+		CHECK(honey_tick(h, &m, 60));
+		CHECK_EQ(honey_target(h, &m), (int)index);
+		for (uint32_t t = 64; honey_tick(h, &m, t) && t < 3000; t += 4) {
+		}
+		CHECK(!m.running && h->x == rest.x && h->y == rest.y);
+	}
+
+	honey_crown(h, &m, -8, cx, cy, 0);
+	for (uint32_t t = 4; honey_tick(h, &m, t) && t < 4000; t += 4) {
+		CHECK(in_middle(h, index));
+		zoom = LV_MIN(zoom, h->zoom);
+	}
+	CHECK_EQ(zoom, HONEY_OVERVIEW_ZOOM);
+	CHECK(honey_resting(h) && h->x == rest.x && h->y == rest.y);
+
+	honey_crown(h, &m, 3, cx, cy, 0);
+	for (uint32_t t = 4; honey_tick(h, &m, t) && t < 4000; t += 4)
+		CHECK(near_middle(h, index, 1));
+	CHECK(honey_resting(h) && h->x == rest.x && h->y == rest.y);
+
+	honey_crown(h, &m, 7, cx, cy, 0);
+	CHECK_EQ(honey_focus(&m), (int)index);
+	for (uint32_t t = 4; honey_tick(h, &m, t) && t < 4000; t += 4)
+		CHECK(near_middle(h, index, 1));
+	CHECK_EQ(h->zoom, HONEY_MAX_ZOOM);
+	CHECK(in_middle(h, index));
+	honey_restore(h, &m, 4000);
+	CHECK(!honey_tick(h, &m, 6000));
+	CHECK(honey_resting(h) && h->x == rest.x && h->y == rest.y);
+}
+
+/* Any icon can be the one in the middle at rest, of a group that is seen whole as of a larger one:
+ * the one comes back to it from anywhere, the other is there wherever it is panned */
+static void check_rest(void)
+{
+	static const int screens[][2] = { { 410, 494 }, { 412, 496 }, { 240, 240 } };
+	struct honeycomb h;
+	struct honey_motion m;
+
+	for (unsigned k = 0; k < DC_ARRAY_SIZE(screens); k++) {
+		int w = screens[k][0], height = screens[k][1];
+
+		for (unsigned n = 1; n <= 7; n++) {
+			for (unsigned i = 0; i < n; i++) {
+				CHECK(honey_init(&h, w, height, HONEY_NORMAL_ZOOM, nodes, n));
+				CHECK(h.fits && honey_resting(&h));
+				/* It says where to, and moves nothing by itself */
+				honey_rest_with(&h, i);
+				honey_rest_with(&h, n);
+				CHECK(!h.x && !h.y);
+				CHECK_EQ(honey_resting(&h), i == 0);
+				m = (struct honey_motion){ 0 };
+				honey_restore(&h, &m, 0);
+				CHECK(!honey_tick(&h, &m, 2000));
+				check_rest_motion(&h, i);
+				for (int zoom = HONEY_OVERVIEW_ZOOM; zoom <= HONEY_NORMAL_ZOOM;
+				     zoom += 8) {
+					honey_set_zoom(&h, zoom);
+					h.x = 60;
+					h.y = -40;
+					honey_bound(&h, 0);
+					CHECK(in_middle(&h, i));
+				}
+			}
+		}
+		for (unsigned i = 0; i < 19; i++) {
+			CHECK(honey_init(&h, w, height, HONEY_NORMAL_ZOOM, nodes, 19));
+			CHECK(!h.fits);
+			honey_rest_with(&h, 3);
+			honey_center(&h, i);
+			CHECK(honey_resting(&h));
+			/* The border takes none of it back, for the ones at the rim either */
+			honey_bound(&h, 0);
+			CHECK(in_middle(&h, i));
+			h.x += i ? 0 : 20;
+			honey_bound(&h, 0);
+			CHECK(honey_resting(&h) && in_middle(&h, i) == (i > 0));
+		}
+	}
 }
 
 /* No icon is larger than the largest, at any zoom and place; the one in the middle is, from the
@@ -492,6 +607,7 @@ void test_honeycomb(void)
 	check_edges();
 	check_group();
 	check_group_motion();
+	check_rest();
 	check_sizes();
 	check_motion();
 	check_focus();
