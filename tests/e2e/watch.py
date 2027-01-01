@@ -322,6 +322,12 @@ class Watch:
         self.process.stdin.write(f'type {text}\n'.encode())
         await self.process.stdin.drain()
 
+    async def keys(self, way):
+        """The crown and the side key, both, 'down' or 'up'."""
+        for key in ('crown', 'side'):
+            self.process.stdin.write(f'k {key} {way}\n'.encode())
+        await self.process.stdin.drain()
+
     async def tell(self, line):
         """A command of the simulator's (main/sim/sim_cmd.c, jbm/sim/sim_cmd.c)."""
         self.process.stdin.write(f'x {line}\n'.encode())

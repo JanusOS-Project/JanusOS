@@ -709,6 +709,109 @@ async def case_refuse_model(c):
     c.unchanged(before, 'the page of another watch was refused', but=ASKED)
 
 
+async def case_refuse_foreign(c):
+    """
+    The JanusOS and the JBM of the watch with another screen: refused by the page, by the watch the
+    package is for and by the one picked, and by JBM, once it is told which was picked. Its JBM in a
+    package that says it is for this watch goes in, and gives up by itself: JBM stays what it was.
+    """
+    other = PROMAX if c.model is ULTRA3 else ULTRA3
+    await at_jbm(c, True)
+    before = c.chip.state()
+    actions = {'install': ('install', f'{other.name}-janus'),
+               'self-update': ('self-update', f'{other.name}-jbm')}
+    for action, package in actions.items():
+        await c.page.pick(action, c.package(*package))
+        await closed(c, action, 'package-model')
+    await c.page.reload(model=other.key)
+    await c.at_menu()
+    for action in actions:
+        await closed(c, action, 'model-other')
+    await c.page.reload(strict=False, blind=True)
+    await c.at_menu()
+    for action in actions:
+        await fails(c, action, 'wrong-watch')
+    c.unchanged(before, 'the packages of another watch were refused', but=ASKED)
+    await c.page.reload(model=c.model.key, strict=True, blind=False)
+    await c.at_menu()
+    foreign = f'{other.name}-jbm'
+    await c.page.pick('self-update', c.package('self-update', foreign, c.model.key), own=True)
+    first = len(c.watch.starts)
+    ended = await c.press('self-update')
+    expect(ended is None, f'{foreign} was not taken: {ended}')
+    await c.until(lambda: c.watch.starts[-1].program.name == 'janus', 60, 'JanusOS again')
+    await c.confirmed()
+    await c.off()
+    went = [s.program.name for s in c.watch.starts[first:]]
+    expect(went == [foreign, 'jbm', 'janus'], f'not given up at once: {went}')
+    expect(c.chip.record()['B']['abandoned'], f'{foreign} is not given up in the record')
+    c.installed('janus')
+
+
+async def case_ultra3_jbm_foreign(c):
+    """
+    An ULTRA3 whose own update has put the JBM of the Pro Max on it, in slot A: the page says so, and
+    neither it nor that JBM installs anything; the watch goes back to its own firmware, whose next
+    update puts the right JBM there, and then JanusOS is installed.
+    """
+    await jbm_foreign(c, 'A')
+
+
+async def case_ultra3_jbm_foreign_b(c):
+    """The same with that JBM in slot B."""
+    await jbm_foreign(c, 'B')
+
+
+async def jbm_foreign(c, jbm):
+    c.vendor(jbm, 'promax-jbm')
+    before = c.chip.state()
+    # That JBM cannot light this watch's screen
+    c.dark = True
+    await c.open()
+    await c.pick()
+    c.watch.on()
+    f = await c.at_menu()
+    expect([bad['reason'] for bad in f['bad']] == ['jbm-foreign'] and f['model'] == 'unknown',
+           f'the page does not know the JBM of another watch: {f["model"]}, {f["bad"]}')
+    expect(f['view']['why'] == 'HK10 ULTRA3 needs a boot manager of its own.',
+           f'the menu says {f["view"]["why"]}')
+    c.unchanged(before, 'JBM came up on a watch it is not for')
+    # The packages of this watch, and of the one the JBM is for; JBM as a main program is what
+    # the watch's own firmware takes
+    for whose in ('', 'promax-'):
+        janus, mine = c.package('install', f'{whose}janus'), c.package('self-update', f'{whose}jbm')
+        for action, path in (('send-jbm', c.package('code', f'{whose}jbm')), ('install', janus),
+                             ('update', janus), ('self-update', mine)):
+            await c.page.pick(action, path)
+            expect(not await c.page.press(action), f'the page lets {action} be pressed')
+            expect(await c.why(action), f'{action} is open')
+    # Nor does JBM take them, by its menu or sent as they are, from a page that does not ask
+    await c.page.reload(force=True)
+    await c.at_menu()
+    for whose in ('', 'promax-'):
+        await c.page.pick('install', c.package('install', f'{whose}janus'))
+        await fails(c, 'install', 'watch-said')
+        for package in (('install', f'{whose}janus'), ('self-update', f'{whose}jbm')):
+            await c.page.pick('self-update', c.package(*package))
+            await fails(c, 'self-update', 'wrong-watch')
+    c.unchanged(before, 'the packages were refused')
+    await c.page.reload(force=False)
+    await c.at_menu()
+    ended = await c.press('restore')
+    expect(ended is None, f'the restore failed: {ended}')
+    await vendor(c)
+    await c.off()
+    c.given_back(before, jbm)
+    c.vendor_updates()
+    c.dark = False
+    await c.pick()
+    c.watch.on()
+    f = await c.at_menu()
+    expect(f['model'] == c.model.key and not f['bad'], f'not its JBM: {f["model"]}, {f["bad"]}')
+    await c.user(*FLOWS['first'][2])
+    await end(c, 'first')
+
+
 async def case_refuse_damaged(c):
     """
     Damaged packages: with one bit of the control packet turned nothing is written; with one of a
@@ -771,15 +874,17 @@ async def same(c, flow):
 CASES = {name[5:].replace('_', '-'): fn for name, fn in list(globals().items())
          if name.startswith('case_')}
 KINDS = {'cut': cut, 'write': write, 'most': most, 'same': same}
-# One of each kind, in a few minutes: for every change
+# One of each kind, in a few minutes: for every change. An ULTRA3 is in two of them
 QUICK = ['first-a', 'busy', 'hasty', 'vendor-back', 'vendor-torn', 'update-code', 'self',
          'repair-first', 'refuse-power-first', 'refuse-model', 'refuse-damaged',
+         'ultra3-jbm-foreign', 'ultra3-refuse-foreign',
          'cut:code:lost:hcpu.260+', 'cut:code:stop:hcpu.100', 'cut:self:reload:jbm.150',
          'cut:self:power:jbm.200', 'write:first:backup:3', 'write:self:backup@next:2']
 LONG = ['first-b', 'first-backup', 'takeover-cuts', 'takeover-cuts-b', 'update', 'self-mend',
-        'repair-update', 'repair-back', 'repair-jbm', 'refuse-power', 'same:first', 'same:update',
-        'same:code', 'same:self', 'ultra3-first-a', 'ultra3-first-b', 'ultra3-vendor-back',
-        'ultra3-takeover-cuts-b', 'ultra3-update', 'ultra3-self']
+        'repair-update', 'repair-back', 'repair-jbm', 'refuse-power', 'refuse-foreign',
+        'same:first', 'same:update', 'same:code', 'same:self', 'ultra3-first-a', 'ultra3-first-b',
+        'ultra3-jbm-foreign-b', 'ultra3-vendor-back', 'ultra3-takeover-cuts-b', 'ultra3-update',
+        'ultra3-self']
 
 
 def directory(name):
@@ -794,7 +899,8 @@ async def run(setup, name):
     model = model_of(name)
     plain = name.removeprefix(model.prefix)
     kind, *how = plain.split(':')
-    doing = KINDS.get(kind) or CASES[plain]
+    # One of the ULTRA3's alone has its whole name
+    doing = KINDS.get(kind) or CASES.get(name) or CASES[plain]
     async with Case(setup, directory(name), model) as c:
         try:
             await doing(c, *how)

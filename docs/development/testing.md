@@ -1463,16 +1463,30 @@ B. A watch that nothing
 starts again fails any case, and so does a change to the block of the table at 0x0
 ([boot-manager.md](../architecture/boot-manager.md#taking-the-watch-over)).
 
+`ultra3-jbm-foreign` is an ULTRA3 on which its own update has put the JBM of the Pro Max, which
+[does not serve it](../architecture/boot-manager.md#the-watches-a-jbm-serves) and leaves its screen
+dark. The case goes the way out:
+
+1. The page is let in with the two keys, as nothing can be seen on the watch. It says
+   `jbm-foreign` and lets no package be sent, of either watch.
+2. A page without rules sends them all the same. JBM refuses each, and nothing is written.
+3. The user has the page restore the watch's own firmware. The backup table is then what it was
+   before that JBM came, and nothing else is written.
+4. The watch's own update puts the right JBM there, and JanusOS is installed.
+
 The library sends a JBM only over an older one, unless the package is a file the user picked.
 `self` and `self-mend` go back to the older JBM and give it as such a file. `self` also holds that
 it is refused if it is not one.
 
-Two things are as they were designed, and the refusals are checked with them:
+Three things are as they were designed, and the refusals are checked with them:
 
 - JBM gives the other slot up for an install in the boot record when it is asked for one,
   before it has seen the package; the library looks through the package before it asks.
 - A package says nothing to the watch of the model it is for, so only the page can refuse
-  another model's.
+  another model's. JBM refuses a package only if the page tells it that another model is picked.
+- So a JBM for other watches goes in if its package says that it is for this one. It sees on its
+  trial that it is not and restarts the watch, and the JBM before it gives it up
+  (`refuse-foreign`). A JanusOS for another screen does not look: it starts and is kept.
 
 ### How it stands in for the watch
 
@@ -1506,7 +1520,7 @@ away. So the page's key goes into the next program through the log RAM, as on th
 is lost with the power: the watch then asks again, and JBM may be at its second address.
 
 The step from the watch's own firmware to JBM cannot run here, as that firmware does not.
-The flash is made as that step leaves it, before a case begins. Nor does this
+The flash is made as that step leaves it, before a case or in the middle of one. Nor does this
 show the radio's real speed, what Chrome and the phone's own Bluetooth remember of a watch, or
 anything of the watch's controller.
 

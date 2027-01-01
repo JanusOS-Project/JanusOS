@@ -293,11 +293,12 @@ async function press({ action, path }) {
 const ops = {
   // which: 'new' or 'original'; model, the watch picked; agreed and checked, what the user said and
   // the package's check; and for the watch's own rules, without the library's: strict false, those
-  // on what has to be known, blind, that the watch is another than the one picked. There is a
-  // release for every watch
-  load: async ({ which, model, agreed = true, checked = true, strict = true, blind = false }) => {
+  // on what has to be known, blind, that the watch is another than the one picked, force, all of
+  // them: what is pressed is done, whatever the watch offers. There is a release for every watch
+  load: async ({ which, model, agreed = true, checked = true, strict = true, blind = false, force = false }) => {
     radio = new Radio();
     const o = { clock, bluetooth: radio.bluetooth, storage, model };
+    strict &&= !force;
     page = which === 'original' ? await OriginalPage.load(o) :
       await NewPage.load(o, { strict, agreed, checked, secure: true, released: WATCHES.map((w) => w.key) });
     if (which !== 'original' && strict) page.installer.check = rules;
@@ -305,6 +306,7 @@ const ops = {
       const i = page.installer, look = i.facts.bind(i);
       i.facts = () => { look(); i.f.bad = []; };
     }
+    if (force) page.installer.why = () => null;
     said = '';
     tell();
   },

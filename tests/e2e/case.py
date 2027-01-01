@@ -160,6 +160,8 @@ class Case:
         self.random = random.Random(f'{setup.args.seed}/{name}')
         self.air = self.watch = self.page = None
         self.fixed = None
+        # Nothing on the watch's screen, so that a page is let in with its keys
+        self.dark = False
         # Block 0 as the watch's own firmware left it, the table at 0x0 in it
         self.first_block = None
 
@@ -215,11 +217,11 @@ class Case:
         """Setup.package() of a program by its name here."""
         return self.setup.package(kind, self.programs[name], key)
 
-    def vendor(self, jbm='A'):
+    def vendor(self, jbm='A', program='jbm'):
         """
         A watch whose own firmware has just installed JBM, in the slot that did not run: its tables
-        and the other slot, made up as jbm/tests/vendor_watch.py has them, and the real JBM. What
-        that firmware keeps elsewhere is made up too, to be found again.
+        and the other slot, made up as jbm/tests/vendor_watch.py has them, and the real JBM, this
+        watch's or another. What that firmware keeps elsewhere is made up too, to be found again.
         """
         self.simnand('new')
         # JBM makes none on a watch, nor here (jbm/boards/mps2_chain.conf)
@@ -229,7 +231,7 @@ class Case:
         subprocess.run([sys.executable, '-I', boot_chain.VENDOR_WATCH, 'put', boot_chain.SIMNAND,
                         self.chip.path, *tables, '--jbm', jbm, '--model', self.model.name],
                        check=True, stdout=subprocess.DEVNULL)
-        self.chip.write(self.chip.slot(jbm)[0], self.programs['jbm'].image)
+        self.chip.write(self.chip.slot(jbm)[0], self.programs[program].image)
         some = random.Random(1)
         for name in ('vendor_boot', 'secure', 'upay'):
             self.chip.write(self.setup.layout[name][0], some.randbytes(BLOCK))
@@ -268,6 +270,20 @@ class Case:
         expect(is_now[:last] == was[:last] and is_now[last + 3:] == was[last + 3:],
                'the backup table is not what it was before JBM came')
         self.kept()
+
+    def vendor_updates(self, program='jbm'):
+        """
+        The watch off, its own firmware what runs: an update of that, which is a JBM, goes where
+        vendor() has it, into the slot that does not run, and the backup table then runs that.
+        """
+        c = self.chip
+        runs, table = c.loader()
+        state = c.backup()[vendor_watch.INFO_OFFSET + 4]
+        expect(table == 'backup' and state == RUNNING[runs], f'slot {runs} runs, by {table} {state}')
+        to = boot_chain.other(runs)
+        c.write(c.slot(to)[0], self.programs[program].image)
+        c.write(BLOCK, self._backup_runs(to))
+        self.log(f"an update of the watch's own firmware has put {program} into slot {to}")
 
     async def taken_over(self):
         """
@@ -356,6 +372,11 @@ class Case:
         f = await self.facts(lambda f: f.get('number'), 10, 'the page to show a number')
         same = str(f['number']['digits']) == number
         self.log(f'the watch shows {number}, the page {f["number"]["digits"]}')
+        if same and self.dark:
+            await self.watch.keys('down')
+            await self.facts(lambda f: not f.get('number'), 10, 'the keys to let the page in')
+            await self.watch.keys('up')
+            return
         await self.watch.type('y' if same else 'n')
         expect(same, 'the watch and the page do not show the same number')
 
