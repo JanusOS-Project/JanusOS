@@ -25,6 +25,7 @@
 #define REACH CONFIG_JANUS_TARGET_REACH_PX
 #define EDGE  CONFIG_JANUS_GESTURE_EDGE_PX
 #define HOLD  CONFIG_JANUS_GESTURE_HOLD_MS
+#define FRAME CONFIG_LV_DEF_REFR_PERIOD
 
 static lv_indev_t *s_indev;
 static lv_indev_data_t s_data;
@@ -50,6 +51,9 @@ static struct {
 	 * were for that, and how many of them it was told are over */
 	bool edge;
 	int near, gone;
+	/* So far from it, or 0 for within EDGE; and also one that goes aside */
+	int32_t reach;
+	bool slanted;
 } s_begin;
 
 static struct {
@@ -91,10 +95,11 @@ static struct tr_run *begin(const struct gesture *g)
 		return s_begin.take_hold ? GESTURE_TAKEN : NULL;
 	}
 	if (g->dir == GESTURE_PRESS) {
-		if (!s_begin.edge || g->edge != GESTURE_EDGE_LEFT)
+		if (!s_begin.edge || g->edge != GESTURE_EDGE_LEFT ||
+		    g->in >= (s_begin.reach ? s_begin.reach : EDGE))
 			return NULL;
 		s_begin.near++;
-		return GESTURE_TAKEN;
+		return s_begin.slanted ? GESTURE_SLANTED : GESTURE_TAKEN;
 	}
 	if (g->dir == GESTURE_GONE) {
 		s_begin.gone++;
@@ -543,15 +548,98 @@ static void check_flick(void)
 	s_begin.take = false;
 }
 
+/* How far the page that slides in from the right is, in px: its image is where it is */
+static int32_t come(void)
+{
+	lv_obj_t *img = lv_obj_get_child_by_type(lv_screen_active(), 1, &lv_image_class);
+
+	CHECK(img != NULL);
+	lv_obj_update_layout(lv_screen_active());
+	return lv_display_get_horizontal_resolution(lv_display_get_default()) -
+	       (img ? lv_obj_get_x(img) : 0);
+}
+
+/*
+ * What comes late catches up with the finger, which goes on meanwhile, or rests: it is nearer with
+ * each frame, never by a jump of most of the way, and under the finger to the px from
+ * CONFIG_JANUS_GESTURE_CATCH_MS on. Where it goes is up to the finger, not to how far it has got
+ */
+static void check_caught(void)
+{
+	static const int32_t steps[] = { 0, 5, -3 };
+	const int32_t start = 230, gone = 90;
+	bool was = lv_obj_is_hidden(s_page[0]);
+
+	s_begin.take = true;
+	for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
+		int32_t at = gone, before, first;
+		uint32_t t0;
+
+		s_begin.later = 2;
+		feed(0, start, 100, true);
+		feed(16, start - 30, 100, true);
+		feed(16, start - 60, 100, true);
+		CHECK(!tr_busy());
+		feed(16, start - gone, 100, true);
+		CHECK(tr_busy());
+		t0 = osal_time_ms();
+		first = before = at - come();
+		/* A frame's part of the way, which the next frame shows */
+		CHECK(first < gone && first > gone / 2);
+		for (int k = 0; k < 25; k++) {
+			int32_t behind;
+
+			at += k < 15 ? steps[i] : 0;
+			feed(8, start - at, 100, true);
+			gui_step();
+			behind = at - come();
+			CHECK(behind >= 0 && behind <= before && before - behind <= gone / 2);
+			before = behind;
+			if (osal_time_ms() - t0 >= CONFIG_JANUS_GESTURE_CATCH_MS + FRAME)
+				CHECK_EQ(behind, 0);
+		}
+		CHECK_EQ(before, 0);
+		feed(200, start - at, 100, true);
+		feed(16, start - at, 100, false);
+		/* A third of the way, or not */
+		ends(at * 100 > CONFIG_JANUS_GESTURE_COMMIT_PCT * 240, __LINE__);
+	}
+	/* The finger has gone far, and rests: all the way, though the page has hardly begun. And
+	 * one that has gone back most of the way takes it back */
+	for (int i = 0; i < 2; i++) {
+		s_begin.later = 100;
+		feed(0, start, 100, true);
+		feed(16, start - 150, 100, true);
+		feed(200, start - (i ? 30 : 150), 100, true);
+		feed(200, start - (i ? 30 : 150), 100, true);
+		s_begin.later = 0;
+		feed(16, start - (i ? 30 : 150), 100, true);
+		CHECK(tr_busy() && come() < (i ? 30 : 150) / 2);
+		feed(1, start - (i ? 30 : 150), 100, false);
+		ends(!i, __LINE__);
+	}
+	/* One that is there at once goes by as much as the finger, as ever */
+	feed(0, start, 100, true);
+	feed(16, start - 40, 100, true);
+	CHECK_EQ(come(), 40);
+	feed(16, start - 47, 100, true);
+	CHECK_EQ(come(), 47);
+	feed(400, start - 100, 100, true);
+	CHECK_EQ(come(), 100);
+	feed(200, start - 100, 100, false);
+	ends(true, __LINE__);
+	s_begin.take = false;
+	/* The page the tests after it begin with is in front again */
+	CHECK_EQ(lv_obj_is_hidden(s_page[0]), was);
+}
+
 /*
  * A drag that has nothing to follow the finger yet: the press is the gesture's all the same, the
- * receiver is asked again at each point, and what it has then starts under the finger
+ * receiver is asked again at each point, and what it has then goes after the finger
  */
 static void check_later(void)
 {
-	int32_t w = lv_display_get_horizontal_resolution(lv_display_get_default());
 	int n = s_begin.n, clicks = s_got.clicks, reset = s_got.reset, done = s_got.done;
-	lv_obj_t *img;
 
 	s_begin.take = true;
 	s_begin.later = 3;
@@ -565,14 +653,9 @@ static void check_later(void)
 	feed(16, 120, 100, true);
 	CHECK_EQ(s_begin.n, n + 4);
 	CHECK(tr_busy());
-	img = lv_obj_get_child_by_type(lv_screen_active(), 1, &lv_image_class);
-	CHECK(img != NULL);
-	lv_obj_update_layout(lv_screen_active());
-	CHECK_EQ(lv_obj_get_x(img), w);
+	CHECK(come() > 0 && come() < 40);
 	feed(16, 90, 100, true);
 	CHECK_EQ(s_begin.n, n + 4);
-	lv_obj_update_layout(lv_screen_active());
-	CHECK_EQ(lv_obj_get_x(img), w - 30);
 	/* The way made before counts for the flick */
 	feed(16, 90, 100, false);
 	ends(true, __LINE__);
@@ -870,6 +953,48 @@ static void check_followed(void)
 	check_seen(5, 90, 40, 0, GESTURE_RIGHT, GESTURE_EDGE_LEFT);
 	s_begin.edge = false;
 	lv_obj_delete(obj);
+}
+
+/*
+ * A receiver may take a finger that was seen late only, farther in, and one that goes aside up to
+ * twice as far, but nothing else: not one that goes more aside than that, nor the other way, nor
+ * from farther in. Every other edge is as before
+ */
+static void check_reach(void)
+{
+	static const struct {
+		int32_t x, dx, dy;
+		bool slanted;
+		enum gesture_dir dir;
+		enum gesture_edge edge;
+	} cases[] = {
+		{ 100, 30, 0, true, GESTURE_RIGHT, GESTURE_EDGE_NONE },
+		{ 100, 24, 42, true, GESTURE_RIGHT, GESTURE_EDGE_NONE },
+		{ 100, 24, -42, true, GESTURE_RIGHT, GESTURE_EDGE_NONE },
+		{ 5, 24, 42, true, GESTURE_RIGHT, GESTURE_EDGE_LEFT },
+		{ 100, 18, 42, true, GESTURE_DOWN, GESTURE_EDGE_NONE },
+		{ 100, 3, -42, true, GESTURE_UP, GESTURE_EDGE_NONE },
+		{ 100, -38, 40, true, GESTURE_DOWN, GESTURE_EDGE_NONE },
+		{ 100, -40, 10, true, GESTURE_LEFT, GESTURE_EDGE_NONE },
+		{ 120, 24, 42, true, GESTURE_DOWN, GESTURE_EDGE_NONE },
+		{ 100, 24, 42, false, GESTURE_DOWN, GESTURE_EDGE_NONE },
+		{ 5, 24, 42, false, GESTURE_DOWN, GESTURE_EDGE_NONE },
+	};
+
+	s_begin.edge = true;
+	s_begin.reach = 120;
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		int near = s_begin.near;
+
+		s_begin.slanted = cases[i].slanted;
+		check_seen(cases[i].x, 100, cases[i].dx, cases[i].dy, cases[i].dir, cases[i].edge);
+		CHECK_EQ(s_begin.near, near + (cases[i].x < 120));
+		CHECK_EQ(s_begin.near, s_begin.gone);
+		if (cases[i].dir == GESTURE_RIGHT)
+			CHECK_EQ(s_begin.g.in, cases[i].x);
+	}
+	s_begin.edge = s_begin.slanted = false;
+	s_begin.reach = 0;
 }
 
 /* A finger at the edge that a drag may begin at: the widget there hears of the press late, or
@@ -1531,11 +1656,13 @@ void test_gesture(void)
 	check_taken();
 	check_flick();
 	check_later();
+	check_caught();
 	check_hold();
 	check_trial();
 	check_followed();
 	check_edge();
 	check_gone();
+	check_reach();
 	check_wobble();
 	check_target();
 	check_kept();

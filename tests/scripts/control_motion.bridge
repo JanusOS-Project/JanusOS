@@ -166,11 +166,43 @@ x side press
 until 3000 control center closed
 wait 800
 
+# Fingers as a wrist has them: first seen some way above the edge, a point every 10 ms with each sixth
+# lost, on a way that bends. A slow one, a quick one, one that lands as far in as the glass may see it
+# first, and one that goes more to the side than one would
+x echo control motion 7 finger slow
+until 3000 control motion 7 finger slow
+x finger swipe 205 {h-45} 215 {h-345} 300 10 6 10 0
+until 5000 finger: swipe
+x side press
+until 3000 control center closed
+wait 1500
+x echo control motion 8 finger quick
+until 3000 control motion 8 finger quick
+x finger swipe 205 {h-45} 215 {h-345} 1000 10 6 10 0
+until 5000 finger: swipe
+x side press
+until 3000 control center closed
+wait 1500
+x echo control motion 9 finger high
+until 3000 control motion 9 finger high
+x finger swipe 205 {h-100} 215 {h-400} 600 10 6 10 0
+until 5000 finger: swipe
+x side press
+until 3000 control center closed
+wait 1500
+x echo control motion 10 finger slanted
+until 3000 control motion 10 finger slanted
+x finger swipe 120 {h-45} 290 {h-345} 800 10 6 10 0
+until 5000 finger: swipe
+x side press
+until 3000 control center closed
+wait 1500
+
 x crown press
 wait 1500
 
-x echo control motion 7 launcher
-until 3000 control motion 7 launcher
+x echo control motion 11 launcher
+until 3000 control motion 11 launcher
 x side down
 until 3000 side down
 wait 100
@@ -191,8 +223,8 @@ wait 1800
 x wm
 until 3000 foreground: preferences
 
-x echo control motion 8 settings
-until 3000 control motion 8 settings
+x echo control motion 12 settings
+until 3000 control motion 12 settings
 x side down
 until 3000 side down
 wait 100

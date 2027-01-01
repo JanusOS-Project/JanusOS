@@ -11,9 +11,11 @@ behind `struct control_page` (`control.h`).
   the only two ends.
 - Leave the build of a page to whoever else has a panel to build (`others_build()`): there is one
   tree at a time, and a question that comes meanwhile goes first. Leave the flashlight for one, too.
-- Treat a finger at the lower edge of the face as a key that is down (`near()`), and let go of what
-  was made ready for it if it does anything but go up. Answer `GESTURE_LATER` until the stills are
-  done, then `gesture_retry()`.
+- Treat a finger near the lower edge of the face as a key that is down (`near()`), and let go of what
+  was made ready for it if it does anything but go up. Answer `GESTURE_LATER` until the face has its
+  still and the ground can be drawn, then `gesture_retry()`.
+- Have a finger wait for nothing more than that. What else there is to draw comes as the sheet does,
+  the ground's rows with the page's they are behind (`ground_wanted()`).
 - Hold the motions of the pages whenever pictures of them are drawn, from the key down on
   (`enter()`), and let them go on as soon as nothing is left to draw: a key may stay down.
 - Draw the two stills of a motion one after the other, never in turns until both are done: with

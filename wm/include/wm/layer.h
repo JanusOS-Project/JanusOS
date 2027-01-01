@@ -60,6 +60,14 @@ struct layer {
 	const struct layer_rule *rules;
 	/** How many. */
 	size_t nrules;
+	/**
+	 * How far from its edge, in px, a drag of a rule with one may still start; 0 for
+	 * CONFIG_JANUS_GESTURE_EDGE_PX. The glass sees a finger that comes over its rim late, the
+	 * farther in the quicker it is, and seldom going straight: with a reach of its own the
+	 * layer gets one that goes up to twice as far aside as well (#GESTURE_SLANTED). Only for a
+	 * layer on which nothing else wants a drag that way.
+	 */
+	int32_t reach;
 	/** Prevent automatic blanking only while this layer is on top. */
 	bool keep_visible;
 	/**
@@ -68,8 +76,8 @@ struct layer {
 	 */
 	bool (*input)(const struct layer *layer, const struct wm_input *ev);
 	/**
-	 * Optional, for a layer with a rule from an edge: a finger has gone down within reach of
-	 * that edge while this layer is on top, @p down. Returns whether the rule could take a
+	 * Optional, for a layer with a rule from an edge: a finger has gone down within its reach
+	 * of that edge while this layer is on top, @p down. Returns whether the rule could take a
 	 * drag from there now, for which a widget under the finger has to wait; it could if this is
 	 * NULL. What the drag would move can be made ready: this is called again, without @p down,
 	 * once that press is over, whatever came of it and wherever the layer is by then.

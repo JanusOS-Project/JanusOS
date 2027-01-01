@@ -58,7 +58,10 @@ A drag up from the lower edge is the provider's (`near` and `rise` of `struct ro
 says for the place in the middle whether it has a use for it. Navigation has one on the
 watch face, for the [control center](control-center.md#a-finger-from-below). On any other
 page the press is LVGL's, without the wait for a drag from an edge. A layer hears of a finger near
-an edge that one of its rules is for (`struct layer`'s `near`), and that it is over.
+an edge that one of its rules is for (`struct layer`'s `near`), and that it is over. How near is
+`JANUS_GESTURE_EDGE_PX`, or the layer's `reach`: the root has one of 120 px, as on the face
+nothing else is for a drag up, and a finger that comes over the rim is seen late. With a reach of its
+own a layer's drag may also go up to twice as far aside as away from the edge.
 
 ## The strip in another language
 

@@ -4,7 +4,8 @@
  *
  * gui tests: gui/blur.h against the same worked out the plain way, a colour of a pixel at a time
  * and with fractions, for pictures of any size and stride; that a picture of one colour keeps it
- * and one between two colours has both; and how much of the work one step does.
+ * and one between two colours has both; that its rows can be had one after the other; and how much
+ * of the work one step does.
  */
 #include "harness.h"
 
@@ -348,6 +349,51 @@ static void check_cost(void)
 	osal_free(dst.px);
 }
 
+/* Made as far down as somebody asks, once the source is not needed any more: the same picture, and
+ * no row further down is touched before */
+static void check_rows(void)
+{
+	static const int32_t asked[] = { 0, 1, 33, 33, 20, 100, 400, 493, 494 };
+	const struct gui_blur_look look = { 22, 128, 346 };
+	struct gui_blur_job job = { 0 };
+	struct picture src, dst, whole;
+	size_t before = osal_heap_used();
+	int32_t done = 0;
+	int wrong = 0;
+
+	if (!picture_new(&src, 410, 494, 0) || !picture_new(&dst, 410, 494, 0) ||
+	    !picture_new(&whole, 410, 494, 0))
+		return;
+	before = osal_heap_used();
+	fill_noise(&src);
+	run(&src, &whole, &look);
+	CHECK(!gui_blur_soft(&job));
+	CHECK_EQ(gui_blur_rows(&job, 10), -1);
+	CHECK_EQ(gui_blur_start(&job, &src.buf, &dst.buf, &look), 0);
+	CHECK(!gui_blur_soft(&job));
+	CHECK_EQ(gui_blur_rows(&job, 10), -1);
+	while (!gui_blur_soft(&job))
+		CHECK_EQ(gui_blur_step(&job), 0);
+	/* That step may have gone on with the first rows */
+	while (done < dst.h && dst.px[done * dst.stride] != 0x1234)
+		done++;
+	CHECK(done < 100);
+	memset(src.px, 0, (size_t)src.stride * src.h * 2);
+	for (size_t i = 0; i < sizeof(asked) / sizeof(asked[0]); i++) {
+		CHECK_EQ(gui_blur_rows(&job, asked[i]), asked[i] == dst.h);
+		done = LV_MAX(done, asked[i]);
+		for (int32_t k = 0; k < dst.stride * dst.h; k++)
+			wrong += dst.px[k] != (k < done * dst.stride ? whole.px[k] : 0x1234);
+	}
+	CHECK_EQ(wrong, 0);
+	CHECK(!gui_blur_soft(&job));
+	CHECK_EQ(gui_blur_step(&job), -1);
+	CHECK_EQ(osal_heap_used(), before);
+	osal_free(src.px);
+	osal_free(dst.px);
+	osal_free(whole.px);
+}
+
 static void check_refusals(void)
 {
 	const struct gui_blur_look fine = { 22, 128, 256 };
@@ -384,5 +430,6 @@ void test_blur(void)
 	check_refusals();
 	check_flat();
 	check_sizes();
+	check_rows();
 	check_cost();
 }
