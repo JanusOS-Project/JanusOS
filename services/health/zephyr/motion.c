@@ -7,6 +7,9 @@
 #ifdef CONFIG_JANUS_MOTION
 #include "health/motion_hw.h"
 #include "health/motion_idle.h"
+#ifdef CONFIG_JANUS_HEART
+#include "health/zephyr/heart.h"
+#endif
 
 #include "osal/zephyr.h"
 #include "power/latency.h"
@@ -51,6 +54,8 @@ static K_SEM_DEFINE(ready, 0, 1);
 static K_THREAD_STACK_DEFINE(stack, 3072);
 static struct k_thread worker;
 static motion_sink_t consume;
+/* motion_hw_stay() */
+static volatile bool staying;
 
 static void available(const struct device *dev, const struct sensor_trigger *trigger)
 {
@@ -91,7 +96,9 @@ static int wait_for_motion(void)
 #ifdef CONFIG_JANUS_POWER_STATS
 	pmon_motion_armed(true);
 #endif
-	k_sem_take(&moved, K_FOREVER);
+	/* One that came since the trigger was set has given the semaphore */
+	if (!staying)
+		k_sem_take(&moved, K_FOREVER);
 #ifdef CONFIG_JANUS_POWER_STATS
 	pmon_motion_armed(false);
 #endif
@@ -287,16 +294,19 @@ static void collect(void *a, void *b, void *c)
 #ifdef CONFIG_JANUS_MOTION_CAPTURE
 		capture(samples, count, first, boundary != MOTION_CONTINUE);
 #endif
+#ifdef CONFIG_JANUS_HEART
+		heart_motion(samples, count, first);
+#endif
 		following = consume && consume(samples, count, first, boundary);
 #ifdef CONFIG_JANUS_MOTION_IDLE
 		park = retries < 3 &&
-		       motion_quiet(&idle, samples, count, boundary != MOTION_CONTINUE);
+		       motion_quiet(&idle, samples, count, boundary != MOTION_CONTINUE) && !staying;
 #endif
 		boundary = MOTION_CONTINUE;
 		/* Stay responsive after the first movement or while a gesture is
 		 * forming during a long walk. Use sample time, including on replay. */
 		short_left -= MIN(short_left, count * MOTION_SAMPLE_MS);
-		if (following)
+		if (following || staying)
 			short_left = MAX(short_left, FOLLOW_MS);
 		desired = short_left ? SHORT_MS : LONG_MS;
 		if (!fixed_batch && desired != batch_ms) {
@@ -327,6 +337,16 @@ static void collect(void *a, void *b, void *c)
 		}
 #endif
 	}
+}
+
+void motion_hw_stay(bool on)
+{
+	staying = on;
+#ifdef CONFIG_JANUS_MOTION_IDLE
+	/* It may be waiting for a movement */
+	if (on)
+		k_sem_give(&moved);
+#endif
 }
 
 int motion_hw_start(motion_sink_t sink)

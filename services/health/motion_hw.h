@@ -34,4 +34,8 @@ typedef bool (*motion_sink_t)(const struct motion_sample *samples, unsigned coun
  * again for half a minute, and the stream begins then: a sink that hears nothing has no sensor. */
 int motion_hw_start(motion_sink_t sink);
 
+/* Short batches and no pause, even of an arm that is still, until it is taken back: a heart rate is
+ * measured, which needs the movement soon. One caller, from any thread. */
+void motion_hw_stay(bool on);
+
 #endif

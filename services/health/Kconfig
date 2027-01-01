@@ -74,6 +74,33 @@ config JANUS_HEALTH_HISTORY_FILE_KB
 
 endif # JANUS_HEALTH_HISTORY_SAVE
 
+config JANUS_HEART
+	bool "Heart rate sensor that gives the light of the skin"
+	depends on SENSOR && $(dt_alias_enabled,heart0)
+	default y
+	help
+	  Take a second of light after the other from the devicetree's
+	  heart0, with the movement of the arm in it
+	  (services/health/heart_hw.h). Nothing runs until somebody
+	  measures. 3 KB of RAM and the thread's stack.
+
+config JANUS_HEART_PRIO
+	int "Priority of the heart rate's thread"
+	depends on JANUS_HEART
+	range 17 24
+	default 19
+	help
+	  An osal priority, a lower number runs first. Below the GUI, as
+	  a second of readings may take 10 ms to work on, and above the
+	  storage and the applications.
+
+config JANUS_HEART_STACK_SIZE
+	int "Stack of the heart rate's thread, in bytes"
+	depends on JANUS_HEART
+	default 3072
+	help
+	  Whoever measures is called on it.
+
 config JANUS_MOTION
 	bool "Sample the wrist accelerometer"
 	depends on SENSOR && $(dt_alias_enabled,accel0)

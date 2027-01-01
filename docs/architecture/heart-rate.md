@@ -7,6 +7,7 @@ history.
 | Part | Where | Does |
 | --- | --- | --- |
 | The sensor's driver | `drivers/sensor/` | Turns the light on and off, sets its strength, gives raw samples |
+| The backend | `services/health/zephyr/heart.c` | A second of light with the [movement of the same second](#light-and-movement) |
 | The pulse | `services/health/pulse.c` | From samples of light and of motion to beats a minute, and how sure that is |
 | The heart service | `services/health/heart.c` | Decides when to measure, publishes, keeps the history |
 | The page | `wm/heart/`, `assets/system/heart/` | A [system surface](system-surfaces.md), a destination of the launcher |
@@ -57,6 +58,26 @@ second, as with the accelerometer.
 
 On the simulator a device with the same channels plays a pulse made by rule: its rate, its strength, how much the arm
 moves, whether there is skin, or a recording put into it.
+
+## Light and movement
+
+[`heart_hw.h`](../../services/health/heart_hw.h) is all that the heart service sees of the hardware: it starts and
+stops, and gets a second of both at a time, or the error that ended it. The seconds come on a thread of
+their own, `heart`, below the GUI.
+
+The accelerometer has a clock of its own and gives its samples in batches, so the two have to be brought
+together. [`align.c`](../../services/health/align.c) gives each of the second's 50 moments the sample that was taken
+nearest to it, by its time stamp. Nothing is calculated from two samples. Of two clocks that run apart a sample is there
+twice now and then, or left out, and the error stays below 30 ms for as long as it goes on.
+
+- While the light is on the [collector](services.md#motion-sampling) is asked for batches of 80 ms and does not wait for a
+  movement (`motion_hw_stay()`). So a second is there within 100 ms of its end.
+- A second whose movement is missing waits 2 s for it. Then it has the last pose in place of each sample that
+  did not come. Those after it do not wait until there is a sample again.
+- A sensor that says nothing for 5 s, as one that was suspended with the system, has failed (`-ETIMEDOUT`).
+
+`heart_hw_present()` is asked once as the system starts. It also puts out a light that was left on by a crash. Before
+a restart `svc_stopping()` turns it off.
 
 ## The pulse
 
