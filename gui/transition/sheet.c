@@ -293,6 +293,17 @@ struct tr_run *tr_sheet(lv_obj_t *sheet, lv_obj_t *under, bool up, int32_t radiu
 	return r->active ? r : NULL;
 }
 
+int32_t tr_sheet_top(void)
+{
+	struct tr_run *r = NULL;
+
+	while ((r = tr_next(r)) != NULL) {
+		if (r->kind == TR_KIND_SHEET)
+			return PX(r->y);
+	}
+	return -1;
+}
+
 void tr_sheet_drag(struct tr_run *r, int32_t p)
 {
 	int32_t moved = (int32_t)((int64_t)FROM(way(r)) * p / TR_ONE);

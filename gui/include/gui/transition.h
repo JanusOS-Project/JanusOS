@@ -161,6 +161,13 @@ struct tr_run *tr_sheet(lv_obj_t *sheet, lv_obj_t *under, bool up, int32_t radiu
 			unsigned int flags, void (*done)(void *user, bool completed), void *user);
 
 /**
+ * @brief Tell where the upper edge is of the sheet that is on its way, for what measures it.
+ *
+ * @return How far it is below the top of the screen, in px, as it was placed last; -1 without one.
+ */
+int32_t tr_sheet_top(void);
+
+/**
  * @brief Move a #TR_DRAG transition to where the finger has got.
  *
  * @param r The transition; ignored if it is NULL, over, let go, a fade or a zoom.

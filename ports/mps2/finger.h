@@ -13,9 +13,11 @@
 #include <stdbool.h>
 
 /*
- * "finger drag X0 Y0 X1 Y1 SPEED", in px and px/s, "finger tap X Y MS", or "finger none MS" to look
- * at the frames alone, with what follows "finger" in args. False if it is none of them, or one is
- * still under way
+ * "finger drag X0 Y0 X1 Y1 SPEED", in px and px/s, "finger tap X Y MS", "finger swipe X0 Y0 X1 Y1
+ * SPEED EVERY LOSE BEND REST", which makes a point every EVERY ms and loses one in LOSE, 0 for
+ * none, goes BEND px to the side on the way and stays at its end for REST ms, or "finger none MS"
+ * to look at the frames alone, with what follows "finger" in args. False if it is none of them, or
+ * one is still under way
  */
 bool finger_cmd(const char *args);
 /* A frame has gone to the bridge */
