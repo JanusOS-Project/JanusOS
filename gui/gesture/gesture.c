@@ -23,6 +23,7 @@
  */
 #include "gui/gesture.h"
 #include "compositor/still.h"
+#include "gesture/record.h"
 #include "gesture/target.h"
 #include "gui/motion.h"
 #include "gui/scroll.h"
@@ -391,7 +392,11 @@ static bool is_run(const struct tr_run *run)
 /* What the finger drags goes where it has it by now */
 static void drag(void)
 {
-	tr_drag(s_press.run, progress(s_indev));
+	int32_t to = progress(s_indev);
+
+	tr_drag(s_press.run, to);
+	if (to > 0)
+		record_moved();
 }
 
 /* A frame on the way to the finger, which may itself lie still */
@@ -399,9 +404,11 @@ static void catching(void *owner, int32_t value, bool final)
 {
 	(void)owner;
 	(void)value;
-	(void)final;
-	if (s_press.run != NULL && tr_serial(s_press.run) == s_press.serial)
-		drag();
+	if (s_press.run == NULL || tr_serial(s_press.run) != s_press.serial)
+		return;
+	drag();
+	if (final)
+		record_caught();
 }
 
 /*
@@ -416,6 +423,7 @@ static void catch_up(void)
 	if (behind == 0 || all <= gone) {
 		gui_motion_set(&s_behind, 0, 0);
 		drag();
+		record_caught();
 		return;
 	}
 	gui_motion_set(&s_behind, behind - behind * gone / all, -behind * 1000 / all);
@@ -451,6 +459,8 @@ static void ask(lv_indev_t *indev)
 	s_press.g.again = !first;
 	run = s_begin(&s_press.g);
 	s_press.later = run == GESTURE_LATER;
+	if (first || !s_press.later)
+		record_asked(&s_press.g, run);
 	if (run != NULL && first)
 		own(indev);
 	/* Without a transition nothing follows the finger */
@@ -533,6 +543,7 @@ static void try_out(lv_indev_t *indev)
 	head(indev, direction());
 	s_press.g.trial = true;
 	run = s_begin(&s_press.g);
+	record_asked(&s_press.g, run);
 	s_press.g.trial = false;
 	if (is_run(run))
 		follow(run, false);
@@ -609,6 +620,7 @@ static void let_go(lv_indev_t *indev, bool commit, int32_t v)
 	if (GESTURE_LOG)
 		LOG_INF("gesture: let go %d px on at %d px/s: %s", (int)s_press.dist, (int)v,
 			commit ? "goes all the way" : "goes back");
+	record_let_go(s_press.dist, v, commit);
 	released = s_press.run;
 	release_id = s_press.serial;
 	s_press.run = NULL;
@@ -666,6 +678,7 @@ static void see(lv_indev_t *indev, const lv_indev_data_t *data)
 		s_press.down = true;
 		s_press.g.start = s_press.rest = data->point;
 		s_press.t0 = s_press.used = t;
+		record_press(data->point, t);
 		track(data->point, t);
 		if (before_light(t)) {
 			s_press.stray = s_press.kept = true;
@@ -682,12 +695,15 @@ static void see(lv_indev_t *indev, const lv_indev_data_t *data)
 			return;
 		s_press.down = false;
 		track(data->point, t);
+		record_point(data->point, t);
 		lift(indev, data, t);
+		record_lift();
 		if (!s_press.later)
 			gone();
 		return;
 	}
 	track(data->point, t);
+	record_point(data->point, t);
 	if (s_press.run != NULL)
 		drag();
 	else if (s_press.later)

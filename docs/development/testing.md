@@ -424,6 +424,27 @@ one. The tests' images get 0.5 MB of that back from LVGL's pool
 speed is that of a watch with a large application open: a first motion may come some
 tens of milliseconds later than on an installed image, never sooner.
 
+#### A finger of one's own
+
+A table's finger does what its author thinks a finger does. What one on a wrist does
+`-DCONFIG_JANUS_GESTURE_LOG=y` shows, in any image, from RAM too: each press is printed 0.7 s after it
+is over, or as the next one begins, when it can hold up nothing any more
+(`CONFIG_JANUS_GESTURE_RECORD`, [record.c](../../gui/gesture/record.c)).
+
+```
+press 3: 0:205,449 11:206,439 21:207,429 31:209,419 41:210,409 51:211,399 71:214,379 81:214,369
+...
+press 3: up at 12: later; up again at 65: follows; let go at 310, 300 px on at 1000 px/s: goes all the way; lifted at 310
+press 3: moved at 66, a frame had it at 74, under the finger at 170
+```
+
+All times are in ms from when the finger went down. First come the points as the touch input made
+them, `ms:x,y`. Then what the finger asked for and when: which way, on trial or not, and whether
+somebody had something to follow it, was still making that ready or wanted none of it. The last
+line says when something moved first, when a frame with that was drawn, and when it was under the
+finger. Look at how far from the edge the first point is, how much the way goes aside, and how long
+it is from there to the second line's `follows`. 64 KB of the retained log hold some 60 presses.
+
 #### Speed tables from the flash
 
 A RAM image has its fonts and pages in RAM, so its speeds say nothing of what a page
