@@ -60,6 +60,9 @@ struct test_shapes {
 	int32_t most;
 	int32_t mark;
 	uint16_t hours[TEST_HOURS];
+	/* Where each begins; and a series of another length */
+	uint16_t from[TEST_HOURS];
+	uint16_t few[TEST_HOURS / 2];
 };
 
 extern const struct dc_topic test_shapes;

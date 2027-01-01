@@ -194,7 +194,11 @@ of the entries. `color` is the columns', `emptyColor` that of the stub that an e
 above the maximum is drawn as a full column, and with a maximum of 0 or less every entry is one of 0.
 The line is white and dashed. A mark above the highest entry is the value of a full column where the
 page names no maximum, so that the line shows; above a maximum that is named it does not. `radius`
-rounds the tops, not the feet, and any entry but 0 is at least so high that its top is whole. Two
+rounds the tops, not the feet, and any entry but 0 is at least so high that its top is whole.
+`fromBind` is a second series, as long as the first, with the value each column begins at: for a
+range, as the lowest and the highest heart rate of an hour. Such a column is round at both ends, and one
+that would be lower than that leaves room for is a dot in the middle of its range, also where both
+are the same. An entry of 0 stays one without a column, whatever it begins at. Two
 `Bars` one over the other with the same maximum give some of the columns a color of their own.
 
 None of the three makes an object per part or a layer of its own: each draws itself, and

@@ -215,6 +215,9 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	test/xml/series_bars.xml
 	test/xml/series_most.xml
 	test/xml/series_mark.xml
+	test/xml/series_from.xml
+	test/xml/series_few.xml
+	test/xml/spans.xml
 	test/xml/series_none.xml
 	faces/fontface/face.txt
 	faces/fontface/face.xml
