@@ -23,6 +23,11 @@
 	zephyr,deferred-init;
 };
 
+/* Only put out, if a JanusOS that ended in the middle left it lit (CONFIG_SENSOR_BD1688_DARK) */
+&heart {
+	zephyr,deferred-init;
+};
+
 /*
  * And the touch controller with it, by its own driver, the one JanusOS has. It has its supply, PA30,
  * from the panels' supply-gpios: JBM starts it once the panel is up (jbm/start/wake.c). Not from a

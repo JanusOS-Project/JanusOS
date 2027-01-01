@@ -41,10 +41,13 @@ partition. Inspect the effective partition layout in each build.
   asks for the setup, on a watch it
   [knows](../architecture/boot-manager.md#the-charger-of-a-watch-jbm-does-not-know).
 - The SC7A20H accelerometer of the Plus and the ULTRA3 is on I2C2, address `0x19`. On the ULTRA3 two
-  more chips [answer there](#the-ultra3), which JanusOS has no driver for. LDO3
+  more chips [answer there](#the-ultra3). LDO3
   supplies it and the panel. Without LDO3 both lines of the bus are low, and
   the bus has to be [recovered](#the-accelerometer-after-a-power-off) before
   the first transfer.
+- The [heart rate sensor](#the-heart-rate-sensor) is on the same bus and supply, address `0x39`, with a
+  lamp on PA37, active high. Seen on the ULTRA3. The Pro Max and the Pro Max+ have it by what their own
+  firmware does.
 - The voltage divider feeds an independent ADC gauge. A voltage reading
   alone cannot establish whether an external supply is present or the
   battery is charging. Check both input and charge status in register
@@ -89,6 +92,24 @@ the ID (`0x11`) that the controller's reset cut off every 3 µs:
   2 of these SDA had been up before.
 - One clock at a time until SDA is up, then a START and a STOP while SCL stays
   up, freed it after 0 to 4 clocks each time. A byte of zeros can take nine.
+
+## The heart rate sensor
+
+A light and a receiver in the back of the watch, and a second lamp beside them that PA37 lights.
+
+| | | From |
+| --- | --- | --- |
+| Address, and that it is this chip | `0x39` on I2C2. Register 0x85 reads back what is written | Measured on an ULTRA3 |
+| Registers, times and counts | [Heart rate](../architecture/heart-rate.md#the-sensor) | The same |
+| PA37 | High: 70 counts more with the watch on a table and its own light off. Low: none | The same |
+| The values of a measurement, and the limits that tell skin | 0xc7, 0x08, 0x0f and 0xf0 in registers 0x81, 0x82, 0x83 and 0x85 | The watch's own firmware |
+| On the Pro Max and the Pro Max+ | The same chip on the same pins | Their own firmware. Nobody has looked at one yet |
+| Its name | BD1688 | The firmware. There is no data sheet, and who makes it is not known |
+| The color of the second lamp, its current and who sets it | Not known. It is lit for 40 ms a second and never longer | |
+| What it draws while it is stopped | Not known | |
+
+LDO3 supplies it or its bus. It keeps its registers over a restart, as was seen, and so a light that was on stays
+on: [both JBM and JanusOS](../architecture/drivers.md#dark-whatever-happens) put it out as they start.
 
 ## The ULTRA3
 
@@ -143,7 +164,7 @@ What else is on the board, and how it is known:
 | --- | --- | --- |
 | Third key, opposite the crown | PA25, high while pressed | Pressed on the watch. JanusOS logs it and has no use for it yet |
 | Magnetometer | AF8133 on I2C2, address `0x1c` | It answers; the name is from the watch's own firmware. No driver |
-| Heart rate | BD1688 on I2C2, address `0x39` | The same |
+| Heart rate | [BD1688](#the-heart-rate-sensor) on I2C2, address `0x39`, and a lamp on PA37 | Measured; the name is from the watch's own firmware |
 | Key that turns the watch on | PA26, the crown | The firmware |
 
 Its programs set the charger up and scale the processor's clock as the Pro Max+'s do:

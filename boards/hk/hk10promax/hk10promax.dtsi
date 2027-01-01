@@ -42,6 +42,7 @@
 		crown-key = &key_crown;
 		down-key = &key_down;
 		watchdog0 = &wdt;
+		heart0 = &heart;
 	};
 
 	/*
@@ -528,5 +529,32 @@
 		screen-width = <410>;
 		screen-height = <494>;
 		swapped-x-y;
+	};
+};
+
+/*
+ * The sensors' bus, which LDO3 supplies as well as the panel. A restart can cut a read. The
+ * accelerometer of the watches that have one keeps its place in it, as only a STOP or a START ends
+ * it, and may hold SDA: the recovery clocks it free on the pins themselves.
+ *
+ * The heart rate sensor, a light and a receiver in the back of the watch, and a second lamp beside
+ * it on PA37, high to light it: seen on an HK10 ULTRA3. The Pro Max and the Pro Max+ have it by what
+ * their own firmware does, which drives the same chip on the same pins, and by nothing else: one
+ * that does not answer is not there, and no more than that.
+ */
+&i2c2 {
+	status = "okay";
+	resets = <&rcc_rst SF32LB_RESET_I2C2>;
+	clock-frequency = <I2C_BITRATE_FAST>;
+	pinctrl-0 = <&i2c2_default>;
+	pinctrl-names = "default";
+	scl-gpios = <&gpioa_32_44 8 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+	sda-gpios = <&gpioa_32_44 7 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+
+	heart: heart-rate@39 {
+		compatible = "hk,bd1688";
+		reg = <0x39>;
+		vin-supply = <&ldo3_3v3>;
+		lamp-gpios = <&gpioa_32_44 5 GPIO_ACTIVE_HIGH>;
 	};
 };

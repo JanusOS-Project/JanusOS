@@ -216,3 +216,13 @@
 &vibrator {
 	zephyr,disabling-power-states = <&retained_idle>;
 };
+
+/*
+ * Found by the health service below the GUI, as the accelerometer of the Pro Max+
+ * (services/health/zephyr/heart.c): one that is missing holds nothing up. The pads are isolated in
+ * retained idle: none while its second lamp is lit.
+ */
+&heart {
+	zephyr,deferred-init;
+	zephyr,disabling-power-states = <&retained_idle>;
+};
