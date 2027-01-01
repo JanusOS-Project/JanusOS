@@ -108,13 +108,18 @@ def symbols(path, members, when):
 
 
 def watches(t, program):
-    """The models with a package of each kind the install page takes of the program, of the plain
-    firmware."""
+    """The models, every one with a package of each kind the install page takes of the program, of
+    the plain firmware: the page takes a watch that lacks one for one the release is not for."""
     kinds = {m['name']: set() for m in t['models']}
     for k in release.packages(t, ''):
         if not k['firmware']['variant']:
             kinds[k['model']['name']].add(k['kind'])
-    return [name for name, have in kinds.items() if have >= release.PROGRAMS[program]['page']]
+    wrong = ['%s has no package of the kind %s for %s' % (release.TABLE, kind, name)
+             for name, have in kinds.items()
+             for kind in sorted(release.PROGRAMS[program]['page'] - have)]
+    if wrong:
+        raise Stop('\n'.join(wrong))
+    return list(kinds)
 
 
 # What the page of a program's release says of that program alone: who needs it or what it needs,
@@ -132,8 +137,9 @@ ABOUT_IT = {
         'itself. None of them is needed to use the watch.'),
     'janusos': (
         '### What it needs',
-        'Janus Boot Manager (JBM) %(jbm)s or a later one on the watch, which has releases of its '
-        'own. The install page has it too: JBM goes first, then JanusOS.',
+        'Janus Boot Manager (JBM) %(jbm)s or a later one on the watch. It has releases of its own: '
+        'take one that has files for your watch. The install page has it too: JBM goes first, then '
+        'JanusOS.',
         {'janus': 'Install or update JanusOS, from JBM'},
         'The file with `trace` is JanusOS that keeps a diary of what the watch did with its '
         'battery. The one with `ram` is for developers: JBM loads it into RAM and starts it '
@@ -151,7 +157,8 @@ def notes(t, program, plain, archive):
     out += [heading, '', needs % {'jbm': release.needs_jbm(t)}, '', '### Install', '',
             'Install or update with the page at %s, in Chrome or Edge. It brings the files itself, '
             'and has a new release within a day.' % (release.page(t) or '(%s)' % t['page']), '',
-            'To have the files yourself, take those of your watch:', '']
+            'To have the files yourself, take those of your watch. Each watch has programs of its '
+            'own, and the screen of one does not work with those of another:', '']
     for m in t['models']:
         out += ['#### ' + m['title'], '', '| To | File |', '| --- | --- |']
         out += ['| %s | `%s` |' % (uses[p['kind']], p['file']) for p in release.packages(t, plain)
@@ -175,8 +182,7 @@ def write_sums(dist):
 def make(out, program, want=None, t=None, say=print):
     """The program's dist/ and notes.md in out, from the firmware there; the version."""
     t = release.only(t or release.table(), program)
-    builds = {(m['name'], f['name']): release.built(out, m, f)
-              for m in t['models'] for f in t['firmware']}
+    builds = release.all_built(out, t)
     plain = {b['version'].split('+')[0] for b in builds.values()}
     commits = {b['commit'] for b in builds.values()}
     if len(plain) != 1 or len(commits) != 1:

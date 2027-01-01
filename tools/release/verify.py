@@ -18,8 +18,8 @@
 #     the JanusOS made to be loaded there is one, and nothing else is (rules());
 #   - the symbols are those of the programs in the packages, and NOTICE names every part;
 #   - about.json says what the packages are: their program and version, the day of their commit, the
-#     watches that have all the install page takes, the JBM that a JanusOS needs, and what
-#     changes.json has of the number.
+#     watches, every one of variants.json with all that the install page takes, the JBM that a
+#     JanusOS needs, and what changes.json has of the number.
 #
 # With --jbm and --janus, build directories of both for QEMU, it then installs each of JanusOS's
 # packages through JBM in QEMU, and starts a JanusOS built for QEMU installed the same way
@@ -175,18 +175,22 @@ def about(path, t, program, version, builds, packages):
     for p in packages:
         if p['version'] == version:
             kinds.setdefault(p['model'], set()).add(p['kind'])
+    page = release.PROGRAMS[program]['page']
+    wrong = ['%s lacks the %s that the install page takes' % (m['name'], ' and the '.join(
+        sorted(page - kinds.get(m['name'], set())))) for m in t['models']
+        if not kinds.get(m['name'], set()) >= page]
     want = release.about(t, program, version, max(b['time'] for b in builds.values()),
-                         sorted(m for m, have in kinds.items()
-                                if have >= release.PROGRAMS[program]['page']))
+                         sorted(m['name'] for m in t['models']))
     try:
         with open(path, encoding='utf-8') as f:
             got = dict(json.load(f))
         got['watches'] = sorted(got.get('watches') or [])
     except (ValueError, TypeError) as e:
-        return ['%s does not read: %s' % (release.ABOUT, e)]
-    return ['%s: its %s is %s, not %s' % (release.ABOUT, key, json.dumps(got.get(key)),
-                                          json.dumps(want.get(key)))
-            for key in sorted(set(want) | set(got)) if got.get(key) != want.get(key)]
+        return wrong + ['%s does not read: %s' % (release.ABOUT, e)]
+    return wrong + [
+        '%s: its %s is %s, not %s' % (release.ABOUT, key, json.dumps(got.get(key)),
+                                      json.dumps(want.get(key)))
+        for key in sorted(set(want) | set(got)) if got.get(key) != want.get(key)]
 
 
 def verify(out, program, version=None, t=None, say=print):
@@ -195,8 +199,7 @@ def verify(out, program, version=None, t=None, say=print):
     dist = os.path.join(out, program, 'dist')
     if not os.path.isdir(dist):
         raise Stop('nothing packaged: there is no %s' % dist)
-    builds = {(m['name'], f['name']): release.built(out, m, f)
-              for m in t['models'] for f in t['firmware']}
+    builds = release.all_built(out, t)
     if version is None:
         version = next(iter(builds.values()))['version'].split('+')[0]
     packages = release.packages(t, version)

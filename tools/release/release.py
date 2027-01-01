@@ -253,6 +253,21 @@ def built(out, model, firmware):
     return b
 
 
+def all_built(out, t):
+    """built() of each row of the table for each of its models, by the two names. A release without
+    one of them is none: Stop says all that are missing."""
+    got, wrong = {}, []
+    for m in t['models']:
+        for f in t['firmware']:
+            try:
+                got[m['name'], f['name']] = built(out, m, f)
+            except Stop as e:
+                wrong.append(str(e))
+    if wrong:
+        raise Stop('\n'.join(wrong))
+    return got
+
+
 def main(run):
     """A script's end: 0, or 1 with what it stopped at on standard error."""
     try:

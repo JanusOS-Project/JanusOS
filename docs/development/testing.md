@@ -171,7 +171,7 @@ side by side and need no secret. What each does is in
 | QEMU, jbm-chain, 3 parts | `.github/ci.sh qemu jbm-chain 1/3` | JBM's [boot chain](#jbms-boot-chain), its four builds in each part. Without a part it runs all the tests |
 | Phone, one job each | `.github/ci.sh phone web`, `link`, `unowned`, `whole`, `ram` | JanusOS with a radio, and the CTests of the [link to a phone](#a-phone-for-qemu), the last with the address of the [RAM image](#the-ram-image). A run without Bumble fails here instead of being skipped |
 | Twister, 4 parts | `.github/ci.sh twister 1/4` | Every configuration under `tests/`, on the Cortex-M33 and the Cortex-M3 |
-| Firmware, one job a model | `.github/ci.sh watch hk10promaxplus` | The builds of [variants.json](../../tools/release/variants.json) for the watch, with their CTests |
+| Firmware, one job a model | `.github/ci.sh watch hk10promaxplus`, `hk10ultra3` | The builds of [variants.json](../../tools/release/variants.json) for the watch, with their CTests |
 
 A warning in a build fails its job, but for the few that
 [build.py](../../tools/release/build.py) and `ci.sh` name with a reason. `JOBS`
