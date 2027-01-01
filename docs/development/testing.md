@@ -60,6 +60,7 @@ runs the fixture check early and runs `RealBoardBuilds` against its own fresh
 | Release scripts | The version of each program at each kind of commit, what stops a release and what stops its files from going out ([Releases](release.md)) |
 | Twister on QEMU | Full Cortex-M33 suite and portable power policy on Cortex-M3, with matching output on both runs |
 | JanusOS and JBM CTest | Script assertions, screenshots, boot and recovery behavior |
+| `tests/run.sh --ultra3`, in builds of its own | JanusOS's CTests at the size of the [ULTRA3's screen](#the-ultra3s-screen), which a run without the option leaves out |
 | CTest label `companion`, in builds of their own | The link to a phone over a virtual radio ([below](#a-phone-for-qemu)). Not part of `tests/run.sh` |
 | `.github/ci.sh e2e`, in builds of its own | A watch from its first JBM on, with JBM, JanusOS and the web page's library ([below](#the-life-of-a-watch)). Not part of `tests/run.sh` |
 | Watch builds and host-side checks | Every model's variant, image layout and development configuration, and that each program has its own watches' panels and each JBM serves those watches alone. JanusOS for the HK10 ULTRA3 as a RAM image |
@@ -180,7 +181,7 @@ side by side and need no secret. What each does is in
 | --- | --- | --- |
 | Style and documents | `.github/ci.sh style` | The checker, clang-format among it, and its own tests |
 | Tools | `.github/ci.sh host` | The tests of the scripts, of the release scripts and of the browser tools, with SiFli's published example keys for signed packages |
-| QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-ram`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), and the [RAM image](#the-ram-image) with the JBM that starts it |
+| QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-ram`, `main-ultra3`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), with the [ULTRA3's screen](#the-ultra3s-screen), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), and the [RAM image](#the-ram-image) with the JBM that starts it |
 | QEMU, jbm-chain, 3 parts | `.github/ci.sh qemu jbm-chain 1/3` | JBM's [boot chain](#jbms-boot-chain), its four builds in each part. Without a part it runs all the tests |
 | Phone, one job each | `.github/ci.sh phone web`, `link`, `unowned`, `whole`, `ram` | JanusOS with a radio, and the CTests of the [link to a phone](#a-phone-for-qemu), the last with the address of the [RAM image](#the-ram-image). A run without Bumble fails here instead of being skipped |
 | Twister, 4 parts | `.github/ci.sh twister 1/4` | Every configuration under `tests/`, on the Cortex-M33 and the Cortex-M3 |
@@ -685,6 +686,11 @@ instead, for a test in which it matters that drawing takes time.
   `until 3000 pm: depth` after `x wm`; `x tree` has none and needs no wait. A
   `wait` is for a gesture, or for a motion whose end the board does not print.
 - `shot` saves the last whole frame while the board stands still.
+- `{w}` and `{h}` in a line are the screen's size, and `{w-64}`, `{w/2+133}` or
+  `{w*220+512/1024}` what is worked out from it, one step after another from the
+  left. Name a place so that goes by the right or the bottom edge or by the
+  middle, in an `until` line too. In the checks of the CTests `screen_w` and
+  `screen_h` are the same ([the ULTRA3's screen](#the-ultra3s-screen)).
 
 `--shot FILE` runs without a script and saves the first frame the board
 stays still on. It also prints the most lit pixels any whole frame had until
@@ -724,6 +730,47 @@ is `ignored` too: less than a detent, `x crown phase 1` to `3`, from rest or
 around a press. `x crown press` lets the key go at once. `x crown down` sends the
 same press and keeps the key down until `x crown up`, for the contacts a finger
 makes meanwhile.
+
+### The ULTRA3's screen
+
+The HK10 ULTRA3's screen is 412x496 and takes only areas on multiples of 4
+pixels. The other watches' is 410x494 and takes them on 2, and the simulator's is
+as large and takes any. It is the node `sim_panel` of
+[the board](../../boards/janus/mps2/mps2_an521_cpu0_janus.dts), and
+[mps2_ultra3.overlay](../../main/boards/mps2_ultra3.overlay) gives that the
+ULTRA3's size and alignment, in any build of JanusOS for QEMU and together with
+what else one is built with:
+
+```sh
+west build -b mps2/an521/cpu0/janus -d build/ultra3 main -- \
+  -DEXTRA_DTC_OVERLAY_FILE=$PWD/main/boards/mps2_ultra3.overlay
+ctest --test-dir build/ultra3 --output-on-failure
+west build -d build/ultra3 -t serve
+```
+
+All of JanusOS's CTests pass at both sizes, those with the
+[tests' applications](#the-tests-applications) too. This runs the two builds and
+their tests, beside whatever else runs, and CI has it as a job:
+
+```sh
+tests/run.sh --ultra3
+.github/ci.sh qemu main-ultra3
+```
+
+On ten processors it takes 4 minutes, one of them for the tests. Without the
+option `tests/run.sh` leaves it out.
+
+An area that is not on the panel's multiple never gets to the screen. The port
+says so, `is not on 4 pixels`, and that line fails whatever CTest it comes in.
+The simulator rounds areas with the function the watches do it with,
+`screen_align()`. What the ULTRA3 itself has is in
+[its devicetree](../../boards/hk/hk10promax/hk10promax_sf32lb525uc6_ultra3.dts),
+which no test in QEMU reads.
+
+After a change of a page look at it at both sizes. At 410x494 a number that
+should be half of the screen or all that is left of it looks right, and at
+412x496 it is off by a pixel or leaves two at the bottom
+([how to place things](../architecture/ui-format.md#values-and-interactions)).
 
 ### The tests' applications
 

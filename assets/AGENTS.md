@@ -6,6 +6,9 @@ Application XML is collected separately under `apps/`.
 - Package [Janus XML](../docs/architecture/ui-format.md) with the reader.
   Exercise root resource references and local actions on the target.
 - Register every new font, language file, image and system page at its expected path.
+- Lay a page out for screens of 410x494 and of 412x496: what is in the middle by `align`, what spans
+  the screen in percent, never with the size of one of them
+  ([how](../docs/architecture/ui-format.md#values-and-interactions)).
 - Keep face metadata, XML, options and localized keys consistent.
 - Check glyph coverage and fallback at watch resolution. Include only redistributable assets.
 - Keep each font family in `fonts/<family>/`: its `.ttf` files, its licence, a hand-written

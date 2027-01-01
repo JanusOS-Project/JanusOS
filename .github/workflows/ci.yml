@@ -56,7 +56,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        firmware: [main, main-apps, main-trace, main-replay, main-record, main-ram, jbm, jbm-debug]
+        firmware: [main, main-apps, main-trace, main-replay, main-record, main-ram, main-ultra3,
+                   jbm, jbm-debug]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

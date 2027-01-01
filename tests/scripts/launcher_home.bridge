@@ -59,7 +59,8 @@ x wm
 until 3000 pm: depth
 x crown press
 wait 500
-p 293 247
+# Drawn on by one icon, 220/1024 of the width
+p {w*220+512/1024+205} 247
 wait 50
 m 205 247
 wait 130

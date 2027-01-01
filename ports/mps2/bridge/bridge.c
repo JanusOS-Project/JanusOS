@@ -65,6 +65,9 @@
  *       "until MS TEXT" waits for a line of the console with TEXT in it, at most MS, and fails
  *       the run if none comes. "shot FILE" saves the current frame and continues the script.
  *       "type TEXT" types TEXT on the console, without an end of line.
+ *       {w} and {h} in a line are the screen's size, and {w-64}, {h/2} or {w*220+512/1024} what is
+ *       worked out from it in whole numbers, one step after another from the left: for a place
+ *       that goes by an edge or the middle, on a board of any size
  *       "-" for FILE takes the lines from standard input as they come, and ends with it: for a
  *       program that decides what to send by what the board does (tools/companion/phone.py). By
  *       the host's clock only, as the board's would stand still between two lines
@@ -86,6 +89,7 @@
 #include "sys_layout.h"
 #include "sysflash.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <libgen.h>
@@ -682,6 +686,60 @@ static bool script_ready(void)
 	return !s_script_live || s_script_line[0] || poll(&p, 1, 0) > 0;
 }
 
+/*
+ * What "{w-64}" stands for, or {h}: the screen's size, and what follows done to it from the left
+ * on. Returns where it ends, or NULL if it does not say a number.
+ */
+static const char *from_size(const char *at, int *value)
+{
+	*value = at[1] == 'w' ? s_w : s_h;
+	for (at += 2; *at && *at != '}';) {
+		char step = *at++;
+		char *end;
+		long by = strtol(at, &end, 10);
+
+		if (!isdigit((unsigned char)*at) || (step == '/' && by == 0))
+			return NULL;
+		if (step == '+')
+			*value += (int)by;
+		else if (step == '-')
+			*value -= (int)by;
+		else if (step == '*')
+			*value *= (int)by;
+		else if (step == '/')
+			*value /= (int)by;
+		else
+			return NULL;
+		at = end;
+	}
+	return *at ? at + 1 : NULL;
+}
+
+/* A line of the script with the numbers that go by the screen's size in it */
+static void script_sizes(char *line, size_t size)
+{
+	char raw[LINE_LEN];
+	const char *at = raw;
+	size_t n = 0;
+
+	snprintf(raw, sizeof(raw), "%s", line);
+	while (*at && n + 1 < size) {
+		int value;
+
+		if (at[0] != '{' || (at[1] != 'w' && at[1] != 'h')) {
+			line[n++] = *at++;
+			continue;
+		}
+		at = from_size(at, &value);
+		if (at == NULL) {
+			fprintf(stderr, "bridge: cannot work out \"%s\"\n", raw);
+			exit(1);
+		}
+		n += (size_t)snprintf(line + n, size - n, "%d", value);
+	}
+	line[n < size ? n : size - 1] = '\0';
+}
+
 /* The script's next line that says something, kept in s_script_line until taken; NULL at its end */
 static char *script_next(void)
 {
@@ -691,6 +749,8 @@ static char *script_next(void)
 			return NULL;
 		}
 		s_script_line[strcspn(s_script_line, "\r\n")] = '\0';
+		if (s_script_line[0] != '#')
+			script_sizes(s_script_line, sizeof(s_script_line));
 	}
 	return s_script_line;
 }

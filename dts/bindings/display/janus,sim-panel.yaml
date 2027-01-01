@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,sim-panel, the simulator's screen.
+
+description: |
+  The simulator's screen: how large it is and what areas it takes, as the node of a watch's panel
+  says it. The port draws it into memory (ports/mps2/screen.c) and the host shows it, so it has no
+  driver and is no zephyr,display. An area that is not aligned is refused with an error, as a
+  panel's driver does.
+
+compatible: "janus,sim-panel"
+
+include: display-controller.yaml
+
+properties:
+  pixel-align:
+    type: int
+    default: 1
+    description: |
+      What an area written must be aligned to, in pixels: its corners on multiples of it, its
+      width and height too. 1 takes any area.

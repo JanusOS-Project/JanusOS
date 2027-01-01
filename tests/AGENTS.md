@@ -8,6 +8,9 @@ for observable UI sequences. Keep fixtures isolated and repeatable.
 - The firmware as it is given out has the plain name and options: a script for what a user has
   runs on it. What only an application shows runs on the applications of `apps/`, built in with
   `JANUS_TEST_APPS`. An option for tests has TEST in its name, which a release refuses.
+- Scripts and checks are for a screen of any size. Work out a place that goes by its right or
+  bottom edge or by its middle from the size, `{w-64}` in a script and `screen_w` in a check
+  ([how](../docs/development/testing.md#script-time)).
 - When comparing CPU policies, enter through the device input queue and
   release every held input. Check the log session and record scan intervals
   separately from first display latency. See the [test matrix](../docs/development/testing.md).

@@ -35,12 +35,12 @@ x wm
 until 3000 pm: depth 1
 x tree
 wait 100
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
-x pixel 346 313
-until 3000 pixel 346 313:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
+x pixel {w-64} 313
+until 3000 pixel {w-64} 313:
 x clock hold
 until 3000 clock held
 x clock redraw
@@ -64,12 +64,12 @@ x wm
 until 3000 pm: depth 1
 x tree
 wait 100
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
-x pixel 346 313
-until 3000 pixel 346 313:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
+x pixel {w-64} 313
+until 3000 pixel {w-64} 313:
 x clock hold
 until 3000 clock held
 x clock redraw
@@ -93,12 +93,12 @@ x wm
 until 3000 pm: depth 1
 x tree
 wait 100
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
-x pixel 346 313
-until 3000 pixel 346 313:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
+x pixel {w-64} 313
+until 3000 pixel {w-64} 313:
 
 # The phone's user goes over to Chinese
 x echo own 4 chinese
@@ -114,12 +114,12 @@ x wm
 until 3000 pm: depth 1
 x tree
 wait 100
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
-x pixel 346 313
-until 3000 pixel 346 313:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
+x pixel {w-64} 313
+until 3000 pixel {w-64} 313:
 x clock hold
 until 3000 clock held
 x clock redraw
@@ -143,12 +143,12 @@ x wm
 until 3000 pm: depth 1
 x tree
 wait 100
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
-x pixel 346 313
-until 3000 pixel 346 313:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
+x pixel {w-64} 313
+until 3000 pixel {w-64} 313:
 x clock hold
 until 3000 clock held
 x clock redraw
@@ -176,12 +176,12 @@ x wm
 until 3000 pm: depth 1
 x tree
 wait 100
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
-x pixel 346 313
-until 3000 pixel 346 313:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
+x pixel {w-64} 313
+until 3000 pixel {w-64} 313:
 
 # A phone that is away is one as well
 x echo own 7 away

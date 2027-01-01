@@ -24,7 +24,8 @@ x crown press
 wait 550
 x launcher standby
 until 3000 standby built
-p 293 247
+# Drawn on by one icon, 220/1024 of the width
+p {w*220+512/1024+205} 247
 wait 40
 m 205 247
 wait 140
@@ -65,7 +66,7 @@ wait 550
 x launcher standby
 until 3000 standby built
 shot launcher_standby_cold.png
-p 293 247
+p {w*220+512/1024+205} 247
 wait 40
 m 205 247
 wait 140

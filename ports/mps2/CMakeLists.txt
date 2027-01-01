@@ -49,7 +49,11 @@ add_custom_target(serve
     VERBATIM)
 add_dependencies(serve ${logical_target_for_zephyr_elf} janus_bridge)
 
-# The tests of this build
+# The tests of this build. What goes by an edge of the screen or by its middle they work out from
+# the size, as the scripts do with {w} and {h} (bridge/bridge.c)
+dt_nodelabel(panel NODELABEL sim_panel REQUIRED)
+dt_prop(screen_w PATH ${panel} PROPERTY width)
+dt_prop(screen_h PATH ${panel} PROPERTY height)
 if(CONFIG_BT)
     include(${janus_root}/tests/scripts/companion_tests.cmake)
 elseif(CONFIG_JANUS_TEST_APPS)
@@ -57,3 +61,7 @@ elseif(CONFIG_JANUS_TEST_APPS)
 else()
     include(${janus_root}/tests/scripts/mps2_tests.cmake)
 endif()
+# None may send the panel an area that it does not take (screen.c)
+get_property(tests DIRECTORY PROPERTY TESTS)
+set_property(TEST ${tests} APPEND PROPERTY
+             FAIL_REGULAR_EXPRESSION "is not on [0-9]+ pixels")

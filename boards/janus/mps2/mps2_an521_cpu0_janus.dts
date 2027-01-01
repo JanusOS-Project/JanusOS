@@ -49,6 +49,18 @@
 	};
 };
 
+/*
+ * The screen the bridge shows, as large as the Pro Max's and the Pro Max+'s. It takes any area,
+ * which theirs do not: main/boards/mps2_ultra3.overlay has one that does not either.
+ */
+/ {
+	sim_panel: sim-panel {
+		compatible = "janus,sim-panel";
+		width = <410>;
+		height = <494>;
+	};
+};
+
 &psram {
 	reg = <0x80000000 DT_SIZE_M(8)>;
 };

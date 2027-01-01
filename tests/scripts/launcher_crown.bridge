@@ -18,7 +18,8 @@ x launcher viewport
 x crown -3
 wait 900
 x launcher viewport
-p 293 247
+# Drawn on by one icon, 220/1024 of the width
+p {w*220+512/1024+205} 247
 wait 40
 m 205 247
 wait 140

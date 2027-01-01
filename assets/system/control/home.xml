@@ -28,39 +28,40 @@
         checkedTextColor="0xffd60a"/>
     <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"
         textColor="0xffffff"/>
-    <Container id="quiet" x="38" y="86" width="160" height="100" scrollable="false" clickable="true"
-        style="button" pressedScale="94">
+    <!-- Two columns, 14 px between them, around the middle -->
+    <Container id="quiet" align="top" x="-87" y="86" width="160" height="100" scrollable="false"
+        clickable="true" style="button" pressedScale="94">
       <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
       <Label id="quiet_icon" text="&#xE51C;" align="center" font="icon"/>
       <Label id="quiet_small" text="&#xE51C;" align="center" y="-13" font="small"/>
       <Label id="quiet_when" text="" align="top" y="62" font="when"/>
     </Container>
-    <Container id="vibration" x="212" y="86" width="160" height="100" scrollable="false"
+    <Container id="vibration" align="top" x="87" y="86" width="160" height="100" scrollable="false"
         clickable="true" style="button" pressedScale="94">
       <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
       <Label text="&#xE62D;" align="center" font="icon"/>
     </Container>
-    <Container id="saver" x="38" y="200" width="160" height="100" scrollable="false" clickable="true"
-        style="button" pressedScale="94">
+    <Container id="saver" align="top" x="-87" y="200" width="160" height="100" scrollable="false"
+        clickable="true" style="button" pressedScale="94">
       <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
       <Label text="&#xEFDE;" align="center" font="icon"/>
     </Container>
-    <Container id="light" x="212" y="200" width="160" height="100" scrollable="false" clickable="true"
-        style="button" pressedScale="94">
+    <Container id="light" align="top" x="87" y="200" width="160" height="100" scrollable="false"
+        clickable="true" style="button" pressedScale="94">
       <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
       <Label text="&#xF00B;" align="center" font="icon"/>
     </Container>
-    <Container id="find" x="38" y="314" width="160" height="100" scrollable="false" clickable="true"
-        style="button" pressedScale="94">
+    <Container id="find" align="top" x="-87" y="314" width="160" height="100" scrollable="false"
+        clickable="true" style="button" pressedScale="94">
       <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
       <Label text="&#xE0DD;" align="center" font="icon"/>
     </Container>
-    <Container id="brightness" x="212" y="314" width="160" height="100" scrollable="false"
-        clickable="true" style="button" pressedScale="94">
+    <Container id="brightness" align="top" x="87" y="314" width="160" height="100"
+        scrollable="false" clickable="true" style="button" pressedScale="94">
       <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
       <Label text="&#xE518;" align="center" font="icon"/>
     </Container>
-    <Container id="settings" x="38" y="428" width="160" height="100" scrollable="false"
+    <Container id="settings" align="top" x="-87" y="428" width="160" height="100" scrollable="false"
         clickable="true" style="button" pressedScale="94">
       <Container x="40" y="0" width="80" height="2" scrollable="false" style="edge"/>
       <Label text="&#xE8B8;" align="center" font="icon"/>

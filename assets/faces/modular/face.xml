@@ -32,10 +32,11 @@
     <Number id="time_space" value="-5"/>
     <!--
       The seconds under the time, their right edge on the time's: the time leaves no room
-      beside it. In the secondary grey, #8E8E93 of the design as RGB565 shows it
+      beside it. Placed from the left, as the time is, for a screen of any width. In the
+      secondary grey, #8E8E93 of the design as RGB565 shows it
     -->
     <Color id="sec" value="0x888888"/>
-    <Number id="sec_x" value="-40"/>
+    <Number id="sec_x" value="319"/>
     <Number id="sec_y" value="204"/>
     <Number id="comps_y" value="316"/>
     <Number id="comps_x" value="24"/>
@@ -91,8 +92,8 @@
   </Stack>
   <Label id="time" text="@time.hm" x="#time_x" y="#time_y" font="f_time"
       letterSpacing="#time_space"/>
-  <Label id="sec" text="{face/clock.second:02}" align="topRight" x="#sec_x" y="#sec_y"
-      font="f_sec" textColor="#sec" letterSpacing="#num_space"/>
+  <Label id="sec" text="{face/clock.second:02}" x="#sec_x" y="#sec_y" font="f_sec"
+      textColor="#sec" letterSpacing="#num_space"/>
   <Stack width="100%" height="#comp_d" y="#comps_y" direction="row" scrollable="false"
       clickable="false" paddingLeft="#comps_x" paddingRight="#comps_x" main="spaceBetween"
       style="bare">

@@ -42,10 +42,10 @@ until 3000 settings/locale: language=
 x wm
 until 3000 pm: depth 1
 x tree
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
 x clock hold
 until 3000 clock held
 x clock redraw
@@ -73,10 +73,10 @@ until 3000 settings/locale: language=
 x wm
 until 3000 pm: depth 1
 x tree
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
 
 # A swipe back that begins at 30 px, past the edge it is to begin at, over the row of Chinese: the
 # finger lets go 300 px further on, still on the row, and nothing is changed
@@ -102,10 +102,10 @@ until 3000 settings/locale: language=
 x wm
 until 3000 pm: depth 1
 x tree
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
 
 # Chinese by its row, in place
 x echo language 3 chinese
@@ -119,10 +119,10 @@ until 3000 settings/locale: language=
 x wm
 until 3000 pm: depth 1
 x tree
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
 x clock hold
 until 3000 clock held
 x clock redraw
@@ -143,10 +143,10 @@ until 3000 settings/locale: language=
 x wm
 until 3000 pm: depth 1
 x tree
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
 x clock hold
 until 3000 clock held
 x clock redraw
@@ -209,10 +209,10 @@ until 3000 settings/locale: language=
 x wm
 until 3000 pm: depth 1
 x tree
-x pixel 346 125
-until 3000 pixel 346 125:
-x pixel 346 219
-until 3000 pixel 346 219:
+x pixel {w-64} 125
+until 3000 pixel {w-64} 125:
+x pixel {w-64} 219
+until 3000 pixel {w-64} 219:
 x clock hold
 until 3000 clock held
 x clock redraw

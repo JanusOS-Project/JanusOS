@@ -15,7 +15,7 @@ x echo face some
 x tree
 x pixel 50 404
 x pixel 236 404
-x pixel 279 372
+x pixel {w-131} 372
 shot face_some_en.png
 
 x dc call power/saver_set on=1
@@ -23,7 +23,7 @@ until 15000 power/saver_set: status=0
 wait 1200
 x echo face saver
 x tree
-x pixel 279 372
+x pixel {w-131} 372
 shot face_saver_en.png
 x dc call power/saver_set on=0
 until 15000 power/saver_set: status=0
@@ -48,8 +48,8 @@ until 15000 settings/locale_set: status=0
 wait 1200
 x echo face low zh
 x tree
-x pixel 351 326
-x pixel 381 372
+x pixel {w-59} 326
+x pixel {w-29} 372
 shot face_low_zh.png
 
 x dc set power/battery percent=64 charging=1 millivolts=3900
@@ -57,8 +57,8 @@ x dc set health/steps steps=20000 goal=20000
 wait 1200
 x echo face charging zh
 x tree
-x pixel 330 423
-x pixel 279 372
+x pixel {w-80} 423
+x pixel {w-131} 372
 shot face_goal_charging_zh.png
 
 x dc set health/steps steps=0 goal=8000

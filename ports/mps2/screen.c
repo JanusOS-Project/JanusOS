@@ -65,8 +65,11 @@
 
 LOG_MODULE_REGISTER(sim_screen, CONFIG_JANUS_SIM_SCREEN_LOG_LEVEL);
 
-#define SCREEN_W 410
-#define SCREEN_H 494
+/* The panel the board has (janus,sim-panel): its size, and what its areas are on multiples of */
+#define PANEL_NODE   DT_NODELABEL(sim_panel)
+#define SCREEN_W     DT_PROP(PANEL_NODE, width)
+#define SCREEN_H     DT_PROP(PANEL_NODE, height)
+#define SCREEN_ALIGN DT_PROP(PANEL_NODE, pixel_align)
 /* Long enough for a bridge that is busy; after it the bridge is taken to be gone */
 #define ACK_TIMEOUT_MS 1000
 /* Longer than a touch panel's driver takes from one read of the panel to the next */
@@ -82,6 +85,8 @@ static struct screen_link *const s_link =
 
 BUILD_ASSERT(sizeof(struct screen_link) <= DT_REG_SIZE(DT_NODELABEL(host_link)),
 	     "the board's host_link is too small");
+BUILD_ASSERT(SCREEN_W % SCREEN_ALIGN == 0 && SCREEN_H % SCREEN_ALIGN == 0,
+	     "the panel's size is not aligned");
 
 static lv_display_t *s_disp;
 /* The bridge answered H; until it does, frames are not announced */
@@ -359,6 +364,19 @@ static bool boxes_out(void)
 	return (int32_t)(s_announced - __atomic_load_n(&s_link->copied, __ATOMIC_ACQUIRE)) > 0;
 }
 
+/* What LVGL is to redraw, grown as the watch's screen grows it (screen/screen.c) */
+static void round_area(lv_event_t *e)
+{
+	screen_align(lv_event_get_param(e), SCREEN_ALIGN);
+}
+
+/* Whether the panel takes the area */
+static bool takes(const lv_area_t *a)
+{
+	return a->x1 % SCREEN_ALIGN == 0 && a->y1 % SCREEN_ALIGN == 0 &&
+	       (a->x2 + 1) % SCREEN_ALIGN == 0 && (a->y2 + 1) % SCREEN_ALIGN == 0;
+}
+
 /*
  * Each box goes to the bridge as an F line; after a frame's last, wait for the bridge to have
  * copied them all. The acquire load of s_link->copied keeps LVGL's next writes to the frame
@@ -374,7 +392,11 @@ static void flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 		lv_display_flush_ready(disp);
 		return;
 	}
-	if (s_linked) {
+	if (!takes(area)) {
+		/* As a panel's driver refuses it: what was drawn there is not seen */
+		LOG_ERR("area %d,%d %dx%d is not on %d pixels", (int)area->x1, (int)area->y1,
+			(int)lv_area_get_width(area), (int)lv_area_get_height(area), SCREEN_ALIGN);
+	} else if (s_linked) {
 		send_line("F %d %d %d %d\n", (int)area->x1, (int)area->y1,
 			  (int)lv_area_get_width(area), (int)lv_area_get_height(area));
 		s_announced++;
@@ -439,6 +461,8 @@ lv_display_t *screen_create(void)
 	lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
 	lv_display_set_buffers(s_disp, s_fb, NULL, sizeof(s_fb), LV_DISPLAY_RENDER_MODE_DIRECT);
 	lv_display_set_flush_cb(s_disp, flush);
+	if (SCREEN_ALIGN > 1)
+		lv_display_add_event_cb(s_disp, round_area, LV_EVENT_INVALIDATE_AREA, NULL);
 	screen_port_blank(blank);
 
 	if (PANEL)

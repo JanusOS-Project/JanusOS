@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The screen of the HK10 ULTRA3 for the simulator, its size and what it takes, given as
+ * EXTRA_DTC_OVERLAY_FILE (docs/development/testing.md, "The ULTRA3's screen"). The panel's own
+ * node has the same numbers (boards/hk/hk10promax/hk10promax_sf32lb525uc6_ultra3.dts).
+ */
+
+&sim_panel {
+	width = <412>;
+	height = <496>;
+	pixel-align = <4>;
+};

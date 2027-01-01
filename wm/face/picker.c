@@ -1148,6 +1148,16 @@ fail:
 	return NULL;
 }
 
+/* The strip ends with its first and its last card in the middle, where the others stop, too */
+static void pad_ends(struct picker *pk)
+{
+	int32_t side;
+
+	gui_layout(pk->box);
+	side = (lv_obj_get_width(pk->strip) - lv_obj_get_width(pk->card[0])) / 2;
+	lv_obj_set_style_pad_hor(pk->strip, side, LV_PART_MAIN);
+}
+
 static int reveal(void)
 {
 	lv_obj_t *host = face_host();
@@ -1163,6 +1173,7 @@ static int reveal(void)
 	img = picture_of(host, NULL);
 	lv_obj_add_event_cb(pk->strip, scrolled, LV_EVENT_SCROLL_END, NULL);
 	lv_obj_add_event_cb(pk->strip, scroll_began, LV_EVENT_SCROLL_BEGIN, NULL);
+	pad_ends(pk);
 	gui_layout(pk->box);
 	lv_obj_scroll_by(pk->strip, -off_centre(pk->in_use), 0, LV_ANIM_OFF);
 	mark(pk->in_use);

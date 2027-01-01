@@ -22,7 +22,8 @@ x echo press one
 until 3000 press one
 x crown press
 wait 600
-p 293 247
+# Drawn on by one icon, 220/1024 of the width
+p {w*220+512/1024+205} 247
 wait 40
 m 260 247
 wait 40
@@ -31,7 +32,7 @@ wait 140
 r
 wait 600
 x launcher viewport
-until 3000 grid -88 0 zoom 220
+until 3000 grid -{w*220+512/1024} 0 zoom 220
 # Away from the clock: the slide goes on through what the crown turns around the press
 x crown phase -1
 wait 30
@@ -50,7 +51,7 @@ x wm
 until 3000 pm: depth
 x echo press two
 until 3000 press two
-p 293 247
+p {w*220+512/1024+205} 247
 wait 40
 m 260 247
 wait 40

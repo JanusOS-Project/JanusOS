@@ -44,7 +44,8 @@ wait 140
 r
 wait 1000
 x launcher viewport
-until 3000 grid -176 0 zoom 220 preview 0
+# Two icons on, of which the grid at rest has one every 220/1024 of the width
+until 3000 grid -{w*220+512/1024*2} 0 zoom 220 preview 0
 shot launcher_cache_panned.png
 x launcher cache
 until 3000 icons used

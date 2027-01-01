@@ -5,7 +5,7 @@
 # Usage: .github/ci.sh style
 #        .github/ci.sh host
 #        .github/ci.sh qemu main|main-apps|main-trace|main-replay|main-record|main-ram|
-#                           jbm|jbm-debug|jbm-chain [PART/PARTS]
+#                           main-ultra3|jbm|jbm-debug|jbm-chain [PART/PARTS]
 #        .github/ci.sh phone web|link|unowned|whole|ram
 #        .github/ci.sh e2e [quick|long [PART/PARTS]]
 #        .github/ci.sh twister PART/PARTS
@@ -102,7 +102,7 @@ host() {
 }
 
 qemu() {
-	local name=$1 part=${2-1/1} chain one
+	local name=$1 part=${2-1/1} chain one screen
 	if [[ $# -gt 1 && $name != jbm-chain ]]; then
 		echo "ci.sh: $name has no parts"
 		exit 2
@@ -138,6 +138,15 @@ qemu() {
 		build main-ram main -DJANUS_RAM_IMAGE=ON "${chain[@]}" \
 			-DJANUS_RAM_IMAGE_JBM_BUILD="$root/build/ci/jbm-ram"
 		tests main-ram -R 'ram_image' --no-tests=error
+		return ;;
+	main-ultra3)
+		# As main and main-apps, at the size of the HK10 ULTRA3's screen, which takes only areas
+		# on 4 pixels
+		screen="-DEXTRA_DTC_OVERLAY_FILE=$root/main/boards/mps2_ultra3.overlay"
+		build main-ultra3 main "$screen"
+		build main-ultra3-apps main "$screen" -DCONFIG_JANUS_TEST_APPS=y
+		check tests main-ultra3 --no-tests=error
+		check tests main-ultra3-apps --no-tests=error
 		return ;;
 	jbm)
 		build jbm jbm

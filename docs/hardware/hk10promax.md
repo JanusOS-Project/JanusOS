@@ -132,8 +132,10 @@ The IC has no ID of its own, and another one could answer the same after a reset
 other panel. Do not add it to the Pro Max or the Pro Max+ as a third one to try.
 
 The GUI runs at the panel's 412 by 496, as the screen's size and alignment come from the chosen display. What a
-page sizes in percent or aligns to an edge grows with it, the rows of Settings for one by two pixels. What it
-places by numbers stays where it is on the other watches.
+page sizes in percent or aligns to an edge grows with it, the rows of Settings for one by two pixels, and what
+stands in the middle is in the middle. What it places by numbers from the top or the left stays where it is on the
+other watches. The simulator has this screen as well
+([how](../development/testing.md#the-ultra3s-screen)).
 
 What else is on the board, and how it is known:
 

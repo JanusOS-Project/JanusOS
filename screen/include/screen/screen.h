@@ -58,6 +58,24 @@ lv_display_t *screen_start(const struct device *dev);
 void screen_touch(lv_display_t *disp);
 
 /**
+ * @brief Grow an area LVGL is to redraw to what the panel takes.
+ *
+ * For a display's LV_EVENT_INVALIDATE_AREA, whose parameter is the area. A port that draws its
+ * screen itself rounds with this as screen_start() does. The screen's sides are multiples of
+ * @p align, so the area stays on it.
+ *
+ * @param area  The area, on the screen.
+ * @param align The panel's pixel-align, in pixels.
+ */
+static inline void screen_align(lv_area_t *area, int32_t align)
+{
+	area->x1 -= area->x1 % align;
+	area->y1 -= area->y1 % align;
+	area->x2 += align - 1 - area->x2 % align;
+	area->y2 += align - 1 - area->y2 % align;
+}
+
+/**
  * @brief Attach a brightness change to the next visible frame on the GUI thread.
  * @param disp LVGL display.
  * @param percent Brightness from 0 to 100. Zero selects the lowest visible level.

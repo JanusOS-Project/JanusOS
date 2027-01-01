@@ -2,7 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Usage: tests/run.sh [output directory]
+# Usage: tests/run.sh [--ultra3] [output directory]
+#
+# With --ultra3 it runs one part alone, which a run without it leaves out, so that the two can go
+# side by side, each with a directory of its own: main's tests and those with the tests'
+# applications, both at the size of the HK10 ULTRA3's screen (main/boards/mps2_ultra3.overlay).
 #
 # First checks the tree against the rules of its AGENTS.md files (tools/check/), and that checker
 # with its own tests, and runs the phone's web page's tests with Node. Then runs every test under
@@ -23,7 +27,12 @@
 set -euo pipefail
 
 tests=$(cd "$(dirname "$0")" && pwd)
-out=${1:-$(west topdir)/build/tests}
+ultra3=
+if [[ ${1:-} == --ultra3 ]]; then
+	ultra3=-ultra3
+	shift
+fi
+out=${1:-$(west topdir)/build/tests$ultra3}
 # Absolute: the builds hand it on to their tests, which run in directories of their own
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -37,6 +46,34 @@ fail() {
 	echo "run.sh: FAILED: $1"
 	failed+=("$1")
 }
+
+# How it went, for the end
+result() {
+	if ((${#failed[@]} > 0)); then
+		echo "run.sh: ${#failed[@]} steps failed:"
+		printf 'run.sh: FAILED: %s\n' "${failed[@]}"
+		exit 1
+	fi
+	echo "run.sh: every step passed"
+}
+
+board=mps2/an521/cpu0/janus
+if [[ -n $ultra3 ]]; then
+	for apps in n y; do
+		dir=$out/main_apps_$apps
+		rm -rf "$dir"
+		if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b "$board" -d "$dir" "$tests/../main" -- \
+		   "-DEXTRA_DTC_OVERLAY_FILE=$tests/../main/boards/mps2_ultra3.overlay" \
+		   -DCONFIG_JANUS_TEST_APPS=$apps; then
+			ctest --test-dir "$dir" -j 8 --no-tests=error --output-on-failure ||
+				fail "ctest of main at the ULTRA3's size, the tests' applications: $apps"
+		else
+			fail "build of main at the ULTRA3's size, the tests' applications: $apps"
+		fi
+	done
+	result
+	exit
+fi
 
 python3 -I "$tests/../tools/check/check.py" || fail "check"
 python3 -I "$tests/../tools/check/test_check.py" || fail "check's own tests"
@@ -75,7 +112,6 @@ save_logs() {
 	done < <(find "$dir" -name handler.log ! -path "$to/*")
 }
 
-board=mps2/an521/cpu0/janus
 platforms=(-p "$board" -p qemu_cortex_m3)
 dir=$out/${board//\//_}
 rm -rf "$dir"
@@ -334,9 +370,5 @@ else
 	fail "build of the RAM image"
 fi
 
-if ((${#failed[@]} > 0)); then
-	echo "run.sh: ${#failed[@]} steps failed:"
-	printf 'run.sh: FAILED: %s\n' "${failed[@]}"
-	exit 1
-fi
-echo "run.sh: every step passed"
+echo "run.sh: left out: the tests at the size of the ULTRA3's screen (--ultra3)"
+result

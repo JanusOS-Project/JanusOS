@@ -19,9 +19,9 @@
   </Row>
   <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
   <Label id="percent" text="{settings/display.brightness}%" align="top" y="86" font="percent"/>
-  <Slider id="level" x="140" y="140" width="130" height="300" direction="column" radius="44" min="5"
-      max="100" step="5" color="0xffffff" background="0xffffff" backgroundOpacity="38" crown="true"
-      crownDefault="true" bind="settings/display.brightness"/>
-  <Label id="light" text="&#xE518;" x="179" y="366" font="light" textColor="0xffffff"
+  <Slider id="level" align="top" y="140" width="130" height="300" direction="column" radius="44"
+      min="5" max="100" step="5" color="0xffffff" background="0xffffff" backgroundOpacity="38"
+      crown="true" crownDefault="true" bind="settings/display.brightness"/>
+  <Label id="light" text="&#xE518;" align="top" y="366" font="light" textColor="0xffffff"
       checkedTextColor="0x1c1c1e"/>
 </Page>

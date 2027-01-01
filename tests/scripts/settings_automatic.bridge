@@ -37,7 +37,7 @@ x dc get settings/time
 until 3000 settings/time: 
 x tree
 wait 100
-x pixel 300 126
+x pixel {w-110} 126
 wait 60
 x clock hold
 until 3000 clock held
@@ -60,7 +60,7 @@ x dc get settings/time
 until 3000 settings/time: 
 x tree
 wait 100
-x pixel 356 126
+x pixel {w-54} 126
 wait 60
 x clock hold
 until 3000 clock held

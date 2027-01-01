@@ -34,7 +34,7 @@
       textAlign="center" textColor="0xff453a">
     <When bind="daytime.same" equals="0" hidden="true"/>
   </Label>
-  <Stack x="22" y="162" width="366" height="116" direction="row" main="spaceBetween"
+  <Stack align="top" y="162" width="366" height="116" direction="row" main="spaceBetween"
       cross="center" gap="0" style="bare" scrollable="false">
     <Picker id="hour" style="field" width="167" height="116" min="0" max="23" format="%02d"
         wrap="true" crown="true" crownDefault="true" bind="daytime.hour" onChange="daytimeHour"
@@ -47,7 +47,7 @@
         caption="@settings.minute" captionTextStyle="footnote" captionTextColor="0x8e8e93"
         optionTextStyle="numeral" optionTextColor="0x8e8e93"/>
   </Stack>
-  <Stack x="40" y="358" width="330" height="64" direction="row" gap="12" style="bare"
+  <Stack align="top" y="358" width="330" height="64" direction="row" gap="12" style="bare"
       scrollable="false">
     <Row id="cancel" width="159" height="64" background="0x2c2c2e" pressedBackground="0x3a3a3c"
         style="pill" main="center" close="true">
