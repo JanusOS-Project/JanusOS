@@ -48,7 +48,7 @@ set(chain_taken ${chain_dir}/taken.bin)
 set(chain_taken_tests self self_back self_twin self_cut_receive self_cut_trial back_cut
     torn_update torn_back self_wrong table_lost_a table_lost_b mend mend_torn main_lost
     janus_cut)
-set(chain_tests given_back given_back_cut torn_vendor torn_menu no_page
+set(chain_tests given_back given_back_cut torn_vendor torn_menu torn_pages not_a_table no_page
     not_back no_table strange not_offered ram stay_not given_back_wrong
     given_back_wrong_menu_a given_back_wrong_menu_b charger)
 # A watch JBM installs nothing on, for its model or for its flash, and stays on

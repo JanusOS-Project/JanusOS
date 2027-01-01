@@ -145,12 +145,32 @@ or by the table at 0x0, which nothing here writes. That one runs the watch's own
 JBM is in slot A. JBM then finds a backup that does not read and tries again, without trusting it: it goes
 back if
 
+- the backup's block holds what a write of the table that was cut can leave there, and nothing else,
 - what still reads of the backup does not run one of JBM's own slots,
 - the boot record, read raw, has nothing begun, since a takeover that was cut leaves such a backup too,
 - its own bytes are in one of the two original slots and not in the other, which is the slot to go to,
 - and that slot passes the same checks as ever, and is not the one JBM runs from.
 
 A mistake in finding its own bytes puts JBM in neither slot or in both, and then nothing is written.
+
+The first of these is for a watch JBM does not know, whose vendor may keep something else in that block, a
+boot loader for example. To write the table there would destroy it. Whoever writes the table, JBM or the
+watch's own update, erases the block and then writes the table's pages and the state's page, and no others.
+So the way back reads the whole block first and takes each page by itself, as the order in which the update
+writes them is not known:
+
+- A page that does not read, by its ECC, is one torn or gone bad. An erased one is not written yet, or again.
+- A page of the table has what the table at 0x0 has there, as the backup is a copy of it. Only what an update
+  may change can differ: the image headers of the two slots, which slot runs, and the bytes after the table's
+  end, where the watch's own update leaves what was in its buffer. If the first page has the magic and the two
+  slots in the places the table at 0x0 has them, it is a table, and its other pages are not compared.
+- The state's page begins with the magic, and every page after it is erased.
+
+If any page is something else, the block is not JBM's to write: nothing is, and the log and the menu say that
+the backup table's block holds something else. The restore the user confirms takes the same road there, so it
+writes nothing either. Only a block of which no page reads cannot be told from a torn table, and is taken for
+one. None of this is asked once the boot record has anything begun, nor in the old places: JBM takes over only
+watches it knows, and there the block is the table's.
 
 The backup's block may have gone bad and been swapped for a spare one. The boot loader reads the table
 there, so the way back does too: it finds the newest table of bad blocks itself, before any driver runs,
@@ -417,7 +437,9 @@ simulated NAND [plays a chip](storage.md#flash-chips-the-driver-does-not-know) t
 both the watch's own firmware has to be what the boot loader starts, with the backup table's block alone
 changed. `given_back_cut` ends the power in each write of that, and again in each write of the second try.
 `torn_vendor` does the same from a backup that the watch's own update left torn, and has each condition of
-going on from it fail. `not_back` has what is refused, with the reason the web page reads, `no_table` a chip
+going on from it fail. `torn_pages` goes back from all that a write of the table can leave, its pages written
+in either order, and `not_a_table` from no block that holds something else, which has to stay as it is to the
+byte. `not_back` has what is refused, with the reason the web page reads, `no_table` a chip
 JBM makes no table on, `strange` the restore of a layout nobody knows, and `not_offered` the menus without a
 restore, a watch taken over whose boot record is empty among them. `ram` loads a program into RAM on each
 kind of watch, and holds that nothing is written and no start counted.

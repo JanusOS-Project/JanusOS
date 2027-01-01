@@ -14,7 +14,9 @@
  *      at the ECC, says nothing: the record tells the two apart, and the slot running is told by
  *      this program's own bytes (own.h). A watch whose slots are in the old places, by 0x0
  *      (boot/layout.h), is taken over whatever the two say, a backup that runs none of JBM's slots
- *      there being as one that does not read
+ *      there being as one that does not read. With nothing in the record, what does not read may
+ *      be no backup at all, but something else the vendor keeps in its block: it has to be what a
+ *      cut can leave of a table (check_torn())
  *   2. not taken over, the table in effect running the original slot JBM came into: the record has
  *      nothing begun, as from the takeover's first write on either original slot may be written
  *      over; the other original slot holds a program, as the menu's restore checks it (restore.h),
@@ -112,10 +114,62 @@ static bool begun(void)
 }
 
 /*
+ * Whether a table in the backup's block may have byte at at, s_t being the table at 0x0: it is a
+ * copy of that one but for what an update of the watch's own firmware may change, the code slots'
+ * image headers and the slot that runs. That update writes whole pages out of a buffer it does not
+ * clear, so that anything may follow the table's end on its last page
+ */
+static bool table_has(size_t at, uint8_t byte)
+{
+	const size_t imgs = offsetof(struct ftab, imgs);
+	size_t part;
+
+	if (at >= offsetof(struct ftab, running_imgs))
+		return at < FTAB_INFO_OFFSET;
+	part = at < imgs ? 0 : 2 + (at - imgs) / sizeof(struct ftab_img);
+	return part == FTAB_PART_CODE_A || part == FTAB_PART_CODE_B ||
+	       ((const uint8_t *)&s_t)[at] == byte;
+}
+
+/*
+ * Whether the backup's block, which has no whole table, has one that was cut or has gone bad, and
+ * not something else of the vendor's, which the way back would destroy; s_t is the table at 0x0.
+ * Whoever writes the table erases the block, then writes the table's pages and the state's, in
+ * whatever order, and no others. So each page of the block does not read, or has nothing but what
+ * the table has there, the state's its magic first, the rest erased. With first the first page is
+ * known to be the table's, and its others are not looked at. 0, or why not
+ */
+static int check_torn(bool first, const char **why)
+{
+	const uint32_t magic = FTAB_MAGIC, end = s_g.pages_per_block * page_size();
+
+	for (uint32_t off = first ? FTAB_INFO_OFFSET : 0; off < end; off += page_size()) {
+		int rc = early_read(BACKUP_OFF + off, s_page, page_size());
+
+		if (rc == -EBADMSG)
+			continue;
+		if (rc != 0) {
+			*why = "the backup table's block does not read";
+			return rc;
+		}
+		if (off == FTAB_INFO_OFFSET && memcmp(s_page, &magic, sizeof(magic)) == 0)
+			continue;
+		for (size_t i = 0; i < page_size(); i++) {
+			if (s_page[i] != 0xff && !table_has(off + i, s_page[i])) {
+				*why = "the backup table's block holds something else";
+				return -EEXIST;
+			}
+		}
+	}
+	return 0;
+}
+
+/*
  * The table the boot loader goes by, into s_t: the backup, with its state; where it does not read,
  * the one at 0x0, and *torn. An original one's code slots are compared with 0x0's, of a backup that
- * does not read too if as much of it does, on a watch JBM has begun nothing on. In the old places a
- * backup that runs none of JBM's slots is as one torn. 0, or why not in *why
+ * does not read too if as much of it does, on a watch JBM has begun nothing on. There what does not
+ * read has to have been a table, too (check_torn()). In the old places a backup that runs none of
+ * JBM's slots is as one torn. 0, or why not in *why
  */
 static int read_tables(bool *torn, const char **why)
 {
@@ -123,6 +177,7 @@ static int read_tables(bool *torn, const char **why)
 	struct ftab_part a, b;
 	enum ftab_slot jbm;
 	uint32_t info[2];
+	bool first;
 	int rc;
 
 	rc = read_main(why);
@@ -142,13 +197,16 @@ static int read_tables(bool *torn, const char **why)
 		*torn = true;
 	if (*torn && (layout_is_old() || begun()))
 		return read_main(why);
-	if ((!*torn || (early_read(BACKUP_OFF, &s_t, slots) == 0 && s_t.magic == FTAB_MAGIC)) &&
-	    (memcmp(&a, &s_t.part[FTAB_PART_CODE_A], sizeof(a)) != 0 ||
-	     memcmp(&b, &s_t.part[FTAB_PART_CODE_B], sizeof(b)) != 0)) {
+	first = !*torn || (early_read(BACKUP_OFF, &s_t, slots) == 0 && s_t.magic == FTAB_MAGIC);
+	if (first && (memcmp(&a, &s_t.part[FTAB_PART_CODE_A], sizeof(a)) != 0 ||
+		      memcmp(&b, &s_t.part[FTAB_PART_CODE_B], sizeof(b)) != 0)) {
 		*why = "the two tables do not agree";
 		return -EINVAL;
 	}
-	return *torn ? read_main(why) : 0;
+	if (!*torn)
+		return 0;
+	rc = read_main(why);
+	return rc != 0 ? rc : check_torn(first, why);
 }
 
 /* Where a partition of the table is in the flash, or UINT32_MAX for past the chip */

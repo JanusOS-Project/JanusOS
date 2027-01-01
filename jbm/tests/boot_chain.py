@@ -116,6 +116,15 @@
 #   torn_menu       the same with a chip JBM writes, by the menu's restore: it writes nothing and
 #                   restarts, and the next start goes back, also if another client is let in between
 #                   the two. What that start refuses the menu says
+#   torn_pages      the backup table's block as a write of it that was cut can leave it, whoever
+#                   wrote it and in whatever order its pages went in: erased, some of its pages
+#                   there, the last of them torn or not, one page of a whole table or all of them
+#                   not reading. Gone back from all the same
+#   not_a_table     something else in that block, which the vendor keeps there on a watch JBM does not
+#                   know: a boot loader, from the block's first page on or further on, whether its
+#                   first page reads or not, and what else no write of a table leaves. Nothing is
+#                   written, by the way back or by the menu's restore, and the log, the menu and the
+#                   web page say why
 #   no_page         nobody is ever allowed on a watch JBM installs nothing on, or a watch JBM installs
 #                   on is restarted from the web page, and nobody is there after: three starts that wait
 #                   for the page and restart, then the watch's own firmware runs
@@ -275,6 +284,8 @@ INSTALL_WRITES = 9
 # six pages and its state's; then CONFIRMED
 BEFORE_TABLE = {'A': 5, 'B': 7}
 TABLE_WRITES = 8
+# The pages of the backup table, its state's the last
+TABLE_PAGES = 7
 # A byte of each page of the backup table for a write to get wrong, what counts in it if anything
 # does: where slot A is, and slot B; how much of A's program is copied, and of B's; which of them
 # runs; the state's magic, and the slot it names
@@ -1417,6 +1428,103 @@ def torn_refused(w, state):
         off = w.flash.slot(other(jbm), w.flash.main())[0]
         refused('JBM in the slot to go back to', "the vendor's other slot is the one JBM is in",
                 came_from=off, torn=False)
+
+
+def put_block(w, block, torn=()):
+    """The backup table's block made this, erased after it, and these pages of it not to read."""
+    w.flash.write(BLOCK, block.ljust(BLOCK, b'\xff'))
+    for page in torn:
+        w.flash.tear(BLOCK + page * PAGE)
+
+
+def updated_backup(w):
+    """The backup table as the watch's own update writes it: out of a buffer that is not cleared, so
+    that other bytes follow the table and the state on their last pages; and with another length of
+    the image in each slot than 0x0 has, as an update that says how long its image is leaves it."""
+    block = bytearray(w.flash.backup()[:TABLE_PAGES * PAGE])
+    for at, end in ((vendor_watch.FTAB_SIZE, vendor_watch.INFO_OFFSET),
+                    (vendor_watch.INFO_OFFSET + 8, len(block))):
+        block[at:end] = some_code(end - at)
+    for part in PART.values():
+        struct.pack_into('<I', block, 0x1000 + (part - 2) * 512, 0x123400)
+    return bytes(block)
+
+
+def case_torn_pages(w):
+    # JBM in slot A, which the boot loader starts by 0x0 where the backup is not there
+    just_put(w, 'A')
+    base = Flash(w.flash.path + '.base', w.a.record)
+    w.flash.copy_to(base.path)
+    table, pages = updated_backup(w), range(TABLE_PAGES)
+    states = [('erased', (), ()), ('no page reads', pages, pages)]
+    states += [(f'page {p} does not read', pages, (p,)) for p in pages]
+    for order, name in ((pages, 'the first'), (pages[::-1], 'the last')):
+        for n in range(1, TABLE_PAGES + 1):
+            there = order[:n]
+            states.append((f'{name} {n} pages there, page {there[-1]} torn', there, there[-1:]))
+            if n < TABLE_PAGES:
+                states.append((f'{name} {n} pages there', there, ()))
+    for chip in ('unlisted', 'known'):
+        for name, there, torn in states if chip == 'unlisted' else states[:2]:
+            base.copy_to(w.flash.path)
+            w.flash.play(chip)
+            put_block(w, b''.join(table[p * PAGE:(p + 1) * PAGE] if p in there else b'\xff' * PAGE
+                                  for p in pages), torn)
+            w.flash.set_count(START_LIMIT)
+            goes_back(w, 'A', f'a chip {chip}, {name}')
+    base.remove()
+
+
+def some_code(length):
+    """Bytes that are no table's, nor erased, as a program's are."""
+    return b''.join(struct.pack('<I', zlib.crc32(struct.pack('<I', i)) & 0x7f7f7f7f)
+                    for i in range((length + 3) // 4))[:length]
+
+
+def not_tables(table):
+    """What the vendor of another watch may keep in the block, table being the one at 0x0: what it
+    is, the block, and its pages that do not read."""
+    # Its vectors, in the SRAM, then its code
+    boot = struct.pack('<II', 0x20050000, 0x20020401) + some_code(0x10000 - 8)
+    state, pages = vendor_watch.INFO_OFFSET, len(boot) // PAGE
+    return (('a boot loader', boot, ()),
+            ('a boot loader, its first page not reading', boot, (0,)),
+            ('a boot loader, one page of it reading', boot, range(pages - 1)),
+            ('a boot loader after an erased page', b'\xff' * PAGE + boot, ()),
+            ("a boot loader from the state's page on", b'\xff' * state + boot, ()),
+            ("a boot loader past the state's page", b'\xff' * (state + PAGE) + boot, ()),
+            ('a boot loader behind a table', table.ljust(state + PAGE, b'\xff') + boot, ()),
+            ('a table of another magic', b'SECF' + table[4:], ()),
+            ('zeros', bytes(BLOCK), ()))
+
+
+def case_not_a_table(w):
+    why = "the backup table's block holds something else"
+    said = f'jbm: JBM did not come up {START_LIMIT} times in a row, nothing written: {why} ('
+    # A chip only read, then one JBM writes, whose menu's restore takes the same road. All of them
+    # once, the first few from slot B and by that road too
+    for (tables, model), chip, flags, kinds in (
+            (WATCHES[1], 'unlisted', BACKUP_ONLY, {'A': None, 'B': 3}),
+            (WATCHES[0], 'known', 0, {'A': 2, 'B': 1})):
+        for jbm in PART:
+            just_put(w, jbm, tables, model, chip=chip)
+            main = w.flash.main()[:vendor_watch.FTAB_SIZE]
+            # The boot loader of such a watch finds its slot in its own way
+            w.came_from = w.flash.slot(jbm, main)[0]
+            for name, block, torn in not_tables(main)[:kinds[jbm]]:
+                what = f'{name}, a chip {chip}, JBM in {jbm}'
+                w.power_off()
+                put_block(w, block, torn)
+                before = w.flash.chip()
+                if chip == 'unlisted':
+                    w.flash.set_count(START_LIMIT)
+                else:
+                    ask_back(w, what)
+                s = only_read(w, f'Not restored: {why}.', flags, True, what)
+                s.expect(s.has(said), f'{what}: the log does not say why')
+                s.expect(w.flash.chip() == before and
+                         w.flash.backup() == block.ljust(BLOCK, b'\xff'), f'{what}: written')
+            w.came_from = None
 
 
 def case_no_page(w):
@@ -2619,6 +2727,7 @@ CASES = {'self': case_self, 'self_back': case_self_back,
          'back_cut': case_back_cut, 'torn_back': case_torn_back,
          'given_back': case_given_back, 'given_back_cut': case_given_back_cut,
          'torn_vendor': case_torn_vendor, 'torn_menu': case_torn_menu,
+         'torn_pages': case_torn_pages, 'not_a_table': case_not_a_table,
          'no_page': case_no_page, 'not_back': case_not_back, 'no_table': case_no_table,
          'strange': case_strange, 'not_offered': case_not_offered, 'ram': case_ram,
          'charger': case_charger,
