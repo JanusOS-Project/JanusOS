@@ -24,7 +24,8 @@ foreground moves away.
   clear of the panel's rounded corners at both ends. Its scroll indicator comes by itself.
 - Put what is looked up or set once on `general.xml` and what is about the body on
   `health.xml`. A row in `root.xml` is for what is wanted often: give it the markup of the rows
-  there, a symbol on a round tile of its own color, white on it at 4.5:1, and no chevron.
+  there, a symbol on a round tile of its own color, white on it at 4.5:1, and no chevron. Add
+  each new row to the tables of `tests/wm/test_rows.c`.
 - Go no deeper than three pages over the root, which is all the page manager opens.
 - Keep what cannot be taken back on a page of its own, as `forget.xml` has it, with Cancel.
 - Bind values to topics in the page. Do not copy a topic through the controller.
@@ -54,7 +55,7 @@ foreground moves away.
 ## Verification
 
 Run `tests/wm/` for catalog validation, launcher placement, the app manager
-rows, this controller and its pages. Run the `qemu_launcher_settings` CTest for
+rows, this controller, its pages and the rows that open them. Run the `qemu_launcher_settings` CTest for
 opening and leaving Settings, and `qemu_settings_about`,
 `qemu_settings_datetime`, `qemu_settings_time_set`, `qemu_settings_automatic`,
 `qemu_settings_language`, `qemu_settings_language_phone`, `qemu_settings_daily`,

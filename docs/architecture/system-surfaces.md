@@ -786,7 +786,7 @@ shares with the battery panel:
 | Automatic time | The switch, a page each for the date and the time | The `qemu_settings_automatic` test and `qemu_link_whole_automatic` with a phone; screenshots in both languages; the `settings_datetime` and `settings_time_set` tables pass on the watch |
 | Language of the phone | The first row of the Language page | The `qemu_settings_language_phone` test and `qemu_link_whole_language` with a phone; screenshots in both languages |
 | Phone | The Phone page, the page to unpair, the phone panels | The `qemu_phone_panels` test and screenshots in both languages, `qemu_link_page_panel` with a web page; pairing with a real phone on the watch |
-| Two levels | The pages Health and General, and the root with six rows and their icons | The `qemu_settings_about`, `qemu_settings_daily` and `qemu_targets` tests; screenshots in both languages and of both screens |
+| Two levels | The pages Health and General, and the root with six rows and their icons | The suite "rows of settings" of `tests/wm/`; the `qemu_settings_about`, `qemu_settings_daily` and `qemu_targets` tests; screenshots in both languages and of both screens |
 | Daily | Display & Brightness, Vibration, Do Not Disturb and the reminder to get up, with the pages under them; the root's `Scroll` | The `qemu_settings_daily` and `qemu_settings_quiet` tests; screenshots in both languages; the `settings_quiet` and `daily_pages` tables pass on the watch |
 | P17 | Set sends `time/set_local`, reply handling, notices | Month ends, leap years, Cancel and a failed write pass in QEMU; the `settings_time_set` table passes on the watch |
 
@@ -804,6 +804,11 @@ shares with the battery panel:
 - `page_closed`: once, with the page gone, for each way a page closes and each
   way its opening is given up; none for a swipe that springs back, a home page
   or a surface without the member; after `leave` for the pages left open.
+- The rows: the six of the root in their order, each with its title in both
+  languages, its symbol, which the font must have, and its tile's color; those of
+  General and Health; the page that a tap on each opens, by its title and its
+  name; each page as the base of a stack; and the root's list where it was
+  after two pages over it have closed, by the chevron and by the edge.
 - Settings: `enter` sends one refresh and returns before it is handled,
   About's labels against its topics, a language change on the same labels,
   and no page, subscription or LVGL memory left once About is closed.

@@ -40,6 +40,7 @@ target_sources(app PRIVATE
 	test_moment.c
 	test_datemath.c
 	test_datetime.c
+	test_rows.c
 	test_settings.c
 	test_preferences.c
 	test_phone.c
