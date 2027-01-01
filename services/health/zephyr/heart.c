@@ -66,8 +66,6 @@ static struct heart_extra s_extra;
 /* Held for a copy: the accelerometer's collector and the system work queue wait for it */
 static K_MUTEX_DEFINE(s_data);
 static bool s_on;
-/* Which start it is: what was fetched before the last one is not of this one */
-static unsigned s_start;
 static struct align s_align;
 static struct light s_lights[LIGHTS];
 static unsigned s_first, s_count;
@@ -121,20 +119,17 @@ static int take(struct light *l)
 static void second(const struct device *dev, const struct sensor_trigger *trigger)
 {
 	struct light l = { 0 };
-	unsigned start;
 	int rc;
 
 	ARG_UNUSED(dev);
 	ARG_UNUSED(trigger);
-	k_mutex_lock(&s_data, K_FOREVER);
-	start = s_start;
-	k_mutex_unlock(&s_data);
 	rc = take(&l);
 	if (rc == -EAGAIN)
 		return;
 	l.came_ms = k_uptime_get_32();
 	k_mutex_lock(&s_data, K_FOREVER);
-	if (s_on && start == s_start) {
+	/* Not one that was stopped since: this queue goes before every thread that stops one */
+	if (s_on) {
 		s_heard = l.came_ms;
 		if (rc) {
 			s_error = rc;
@@ -318,7 +313,6 @@ int heart_hw_start(heart_sink_t sink, void *user)
 	s_user = user;
 	k_mutex_lock(&s_data, K_FOREVER);
 	align_begin(&s_align);
-	s_start++;
 	s_first = s_count = 0;
 	s_error = 0;
 	s_heard = k_uptime_get_32();
