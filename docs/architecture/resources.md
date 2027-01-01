@@ -243,9 +243,9 @@ for the same owner, path, revision and language. The owner sees
 with nothing left to release is final and `gui_preload_error()` reports
 "staging budget exceeded".
 
-The outlines of the packs in three weights take 26 KB in English and 188 KB in Chinese, beside
+The outlines of the packs in three weights take 29 KB in English and 194 KB in Chinese, beside
 92 KB a weight for the tables before them. With the system's pages, a slide's neighbours and the
-control center 783 KB of 1,280 KiB (1,311 KB) are staged at most in Chinese, also as
+control center 790 KB of 1,280 KiB (1,311 KB) are staged at most in Chinese, also as
 the language changes. `qemu_first_start_zh` says how much it is. A new character in the packs takes
 0.7 KB of that, its outlines in three weights.
 

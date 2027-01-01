@@ -20,8 +20,12 @@ foreground moves away.
   `page_closed` too. When a change fails, leave the page alone and
   say so with `notice_show()`, in at most about 24 Latin letters, a line of it.
 - Give a page over the root the title bar of `about.xml`, with its title alone
-  changed, and its row in `root.xml` the markup of the About row. Keep the list
+  changed, and its row the markup of the About row in `general.xml`. Keep the list
   clear of the panel's rounded corners at both ends. Its scroll indicator comes by itself.
+- Put what is looked up or set once on `general.xml` and what is about the body on
+  `health.xml`. A row in `root.xml` is for what is wanted often: give it the markup of the rows
+  there, a symbol on a round tile of its own color, white on it at 4.5:1, and no chevron.
+- Go no deeper than three pages over the root, which is all the page manager opens.
 - Keep what cannot be taken back on a page of its own, as `forget.xml` has it, with Cancel.
 - Bind values to topics in the page. Do not copy a topic through the controller.
 - Let the mark of a choice follow the service, as on the Language page: a tap moves it only

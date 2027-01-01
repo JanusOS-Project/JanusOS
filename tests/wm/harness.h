@@ -180,7 +180,7 @@ void test_moment(void);
 void test_datemath(void);
 /* Settings' Date & Time page over its root, staged by the runner (test_datetime.c) */
 void test_datetime(void);
-/* Settings' controller, and its root, staged by the runner, with About and Language over it
+/* Settings' controller, and its root, staged by the runner, with About and Language over General
  * (test_settings.c) */
 #define TEST_SETTINGS_ROOT "S:system/preferences/root.xml"
 void test_settings(void);

@@ -42,7 +42,8 @@ chain of conditions in [icons.c](../../wm/launcher/icons.c).
   design: the root list, About, Date & Time, and Language; since a
   phone can be paired with, Phone; and the switches and times of what the
   watch does by itself: Display & Brightness, Vibration, Do Not Disturb and
-  the reminder to get up.
+  the reminder to get up. The root has the six rows that are wanted most or
+  lead to the others, which are on the pages Health and General.
 - [Now Playing](now-playing.md), whose document has its page and what it follows.
 - The generic page mechanisms the surface needs, usable by any later
   system surface or application: closing a page from a control, rows
@@ -178,13 +179,31 @@ cancellable replies on `gui_dc_exec()`, as the
 ### Pages
 
 The pages follow the approved Settings design: black background, grouped
-rows on a darker fill with rounded corners, no row icons, a title bar with
-the clock on the right, and a back chevron with the page title on every
-page but the root. The screen is 410×494.
+rows on a darker fill with rounded corners, a title bar with the clock on the
+right, and a back chevron with the page title on every page but the root, whose
+rows alone have icons. The sizes below are those of the 410×494 screen; the
+412×496 one has the same pages.
+
+```text
+root ─┬─ phone ───── forget
+      ├─ quiet ───── quiet_for, daytime
+      ├─ display ─── timeout
+      ├─ vibration
+      ├─ health ──── sit ──────── interval, daytime
+      └─ general ─┬─ about
+                  ├─ datetime ─── date, time
+                  └─ language
+```
+
+Three pages over the root is as deep as the page manager goes
+(`CONFIG_JANUS_PM_DEPTH`): `date`, `time`, `interval` and the reminder's
+`daytime` can have no page under them, which would not open.
 
 | Page | Content | Stage |
 | --- | --- | --- |
-| `root` | Rows About, Date & Time, Language, Phone, Display & Brightness, Vibration, Do Not Disturb and Reminder to Get Up; each opens its page and comes with it | About, P15, P16, Phone, Daily |
+| `root` | Rows Phone, Do Not Disturb, Display & Brightness, Vibration, Health and General, each with an icon; each opens its page | Two levels |
+| `health` | What is about the body: the row Reminder to Get Up | Two levels |
+| `general` | What is looked up or set once: rows About, Date & Time and Language | Two levels |
 | `about` | Name, JanusOS Version, Model, Serial Number, Storage as a label over a value, bound to their topics; one `Scroll` crown target | About |
 | `datetime` | [Who sets the clock](#who-sets-the-clock): the switch Set Automatically with a phone, and rows for the date and the time while they are set by hand | Automatic time |
 | `date`, `time` | Year, month and day, or hour and minute, as range `Picker`s; Cancel and Set | P15 editing, P17 writing |
@@ -201,12 +220,40 @@ page but the root. The screen is 410×494.
 | `daytime` | [A time of the day](#a-time-of-the-day): hour and minute; Cancel and Set | Daily |
 
 [`root.xml`](../../assets/system/preferences/root.xml) is a title bar over
-one column of rows. A row is a `Row` in the page's `row` style, 366×84 px,
-with a `headline` title and a chevron. A page adds its row by repeating
-the four lines of the About row with its own `id`, `page` and title. The
-rows are in a `Scroll`, a crown target, as four fit above the panel's
-rounded corners and there are more. It ends with the 40 px of room that
-About has.
+one column of rows. A row is a `Row` in the page's `row` style, 366×84 px: a
+white symbol of 32 px on a round tile of 48 px, and a `headline` title. All six
+open a page, and the tile says so well enough: a chevron at the end of each
+would say the same thing six times. The rows are in a `Scroll`, a crown target,
+as four fit above the panel's rounded corners and there are six. It ends with
+the 40 px of room that About has.
+
+A tile has the color its thing has elsewhere. White on each has a contrast of
+4.6:1 or more, over the 4.5:1 that the `legible` check asks of a text; it leaves
+icons out.
+
+| Row | Symbol | Tile |
+| --- | --- | --- |
+| Phone | `mobile` | 0x208239, a dark green |
+| Do Not Disturb | `dark_mode`, the moon | 0x5e5ce6, the violet of its button in the control center |
+| Display & Brightness | `light_mode`, the sun | 0x0071e3, a blue |
+| Vibration | `mobile_vibrate` | 0xd70015, a red |
+| Health | `favorite`, the heart | 0xd62e7c, a pink that is told from Vibration's red above it |
+| General | `settings`, the gear | 0x6e6e73, a gray as the launcher's gear has, darker for the contrast |
+
+[`general.xml`](../../assets/system/preferences/general.xml) and
+[`health.xml`](../../assets/system/preferences/health.xml) are lists of rows
+under the title bar of a page over the root. Their rows are of the same height,
+with a title and a chevron and without an icon, as on every page below the root.
+A page that belongs to one of them gets its row by repeating the four lines of
+one that is there with its own `id`, `page` and title; a switch in such a row is
+the one of `vibration.xml`. The list is a `Scroll` already, so that nothing else
+changes once there are more rows than fit. A row in the root itself is for what is
+wanted often, or for a page of several others.
+
+Going back from a page finds the one below as it was left, its list too: it stays
+in the page manager's stack and is never built again. Opening a page directly, by
+`pm_page_build()` or as the base of a stack, goes by its name, which does not say
+where its row is.
 
 A page over the root starts with the title bar of
 [`about.xml`](../../assets/system/preferences/about.xml): one `Row` with
@@ -739,6 +786,7 @@ shares with the battery panel:
 | Automatic time | The switch, a page each for the date and the time | The `qemu_settings_automatic` test and `qemu_link_whole_automatic` with a phone; screenshots in both languages; the `settings_datetime` and `settings_time_set` tables pass on the watch |
 | Language of the phone | The first row of the Language page | The `qemu_settings_language_phone` test and `qemu_link_whole_language` with a phone; screenshots in both languages |
 | Phone | The Phone page, the page to unpair, the phone panels | The `qemu_phone_panels` test and screenshots in both languages, `qemu_link_page_panel` with a web page; pairing with a real phone on the watch |
+| Two levels | The pages Health and General, and the root with six rows and their icons | The `qemu_settings_about`, `qemu_settings_daily` and `qemu_targets` tests; screenshots in both languages and of both screens |
 | Daily | Display & Brightness, Vibration, Do Not Disturb and the reminder to get up, with the pages under them; the root's `Scroll` | The `qemu_settings_daily` and `qemu_settings_quiet` tests; screenshots in both languages; the `settings_quiet` and `daily_pages` tables pass on the watch |
 | P17 | Set sends `time/set_local`, reply handling, notices | Month ends, leap years, Cancel and a failed write pass in QEMU; the `settings_time_set` table passes on the watch |
 
@@ -804,13 +852,13 @@ shares with the battery panel:
   it, another question after a no, a question that ends in the dark, the
   order of the panels, and nothing left of them.
 - QEMU: open and leave Settings by tap and crown press, return to the
-  launcher's grid where it was, About by its row and back by the chevron, an
-  edge swipe and a crown press, the same frame of it after the screen has
+  launcher's grid where it was, General and About by their rows and back by the
+  chevron, an edge swipe and a crown press, the same frame of it after the screen has
   been off, its scroll indicator after a crown turn, the switch of Date &
   Time by a tap and from elsewhere, crown editing of a date and a time and
   Cancel, the clock after Set over the end of a year, on a clamped day and in
   summer time, language switching without a phone and with one, a failed write
-  injected through the simulator, each page of the root's lower rows with its
+  injected through the simulator, each page of what is used from day to day with its
   setting after a change, no pulse while vibration is off, and Do Not Disturb
   through an hour, a night and a time that cannot be.
 

@@ -1634,17 +1634,22 @@ static int32_t count(void)
 	return taps;
 }
 
-/* The crown, the side key and a pull lead back to where the user was: into a page over another,
+/* The crown, the side key and a pull lead back to where the user was: into a page over two others,
  * scrolled; to the second page of the steps; and to an application that has counted */
 static void ways_back(void)
 {
 	lv_obj_t *list;
 
 	launch("preferences");
+	/* To the end of the root's list, where General is */
+	CHECK(turn(4));
+	go(1200);
+	touch_in("general");
+	go(900);
 	touch_in("about");
 	go(900);
-	CHECK_EQ(pm_depth(), 1);
-	/* The page under it has a list of that name too: this one by a line of its own */
+	CHECK_EQ(pm_depth(), 2);
+	/* The pages under it have a list of that name too: this one by a line of its own */
 	list = lv_obj_find_by_name(layer_screen(), "unmeasured");
 	for (int i = 0; list && i < 3; i++)
 		list = lv_obj_get_parent(list);
@@ -2056,7 +2061,7 @@ static void settings(void)
 	touch_on("settings");
 	go(1200);
 	gone("launched", __LINE__);
-	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") != NULL);
+	CHECK(lv_obj_find_by_name(layer_screen(), "general") != NULL);
 	/* It is there already */
 	open_center();
 	turn(20);
@@ -2064,7 +2069,7 @@ static void settings(void)
 	touch_on("settings");
 	go(1200);
 	gone("launched", __LINE__);
-	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") != NULL);
+	CHECK(lv_obj_find_by_name(layer_screen(), "general") != NULL);
 	CHECK(crown());
 	go(1200);
 	on_top("launcher", __LINE__);
@@ -2163,7 +2168,7 @@ static void nothing_came(const struct under *was, unsigned int line)
 	CHECK(side());
 	gone(was->top, line);
 	CHECK_EQ(nav_menu_entered(), was->menu);
-	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") == NULL);
+	CHECK(lv_obj_find_by_name(layer_screen(), "general") == NULL);
 	CHECK(lv_obj_find_by_name(layer_screen(), "pages") == was->obj);
 	CHECK(!was->obj || lv_obj_get_scroll_y(was->obj) == was->y);
 	if (test_failures != before)
@@ -2219,7 +2224,7 @@ static void waits_over(const char *name, bool all)
 		go(1500);
 		gone(name, __LINE__);
 		CHECK_EQ(nav_menu_entered(), was.menu);
-		CHECK(lv_obj_find_by_name(layer_screen(), "datetime") == NULL);
+		CHECK(lv_obj_find_by_name(layer_screen(), "general") == NULL);
 		CHECK(lv_obj_find_by_name(layer_screen(), "pages") == was.obj);
 	}
 
@@ -2243,7 +2248,7 @@ static void waits_over(const char *name, bool all)
 	works(1200, __LINE__);
 	CHECK_EQ(nav_menu_entered(), was.menu);
 	gone("launched", __LINE__);
-	CHECK(lv_obj_find_by_name(layer_screen(), "datetime") != NULL);
+	CHECK(lv_obj_find_by_name(layer_screen(), "general") != NULL);
 	page_step_hook = NULL;
 	CHECK(crown());
 	go(1200);

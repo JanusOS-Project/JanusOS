@@ -122,6 +122,8 @@ quiet.no_clock = 先设定时间
 
 # Settings
 settings.title = 设置
+settings.health = 健康
+settings.general = 通用
 settings.about = 关于
 settings.datetime = 日期与时间
 settings.automatic = 自动对时

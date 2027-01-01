@@ -126,6 +126,8 @@ quiet.no_clock = Set the time first
 
 # Settings
 settings.title = Settings
+settings.health = Health
+settings.general = General
 settings.about = About
 settings.datetime = Date & Time
 settings.automatic = Set Automatically

@@ -3,10 +3,11 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * wm tests: the pictures a slide back starts with are there before it (gui/still.h), whatever
- * happened to the pages since. Settings' About page over its root: at rest both have theirs and
- * nothing runs for them. The time goes on, facts change and the language does, on the page in front
- * and on the one under it, which LVGL does not draw; then a finger takes the page back, and what
- * comes in from the left is the root as it is now, to the pixel.
+ * happened to the pages since. Settings' General page over its root, and About over that: at rest
+ * the one in front and the one under it have theirs and nothing runs for them. The time goes on,
+ * facts change and the language does, on both, of which LVGL does not draw the one under the other;
+ * then a finger takes the page back, and what comes in from the left is the page under it as it is
+ * now, to the pixel.
  */
 #include "harness.h"
 #include "settings_pages.h"
@@ -79,27 +80,27 @@ static void slid(lv_obj_t *page, bool in, unsigned int line)
 
 /* A finger beside the title bar takes the page off as far as the pictures can be looked at, and
  * lets it spring back or go. On the list it would have that drawn, too */
-static void drag_back(lv_obj_t *root, lv_obj_t *page, bool go, unsigned int line)
+static void drag_back(lv_obj_t *under, lv_obj_t *page, bool go, unsigned int line)
 {
-	size_t bytes = gui_surface_bytes();
+	size_t bytes = gui_surface_bytes(), depth = pm_depth();
 
 	swipe(5, 50, go ? 220 : 60, 0, 6, 40, true);
 	CHECK(tr_busy());
 	/* None drawn for it */
 	CHECK_EQ(gui_surface_bytes(), bytes);
-	slid(root, true, line);
+	slid(under, true, line);
 	slid(page, false, line);
 	finger(120, 5 + (go ? 220 : 60), 50, false);
 	run_for(CONFIG_JANUS_TR_SLIDE_MS + SLIDE_MARGIN_MS);
 	CHECK(!tr_busy());
-	CHECK_EQ(pm_depth(), go ? 0 : 1);
+	CHECK_EQ(pm_depth(), go ? depth - 1 : depth);
 }
 
 void test_still_pages(void)
 {
 	size_t bytes = gui_surface_bytes();
 	struct pm_page *base;
-	lv_obj_t *root, *about;
+	lv_obj_t *root, *general, *about;
 	unsigned int before;
 
 	publish_language("en");
@@ -112,7 +113,19 @@ void test_still_pages(void)
 	pm_page_show(base);
 	run_for(REST_MS);
 	before = timers();
-	about = open_page(root, "about");
+	/* The root under it, with its icons on their tiles */
+	general = open_page(root, "general");
+	CHECK(general != NULL);
+	if (general == NULL)
+		goto out;
+	run_for(REST_MS);
+	CHECK_EQ(gui_surface_bytes(), bytes + 2 * PAGE);
+	CHECK_EQ(timers(), before);
+	publish_time(10, 7);
+	run_for(100);
+	drag_back(root, general, false, __LINE__);
+	run_for(REST_MS);
+	about = open_page(general, "about");
 	CHECK(about != NULL);
 	if (about == NULL)
 		goto out;
@@ -127,23 +140,23 @@ void test_still_pages(void)
 	}
 	CHECK_EQ(gui_surface_bytes(), bytes + 2 * PAGE);
 	CHECK_EQ(timers(), before);
-	drag_back(root, about, false, __LINE__);
+	drag_back(general, about, false, __LINE__);
 	/* All texts of both, and their fonts, which come later than the change */
 	publish_language("zh");
 	run_for(REST_MS);
-	drag_back(root, about, false, __LINE__);
+	drag_back(general, about, false, __LINE__);
 	/* At once after a change, before anything is calm */
 	publish_language("en");
 	run_for(60);
-	CHECK(gui_text_settled(root));
-	drag_back(root, about, false, __LINE__);
+	CHECK(gui_text_settled(general));
+	drag_back(general, about, false, __LINE__);
 	/* The list of the page in front has moved */
 	swipe(200, 400, 0, -120, 6, 20, false);
 	run_for(REST_MS);
 	CHECK_EQ(gui_surface_bytes(), bytes + 2 * PAGE);
 	publish_time(23, 59);
 	run_for(50);
-	drag_back(root, about, true, __LINE__);
+	drag_back(general, about, true, __LINE__);
 out:
 	pm_unwind();
 	pm_page_drop(base);

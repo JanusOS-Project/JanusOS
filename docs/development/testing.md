@@ -905,21 +905,23 @@ With a critical battery it must, and the motor be silent for more than a breath,
 as after a restart in the middle of a session.
 
 `qemu_settings_about` opens Settings, which must send exactly one
-`system/storage_refresh`, and its About page, whose labels must show what
-`system/device` and `system/storage` hold. The crown moves the list with a
-`detent` and takes it past its end with an `edge`, from where it comes back.
-The screen goes off and on
-through `system/screen`, and the language changes to Chinese and back, with
-the page left open. About is closed by its chevron, by an edge swipe and
-by a crown press to the launcher. Each page is saved in both languages with
-the GUI clock held, as `settings_root_*.png` and `settings_about_*.png`,
-and the frames are identical in every run of a build within the first
-minute of the board's clock. About's frames come once its scroll indicator
-has faded, except `settings_about_indicator.png`, which shows it after the
-crown's turn has moved the list. `qemu_settings_about_woken` compares the end
-of the list before the screen went off and after it came on, and
-`qemu_settings_about_back` the root before and after About. The `wm` suite
-runs the controller and the same pages without the bridge.
+`system/storage_refresh`, turns the root to its end, and opens General and then
+About, whose labels must show what `system/device` and `system/storage` hold.
+The crown moves the list with a `detent` and takes it past its end with an
+`edge`, from where it comes back. The screen goes off and on through
+`system/screen`, and the language changes to Chinese and back, with the page
+left open. About is closed by its chevron, by an edge swipe and by a crown
+press to the launcher. Each page is saved in both languages with the GUI clock
+held, as `settings_root_*.png`, `settings_general_*.png` and
+`settings_about_*.png`, and the frames are identical in every run of a build
+within the first minute of the board's clock. About's frames come once its
+scroll indicator has faded, except `settings_about_indicator.png`, which shows
+it after the crown's turn has moved the list. `qemu_settings_about_woken`
+compares the end of the list before the screen went off and after it came on,
+and `qemu_settings_about_back` the root, turned to its end, before General was
+opened and after it, and `qemu_settings_about_general` General before and after
+About. The `wm` suite runs the controller and the same pages without the
+bridge.
 
 `qemu_settings_press` presses the crown on the About page as a finger does,
 with contacts before the press, while the key is down and after it, placed
@@ -933,7 +935,7 @@ are `settings_press_*.png`.
 
 `qemu_settings_datetime` sets the board's clock with `time/set_local`, takes
 the phone away that the board makes up (`x dc set phone/link state=1`), and
-opens Settings' Date & Time page. The page must have the date and the time
+opens Settings' Date & Time page from General. The page must have the date and the time
 as the clock goes over midnight into a new year, and no switch. Each has a
 page of its own, where the script reads `preferences/edit` after each step:
 the clock goes on under the page; the crown turns the day, the month and the
@@ -973,11 +975,11 @@ page, without the phone that the board makes up.
 what a tap on a row of that code would; the settings service refuses a code
 with capitals, so the notice must come and `settings/locale`, the labels
 and the check mark, read as pixels, stay. A tap on the Chinese row changes
-the page and the root under it in place, and one on the English row back:
+the page, General and the root under it in place, and one on the English row back:
 `qemu_settings_language_back` compares the page with its first frame. The
 script then goes in Chinese to the launcher and into Settings again, and
-back to English from a page built in Chinese. It saves the page, the root,
-the launcher and the notice as `settings_language_*.png`. Replies too late
+back to English from a page built in Chinese. It saves the page, General, the
+root, the launcher and the notice as `settings_language_*.png`. Replies too late
 or missing, and a second tap while a change waits, are the `wm` suite's.
 
 `qemu_settings_language_phone` is the same page with that phone. The first row
@@ -990,15 +992,16 @@ languages, with the phone's language as `settings_language_phone_*.png` and with
 a chosen one as `settings_language_chosen_*.png`. With a real phone the same is
 `qemu_link_whole_language`'s ([a phone for QEMU](#a-phone-for-qemu)).
 
-`qemu_settings_daily` turns the root to its end, where the rows for what is
-used from day to day are, and changes something on each page but Do Not
-Disturb: the brightness by two detents of the crown, raise to wake by its row,
+`qemu_settings_daily` changes something on each page of what is used from day
+to day but Do Not Disturb, by the rows of the root, turned to its end, and of
+Health: the brightness by two detents of the crown, raise to wake by its row,
 the time-out by a choice; the motor off, after which a turn of the root's list
 must ask for no pulse, and on again; the reminder to get up, its interval, and
 an end of its period on the page for a time of the day. Each change is read
-back from its `settings/` topic. The pages are saved as `settings_root_end_*.png`,
-`settings_display_*.png`, `settings_timeout_en.png`, `settings_vibration_*.png`,
-`settings_sit_*.png`, `settings_interval_en.png` and `settings_daytime_en.png`.
+back from its `settings/` topic. The pages are saved as
+`settings_root_end_*.png`, `settings_display_*.png`, `settings_timeout_en.png`,
+`settings_vibration_*.png`, `settings_health_*.png`, `settings_sit_*.png`,
+`settings_interval_en.png` and `settings_daytime_en.png`.
 
 `qemu_settings_quiet` is the Do Not Disturb page with the quiet service, from
 21:30 on: an hour, turned off again; the period from 22:00 to 7:00, whose night
@@ -1061,16 +1064,16 @@ crown and by a finger from the edge, and the sign must be gone while nothing pla
 `music_*.png`, in both languages. When the phone is asked for what, and what it answers, is the `wm`
 suite's.
 
-`qemu_page_motion` moves pages with a finger that goes by the board's clock, `x finger drag X0 Y0
-X1 Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loop, so a page that
-is late looks as if it followed. This finger makes a point every 5 ms whatever the loop does, and
-[says at the end](../../ports/mps2/finger.c) when the page first moved, how far, and how far behind
-the finger it was. `page_motion.cmake` holds the three pages of Settings, a page of `hello3` and the
-root strip against the same limits, dragged slowly, at 600 px/s and fast, and closed by a tap. It fails
-when a page is drawn as its slide starts, when it jumps after the finger, or when what lies under
-the finger is drawn first. It runs with `--shift 4`, an instruction taking four times as long as
-in the other tests, as drawing then takes about as long as on the watch. The times compare one
-firmware with another and are no measurement of the watch.
+`qemu_page_motion` moves pages with a finger that goes by the board's clock, `x finger drag X0 Y0 X1
+Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loop, so a page that is
+late looks as if it followed. This finger makes a point every 5 ms whatever the loop does, and [says
+at the end](../../ports/mps2/finger.c) when the page first moved, how far, and how far behind the
+finger it was. `page_motion.cmake` holds General and the three pages of Settings over it, a page of
+`hello3` and the root strip against the same limits, dragged slowly, at 600 px/s and fast, and
+closed by a tap. It fails when a page is drawn as its slide starts, when it jumps after the finger,
+or when what lies under the finger is drawn first. It runs with `--shift 4`, an instruction taking
+four times as long as in the other tests, as drawing then takes about as long as on the watch. The
+times compare one firmware with another and are no measurement of the watch.
 
 `qemu_control_center` presses the side key with `x side press` over the face, the launcher, Settings,
 Steps and a session of Breathe, draws the center up over the face with a finger, and goes through the

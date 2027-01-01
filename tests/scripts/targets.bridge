@@ -78,6 +78,21 @@ wait 1000
 x wm
 until 3000 pm: depth 0
 
+# General, whose row the crown brings into view
+x echo page general
+until 3000 page general
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 1200
+p 205 428
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+
 # About, by a tap whose finger rolls up by 14 px, 1.2 mm
 x echo page about
 until 3000 page about
@@ -92,7 +107,7 @@ wait 16
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x targets
 until 9000 targets:
 
@@ -102,7 +117,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 
 # Date & Time, in the gap above its row, nearer to it than to About
 x echo page datetime
@@ -112,7 +127,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x targets
 until 9000 targets:
 x crown 3
@@ -135,7 +150,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x targets
 until 9000 targets:
 p 3 3
@@ -150,7 +165,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x targets
 until 9000 targets:
 p 3 3
@@ -162,7 +177,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 
 x echo page language
 until 3000 page language
@@ -176,6 +191,12 @@ p 3 3
 wait 60
 r
 wait 1000
+p 3 3
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
 
 # The root to the end of its list, and the pages of the rows there
 x echo page end
@@ -231,9 +252,59 @@ wait 60
 r
 wait 1000
 
+x echo page health
+until 3000 page health
+p 205 318
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x targets
+until 9000 targets:
+
+x echo page sit
+until 3000 page sit
+p 205 126
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x targets
+until 9000 targets:
+
+x echo page interval
+until 3000 page interval
+p 205 270
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 3
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+p 3 3
+wait 60
+r
+wait 1000
+p 3 3
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 0
+x crown -7
+until 3000 crown turn -7 -28: launched taken
+wait 2600
+
 x echo page quiet
 until 3000 page quiet
-p 205 318
+p 205 220
 wait 60
 r
 wait 1000
@@ -276,46 +347,11 @@ wait 60
 r
 wait 1000
 
-x echo page sit
-until 3000 page sit
-p 205 412
-wait 60
-r
-wait 1000
-x wm
-until 3000 pm: depth 1
-x targets
-until 9000 targets:
-
-x echo page interval
-until 3000 page interval
-p 205 270
-wait 60
-r
-wait 1000
-x wm
-until 3000 pm: depth 2
-x targets
-until 9000 targets:
-p 3 3
-wait 60
-r
-wait 1000
-p 3 3
-wait 60
-r
-wait 1000
-x wm
-until 3000 pm: depth 0
-x crown -7
-until 3000 crown turn -7 -28: launched taken
-wait 2600
-
 x echo page phone
 until 3000 page phone
 x dc set phone/link state=3 name=Pixel
 wait 300
-p 205 408
+p 205 126
 wait 60
 r
 wait 1000

@@ -58,27 +58,63 @@ set_tests_properties(qemu_hello PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "shot: no frame|cannot|<err> gpio_keys:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering")
 
-# Settings' root and its About page: one request to measure the storage as Settings enters; About's
-# values as the topics hold them, its storage in KB and MB; a detent as the crown moves its list,
-# the scroll indicator the turn shows, and an edge past the end; About where it was after
-# the screen's off and on, and in another language at once; back by the chevron, by a swipe from
-# the left edge, and by a crown press all the way to the launcher
+# What the lists of Settings have, in two languages: the words of each row, 94 px from one to the next,
+# and the first row at y
+function(rows_at var x y)
+    set(rows "")
+    foreach(words IN LISTS ARGN)
+        math(EXPR at "${y} + 22")
+        string(APPEND rows "lv_label .${x},${at} [0-9]+x[0-9]+. [^\n]*.${words}.\n.*")
+        math(EXPR y "${y} + 94")
+    endforeach()
+    set(${var} "${rows}" PARENT_SCOPE)
+endfunction()
+set(root_words Phone "Do Not Disturb" "Display & Brightness" Vibration Health General)
+set(root_words_zh 手机 勿扰 显示与亮度 振动 健康 通用)
+# The root as it opens, three detents on and at its end: six rows, and 40 px below them
+math(EXPR root_end_y "${screen_h} - 594")
+rows_at(root_rows 100 84 ${root_words})
+rows_at(root_rows_zh 100 84 ${root_words_zh})
+rows_at(root_turned 100 -84 ${root_words})
+rows_at(root_turned_zh 100 -84 ${root_words_zh})
+rows_at(root_end 100 ${root_end_y} ${root_words})
+rows_at(general_rows 46 84 About "Date & Time" Language)
+rows_at(general_rows_zh 46 84 关于 日期与时间 语言)
+rows_at(health_rows 46 84 "Reminder to Get Up")
+rows_at(health_rows_zh 46 84 久坐提醒)
+# The page, in front, by its title
+function(titled var title)
+    set(${var} "lv_label .54,30 [0-9]+x[0-9]+. .${title}.\n.*" PARENT_SCOPE)
+endfunction()
+titled(root_title Settings)
+titled(root_title_zh 设置)
+titled(general_title General)
+titled(general_title_zh 通用)
+
+# Settings' root, General and the About page over that: one request to measure the storage as
+# Settings enters; the root's rows, General's, and About's values as the topics hold them, its
+# storage in KB and MB; a detent as the crown moves its list, the scroll indicator the turn shows,
+# and an edge past the end; About where it was after the screen's off and on, and in another language
+# at once; back by the chevron, to General and to the root, by a swipe from the left edge, and by a
+# crown press all the way to the launcher
 set(about_shot "clock held\n.*clock redrawn\n.*shot: settings_@.png, [1-9][0-9]+ lit pixels\n.*clock running\n.*")
-foreach(shot root_en about_en about_indicator about_end about_woken about_zh root_zh root_back)
+foreach(shot root_en root_turned_en general_en about_en about_indicator about_end about_woken about_zh
+        general_zh root_zh root_back general_back)
     string(REPLACE "@" ${shot} shot_${shot} "${about_shot}")
 endforeach()
 # A row leaves 22 px on each side, and the list ends 90 px below the top of its last line
 math(EXPR row_w "${screen_w} - 44")
 math(EXPR list_end "${screen_h} - 90")
-set(check_about "about 1 root\n.*layers: root launcher launched\n.*pm: depth 0\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*lv_obj .22,84 ${row_w}x84. clickable\n.*lv_label .46,[0-9]+ [0-9]+x[0-9]+. .About.\n.*system/storage_refresh command count=1 subs=0 provided\n.*${shot_root_en}")
-string(APPEND check_about "about 2 opened\n.*layers: root launcher launched app\n.*pm: depth 1\n.*system/device: version=([^ \n]+) model=QEMU MPS2-AN521 serial=[^\n]*\n.*system/storage: state=1 total_kib=79232 used_kib=512 [^\n]*\n.*lv_label .54,30 [0-9]+x[0-9]+. .About.\n.*.Janus Watch.\n.*.JanusOS Version.\n.*.QEMU MPS2-AN521.\n.*.Serial Number.\n.*offscreen .512 KB / 77.4 MB.\n.*${shot_about_en}")
+set(check_about "about 1 root\n.*layers: root launcher launched\n.*pm: depth 0\n.*${root_title}lv_obj .22,84 ${row_w}x84. clickable\n +lv_label .38,102 48x48. [^\n]*\n +${root_rows}system/storage_refresh command count=1 subs=0 provided\n.*${shot_root_en}")
+string(APPEND check_about "about 2 general\n.*crown turn 3 12: launched taken\n.*${shot_root_turned_en}layers: root launcher launched app\n.*pm: depth 1\n.*${general_title}lv_obj .22,84 ${row_w}x84. clickable\n +${general_rows}${shot_general_en}")
+string(APPEND check_about "about 2 opened\n.*layers: root launcher launched app\n.*pm: depth 2\n.*system/device: version=([^ \n]+) model=QEMU MPS2-AN521 serial=[^\n]*\n.*system/storage: state=1 total_kib=79232 used_kib=512 [^\n]*\n.*lv_label .54,30 [0-9]+x[0-9]+. .About.\n.*.Janus Watch.\n.*.JanusOS Version.\n.*.QEMU MPS2-AN521.\n.*.Serial Number.\n.*offscreen .512 KB / 77.4 MB.\n.*${shot_about_en}")
 # A pulse's line comes before or after the console's for its turn, which the script waits for
 string(APPEND check_about "about 3 end\n.*svc_haptics: play detent\n.*${shot_about_indicator}about 3 past\n.*svc_haptics: play edge\n.*lv_label .46,[0-9]+ [0-9]+x[0-9]+. .512 KB / 77.4 MB.\n.*${shot_about_end}")
-string(APPEND check_about "about 4 dark\n.*the screen off\n.*the screen on\n.*pm: depth 1\n.*${shot_about_woken}")
-string(APPEND check_about "about 5 language\n.*settings/locale_set: status=0\n.*pm: depth 1\n.*.关于.\n.*.名称.\n.*.JanusOS 版本.\n.*.型号.\n.*.序列号.\n.*.存储空间.\n.*lv_label .46,${list_end} [0-9]+x[0-9]+. .512 KB / 77.4 MB.\n.*${shot_about_zh}")
-string(APPEND check_about "about 6 back\n.*pm: close S:system/preferences/about.xml\n.*layers: root launcher launched\n.*pm: depth 0\n.*${shot_root_zh}settings/locale_set: status=0\n.*${shot_root_back}")
-string(APPEND check_about "about 7 swipe\n.*pm: depth 1\n.*layer: drag right from 20,250, edge left: app takes it: back\n.*layers: root launcher launched\n.*pm: depth 0\n.*")
-string(APPEND check_about "about 8 press\n.*pm: depth 1\n.*crown press: app taken\n.*layers: root launcher\n.*foreground: none\n.*pm: depth 0\n.*about done")
+string(APPEND check_about "about 4 dark\n.*the screen off\n.*the screen on\n.*pm: depth 2\n.*${shot_about_woken}")
+string(APPEND check_about "about 5 language\n.*settings/locale_set: status=0\n.*pm: depth 2\n.*.关于.\n.*.名称.\n.*.JanusOS 版本.\n.*.型号.\n.*.序列号.\n.*.存储空间.\n.*lv_label .46,${list_end} [0-9]+x[0-9]+. .512 KB / 77.4 MB.\n.*${shot_about_zh}")
+string(APPEND check_about "about 6 back\n.*pm: close S:system/preferences/about.xml\n.*layers: root launcher launched app\n.*pm: depth 1\n.*${general_title_zh}${general_rows_zh}${shot_general_zh}pm: close S:system/preferences/general.xml\n.*layers: root launcher launched\n.*pm: depth 0\n.*${shot_root_zh}settings/locale_set: status=0\n.*${shot_root_back}")
+string(APPEND check_about "about 7 swipe\n.*pm: depth 1\n.*${shot_general_back}pm: depth 2\n.*layer: drag right from 20,250, edge left: app takes it: back\n.*layers: root launcher launched app\n.*pm: depth 1\n.*")
+string(APPEND check_about "about 8 press\n.*pm: depth 2\n.*crown press: app taken\n.*layers: root launcher\n.*foreground: none\n.*pm: depth 0\n.*about done")
 add_test(NAME qemu_settings_about
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_about.bridge
                  --flash ${settings_about_flash} ${fw})
@@ -88,12 +124,18 @@ set_tests_properties(qemu_settings_about PROPERTIES
     PASS_REGULAR_EXPRESSION "${check_about}"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|refused|not sent|does not build|did not come|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
-# About is drawn the same after the screen has been off, and the root after About is gone
+# About is drawn the same after the screen has been off; the root once the two pages over it have gone,
+# where the crown had left it; and General as it opens again
 add_test(NAME qemu_settings_about_woken
          COMMAND ${CMAKE_COMMAND} -E compare_files settings_about_end.png settings_about_woken.png)
 add_test(NAME qemu_settings_about_back
-         COMMAND ${CMAKE_COMMAND} -E compare_files settings_root_en.png settings_root_back.png)
-set_tests_properties(qemu_settings_about_woken qemu_settings_about_back PROPERTIES
+         COMMAND ${CMAKE_COMMAND} -E compare_files settings_root_turned_en.png
+                 settings_root_back.png)
+add_test(NAME qemu_settings_about_general
+         COMMAND ${CMAKE_COMMAND} -E compare_files settings_general_en.png
+                 settings_general_back.png)
+set_tests_properties(qemu_settings_about_woken qemu_settings_about_back
+                     qemu_settings_about_general PROPERTIES
     FIXTURES_REQUIRED settings_about_frames)
 
 # The contacts a finger makes as it presses the crown, on About's list: none is taken, whether it
@@ -104,7 +146,7 @@ string(REPLACE "@" 44 name_rests "${name_at}")
 string(REPLACE "@" 30 name_moved "${name_at}")
 set(check_settings_press "crown turn 1 4: app taken\n.*press 1 alone\n.*shot: settings_press_rest.png, [1-9][0-9]+ lit pixels\n${name_rests}crown turn 0 1: app ignored\nclock stepped 60\nshot: settings_press_waiting.png, [1-9][0-9]+ lit pixels\nclock stepped 600\n${name_moved}crown turn 0 -1: app ignored\n.*shot: settings_press_returned.png, [1-9][0-9]+ lit pixels\n")
 string(APPEND check_settings_press ".*press 2 finger\n.*crown turn 0 1: app ignored\n.*crown turn 0 1: app ignored\n.*shot: settings_press_before.png, [1-9][0-9]+ lit pixels\ncrown press: app taken\ncrown turn 0 3: [a-z]+ ignored\n.*crown turn 0 -9: [a-z]+ ignored\n.*crown up\ncrown turn 0 -1: [a-z]+ ignored\n.*crown turn 0 -1: [a-z]+ ignored\n.*shot: settings_press_finger.png, [1-9][0-9]+ lit pixels\nclock stepped 1100\ngrid 0 0 zoom 220 preview 0\nlayers: root launcher\n.*pm: depth 0\n")
-string(APPEND check_settings_press ".*press 3 clean\n.*pm: depth 1\n.*crown press: app taken\n.*shot: settings_press_clean.png, [1-9][0-9]+ lit pixels\nclock stepped 1100\ngrid 0 0 zoom 220 preview 0\nlayers: root launcher\n.*pm: depth 0\n.*press done")
+string(APPEND check_settings_press ".*press 3 clean\n.*pm: depth 2\n.*crown press: app taken\n.*shot: settings_press_clean.png, [1-9][0-9]+ lit pixels\nclock stepped 1100\ngrid 0 0 zoom 220 preview 0\nlayers: root launcher\n.*pm: depth 0\n.*press done")
 add_test(NAME qemu_settings_press
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_press.bridge
                  --flash ${settings_press_flash} ${fw})
@@ -133,8 +175,8 @@ set_tests_properties(qemu_settings_press_waiting qemu_settings_press_returned
 # until a turn changes a value; the day no later than the month's last once the month or the year
 # changes; an edit the clock leaves alone; the clock set to an edit by Set; and the clock's time
 # again after each other way out, by Cancel, the chevron, a swipe from the left edge and a crown press
-foreach(shot datetime_root_en datetime_en date_en date_chosen date_clamped time_en time_chosen
-        datetime_zh date_zh time_zh datetime_root_zh datetime_back
+foreach(shot datetime_general_en datetime_en date_en date_chosen date_clamped time_en time_chosen
+        datetime_zh date_zh time_zh datetime_general_zh datetime_back
         automatic_en by_hand_en automatic_again automatic_zh by_hand_zh)
     string(REPLACE "@" ${shot} shot_${shot} "${about_shot}")
 endforeach()
@@ -166,12 +208,12 @@ datetime_rows(new_year_rows Date "Jan 1, 2027" Time "12:00 AM")
 datetime_rows(july_rows Date "Jul 15, 2029" Time "8:05 AM")
 datetime_rows(zh_rows 日期 2026年12月17日 时间 上午10:29)
 set(play "svc_haptics: play detent\n.*")
-set(open_datetime "pm: depth 1\n.*")
-set(open_edit "pm: depth 2\n.*")
-set(close_date "pm: close S:system/preferences/date.xml\n.*pm: depth 1\n.*")
-set(close_time "pm: close S:system/preferences/time.xml\n.*pm: depth 1\n.*")
+set(open_datetime "pm: depth 2\n.*")
+set(open_edit "pm: depth 3\n.*")
+set(close_date "pm: close S:system/preferences/date.xml\n.*${open_datetime}")
+set(close_time "pm: close S:system/preferences/time.xml\n.*${open_datetime}")
 set(is_set "notice: @settings.time_set\n.*")
-set(check_datetime "datetime 1 opened\n.*lv_label .46,200 [0-9]+x[0-9]+. .Date & Time.\n.*${shot_datetime_root_en}${open_datetime}preferences/clock: mode=0 automatic=0\n.*.Date & Time.\n.*${first_rows}${shot_datetime_en}")
+set(check_datetime "datetime 1 opened\n.*${general_rows}${shot_datetime_general_en}${open_datetime}preferences/clock: mode=0 automatic=0\n.*.Date & Time.\n.*${first_rows}${shot_datetime_en}")
 string(APPEND check_datetime "datetime 2 follows\n.*${eve_rows}${new_year_rows}")
 string(APPEND check_datetime "datetime 3 date\n.*${open_edit}${first}.Date.\n.*.Tap a field, turn the crown.\n.*.2026.\n.*.Year.\n.*.12.\n.*.Month.\n.*.Cancel.\n.*.Set.\n.*pixel ${day_x} 163: 30D058\npixel ${month_x} 163: 181818\n.*${shot_date_en}${january}")
 string(APPEND check_datetime "datetime 4 month\n.*pixel ${day_x} 163: 181818\npixel ${month_x} 163: 30D058\n.*${shot_date_chosen}${play}${leap}${shot_date_clamped}")
@@ -179,7 +221,7 @@ string(APPEND check_datetime "datetime 5 year\n.*${play}${common}datetime 6 kept
 string(APPEND check_datetime "datetime 7 cancel\n.*${close_date}${july}${open_edit}${july}")
 string(APPEND check_datetime "datetime 8 set\n.*${play}${july_after}pm: close S:system/preferences/date.xml\n.*${is_set}${open_datetime}${july_after}time/clock: [^\n]* year=2029 month=7 day=15 weekday=0 hour=8 minute=5 [^\n]*\n.*${july_rows}")
 string(APPEND check_datetime "datetime 9 time\n.*${open_edit}${july_after}.Time.\n.*.Tap a field, turn the crown.\n.*.05.\n.*.Min.\n.*pixel ${hour_x} 163: 30D058\npixel ${minute_x} 163: 181818\n.*${shot_time_en}${play}${july_evening}pixel ${hour_x} 163: 181818\npixel ${minute_x} 163: 30D058\n.*${play}${july_night}${shot_time_chosen}pm: close S:system/preferences/time.xml\n.*${is_set}${open_datetime}${july_night}time/clock: [^\n]* year=2029 month=7 day=15 weekday=0 hour=21 minute=59 [^\n]*\n.*")
-string(APPEND check_datetime "datetime 10 chevron\n.*.日期与时间.\n.*${zh_rows}${shot_datetime_zh}${open_edit}${play}${first_after}.日期.\n.*.点选一格，转动表冠.\n.*.年.\n.*.月.\n.*.取消.\n.*.设定.\n.*${shot_date_zh}${close_date}${first}${open_edit}.时间.\n.*.点选一格，转动表冠.\n.*.分.\n.*.取消.\n.*.设定.\n.*${shot_time_zh}${close_time}pm: close S:system/preferences/datetime.xml\n.*pm: depth 0\n.*${shot_datetime_root_zh}")
+string(APPEND check_datetime "datetime 10 chevron\n.*.日期与时间.\n.*${zh_rows}${shot_datetime_zh}${open_edit}${play}${first_after}.日期.\n.*.点选一格，转动表冠.\n.*.年.\n.*.月.\n.*.取消.\n.*.设定.\n.*${shot_date_zh}${close_date}${first}${open_edit}.时间.\n.*.点选一格，转动表冠.\n.*.分.\n.*.取消.\n.*.设定.\n.*${shot_time_zh}${close_time}pm: close S:system/preferences/datetime.xml\n.*pm: depth 1\n.*${shot_datetime_general_zh}")
 string(APPEND check_datetime "datetime 11 swipe\n.*${open_edit}${play}${first_later}.*layer: drag right from 20,250, edge left: app takes it: back\n.*${open_datetime}${first}")
 string(APPEND check_datetime "datetime 12 press\n.*${open_edit}${play}${first_later}crown press: app taken\n.*layers: root launcher\n.*pm: depth 0\n.*${open_datetime}${first}${shot_datetime_back}datetime done")
 add_test(NAME qemu_settings_datetime
@@ -215,10 +257,10 @@ clock_reads(leap_day "18354329(8[5-9]|9[0-9])" 0 2028 2 29 2 10 29)
 clock_reads(september "17907605[45][0-9]" 60 2026 9 30 3 10 29)
 clock_reads(summer "17842805[45][0-9]" 60 2026 7 17 5 10 29)
 clock_reads(half_past 1797503370 0 2026 12 17 4 10 29)
-set(check_time_set "time set 1 new year\n.*${open_edit}${is_set}${shot_en}pm: depth 1\n.*${last_minute}${new_year}")
-string(APPEND check_time_set "time set 2 leap day\n.*${leap_eve}${open_edit}${is_set}pm: depth 1\n.*${leap_day}")
-string(APPEND check_time_set "time set 3 clamped\n.*${open_edit}${is_set}pm: depth 1\n.*${september}")
-string(APPEND check_time_set "time set 4 summer\n.*${open_edit}${is_set}${shot_zh}pm: depth 1\n.*${summer}")
+set(check_time_set "time set 1 new year\n.*${open_edit}${is_set}${shot_en}${open_datetime}${last_minute}${new_year}")
+string(APPEND check_time_set "time set 2 leap day\n.*${leap_eve}${open_edit}${is_set}${open_datetime}${leap_day}")
+string(APPEND check_time_set "time set 3 clamped\n.*${open_edit}${is_set}${open_datetime}${september}")
+string(APPEND check_time_set "time set 4 summer\n.*${open_edit}${is_set}${shot_zh}${open_datetime}${summer}")
 string(APPEND check_time_set "time set 5 cancel\n.*${half_past}${open_edit}hour=11 minute=29\n.*${close_time}${half_past}")
 string(APPEND check_time_set "time set 6 unchanged\n.*${open_edit}hour=10 minute=29\n.*${close_time}${half_past}time set done")
 add_test(NAME qemu_settings_time_set
@@ -266,26 +308,26 @@ set_tests_properties(qemu_settings_automatic PROPERTIES
 
 # Settings' Language page without a phone: every language by its own name and the mark on the one in
 # use; one the settings service refuses, in a notice, all else as it was; Chinese and English again
-# by their rows, each text on the page in place; Chinese in the root, by the chevron, and in
-# Settings opened again from the launcher; and English from a page built in Chinese
-foreach(shot root_en en failed zh back root_zh launcher_zh again root_again launcher_en)
+# by their rows, each text on the page in place; Chinese in General and the root, by the chevron, and
+# in Settings opened again from the launcher; and English from a page built in Chinese
+foreach(shot general_en en failed zh back general_zh root_zh launcher_zh again root_again launcher_en)
     string(REPLACE "@" language_${shot} shot_${shot} "${about_shot}")
 endforeach()
 set(names "lv_label .46,106 [0-9]+x[0-9]+. .English.\n.*lv_label .46,200 [0-9]+x[0-9]+. .简体中文.\n.*")
 # The mark, at the right of a row
 math(EXPR mark_x "${screen_w} - 64")
-set(in_en "settings/locale: language=en [^\n]*\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Language.\n.*${names}pixel ${mark_x} 125: 30D058\npixel ${mark_x} 219: 181818\n.*")
-set(in_zh "settings/locale: language=zh [^\n]*\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .语言.\n.*${names}pixel ${mark_x} 125: 181818\npixel ${mark_x} 219: 30D058\n.*")
-set(root_zh "lv_label .54,30 [0-9]+x[0-9]+. .设置.\n.*lv_label .46,106 [0-9]+x[0-9]+. .关于.\n.*lv_label .46,200 [0-9]+x[0-9]+. .日期与时间.\n.*lv_label .46,294 [0-9]+x[0-9]+. .语言.\n.*")
+set(in_en "settings/locale: language=en [^\n]*\n.*pm: depth 2\n.*lv_label .54,30 [0-9]+x[0-9]+. .Language.\n.*${names}pixel ${mark_x} 125: 30D058\npixel ${mark_x} 219: 181818\n.*")
+set(in_zh "settings/locale: language=zh [^\n]*\n.*pm: depth 2\n.*lv_label .54,30 [0-9]+x[0-9]+. .语言.\n.*${names}pixel ${mark_x} 125: 181818\npixel ${mark_x} 219: 30D058\n.*")
+set(general_zh "${general_title_zh}${general_rows_zh}")
 set(launcher "crown press: launched taken\n.*layers: root launcher\n.*foreground: none\n.*pm: depth 0\n.*")
-set(check_language "language 1 opened\n.*${shot_root_en}${in_en}${shot_en}")
+set(check_language "language 1 opened\n.*${shot_general_en}${in_en}${shot_en}")
 string(APPEND check_language "language 2 refused\n.*settings: language ZZ not set: -1\n.*notice: @settings.language_failed\n.*${shot_failed}notice: gone\n.*${in_en}")
 string(APPEND check_language "language 2b missed\n.*layer: drag right from 30,220, edge none: nobody takes it[^\n]*\n.*${in_en}")
 string(APPEND check_language "language 3 chinese\n.*${in_zh}${shot_zh}")
 string(APPEND check_language "language 4 english\n.*${in_en}${shot_back}")
-string(APPEND check_language "language 5 around\n.*pm: close S:system/preferences/language.xml\n.*${root_zh}${shot_root_zh}${launcher}${shot_launcher_zh}")
-string(APPEND check_language "language 6 again\n.*${root_zh}${in_en}${shot_again}")
-string(APPEND check_language "pm: close S:system/preferences/language.xml\n.*.Settings.\n.*.About.\n.*.Language.\n.*${shot_root_again}${launcher}${shot_launcher_en}language done")
+string(APPEND check_language "language 5 around\n.*pm: close S:system/preferences/language.xml\n.*${general_zh}${shot_general_zh}pm: close S:system/preferences/general.xml\n.*${root_title_zh}${root_turned_zh}${shot_root_zh}${launcher}${shot_launcher_zh}")
+string(APPEND check_language "language 6 again\n.*${root_title_zh}${root_rows_zh}${general_zh}${in_en}${shot_again}")
+string(APPEND check_language "pm: close S:system/preferences/language.xml\n.*${general_title}${general_rows}pm: close S:system/preferences/general.xml\n.*${root_title}${root_turned}${shot_root_again}${launcher}${shot_launcher_en}language done")
 add_test(NAME qemu_settings_language
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_language.bridge
                  --flash ${settings_language_flash} ${fw})
@@ -309,7 +351,7 @@ foreach(shot phone_en chosen_en phone_zh chosen_zh)
     string(REPLACE "@" language_${shot} shot_${shot} "${about_shot}")
 endforeach()
 function(own_language var mode code language automatic)
-    set(${var} "preferences/language: mode=${mode} code=${code}\n.*settings/locale: language=${language} hour12=1 automatic=${automatic}\n.*pm: depth 1\n.*" PARENT_SCOPE)
+    set(${var} "preferences/language: mode=${mode} code=${code}\n.*settings/locale: language=${language} hour12=1 automatic=${automatic}\n.*pm: depth 2\n.*" PARENT_SCOPE)
 endfunction()
 own_language(of_phone_en 2 "" en 1)
 own_language(chosen_en 1 en en 0)
@@ -340,20 +382,20 @@ set_tests_properties(qemu_settings_language_phone PROPERTIES
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|refused|no memory|does not build|did not come|failed|no glyph|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
 
-# The root to its end, where the rows for each day are, and their pages: a value changed on each, in
+# The root to its end and the pages of its rows, and Health with its own: a value changed on each, in
 # its setting as well, and the page in both languages. While vibration is off a turn of the list
 # starts no pulse, which FAIL_REGULAR_EXPRESSION sees between two of the script's lines
 foreach(shot root_end_en root_end_zh display_en display_zh timeout_en vibration_en vibration_zh
-        sit_en sit_zh interval_en daytime_en)
+        health_en health_zh sit_en sit_zh interval_en daytime_en)
     string(REPLACE "@" ${shot} shot_${shot} "${about_shot}")
 endforeach()
 set(row "lv_label .46,[0-9]+ [0-9]+x[0-9]+. ")
-set(check_daily "daily 1 root\n.*crown turn 7 28: launched taken\n.*svc_haptics: play edge\n.*lv_label .54,30 [0-9]+x[0-9]+. .Settings.\n.*${row}.Display & Brightness.\n.*${row}.Vibration.\n.*${row}.Do Not Disturb.\n.*${row}.Reminder to Get Up.\n.*${shot_root_end_en}")
+set(check_daily "daily 1 root\n.*crown turn 7 28: launched taken\n.*svc_haptics: play edge\n.*${root_title}${root_end}${shot_root_end_en}")
 string(APPEND check_daily "daily 2 display\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Display.\n.*${row}.Brightness.\n.*. .60%.\n.*${row}.Screen Off.\n.*. .Default.\n.*${shot_display_en}crown turn 2 8: app taken\n.*settings/display: brightness=70 raise_to_wake=1 [^\n]*timeout_s=0\n.*settings/display: brightness=70 raise_to_wake=0 [^\n]*timeout_s=0\n.*pm: depth 2\n.*settings/display: brightness=70 raise_to_wake=0 [^\n]*timeout_s=30\n.*${shot_timeout_en}")
 string(APPEND check_daily "pm: close S:system/preferences/timeout.xml\n.*. .70%.\n.*. .30 s.\n.*${shot_display_zh}pm: depth 0\n.*${shot_root_end_zh}")
 string(APPEND check_daily "daily 3 vibration\n.*pm: depth 1\n.*settings/haptics: on=0\n.*${shot_vibration_zh}daily 3 still\n.*crown turn -2 -8: launched taken\n.*crown turn 3 12: launched taken\n.*daily 3 on again\n.*settings/haptics: on=1\n.*${shot_vibration_en}pm: depth 0\n.*")
-string(APPEND check_daily "daily 4 sit\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Get Up.\n.*${row}.After.\n.*. .60 min.\n.*${row}.From.\n.*. .9:00 AM.\n.*${row}.To.\n.*. .9:00 PM.\n.*${shot_sit_en}settings/sit: on=1 interval_min=60 from_min=540 to_min=1260\n.*settings/sit: on=0 interval_min=60 from_min=540 to_min=1260\n.*pm: depth 2\n.*settings/sit: on=0 interval_min=90 from_min=540 to_min=1260\n.*${shot_interval_en}")
-string(APPEND check_daily "pm: depth 2\n.*crown turn -1 -4: app taken\n.*preferences/daytime: hour=20 minute=0 end=1 same=0\n.*${shot_daytime_en}pm: close S:system/preferences/daytime.xml\n.*pm: depth 1\n.*settings/sit: on=0 interval_min=90 from_min=540 to_min=1200\n.*. .90 min.\n.*. .8:00 PM.\n.*${shot_sit_zh}daily done")
+string(APPEND check_daily "daily 4 health\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .Health.\n.*${health_rows}${shot_health_en}daily 4 sit\n.*pm: depth 2\n.*lv_label .54,30 [0-9]+x[0-9]+. .Get Up.\n.*${row}.After.\n.*. .60 min.\n.*${row}.From.\n.*. .9:00 AM.\n.*${row}.To.\n.*. .9:00 PM.\n.*${shot_sit_en}settings/sit: on=1 interval_min=60 from_min=540 to_min=1260\n.*settings/sit: on=0 interval_min=60 from_min=540 to_min=1260\n.*pm: depth 3\n.*settings/sit: on=0 interval_min=90 from_min=540 to_min=1260\n.*${shot_interval_en}")
+string(APPEND check_daily "pm: depth 3\n.*crown turn -1 -4: app taken\n.*preferences/daytime: hour=20 minute=0 end=1 same=0\n.*${shot_daytime_en}pm: close S:system/preferences/daytime.xml\n.*pm: depth 2\n.*settings/sit: on=0 interval_min=90 from_min=540 to_min=1200\n.*. .90 min.\n.*. .8:00 PM.\n.*${shot_sit_zh}pm: close S:system/preferences/sit.xml\n.*pm: depth 1\n.*lv_label .54,30 [0-9]+x[0-9]+. .健康.\n.*${health_rows_zh}${shot_health_zh}daily done")
 add_test(NAME qemu_settings_daily
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/settings_daily.bridge
                  --flash ${settings_daily_flash} ${fw})
@@ -890,7 +932,7 @@ set_tests_properties(qemu_targets PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 120
     PASS_REGULAR_EXPRESSION
-        "page root\n.*target: about [^\n]*\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page about\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 0\n.*page datetime\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page language\n.*targets: 3, 0 bad\n.*page end\n.*targets: 4, 0 bad\n.*page display\n.*pm: depth 1\n.*target: level [^\n]*\n.*targets: 4, 0 bad\n.*page timeout\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page vibration\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*page quiet\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page quiet_for\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*page daytime\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page sit\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page interval\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*pm: depth 0\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*panel sat\n.*targets: 1, 0 bad\n.*panel goal\n.*targets: 1, 0 bad\n.*bridge done"
+        "page root\n.*target: phone [^\n]*\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page general\n.*pm: depth 1\ntarget: back [^\n]*\ntarget: about [^\n]*\n.*targets: 4, 0 bad\n.*page about\n.*pm: depth 2\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 1\n.*page datetime\n.*pm: depth 2\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 3\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 3\n.*targets: 5, 0 bad\n.*pm: depth 1\n.*page language\n.*targets: 3, 0 bad\n.*pm: depth 0\n.*page end\n.*targets: 4, 0 bad\n.*page display\n.*pm: depth 1\n.*target: level [^\n]*\n.*targets: 4, 0 bad\n.*page timeout\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page vibration\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*page health\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 2, 0 bad\n.*page sit\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page interval\n.*pm: depth 3\n.*targets: 6, 0 bad\n.*pm: depth 0\n.*page quiet\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page quiet_for\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*page daytime\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*panel sat\n.*targets: 1, 0 bad\n.*panel goal\n.*targets: 1, 0 bad\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|, bad\n")
 
@@ -1078,7 +1120,7 @@ endif()
 # The staging budget used to its last byte. The heap has room beside that: the watch's is 6.6 MB, and
 # here not as many as 6 are ever used. What does not fit is told, does not open, and opens later
 math(EXPR budget "${CONFIG_JANUS_PRELOAD_KB} * 1024")
-set(settings_page "layers: root launcher launched app\n.*foreground: preferences\n.*pm: depth 2\n")
+set(settings_page "layers: root launcher launched app\n.*foreground: preferences\n.*pm: depth 3\n")
 set(heap_room "mem: heap at [^\n]* bytes used, [1-5][0-9][0-9][0-9][0-9][0-9][0-9] at most\n")
 set(check_full "staging full\n.*staging: used=${budget} peak=${budget} budget=${budget} .*stats.used=${budget} .OK.\n.*${heap_room}")
 string(APPEND check_full ".*staging language\n.*settings/locale_set: status=0\n.*control center closed\n.*control: no page control\n.*control center given up\n.*${settings_page}")
@@ -1246,5 +1288,6 @@ if(JANUS_RAM_IMAGE)
                          qemu_sys_broken_first qemu_sys_broken_mended qemu_sys_marker_new
                          qemu_sys_broken qemu_sim_page
                          qemu_settings_about qemu_settings_about_woken qemu_settings_about_back
+                         qemu_settings_about_general
                          PROPERTIES DISABLED TRUE)
 endif()
