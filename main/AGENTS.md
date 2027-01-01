@@ -9,6 +9,7 @@ subsystem and board-specific integration in board inputs or ports.
 - Keep recovery reasons distinct. Report UI readiness only after a successful frame.
 - Never let a RAM image (`ram_image.*`, `JANUS_RAM_IMAGE`) write the flash or need anything of it. What
   sets it apart from the firmware is there and in what its symbol selects, not spread over the tree.
+- Keep threads, work queues, mutexes and the flash out of `ram_lease.c`: it is there for when they hang.
 - Keep diagnostic targets opt-in. Check image placement after adding static buffers.
 
 ## Verification

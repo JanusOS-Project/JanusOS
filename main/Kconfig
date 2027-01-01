@@ -47,6 +47,81 @@ config JANUS_MAIN_LOG_LEVEL
 	  warnings too, 3 also what goes on, 4 also what helps debug it; 3
 	  by default. Lines above it are not built into the program.
 
+config JANUS_RAM_TEST_LEASE_S
+	int "TEST ONLY: a RAM image restarts the watch without a client for this long, in s"
+	depends on JANUS_RAM_IMAGE && JANUS_LINK && BT
+	range 0 86400
+	default 0
+	help
+	  For a RAM image on a watch that nobody is near to restart
+	  (docs/development/ram-image.md, "Without a hand on the watch"): it
+	  restarts the watch into JBM once no client that the watch's user
+	  has allowed was connected for so long, from its start on and again
+	  from when the last one is gone. One that is connected and not
+	  allowed does not count. A timer's interrupt decides and restarts,
+	  so that threads that hang do not hold it up. Such an image cannot
+	  turn the watch off: the configuration fails without
+	  CONFIG_POWEROFF=n beside this. And whatever ends it, JBM opens
+	  its menu next.
+	  0, the default, for none of this.
+
+config JANUS_RAM_TEST
+	bool
+	default y if JANUS_RAM_TEST_LEASE_S > 0
+	select RESET_ON_FATAL_ERROR
+	help
+	  A RAM image that gives the watch back to JBM by itself
+	  (JANUS_RAM_TEST_LEASE_S): a fatal error restarts it too, on
+	  every board.
+
+choice JANUS_RAM_TEST_FAULT
+	prompt "TEST ONLY: what goes wrong in a RAM image"
+	depends on JANUS_RAM_TEST
+	default JANUS_RAM_TEST_FAULT_NONE
+	help
+	  To see on a watch that JBM comes back after it. Only beside the
+	  lease, without which some of these would keep the watch.
+
+config JANUS_RAM_TEST_FAULT_NONE
+	bool "Nothing"
+	help
+	  The image as it is, with its lease.
+
+config JANUS_RAM_TEST_FAULT_CRASH
+	bool "A crash"
+	help
+	  A fatal error, which restarts the watch at once.
+
+config JANUS_RAM_TEST_FAULT_HANG
+	bool "A hang with interrupts on"
+	help
+	  A thread above all others that never ends. It feeds the watchdog,
+	  which would end it otherwise, mostly before the lease does: this
+	  is to show that the lease ends it without any thread's help.
+
+config JANUS_RAM_TEST_FAULT_HANG_LOCKED
+	bool "A hang with interrupts locked"
+	help
+	  The lease's timer stands still as well. The watchdog ends it.
+
+config JANUS_RAM_TEST_FAULT_NO_RADIO
+	bool "Bluetooth does not start"
+	help
+	  From the start on, whatever JANUS_RAM_TEST_FAULT_S says. Nobody
+	  can connect, and the lease ends it.
+
+endchoice
+
+config JANUS_RAM_TEST_FAULT_S
+	int "When it goes wrong, in s after the start"
+	depends on JANUS_RAM_TEST
+	range 0 3600
+	default 30
+	help
+	  0 for before main(), as a driver that fails as it starts: the
+	  watchdog is then the one that runs since the start, and is fed
+	  by nobody.
+
 endmenu
 
 source "Kconfig.zephyr"

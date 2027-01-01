@@ -78,21 +78,21 @@ def recording():
 class Board:
     """The watch: one program at a time, with the RAM and the flash of the one before."""
 
-    def __init__(self, args, air, log, flash='ram_image_link.bin'):
+    def __init__(self, args, air, log, name='ram_image_link'):
         self.args, self.air, self.log = args, air, log
         self.files = tempfile.mkdtemp(prefix='janus-ram-image.', dir='/dev/shm')
-        self.flash = chain.Flash(os.path.join(args.dir, flash), args.record)
+        self.flash = chain.Flash(os.path.join(args.dir, f'{name}.bin'), args.record)
         self.controller = self.console = None
         self.said = []
 
-    async def start(self, program):
-        """Until it advertises."""
+    async def start(self, program, ready='advertising as'):
+        """Until it advertises, or says ready."""
         self.controller = phone.Files(self.air, self.files)
         self.console = phone.Watch(self.air, self.args.bridge, program, self.flash.path, self.log)
         self.console.args = [
             self.args.bridge, '--no-sys', '--no-reboot', '--ram', os.path.join(self.files, 'ram'),
             '--hci', self.files, '--script', '-', '--flash', self.flash.path, program]
-        await self.console.start()
+        await self.console.start(ready)
 
     async def ended(self, status):
         """The program has restarted the watch, or exited for the one in its RAM."""

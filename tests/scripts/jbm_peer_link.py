@@ -106,7 +106,7 @@ async def let_in(board, watch, p):
 async def test(args, log):
     address, other = companion_link.peer('tests/support/link_peer.conf')
     air = await phone.Air().open()
-    board = ram_image_link.Board(args, air, log, 'jbm_peer_link.bin')
+    board = ram_image_link.Board(args, air, log, 'jbm_peer_link')
     watch = chain.Watch(argparse.Namespace(
         command='jbm_peer', programs={}, flash=board.flash.path, record=args.record, out=args.dir,
         tables=args.jbm))

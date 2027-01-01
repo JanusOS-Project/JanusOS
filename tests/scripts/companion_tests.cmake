@@ -31,6 +31,34 @@ if(CONFIG_JANUS_RAM_IMAGE)
                      --image ${fw} --dir ${CMAKE_BINARY_DIR} --record ${ram_record_at})
     set_tests_properties(qemu_link_ram_image PROPERTIES
         LABELS companion TIMEOUT 240 SKIP_RETURN_CODE 77)
+    # One that gives the watch back to JBM by itself, or fails on purpose (main/Kconfig): the cases
+    # of the fault it is built with
+    if(CONFIG_JANUS_RAM_TEST)
+        # It is the lease that ends this image, and none of it lasts that long
+        set_tests_properties(qemu_link_ram_image PROPERTIES DISABLED TRUE)
+        if(CONFIG_JANUS_RAM_TEST_FAULT_NONE)
+            set(lease_cases alone allowed stranger power_off)
+        elseif(CONFIG_JANUS_RAM_TEST_FAULT_CRASH)
+            set(lease_cases crash)
+        elseif(CONFIG_JANUS_RAM_TEST_FAULT_HANG)
+            set(lease_cases hang)
+        elseif(CONFIG_JANUS_RAM_TEST_FAULT_HANG_LOCKED)
+            set(lease_cases hang_locked)
+        else()
+            set(lease_cases no_radio)
+        endif()
+        foreach(case ${lease_cases})
+            add_test(NAME qemu_ram_lease_${case}
+                     COMMAND ${JANUS_BUMBLE_PYTHON} ${janus_root}/tests/scripts/ram_lease.py
+                             --bridge ${bridge}
+                             --jbm ${JANUS_RAM_IMAGE_JBM_BUILD}/zephyr/zephyr.elf --image ${fw}
+                             --dir ${CMAKE_BINARY_DIR} --record ${ram_record_at}
+                             --lease ${CONFIG_JANUS_RAM_TEST_LEASE_S}
+                             --fault-at ${CONFIG_JANUS_RAM_TEST_FAULT_S} ${case})
+            set_tests_properties(qemu_ram_lease_${case} PROPERTIES
+                LABELS companion TIMEOUT 240 SKIP_RETURN_CODE 77)
+        endforeach()
+    endif()
     return()
 endif()
 if(CONFIG_JANUS_COMPANION_ECHO)

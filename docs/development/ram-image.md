@@ -122,6 +122,60 @@ driver then writes nothing: the battery and the charger still read, and charging
 It leaves the charger's interrupt alone too, so JanusOS sees the watch put on the charger only when it next
 reads the battery.
 
+## Without a hand on the watch
+
+An image that hangs, or whose Bluetooth does not come up, keeps a watch that nobody can restart. With a lease,
+an option for tests that a release refuses, it gives the watch back to JBM by itself. Put these lines into a
+fragment of your own:
+
+```
+CONFIG_POWEROFF=n
+CONFIG_JANUS_RAM_TEST_LEASE_S=300
+```
+
+The image then restarts the watch once no client that the watch's user has allowed was connected for 300 s,
+counted from its start and again from when the last one is gone ([ram_lease.c](../../main/ram_lease.c)). One
+that is connected and not allowed does not count, nor does a phone that is only paired. While an allowed one is
+connected the image stays. It looks once a second, which wakes the watch from its sleep: do not measure the power
+with such an image.
+
+The configuration fails without the first line. Look for the second in `zephyr/.config` before you load the
+image, and for `restarts after 300 s without an allowed client` in its log.
+
+- "Power off" in the power menu is refused, with a line in the log.
+- The image asks for JBM's menu as it starts, and not as it ends, so that the menu comes after every end and not
+  the JanusOS that is installed. Only a crash or a hang in a driver's start comes before that. A watch without
+  JanusOS has JBM's menu then, too.
+- JBM cleared its count of starts when it started the image, so the start after it is the first that counts.
+- The client has to be allowed again in JBM. Only "Restart into JBM" hands its key over.
+
+| What happens | What restarts the watch | When |
+| --- | --- | --- |
+| Nobody connects, Bluetooth does not start, or JanusOS stops or hangs in a way the watchdog does not see | The lease, in the interrupt of a timer that runs before any driver starts | The lease, and up to 1 s more |
+| A fatal error, in a driver's start too | The error's handler | At once |
+| A hang before `main()` | The watchdog, started anew by the first code of the image and fed by nobody until then | Within 8 s of the start |
+| A thread that the watchdog watches does not check in | The watchdog, which is fed no more | Within 4 s and then 8 s |
+| A hang that keeps the watchdog's own thread from running, or with interrupts locked for good | The watchdog | Within 8 s, or 120 s if the watch was idle with a dark screen |
+
+What is left: a Bluetooth host that hangs while an allowed client is connected, with the rest of JanusOS alive,
+does not hear of the connection's end, and the image takes the client for connected.
+
+To see on a watch that each of these leads back to JBM, have the image fail on purpose
+([ram_fault.c](../../main/ram_fault.c)), so many seconds after its start:
+
+```
+CONFIG_JANUS_RAM_TEST_FAULT_CRASH=y
+CONFIG_JANUS_RAM_TEST_FAULT_S=30
+```
+
+| In place of `_CRASH` | The image |
+| --- | --- |
+| `_HANG` | Hangs with interrupts on, in a thread above all others. It feeds the watchdog itself, so that only the lease can end it |
+| `_HANG_LOCKED` | Hangs with interrupts locked, for the watchdog to end |
+| `_NO_RADIO` | Goes on without Bluetooth, from its start on |
+
+With 0 s it fails before `main()`.
+
 ## Options
 
 | Option | Effect |
@@ -132,6 +186,7 @@ reads the battery.
 | `-DJANUS_RAM_IMAGE_SUBSET_FONTS=<families>` | The font families to cut, `noto-sans-sc` by default |
 | `-DJANUS_RAM_IMAGE_SKIP_FONTS=<families>` | The font families to leave out, none by default |
 | `-DCONFIG_CHARGER_ETA4662_AS_FOUND=y` | The charger is only read, for [a watch nobody knows](#a-watch-nobody-knows) |
+| `-DCONFIG_POWEROFF=n -DCONFIG_JANUS_RAM_TEST_LEASE_S=<s>` | The watch goes back to JBM [by itself](#without-a-hand-on-the-watch) when no client is there |
 
 ## The volume
 

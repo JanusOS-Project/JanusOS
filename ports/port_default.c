@@ -410,6 +410,8 @@ void port_input_poll(void)
 		services_stopping();
 		LOG_PANIC();
 		sys_poweroff();
+#elif defined(CONFIG_JANUS_RAM_TEST)
+		LOG_WRN("power off refused: this RAM image only ever restarts");
 #else
 		LOG_INF("power off confirmed: a simulator stays on");
 #endif
