@@ -280,11 +280,12 @@ bool nav_menu_back(void);
 /**
  * @brief Launch an app from the menu without a motion, behind something that covers the screen.
  *
- * As if it had been opened from its icon: a crown press on it goes back to the menu. The menu is
- * opened for it, and another app that is launched is left. One that is launched already stays as
- * it is, with the pages open over it. A launch that comes to nothing leaves all as it was: the menu
- * open or closed, and what was launched in front. But that one starts anew, on its own page: have
- * the page of the other built before with nav_ahead(), so that nothing is left to go wrong.
+ * As if it had been opened from its icon: a crown press on it goes back to the menu, which has that
+ * icon in the middle then. The menu is opened for it, and another app that is launched is left. One
+ * that is launched already stays as it is, with the pages open over it. A launch that comes to
+ * nothing leaves all as it was: the menu open or closed, and what was launched in front. But that
+ * one starts anew, on its own page: have the page of the other built before with nav_ahead(), so
+ * that nothing is left to go wrong.
  *
  * @param name The app's name, the same one until the launch is over; NULL to give it up.
  * @retval 1  It is in front.

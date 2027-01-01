@@ -42,6 +42,8 @@ static uint16_t memory[HEIGHT][WIDTH];
 static uint16_t x0, x1, y0, y1;
 static bool lit;
 static int fail_in;
+/* Pixels are read so long after the write began, as by a bus's own reads of memory */
+static uint32_t late_ms;
 static struct mspi_dev_cfg settings;
 
 static int bus_config(const struct mspi_dt_spec *spec)
@@ -74,6 +76,8 @@ static int pixels(const struct mspi_xfer_packet *pkt)
 
 	if (fail_in > 0 && --fail_in == 0)
 		return -EIO;
+	if (late_ms)
+		k_msleep((int32_t)late_ms);
 	if (pkt->num_bytes != width * (y1 - y0 + 1U) * sizeof(uint16_t)) {
 		printf("%u bytes for %u,%u to %u,%u\n", (unsigned int)pkt->num_bytes, x0, y0, x1,
 		       y1);
@@ -399,6 +403,73 @@ static void test_screen(void)
 	}
 }
 
+static lv_obj_t *plain(int32_t w, uint32_t color)
+{
+	lv_obj_t *obj = lv_obj_create(lv_screen_active());
+
+	lv_obj_remove_style_all(obj);
+	lv_obj_set_width(obj, w);
+	lv_obj_set_style_radius(obj, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+	lv_obj_set_style_bg_color(obj, lv_color_hex(color), 0);
+	return obj;
+}
+
+/*
+ * A page sends small areas, several in a frame, one frame after another: a bar with round ends that
+ * grows, shrinks and fades at the edge of the screen, and a line that runs beside it. After each
+ * frame the panel has the screen as it is drawn whole
+ */
+static void test_areas(void)
+{
+	LV_DRAW_BUF_DEFINE_STATIC(whole, WIDTH, HEIGHT, LV_COLOR_FORMAT_RGB565);
+	lv_obj_t *track = plain(8, 0x5a5a5e), *fill = plain(8, 0xffffff);
+	lv_obj_t *line = plain(61, 0x30d158);
+	unsigned int bad = 0;
+
+	LV_DRAW_BUF_INIT_STATIC(whole);
+	lv_obj_set_pos(track, WIDTH - 18, 134);
+	lv_obj_set_height(track, 150);
+	lv_obj_set_height(line, 7);
+	late_ms = 1;
+	for (int i = 0; i < 240; i++) {
+		int32_t h = i < 80 ? i * 37 % 151 : i < 160 ? LV_ABS(120 - i) * 3 : 75;
+		lv_opa_t opa = (lv_opa_t)(i < 160 ? 255 : LV_MAX(255 - (i - 160) * 4, 0));
+		size_t wrong = 0;
+
+		lv_obj_set_size(fill, 8, h);
+		lv_obj_set_pos(fill, WIDTH - 18, 134 + 150 - h);
+		lv_obj_set_style_opa(fill, opa, 0);
+		lv_obj_set_style_opa(track, opa, 0);
+		/* Every other frame has the bar alone */
+		lv_obj_set_pos(line, 41 + i / 2 * 2, 335 + i / 2 % 3);
+		lv_refr_now(NULL);
+		k_msleep(5);
+		if (lv_snapshot_take_to_draw_buf(lv_screen_active(), LV_COLOR_FORMAT_RGB565,
+						 &whole) != LV_RESULT_OK) {
+			printf("the screen is not drawn whole\n");
+			failures++;
+			break;
+		}
+		for (uint32_t y = 0; y < HEIGHT; y++) {
+			const uint16_t *want = lv_draw_buf_goto_xy(&whole, 0, y);
+
+			for (size_t x = 0; x < WIDTH; x++)
+				wrong += memory[y][x] != want[x];
+		}
+		if (wrong && bad++ < 5)
+			printf("frame %d: %u pixels are not as in the whole screen\n", i,
+			       (unsigned int)wrong);
+	}
+	printf("240 frames in parts, %u not as the whole screen\n", bad);
+	failures += (int)bad;
+	late_ms = 0;
+	lv_obj_delete(track);
+	lv_obj_delete(fill);
+	lv_obj_delete(line);
+	run_gui();
+}
+
 static void runner(void *arg)
 {
 	ARG_UNUSED(arg);
@@ -415,6 +486,7 @@ static void runner(void *arg)
 	lv_tick_set_cb(k_uptime_get_32);
 	test_no_display();
 	test_screen();
+	test_areas();
 #ifdef TEST_SH8603
 	sh8603_test_rounding();
 #endif

@@ -294,6 +294,7 @@ static void runner(void *arg)
 		stage_fixtures(12, 13, false);
 		run("date and time", test_datetime);
 		run("pictures of pages at rest", test_still_pages);
+		run("rows of settings", test_rows);
 		run("settings", test_settings);
 		run("phone", test_phone);
 		run("alerts", test_alert);

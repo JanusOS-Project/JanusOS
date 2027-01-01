@@ -39,8 +39,9 @@ void shape_reset(lv_obj_t *obj);
 /* The shape an element asks for, with nothing filled. It is the object's for as long as that is */
 void shape_init(struct shape *s, lv_obj_t *obj, const struct ui_node *node);
 
-/* Have so much filled, or as much as there can be, and only what changes drawn again */
-void shape_show(struct shape *s, int32_t part);
+/* Have so much filled, or as much as there can be, and only what changes drawn again. It is on its
+ * way to the part to, which is the same one at rest */
+void shape_show(struct shape *s, int32_t part, int32_t to);
 
 /* Draw it, for the object's LV_EVENT_DRAW_MAIN */
 void shape_draw(const struct shape *s, lv_layer_t *layer);

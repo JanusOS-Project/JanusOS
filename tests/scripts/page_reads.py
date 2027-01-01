@@ -37,6 +37,7 @@ def module(name, path):
 
 first_start = module('first_start', os.path.join(HERE, 'first_start.py'))
 Fail, expect, tap = first_start.Fail, first_start.expect, first_start.tap
+tap_icon = first_start.tap_icon
 
 # A page's second opening, in pages of the NAND, at most: its own files and what little of the
 # file system's index leads there. An outline read again would come on top, 2300 of them in Chinese
@@ -59,19 +60,28 @@ def crown(taken):
     return f'x crown press\nuntil 3000 crown press: {taken} taken\nwait 900\n'
 
 
+def back(name):
+    return (tap(first_start.BACK)
+            + f'until 3000 pm: close S:system/preferences/{name}.xml\nwait 700\n')
+
+
 def tour(language, again):
     """Open every page once, from the watch face and back to it."""
     def page(name, how):
         return opening(f'{language} {name} {again}', how)
 
     script = page('launcher', 'x crown press\nuntil 3000 crown press: root taken\n')
+    left = (0, 0)
     for name, at in first_start.SURFACES.items():
-        script += page(name, tap(at)) + crown('launched')
-    script += page('settings', tap(first_start.SETTINGS))
+        script += page(name, tap_icon(at, left)) + crown('launched')
+        left = at
+    script += page('settings', tap_icon(first_start.SETTINGS, left))
+    script += first_start.END
+    script += page('health', tap(first_start.HEALTH)) + back('health')
+    script += page('general', tap(first_start.GENERAL))
     for name, at in (('about', (205, 126)), ('datetime', (205, 220)), ('language', (205, 314))):
-        script += (page(name, tap(at)) + tap(first_start.BACK)
-                   + f'until 3000 pm: close S:system/preferences/{name}.xml\nwait 700\n')
-    script += crown('launched')
+        script += page(name, tap(at)) + back(name)
+    script += back('general') + crown('launched')
     script += page('center', 'x side press\nuntil 5000 control center opens\n')
     for name, at in first_start.CENTER.items():
         script += page(name, tap(at)) + crown(f'control_{name}')

@@ -2,10 +2,11 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # The staging budget used to its last byte, in Chinese, with the most there can be at once: the
-# launcher, a page over a page of Settings and the control center over those. What the heap had to
-# give is told then. In a budget with nothing left the language changes, the center closes and does
-# not open again, a page and a surface stay closed, and the watch goes on. With room again they
-# open. Then all of the budget once more, with the pictures of a cover beside it.
+# launcher, Settings with as many pages over its root as there are, General, Date & Time and the one
+# for a date or a time, and the control center over those. What the heap had to give is told then. In
+# a budget with nothing left the language changes, the center closes and does not open again, a page
+# and a surface stay closed, and the watch goes on. With room again they open. Then all of the budget
+# once more, with the pictures of a cover beside it.
 
 wait 550
 x monitors hide
@@ -18,6 +19,13 @@ x crown press
 until 3000 crown press: root taken
 wait 600
 p 293 247
+wait 60
+r
+wait 1200
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 600
+p 205 428
 wait 60
 r
 wait 1200
@@ -71,7 +79,8 @@ until 3000 crown press: app taken
 wait 1000
 x gui staging hold 0
 until 3000 staging: held
-p 249 323
+# Steps, below the icon that was left last
+p 161 323
 wait 60
 r
 wait 1500
@@ -84,7 +93,7 @@ x gui staging hold off
 until 3000 staging: held
 x wm
 until 3000 pm: depth
-p 249 323
+p 161 323
 wait 60
 r
 wait 1500
@@ -103,7 +112,15 @@ wait 1000
 x crown press
 until 3000 crown press: launched taken
 wait 1000
-p 293 247
+# Settings, above it
+p 249 171
+wait 60
+r
+wait 1200
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 600
+p 205 428
 wait 60
 r
 wait 1200
@@ -126,7 +143,8 @@ x echo staging cover
 x crown press
 until 3000 crown press: app taken
 wait 1000
-p 117 247
+# Now Playing, two icons on and at the edge of the screen
+p 39 247
 wait 60
 r
 wait 3000

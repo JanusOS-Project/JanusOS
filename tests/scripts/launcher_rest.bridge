@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The grid that an application is left for has that application's icon in the middle, where it was as it
+# opened: one from the rim, the same again from the middle, and a second one. There the finger and the
+# crown work as they do at the watch face's icon. One press from there slides the grid to the watch
+# face's and opens it, and from the watch face the launcher always opens with that in the middle. For a
+# grid that is seen whole, and for one that is panned.
+
+x monitors hide
+wait 550
+x crown press
+until 3000 crown press: root taken
+wait 900
+x launcher viewport
+until 3000 grid
+shot launcher_rest_home.png
+
+# The first at the right of the watch face. Its page closes onto the grid as that stays: the frame
+# right after its last one is the one that is there later on
+x echo rest 1 rim
+until 3000 rest 1 rim
+p 293 247
+wait 60
+r
+wait 1200
+x wm
+until 3000 pm: depth
+x clock hold
+until 3000 clock held
+x crown press
+until 3000 crown press: launched taken
+x clock step 220
+until 5000 clock stepped 220
+x launcher viewport
+until 3000 grid
+shot launcher_rest_closed.png
+x clock run
+until 3000 clock running
+wait 1200
+x launcher viewport
+until 3000 grid
+x wm
+until 3000 pm: depth
+shot launcher_rest_left.png
+
+x echo rest 2 middle
+until 3000 rest 2 middle
+p 205 247
+wait 60
+r
+wait 1200
+x wm
+until 3000 pm: depth
+x crown press
+until 3000 crown press: launched taken
+wait 1200
+x launcher viewport
+until 3000 grid
+shot launcher_rest_again.png
+
+# The second is where the third would be with the watch face in the middle
+x echo rest 3 second
+until 3000 rest 3 second
+p 161 323
+wait 60
+r
+wait 1200
+x wm
+until 3000 pm: depth
+x crown press
+until 3000 crown press: launched taken
+wait 1200
+x launcher viewport
+until 3000 grid
+shot launcher_rest_second.png
+
+# Out to an overview and in to a preview, each taken back by itself
+x echo rest 4 turn
+until 3000 rest 4 turn
+x crown -8
+wait 600
+x launcher viewport
+until 3000 grid
+wait 2000
+x launcher viewport
+until 3000 grid
+x crown 3
+wait 230
+x launcher viewport
+until 3000 grid
+wait 2000
+x launcher viewport
+until 3000 grid
+shot launcher_rest_turned.png
+
+# And all the way in: what is in the middle opens
+x echo rest 5 open
+until 3000 rest 5 open
+x crown 7
+until 3000 crown turn 7 28: launcher taken
+wait 1500
+x wm
+until 3000 pm: depth
+x crown press
+until 3000 crown press: launched taken
+wait 1200
+x launcher viewport
+until 3000 grid
+
+# To the left from under the icons
+x echo rest 6 pull
+until 3000 rest 6 pull
+p 300 420
+wait 40
+m 280 418
+wait 40
+m 260 416
+wait 40
+m 240 414
+wait 40
+x launcher viewport
+until 3000 grid
+wait 200
+r
+wait 1200
+x launcher viewport
+until 3000 grid
+shot launcher_rest_pulled.png
+
+# One press: the grid slides to the watch face's icon, and its page opens from there
+x echo rest 7 face
+until 3000 rest 7 face
+x clock hold
+until 3000 clock held
+x crown press
+until 3000 crown press: launcher taken
+x clock step 40
+until 5000 clock stepped 40
+x launcher viewport
+until 3000 grid
+x clock step 120
+until 5000 clock stepped 120
+x launcher viewport
+until 3000 grid
+x clock run
+until 3000 clock running
+wait 1200
+x wm
+until 3000 pm: depth
+x crown press
+until 3000 crown press: root taken
+wait 900
+x launcher viewport
+until 3000 grid
+shot launcher_rest_reopened.png
+
+# A second press as it slides takes that back. A third on the way back goes to the watch face again
+x echo rest 8 back
+until 3000 rest 8 back
+p 293 247
+wait 60
+r
+wait 1200
+x crown press
+until 3000 crown press: launched taken
+wait 1200
+x clock hold
+until 3000 clock held
+x crown press
+until 3000 crown press: launcher taken
+x clock step 40
+until 5000 clock stepped 40
+x crown press
+until 3000 crown press: launcher taken
+x clock step 400
+until 5000 clock stepped 400
+x launcher viewport
+until 3000 grid
+x crown press
+until 3000 crown press: launcher taken
+x clock step 50
+until 5000 clock stepped 50
+x crown press
+until 3000 crown press: launcher taken
+x clock step 30
+until 5000 clock stepped 30
+x launcher viewport
+until 3000 grid
+x crown press
+until 3000 crown press: launcher taken
+x clock run
+until 3000 clock running
+wait 1200
+x wm
+until 3000 pm: depth
+
+# The watch face by a tap on its icon, at the left of the one that was left
+x echo rest 9 tap
+until 3000 rest 9 tap
+x crown press
+until 3000 crown press: root taken
+wait 900
+p 293 247
+wait 60
+r
+wait 1200
+x crown press
+until 3000 crown press: launched taken
+wait 1200
+p 117 247
+wait 60
+r
+wait 1200
+x wm
+until 3000 pm: depth
+x crown press
+until 3000 crown press: root taken
+wait 900
+x launcher viewport
+until 3000 grid
+shot launcher_rest_last.png
+x echo rest done
+until 3000 rest done

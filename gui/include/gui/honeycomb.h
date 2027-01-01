@@ -18,8 +18,10 @@
  * hit testing alike.
  *
  * Place 0 is in the middle of the screen, however many icons there are: x = y = 0 is the home place
- * of every grid. A group that is seen whole from there at the normal size, clear of that lens,
- * always comes back to it: up to seven icons on the watch's screen. A larger one is panned.
+ * of every grid. A group that is seen whole from there at the normal size, clear of that lens, is
+ * not panned: up to seven icons on the watch's screen. It always comes back to the icon it rests
+ * with in the middle, which is place 0 until honey_rest_with() names another. A larger group rests
+ * wherever it is panned to.
  */
 #ifndef GUI_HONEYCOMB_H
 #define GUI_HONEYCOMB_H
@@ -52,8 +54,10 @@ struct honeycomb {
 	int32_t width, height, x, y, zoom;
 	/** The spacing at this zoom and the radius of the screen's corners, in px. */
 	int32_t pitch, corner;
-	/** All of it is seen at the normal size: at the home place alone is it at rest. */
+	/** All of it is seen at the normal size: it rests with the place below in the middle. */
 	bool fits;
+	/** That place, as honey_rest_with() sets it. */
+	unsigned rest;
 	/** The nodes, count of them, the caller's. */
 	unsigned count;
 	const struct honey_node *nodes;
@@ -96,6 +100,17 @@ bool honey_cell_at(const struct honeycomb *h, unsigned index, struct honey_cell 
  * @param index The place; ignored if there is no such one.
  */
 void honey_center(struct honeycomb *h, unsigned index);
+
+/**
+ * @brief Have a group that is seen whole come to rest with a place in the middle from now on.
+ *
+ * The grid stays where it is: honey_bound(), honey_restore() and the end of each motion take it
+ * there. A larger group rests where it is panned to, whatever this says.
+ *
+ * @param h     The grid.
+ * @param index The place; ignored if there is no such one.
+ */
+void honey_rest_with(struct honeycomb *h, unsigned index);
 
 /**
  * @brief Tell how far the page behind the icon in the middle has grown out of it, by the zoom.
@@ -163,7 +178,7 @@ int honey_hit(const struct honeycomb *h, int x, int y);
 /**
  * @brief Pan a grid back as far as needed for the screen's middle to be on it.
  *
- * One that is seen whole goes to its home place; past the normal size that gives way to the icon a
+ * One that is seen whole goes to where it rests; past the normal size that gives way to the icon a
  * zoom ends on.
  *
  * @param h     The grid.
@@ -302,7 +317,7 @@ int honey_max_radius(const struct honeycomb *h);
  * @brief Tell whether a grid is at the size it stays at, #HONEY_NORMAL_ZOOM, and at a place.
  *
  * A touch can interrupt a crown turn at any other size, and a slide of its owner's can leave one
- * that is seen whole away from its home place: honey_restore() then takes it back.
+ * that is seen whole away from where it rests: honey_restore() then takes it back.
  *
  * @param h The grid.
  * @return True if it is.

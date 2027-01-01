@@ -1522,6 +1522,14 @@ async def whole_music(rig):
           [e for e in served if not isinstance(e, asyncio.CancelledError)], [])
 
 
+async def open_general(watch, tap):
+    """Settings' General page, from its root as it opens, whose last row it is."""
+    await watch.send('crown 3')
+    await watch.until('crown turn 3 12: launched taken')
+    await asyncio.sleep(1)
+    await tap(205, 428)
+
+
 @scenario
 async def whole_automatic(rig):
     """Who sets the clock: the switch from both sides, over a restart, and without a phone."""
@@ -1582,6 +1590,7 @@ async def whole_automatic(rig):
     await watch.until('crown press: root taken')
     await asyncio.sleep(1)
     await tap(293, 247)
+    await open_general(watch, tap)
     await tap(205, 220)
     await switch(True)
     await heard(True)
@@ -1594,7 +1603,7 @@ async def whole_automatic(rig):
     await app.set_time(noon + 7200, status=denied)
     await tap(205, 314)
     await watch.send('wm')
-    await watch.until('pm: depth 2')
+    await watch.until('pm: depth 3')
     change.time.automatic = True
     await app.ask(app.Service.SETTINGS, 2, change, 'Settings')
     await watch.until('pm: close S:system/preferences/time.xml')
@@ -1649,6 +1658,7 @@ async def whole_language(rig):
             taken = (await rig.watch.until('crown press: (.*)$'))[1]
         await asyncio.sleep(1)
         await tap(293, 247)
+        await open_general(watch, tap)
         await tap(205, 314)
 
     def locale(language, automatic):
@@ -1805,7 +1815,7 @@ async def whole_features(rig):
     await watch.until('crown press: root taken')
     await asyncio.sleep(1)
     await tap(293, 247)
-    await tap(205, 408)
+    await tap(205, 126)
     for picture, name, ring, media, update, page in (
             ('released', 'the released app 0.0.2', 4, 4, 0, ('Connected', 'Ring Phone')),
             ('older', 'the released app 0.0.1', 4, 3, 1,

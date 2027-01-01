@@ -21,7 +21,7 @@ set(limits
     "tap$|36|20|80|0|0"
     ".|40|1|12|18|18")
 # The movements of the script, and the time from a frame to the next in all of them
-set(movements 18)
+set(movements 19)
 set(gap 26)
 
 execute_process(COMMAND ${BRIDGE} --shift 4 --script ${SCRIPT} --flash ${FLASH} ${FIRMWARE}

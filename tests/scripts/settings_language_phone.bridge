@@ -19,6 +19,14 @@ p 293 247
 wait 60
 r
 wait 1000
+# General, at the end of the root's list
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 600
+p 205 428
+wait 60
+r
+wait 1000
 
 # The phone's, as a new watch has it
 x echo own 1 english
@@ -32,7 +40,7 @@ until 3000 preferences/language: mode=
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 wait 100
 x pixel {w-64} 125
@@ -61,7 +69,7 @@ until 3000 preferences/language: mode=
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 wait 100
 x pixel {w-64} 125
@@ -90,7 +98,7 @@ until 3000 preferences/language: mode=
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 wait 100
 x pixel {w-64} 125
@@ -111,7 +119,7 @@ until 3000 preferences/language: mode=
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 wait 100
 x pixel {w-64} 125
@@ -140,7 +148,7 @@ until 3000 preferences/language: mode=
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 wait 100
 x pixel {w-64} 125
@@ -173,7 +181,7 @@ until 3000 preferences/language: mode=
 x dc get settings/locale
 until 3000 settings/locale: language=
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 wait 100
 x pixel {w-64} 125

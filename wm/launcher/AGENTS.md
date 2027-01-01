@@ -5,14 +5,14 @@ coordination in the launcher. Standby captures are disposable.
 
 - Intersect icon bounds with the compositor clip before testing occlusion.
   Keep renderer layer details out of the grid and its standby painter.
-- Open the grid at its home place, with the watch face's icon in the middle. Leave it where it is
-  for an application opened from it to come back to, and for nothing else. Show destinations of the
-  catalog only: no icon stands for something that does not exist.
+- Open the grid at its home place, with the watch face's icon in the middle. Once a page grows out
+  of an icon, the grid rests with that one in the middle (`hold_grid()`), and the page closes there.
+  Show destinations of the catalog only: no icon stands for something that does not exist.
 - Place icons by the grid's rule for any number of them (`honey_init()`), never by a condition on
-  how many there are. A group that is seen whole has one place: whatever moves it, let
-  `restore_grid()` or `honey_bound()` take it back there.
-- Ask `honey_target()` what the crown opens, and `at_home()` what a press does. The icon nearest to
-  the middle is not always it.
+  how many there are. A group that is seen whole rests with one icon in the middle
+  (`honey_rest_with()`): whatever moves it, let `restore_grid()` or `honey_bound()` take it back.
+- Ask `honey_target()` what the crown opens: the icon nearest to the middle is not always it. A press
+  goes to the watch face from anywhere, as a tap on its icon does.
 - Take the crown only through the menu layer's `input` handler and the
   `nav_menu_ops` registered with navigation. Ports and other layers never
   call the launcher.

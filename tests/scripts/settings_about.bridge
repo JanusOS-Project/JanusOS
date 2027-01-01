@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Settings' root and its About page: Settings opened from the launcher, which measures
-# the storage again; About opened by its row, with what the system's topics hold; the crown down
-# its list, then past its end, from where it comes back; the screen dark and on again, and the language changed,
-# with About as it was; back by the chevron, then by a swipe from the left edge; and from About
-# once more to the launcher by a crown press. The shots of both pages, in both languages, are drawn
-# with the GUI's clock held, the same frame each run: once the scroll indicator, shown as a page
-# opens and as its list moves, has faded out, and one while the crown's turn shows it.
+# Settings' root, its General page and the About page over that: Settings opened from the launcher,
+# which measures the storage again; General opened by its row, which the crown brings into view, and
+# About by its own, with what the system's topics hold; the crown down its list, then past its end,
+# from where it comes back; the screen dark and on again, and the language changed, with About as it
+# was; back by the chevron to General and to the root, whose list is where it was left; back to
+# General by a swipe from the left edge; and from About once more to the launcher by a crown press.
+# The shots of the pages, in both languages, are drawn with the GUI's clock held, the same frame
+# each run: once the scroll indicator, shown as a page opens and as its list moves, has faded out,
+# and one while the crown's turn shows it.
 # Commands go one at a time: the board takes one per turn.
 
 wait 550
@@ -39,7 +41,38 @@ shot settings_root_en.png
 x clock run
 until 3000 clock running
 
-# Its row: About, over the root, the values as the topics hold them
+# The row at the end of its list: General, over the root where the crown has left it
+x echo about 2 general
+until 3000 about 2 general
+x crown 3
+until 3000 crown turn 3 12: launched taken
+# The indicator of the turn, gone
+wait 2300
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_root_turned_en.png
+x clock run
+until 3000 clock running
+p 205 428
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+x tree
+# The indicator the page opened with, gone
+wait 1000
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_general_en.png
+x clock run
+until 3000 clock running
+
+# Its first row: About, over that, the values as the topics hold them
 x echo about 2 opened
 until 3000 about 2 opened
 p 205 126
@@ -47,7 +80,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get system/device
 until 3000 system/device:
 x dc get system/storage
@@ -101,7 +134,7 @@ wait 500
 x dc set system/screen state=1
 wait 700
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x clock hold
 until 3000 clock held
 x clock redraw
@@ -117,7 +150,7 @@ x dc call settings/locale_set language=zh
 until 3000 settings/locale_set: status=0
 wait 800
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x tree
 x crown -7
 until 3000 crown turn -7 -28: app taken
@@ -131,13 +164,28 @@ shot settings_about_zh.png
 x clock run
 until 3000 clock running
 
-# The chevron: back to the root, in that language too
+# The chevron: back to General, and to the root, in that language too
 x echo about 6 back
 until 3000 about 6 back
 p 60 51
 wait 60
 r
 until 3000 pm: close S:system/preferences/about.xml
+wait 1000
+x wm
+until 3000 pm: depth 1
+x tree
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_general_zh.png
+x clock run
+until 3000 clock running
+p 60 51
+wait 60
+r
+until 3000 pm: close S:system/preferences/general.xml
 wait 1000
 x wm
 until 3000 pm: depth 0
@@ -162,12 +210,25 @@ until 3000 clock running
 # Again, and back by a swipe from the left edge
 x echo about 7 swipe
 until 3000 about 7 swipe
+p 205 428
+wait 60
+r
+wait 2000
+x wm
+until 3000 pm: depth 1
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot settings_general_back.png
+x clock run
+until 3000 clock running
 p 205 126
 wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 p 20 250
 m 36 250
 wait 16
@@ -199,7 +260,7 @@ m 380 250
 r
 wait 1500
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 
 # Again, and a crown press to the launcher
 x echo about 8 press
@@ -209,7 +270,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x crown press
 until 3000 crown press: app taken
 wait 800

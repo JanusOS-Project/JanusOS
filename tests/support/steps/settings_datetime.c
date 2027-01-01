@@ -6,10 +6,11 @@
  * system-surfaces.md, "Watch test", for the development RAM image of the HK10 Pro Max+ only
  * (-DJANUS_TEST_RAM_STEPS=settings_datetime), as steps of the watch step runner (watch_steps.h).
  * That image starts without the phones the watch is paired with: Date & Time has a row for each of
- * the two, whoever sets the clock of the watch otherwise. Each page is opened by its row and must
- * show the watch's clock. The test then gives the edit a value of its own, as the pages' Pickers
- * would, so that every window after it has one value to show: each field chosen by a tap and
- * turned, round both of its ends or past one, and the day brought down to the last of a February.
+ * the two, whoever sets the clock of the watch otherwise. Each page is opened by its row, over the
+ * list's in General, and must show the watch's clock. The test then gives the edit a value of its
+ * own, as the pages' Pickers would, so that every window after it has one value to show: each field
+ * chosen by a tap and turned, round both of its ends or past one, and the day brought down to the
+ * last of a February.
  * Cancel, the chevron, an edge swipe and a crown press leave the pages, each with a changed edit,
  * and the next must open on the clock again. Nothing here sets the clock: Set is not tapped.
  */
@@ -198,13 +199,13 @@ static bool settings_cell(int *x, int *y)
 
 /* Date & Time in front, which its list alone has the crown of, and no edit */
 #define LIST(what_, event_)                                                                     \
-	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 1, \
+	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 2, \
 	.target = "list", .label = "title", .text = "Date & Time", .until = follows,            \
 	.check = dropped
 
 /* One of its pages in front, title_ "Date" or "Time", target_ the Picker the crown turns */
 #define PAGE(what_, event_, title_, target_, check_)                                            \
-	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 2, \
+	.what = (what_), .event = (event_), .layer = "app", .front = "preferences", .depth = 3, \
 	.target = (target_), .label = "title", .text = (title_), .check = (check_)
 
 /* The page for the time opened by its row, the hour chosen, and the one for the date, the day */
@@ -260,51 +261,53 @@ static const struct ws_step s_steps[] = {
 	  .target = "list",
 	  .label = "title",
 	  .text = "Settings" },
-	/* 3: Date & Time, by its row */
+	/* 3 to 5: General, the last row of the root, and Date & Time, by its row there */
+	WS_TO_GENERAL("Settings", "General"),
 	{ LIST("tap date & time", WS_TAP), .id = "datetime" },
-	/* 4, 5: the page for the time, on the clock's, then on 2028-01-31 10:59 */
+	/* 6, 7: the page for the time, on the clock's, then on 2028-01-31 10:59 */
 	OPEN_TIME("tap time"),
 	GIVE("give", "Time", "hour", 10),
-	/* 6 to 8: the hour, chosen as the page opened, on, round its end and back */
+	/* 8 to 10: the hour, chosen as the page opened, on, round its end and back */
 	TURN("hour +1", 1, "Time", "hour", 11),
 	TURN("hour +13", 13, "Time", "hour", 0),
 	TURN("hour -1", -1, "Time", "hour", 23),
-	/* 9 to 11: the minute */
+	/* 11 to 13: the minute */
 	CHOOSE("tap minute", "Time", "minute", 59),
 	TURN("minute +1", 1, "Time", "minute", 0),
 	TURN("minute -1", -1, "Time", "minute", 59),
-	/* 12: Cancel */
+	/* 14: Cancel */
 	{ LIST("tap cancel", WS_TAP), .id = "cancel" },
-	/* 13, 14: the page for the date, on the clock's, then on 2028-01-31 */
+	/* 15, 16: the page for the date, on the clock's, then on 2028-01-31 */
 	OPEN_DATE("tap date"),
 	GIVE("give again", "Date", "day", 31),
-	/* 15 to 17: the month, to February */
+	/* 17 to 19: the month, to February */
 	CHOOSE("tap month", "Date", "month", 1),
 	TURN("month -1", -1, "Date", "month", 12),
 	TURN("month +2", 2, "Date", "month", 2),
-	/* 18 to 20: the day, 31 before, on the last there is, and round it */
+	/* 20 to 22: the day, 31 before, on the last there is, and round it */
 	CHOOSE("tap day", "Date", "day", 29),
 	TURN("day +1", 1, "Date", "day", 1),
 	TURN("day -1", -1, "Date", "day", 29),
-	/* 21 to 24: the year, over years of 28 days in February */
+	/* 23 to 26: the year, over years of 28 days in February */
 	CHOOSE("tap year", "Date", "year", 2028),
 	TURN("year +1", 1, "Date", "year", 2029),
 	TURN("year -30", -30, "Date", "year", 2099),
 	TURN("year +1", 1, "Date", "year", 2000),
-	/* 25, 26: the day the first of them left, and the one 2000 has more */
+	/* 27, 28: the day the first of them left, and the one 2000 has more */
 	CHOOSE("tap day again", "Date", "day", 28),
 	TURN("day +1", 1, "Date", "day", 29),
-	/* 27: the chevron */
+	/* 29: the chevron */
 	{ LIST("tap back", WS_TAP), .id = "back" },
-	/* 28 to 30: the edge swipe */
+	/* 30 to 32: the edge swipe */
 	OPEN_TIME("open for swipe"),
 	CHANGE("hour +1"),
 	{ LIST("edge swipe", WS_EDGE_SWIPE) },
-	/* 31 to 33: the press, a launched destination's back: the launcher, as Settings found it */
+	/* 33 to 35: the press, a launched destination's back: the launcher as it was under
+	 * Settings, whose icon is in the middle */
 	OPEN_TIME("open for press"),
 	CHANGE("hour +1"),
-	PRESS("page crown press", "app", "launcher", 1),
-	/* 34: the face */
+	PRESS("page crown press", "app", "launcher", 2),
+	/* 36: the face */
 	PRESS("launcher crown press", "launcher", "root", 0),
 };
 

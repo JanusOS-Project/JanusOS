@@ -46,26 +46,31 @@ chain = user_files.chain
 Fail, expect = chain.Fail, chain.expect
 
 # Where the launcher has Settings, and the other surfaces, by their directories in assets/system and
-# their names in the foreground
-SETTINGS = (293, 247)
-SURFACES = {'steps': (249, 323), 'breathe': (161, 323), 'music': (117, 247)}
+# their names in the foreground: from the watch face's icon, in px
+SETTINGS = (88, 0)
+SURFACES = {'steps': (44, 76), 'breathe': (-44, 76), 'music': (-88, 0)}
 
 # Settings' pages as a finger finds them: the page, where it taps the row, the pages it opens from
 # there, and lines for the script before the tap. Without a phone Date & Time has the pages to set
 # them by hand, and with one Phone has the page to forget it
 ALONE = 'x dc set phone/link state=1 name=\nwait 300\n'
-# The rows further down, with the list at its end
+# The rows further down the root, with the list at its end
 END = 'x crown 7\nwait 2600\n'
 PAIRED = 'x dc set phone/link state=3 name=Pixel\nwait 300\n'
-ROWS = (('about', (205, 126), (), ALONE),
-        ('datetime', (205, 220), (('date', (205, 126), (), ''), ('time', (205, 220), (), '')), ''),
-        ('language', (205, 314), (), ''),
-        ('phone', (205, 408), (('forget', (205, 400), (), 'x crown 4\nwait 1500\n'),), PAIRED),
+HEALTH, GENERAL = (205, 318), (205, 412)
+ROWS = (('phone', (205, 126), (('forget', (205, 400), (), 'x crown 4\nwait 1500\n'),), PAIRED),
+        ('quiet', (205, 220), (('quiet_for', (205, 132), (), ''), ('daytime', (205, 386), (), '')),
+         ''),
         ('display', (205, 130), (('timeout', (205, 396), (), ''),), END),
         ('vibration', (205, 224), (), ''),
-        ('quiet', (205, 318), (('quiet_for', (205, 132), (), ''), ('daytime', (205, 386), (), '')),
-         ''),
-        ('sit', (205, 412), (('interval', (205, 274), (), ''), ('daytime', (205, 370), (), '')), ''))
+        ('health', HEALTH,
+         (('sit', (205, 126), (('interval', (205, 274), (), ''), ('daytime', (205, 370), (), '')),
+           ''),), ''),
+        ('general', GENERAL,
+         (('about', (205, 126), (), ALONE),
+          ('datetime', (205, 220), (('date', (205, 126), (), ''), ('time', (205, 220), (), '')),
+           ''),
+          ('language', (205, 314), (), '')), ''))
 BACK = (60, 51)
 # The control center, a directory of assets/system too, comes over any of them by the side key: its
 # pages over the buttons, and where a finger taps for each
@@ -95,6 +100,12 @@ WRONG = ('ZEPHYR FATAL ERROR', 'recovery screen', 'did not come', 'cannot', 'pre
 
 def tap(at):
     return 'p %d %d\nwait 60\nr\n' % at
+
+
+def tap_icon(at, left=(0, 0)):
+    """A tap on an icon of the launcher, which has the one of what was left last in the middle. One
+    at the edge of the screen is drawn farther in."""
+    return tap((205 + max(-166, min(166, at[0] - left[0])), 247 + at[1] - left[1]))
 
 
 def shows(name, depth):
@@ -142,10 +153,12 @@ def tour():
     """The launcher's surfaces, then Settings, all its pages, those of the control center and the
     power menu over it."""
     script = 'x monitors hide\nwait 100\nx crown press\nuntil 3000 crown press: root taken\nwait 500\n'
+    left = (0, 0)
     for name, at in SURFACES.items():
-        script += (tap(at) + 'wait 1000\n' + look(name, 0) + center(name, 0)
+        script += (tap_icon(at, left) + 'wait 1000\n' + look(name, 0) + center(name, 0)
                    + 'x crown press\nuntil 3000 crown press: launched taken\nwait 1000\n')
-    script += tap(SETTINGS) + 'wait 1000\n' + look('root', 0) + visit(ROWS, 1)
+        left = at
+    script += tap_icon(SETTINGS, left) + 'wait 1000\n' + look('root', 0) + visit(ROWS, 1)
     script += 'x side press\nuntil 5000 control center opens\nwait 700\n'
     for name, at in CENTER.items():
         script += (tap(at) + 'wait 1000\n' + look('root_' + name, 0)

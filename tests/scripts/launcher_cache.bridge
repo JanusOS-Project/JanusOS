@@ -50,9 +50,7 @@ shot launcher_cache_panned.png
 x launcher cache
 until 3000 icons used
 x crown press
-wait 350
-x crown press
-wait 500
+wait 850
 x launcher cache
 until 3000 icons used
 x echo cache done

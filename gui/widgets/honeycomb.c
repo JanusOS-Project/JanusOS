@@ -78,7 +78,7 @@ static void spacing(struct honeycomb *h, int zoom)
 }
 
 /* The first place is in the middle, whatever is around it. A group that is seen whole from there at
- * the normal size, clear of the lens at the edge, stays there. A larger one is panned. */
+ * the normal size, clear of the lens at the edge, is not panned. A larger one is. */
 static void measure_group(struct honeycomb *h)
 {
 	int far[2] = { 0 };
@@ -228,6 +228,22 @@ void honey_center(struct honeycomb *h, unsigned index)
 	h->y = -rounded(h->nodes[index].y * h->pitch, 256);
 }
 
+void honey_rest_with(struct honeycomb *h, unsigned index)
+{
+	if (h && index < h->count)
+		h->rest = index;
+}
+
+/* Where the grid is with the place it rests with in the middle */
+static struct honeycomb at_rest(const struct honeycomb *h)
+{
+	struct honeycomb g = *h;
+
+	g.x = g.y = 0;
+	honey_center(&g, h->rest);
+	return g;
+}
+
 int honey_nearest(const struct honeycomb *h)
 {
 	int best = -1, distance = INT32_MAX;
@@ -277,33 +293,38 @@ static void keep_visible(struct honeycomb *h)
 	h->y += dy;
 }
 
-/* How far the grid may be panned towards a limit of the group. One that stays in the middle gives
- * way as it grows, evenly up to where a page starts to show: it ends on that page's icon. */
-static int reach(const struct honeycomb *h, int limit)
+/* How far the grid may be panned towards a limit of the group. One that is seen whole stays where
+ * it rests, and gives way as it grows, evenly up to where a page starts to show: it ends on that
+ * page's icon. */
+static int reach(const struct honeycomb *h, int rest, int limit)
 {
 	int range = PREVIEW_START - HONEY_NORMAL_ZOOM;
+	int way = clamp(h->zoom - HONEY_NORMAL_ZOOM, 0, range);
 
-	return h->fits ? limit * clamp(h->zoom - HONEY_NORMAL_ZOOM, 0, range) / range : limit;
+	return h->fits ? rest + (limit - rest) * way / range : limit;
 }
 
 /* The two sloping sides of the hexagon matter: a rectangular pan range
  * lets a diagonal fling leave the entire group outside the viewport. */
 void honey_bound(struct honeycomb *h, int extra)
 {
+	struct honeycomb rest;
 	int x, y;
 
 	if (!h)
 		return;
+	rest = at_rest(h);
 	extra = clamp(extra, 0, h->pitch);
-	x = clamp(h->x, -reach(h, rounded(h->hi[0] * h->pitch, 256)) - extra,
-		  -reach(h, rounded(h->lo[0] * h->pitch, 256)) + extra);
-	y = clamp(h->y, -reach(h, rounded(h->hi[1] * h->pitch, 256)) - extra,
-		  -reach(h, rounded(h->lo[1] * h->pitch, 256)) + extra);
+	x = clamp(h->x, reach(h, rest.x, -rounded(h->hi[0] * h->pitch, 256)) - extra,
+		  reach(h, rest.x, -rounded(h->lo[0] * h->pitch, 256)) + extra);
+	y = clamp(h->y, reach(h, rest.y, -rounded(h->hi[1] * h->pitch, 256)) - extra,
+		  reach(h, rest.y, -rounded(h->lo[1] * h->pitch, 256)) + extra);
 	for (int axis = 2; axis < 4; axis++) {
 		int sign = axis == 2 ? 1 : -1;
 		int v = 222 * x + sign * 128 * y;
-		int lo = -reach(h, rounded((h->hi[axis] / 128) * h->pitch, 2)) - 256 * extra;
-		int hi = -reach(h, rounded((h->lo[axis] / 128) * h->pitch, 2)) + 256 * extra;
+		int mid = 222 * rest.x + sign * 128 * rest.y;
+		int lo = reach(h, mid, -rounded((h->hi[axis] / 128) * h->pitch, 2)) - 256 * extra;
+		int hi = reach(h, mid, -rounded((h->lo[axis] / 128) * h->pitch, 2)) + 256 * extra;
 		int delta = v - clamp(v, lo, hi);
 
 		x -= rounded(delta * 222, 222 * 222 + 128 * 128);
@@ -440,7 +461,9 @@ static void begin_zoom(const struct honeycomb *h, struct honey_motion *m, int x,
 
 bool honey_resting(const struct honeycomb *h)
 {
-	return h->zoom == HONEY_NORMAL_ZOOM && (!h->fits || (!h->x && !h->y));
+	struct honeycomb rest = at_rest(h);
+
+	return h->zoom == HONEY_NORMAL_ZOOM && (!h->fits || (h->x == rest.x && h->y == rest.y));
 }
 
 void honey_restore(struct honeycomb *h, struct honey_motion *m, uint32_t now)

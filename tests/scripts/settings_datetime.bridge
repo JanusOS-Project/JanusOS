@@ -18,7 +18,8 @@ x crown press
 until 3000 crown press: root taken
 wait 500
 
-# Settings, right of the face: its root, then its Date & Time row. The board's own phone is one too many here
+# Settings, right of the face: its root, then General there, then the Date & Time row of that. The
+# board's own phone is one too many here
 x echo datetime 1 opened
 until 3000 datetime 1 opened
 x dc set phone/link state=1 name=
@@ -29,13 +30,20 @@ p 293 247
 wait 60
 r
 wait 1000
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 600
+p 205 428
+wait 60
+r
+wait 1000
 x tree
 wait 100
 x clock hold
 until 3000 clock held
 x clock redraw
 until 3000 clock redrawn
-shot settings_datetime_root_en.png
+shot settings_datetime_general_en.png
 x clock run
 until 3000 clock running
 p 205 220
@@ -43,7 +51,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get preferences/clock
 until 3000 preferences/clock: mode=
 x tree
@@ -79,7 +87,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 x tree
@@ -162,7 +170,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 p 205 126
@@ -170,7 +178,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 
@@ -187,7 +195,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 x dc get time/clock
@@ -203,7 +211,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 x tree
@@ -249,7 +257,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 x dc get time/clock
@@ -278,7 +286,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x crown 1
 until 3000 crown turn 1 4: app taken
 wait 1000
@@ -299,7 +307,7 @@ r
 until 3000 pm: close S:system/preferences/date.xml
 wait 700
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 p 205 220
@@ -307,7 +315,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x tree
 wait 100
 x clock hold
@@ -323,19 +331,19 @@ r
 until 3000 pm: close S:system/preferences/time.xml
 wait 700
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 p 60 51
 wait 60
 r
 until 3000 pm: close S:system/preferences/datetime.xml
 wait 700
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 x clock hold
 until 3000 clock held
 x clock redraw
 until 3000 clock redrawn
-shot settings_datetime_root_zh.png
+shot settings_datetime_general_zh.png
 x clock run
 until 3000 clock running
 x dc call settings/locale_set language=en
@@ -350,13 +358,13 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 p 205 220
 wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x crown 1
 until 3000 crown turn 1 4: app taken
 wait 1000
@@ -393,11 +401,11 @@ m 380 250
 r
 wait 1500
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 
-# A crown press to the launcher, and Settings again, whose icon is where it was: the page as it
+# A crown press to the launcher, and Settings again, whose icon is in the middle now: the page as it
 # was first
 x echo datetime 12 press
 until 3000 datetime 12 press
@@ -406,7 +414,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 2
+until 3000 pm: depth 3
 x crown 1
 until 3000 crown turn 1 4: app taken
 wait 1000
@@ -419,7 +427,14 @@ x wm
 until 3000 pm: depth 0
 x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=29
 until 3000 time/set_local: status=0
-p 293 247
+p {w/2} {h/2}
+wait 60
+r
+wait 1000
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 600
+p 205 428
 wait 60
 r
 wait 1000
@@ -428,7 +443,7 @@ wait 60
 r
 wait 1000
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x dc get preferences/edit
 until 3000 preferences/edit: year=
 x clock hold

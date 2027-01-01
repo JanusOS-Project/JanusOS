@@ -837,8 +837,34 @@ static bool breathe_icon(int *x, int *y)
 
 /* ---------------------------------------------------------------- the rows */
 
-/* The window whose launcher every later one has to be like */
-#define LAUNCHER 1
+/* The launcher at rest, with the icon of what it was left for last in the middle, or the face's as
+ * it opens from that, and nothing missing */
+static bool rests_with(const char *name, char *note, size_t size)
+{
+	bool drawn = all_drawn();
+
+	return ws_launcher_rests(name, note, size) && drawn;
+}
+
+static bool at_face(char *note, size_t size)
+{
+	return rests_with(NULL, note, size);
+}
+
+static bool at_settings(char *note, size_t size)
+{
+	return rests_with(WS_SETTINGS, note, size);
+}
+
+static bool at_steps(char *note, size_t size)
+{
+	return rests_with("steps", note, size);
+}
+
+static bool at_breathe(char *note, size_t size)
+{
+	return rests_with("breathe", note, size);
+}
 
 /* The control center after a side press, which the layer on top leaves: over the destination in
  * front, with so many pages open over that one's own */
@@ -890,15 +916,14 @@ static bool breathe_icon(int *x, int *y)
 	IN_APP(what_, WS_TAP, name_, target_, value_, check_, .at = (icon_), .label = "title", \
 	       .text = (title_), __VA_ARGS__)
 
-/* The launcher as it was, after a press that the layer on top takes */
-#define TO_LAUNCHER(what_, taker_) \
-	{ .what = (what_),         \
-	  .event = WS_PRESS,       \
-	  .taker = (taker_),       \
-	  .layer = "launcher",     \
-	  .front = ws_none,        \
-	  .view = LAUNCHER,        \
-	  .check = none_missing }
+/* The launcher, after a press that the layer on top takes */
+#define TO_LAUNCHER(what_, taker_, check_) \
+	{ .what = (what_),                 \
+	  .event = WS_PRESS,               \
+	  .taker = (taker_),               \
+	  .layer = "launcher",             \
+	  .front = ws_none,                \
+	  .check = (check_) }
 
 /* The part of Steps that so many parts of a turn bring */
 #define STEPS_TURN(what_, parts_, part_, check_)                                           \
@@ -919,9 +944,9 @@ static bool breathe_icon(int *x, int *y)
 	  .check = text_drawn,                               \
 	  __VA_ARGS__ }
 
-/* About, the one that the center comes over */
+/* About, the one that the center comes over, itself over General */
 #define ABOUT(what_, event_, title_, value_, ...) \
-	SETTING(what_, event_, 1, "list", title_, .value = (value_), __VA_ARGS__)
+	SETTING(what_, event_, 2, "list", title_, .value = (value_), __VA_ARGS__)
 
 /* A turn past the end of a list, which is felt last, and from where it comes back */
 #define PAST_THE_END(taker_) \
@@ -983,23 +1008,25 @@ static bool breathe_icon(int *x, int *y)
 		      .check = text_drawn)
 
 /* A page of Settings, which is where it was after the center has been over it */
-#define OVER_ABOUT(l_, about_)                                                                    \
-	ABOUT(l_ " tap about", WS_TAP, about_, 0, .id = "about"),                                 \
+#define OVER_ABOUT(l_, settings_, general_, about_)                                               \
+	ROOT_END(l_ " settings turn +40", WS_TURN, settings_, PAST_THE_END("launched")),          \
+		SETTING(l_ " tap general", WS_TAP, 1, "list", general_, .id = "general"),         \
+		ABOUT(l_ " tap about", WS_TAP, about_, 0, .id = "about"),                         \
 		ABOUT(l_ " about turn +1", WS_TURN, about_, LIST_STEP, .contacts = WS_DETENTS(1), \
 		      .taker = "app", .pulse = "detent"),                                         \
-		CENTER(l_ " about", "preferences", 1, none_missing),                              \
+		CENTER(l_ " about", "preferences", 2, none_missing),                              \
 		ABOUT(l_ " about again", WS_SIDE_PRESS, about_, LIST_STEP, .taker = "control",    \
 		      .until = center_gone),                                                      \
-		TO_LAUNCHER(l_ " about press", "app")
+		TO_LAUNCHER(l_ " about press", "app", at_settings)
 
 /* The launcher, which is as it was, and Settings from there */
 #define OVER_LAUNCHER(l_, settings_)                                                         \
 	CENTER(l_ " launcher", ws_none, 0, none_missing),                                    \
 		UNDER(l_ " launcher again", WS_SIDE_PRESS, "control", "launcher", ws_none,   \
-		      .view = LAUNCHER),                                                     \
+		      .check = at_settings),                                                 \
 		OPEN_APP(l_ " settings", settings_icon, "preferences", settings_, "list", 0, \
 			 text_drawn),                                                        \
-		TO_LAUNCHER(l_ " settings press", "launched")
+		TO_LAUNCHER(l_ " settings press", "launched", at_settings)
 
 /* Steps with what the watch has counted, a part at a time, and back with a week made up */
 #define PAGES_OF_STEPS(l_, steps_)                                                                 \
@@ -1013,7 +1040,8 @@ static bool breathe_icon(int *x, int *y)
 		IN_APP(l_ " days walked", WS_ACTION, "steps", "pages", 2 * STEPS_PART * LIST_STEP, \
 		       days, .action = walk),                                                      \
 		STEPS_TURN(l_ " hours walked", -1, 1, hours),                                      \
-		STEPS_TURN(l_ " today", -1, 0, today), TO_LAUNCHER(l_ " steps press", "launched")
+		STEPS_TURN(l_ " today", -1, 0, today),                                             \
+		TO_LAUNCHER(l_ " steps press", "launched", at_steps)
 
 /* A session of Breathe with each tap of its rhythm up to the third breath out, and the center over
  * it. A window after that may last into the fourth breath */
@@ -1032,7 +1060,7 @@ static bool breathe_icon(int *x, int *y)
 		       .until = over, .score = WS_ANY, .score_ms = TAP_MS),                        \
 		IN_APP(l_ " tap ok", WS_TAP, "breathe", "minutes", 1, text_drawn, .id = "ok",      \
 		       .label = "title", .text = (breathe_)),                                      \
-		TO_LAUNCHER(l_ " breathe press", "launched")
+		TO_LAUNCHER(l_ " breathe press", "launched", at_breathe)
 
 /* What the health service has to say while nobody looks: it lights the screen, is felt once and
  * goes by itself */
@@ -1067,30 +1095,22 @@ static bool breathe_icon(int *x, int *y)
 	  __VA_ARGS__ }
 
 /* The whole day, from the face to the face */
-#define DAY(l_, set_, settings_, about_, quiet_, brightness_, steps_, breathe_)                    \
-	FACE(l_ " face", WS_ACTION, text_drawn, .action = (set_), .until = translated),            \
-		WAYS_OUT(l_), BUTTONS(l_, quiet_, brightness_, settings_), OVER_ABOUT(l_, about_), \
-		OVER_LAUNCHER(l_, settings_), PAGES_OF_STEPS(l_, steps_), SESSION(l_, breathe_),   \
-		FACE(l_ " tap face", WS_TAP, text_drawn, .at = face_icon),                         \
+#define DAY(l_, set_, settings_, general_, about_, quiet_, brightness_, steps_, breathe_)  \
+	FACE(l_ " face", WS_ACTION, text_drawn, .action = (set_), .until = translated),    \
+		WAYS_OUT(l_), BUTTONS(l_, quiet_, brightness_, settings_),                 \
+		OVER_ABOUT(l_, settings_, general_, about_), OVER_LAUNCHER(l_, settings_), \
+		PAGES_OF_STEPS(l_, steps_), SESSION(l_, breathe_),                         \
+		FACE(l_ " tap face", WS_TAP, text_drawn, .at = face_icon),                 \
 		ALERT(l_ " sat", sat, sat_told), ALERT(l_ " goal", goal, goal_told)
 
-/* The four pages at the end of Settings' list and those under them, also from the face to the face:
- * each opened by its row and left by its chevron, the time of the day by Cancel. from_ is the title
- * of that one */
-#define PAGES_OF_SETTINGS(l_, settings_, display_, timeout_, vibration_, quiet_, from_, sit_,    \
-			  interval_)                                                             \
-	TO_LAUNCHER(l_ " face press", "root"),                                                   \
+/* Do Not Disturb, the pages at the end of Settings' list and those under them, Health with the
+ * reminder among them, also from the face to the face: each opened by its row and left by its
+ * chevron, the time of the day by Cancel. from_ is the title of that one */
+#define PAGES_OF_SETTINGS(l_, settings_, display_, timeout_, vibration_, quiet_, from_, health_, \
+			  sit_, interval_)                                                       \
+	TO_LAUNCHER(l_ " face press", "root", at_face),                                          \
 		OPEN_APP(l_ " settings", settings_icon, "preferences", settings_, "list", 0,     \
 			 text_drawn),                                                            \
-		ROOT_END(l_ " settings turn +40", WS_TURN, settings_, PAST_THE_END("launched")), \
-		SETTING(l_ " tap display", WS_TAP, 1, "level", display_, .id = "display",        \
-			.any_value = true),                                                      \
-		SETTING(l_ " tap timeout", WS_TAP, 2, "list", timeout_, .id = "timeout"),        \
-		SETTING(l_ " timeout back", WS_TAP, 1, "level", display_, .id = "back",          \
-			.any_value = true),                                                      \
-		ROOT_END(l_ " display back", WS_TAP, settings_, .id = "back"),                   \
-		SETTING(l_ " tap vibration", WS_TAP, 1, "list", vibration_, .id = "vibration"),  \
-		ROOT_END(l_ " vibration back", WS_TAP, settings_, .id = "back"),                 \
 		SETTING(l_ " tap quiet", WS_TAP, 1, "list", quiet_, .id = "quiet"),              \
 		SETTING(l_ " tap off", WS_TAP, 2, "list", quiet_, .id = "now_off"),              \
 		SETTING(l_ " ways back", WS_TAP, 1, "list", quiet_, .id = "back"),               \
@@ -1100,32 +1120,40 @@ static bool breathe_icon(int *x, int *y)
 			.any_value = true),                                                      \
 		SETTING(l_ " tap cancel", WS_TAP, 1, "list", quiet_, .id = "cancel",             \
 			.from_end = true),                                                       \
-		ROOT_END(l_ " quiet back", WS_TAP, settings_, .id = "back"),                     \
-		SETTING(l_ " tap sit", WS_TAP, 1, "list", sit_, .id = "sit"),                    \
-		SETTING(l_ " tap interval", WS_TAP, 2, "list", interval_, .id = "interval"),     \
-		SETTING(l_ " interval back", WS_TAP, 1, "list", sit_, .id = "back"),             \
-		ROOT_END(l_ " sit back", WS_TAP, settings_, .id = "back"),                       \
-		TO_LAUNCHER(l_ " settings press", "launched"),                                   \
+		IN_APP(l_ " quiet back", WS_TAP, "preferences", "list", 0, text_drawn,           \
+		       .id = "back", .label = "title", .text = (settings_)),                     \
+		ROOT_END(l_ " settings turn +40", WS_TURN, settings_, PAST_THE_END("launched")), \
+		SETTING(l_ " tap display", WS_TAP, 1, "level", display_, .id = "display",        \
+			.any_value = true),                                                      \
+		SETTING(l_ " tap timeout", WS_TAP, 2, "list", timeout_, .id = "timeout"),        \
+		SETTING(l_ " timeout back", WS_TAP, 1, "level", display_, .id = "back",          \
+			.any_value = true),                                                      \
+		ROOT_END(l_ " display back", WS_TAP, settings_, .id = "back"),                   \
+		SETTING(l_ " tap vibration", WS_TAP, 1, "list", vibration_, .id = "vibration"),  \
+		ROOT_END(l_ " vibration back", WS_TAP, settings_, .id = "back"),                 \
+		SETTING(l_ " tap health", WS_TAP, 1, "list", health_, .id = "health"),           \
+		SETTING(l_ " tap sit", WS_TAP, 2, "list", sit_, .id = "sit"),                    \
+		SETTING(l_ " tap interval", WS_TAP, 3, "list", interval_, .id = "interval"),     \
+		SETTING(l_ " interval back", WS_TAP, 2, "list", sit_, .id = "back"),             \
+		SETTING(l_ " sit back", WS_TAP, 1, "list", health_, .id = "back"),               \
+		ROOT_END(l_ " health back", WS_TAP, settings_, .id = "back"),                    \
+		TO_LAUNCHER(l_ " settings press", "launched", at_settings),                      \
 		FACE(l_ " tap face", WS_TAP, text_drawn, .at = face_icon),                       \
 		FACE(l_ " staging", WS_NOTHING, staged)
 
 static const struct ws_step s_steps[] = {
-	/* The launcher at rest, to compare each later one with */
-	{ .what = "face crown press",
-	  .event = WS_PRESS,
-	  .taker = "root",
-	  .layer = "launcher",
-	  .front = ws_none },
+	TO_LAUNCHER("face crown press", "root", at_face),
 	{ .what = "launcher crown press",
 	  .event = WS_PRESS,
 	  .taker = "launcher",
 	  .layer = "root",
 	  .front = ws_none },
-	DAY("en", english, "Settings", "About", "Do Not Disturb", "Brightness", "Steps", "Breathe"),
+	DAY("en", english, "Settings", "General", "About", "Do Not Disturb", "Brightness", "Steps",
+	    "Breathe"),
 	PAGES_OF_SETTINGS("en", "Settings", "Display", "Screen Off", "Vibration", "Do Not Disturb",
-			  "From", "Get Up", "After"),
-	DAY("zh", chinese, "设置", "关于", "勿扰", "亮度", "步数", "呼吸"),
-	PAGES_OF_SETTINGS("zh", "设置", "显示与亮度", "自动熄屏", "振动", "勿扰", "开始",
+			  "From", "Health", "Get Up", "After"),
+	DAY("zh", chinese, "设置", "通用", "关于", "勿扰", "亮度", "步数", "呼吸"),
+	PAGES_OF_SETTINGS("zh", "设置", "显示与亮度", "自动熄屏", "振动", "勿扰", "开始", "健康",
 			  "久坐提醒", "久坐时长"),
 };
 

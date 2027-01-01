@@ -157,7 +157,7 @@ otherwise. The center follows the finger, and goes down or springs back as a pag
   which may take a second or two in a language with many characters. The center stays for it, the
   button lit and its icon fading in and out, and nothing under it is touched. Once the page is
   there Settings is launched from the menu, unseen (`nav_menu_launch()`), so the crown leads from
-  there to the menu as always, and the center goes down.
+  there to the menu as always, with Settings' icon in the middle, and the center goes down.
 - A page that cannot be built, or is not there after 3 s, does not open: a notice says so, and the
   center stays over what was there. Whatever closes the center ends the wait too, and so does a
   panel that comes over it.

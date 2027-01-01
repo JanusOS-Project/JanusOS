@@ -98,9 +98,7 @@ x wm
 x crown press
 wait 600
 x crown press
-wait 350
-x crown press
-wait 600
+wait 950
 x launcher reclaim
 x crown press
 wait 500

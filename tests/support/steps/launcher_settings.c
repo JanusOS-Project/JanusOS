@@ -9,32 +9,30 @@
  * face by its crown zoom and by a press, and a crown press returns from Settings each time, as
  * tests/scripts/launcher_settings.bridge and launcher_pair.bridge do on QEMU. Each window must
  * show the layer on top, the destination in front, Settings' title as the image's English has it,
- * and the launcher where it was: the face's icon in the middle and Settings' beside it.
+ * and the launcher at rest: from the face with that one's icon in the middle and Settings' beside
+ * it, and from Settings with that one's.
  */
 #include "../watch_steps.h"
 
-#include "gui/honeycomb.h"
-#include "wm/launcher.h"
-#include <lvgl.h>
-#include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 
-/* The launcher at rest, its normal zoom without a preview or a reveal, with the watch face's icon
- * in the middle of the screen and Settings' right of it */
-static bool side_by_side(char *note, size_t size)
+/* The watch face's icon is drawn left of Settings', on one line */
+static bool side_by_side(void)
 {
-	struct launcher_view view = launcher_viewport();
-	lv_display_t *disp = lv_display_get_default();
 	int fx, fy, sx, sy;
 
-	if (!ws_launcher_icon(NULL, &fx, &fy) || !ws_launcher_icon(WS_SETTINGS, &sx, &sy)) {
-		snprintk(note, size, "an icon not drawn");
-		return false;
-	}
-	snprintk(note, size, "face at %d,%d, settings at %d,%d", fx, fy, sx, sy);
-	return view.zoom == HONEY_NORMAL_ZOOM && !view.preview && view.reveal < 0 &&
-	       fx == lv_display_get_horizontal_resolution(disp) / 2 &&
-	       fy == lv_display_get_vertical_resolution(disp) / 2 && fx < sx && fy == sy;
+	return ws_launcher_icon(NULL, &fx, &fy) && ws_launcher_icon(WS_SETTINGS, &sx, &sy) &&
+	       fx < sx && fy == sy;
+}
+
+static bool at_face(char *note, size_t size)
+{
+	return ws_launcher_rests(NULL, note, size) && side_by_side();
+}
+
+static bool at_settings(char *note, size_t size)
+{
+	return ws_launcher_rests(WS_SETTINGS, note, size) && side_by_side();
 }
 
 /* The middle of Settings' icon, where a finger taps it */
@@ -50,7 +48,7 @@ static bool settings_icon(int *x, int *y)
 	  .taker = "root",     \
 	  .layer = "launcher", \
 	  .front = ws_none,    \
-	  .check = side_by_side }
+	  .check = at_face }
 
 /* A tap on Settings' icon, which opens its root */
 #define TAP_SETTINGS(what_)       \
@@ -63,38 +61,35 @@ static bool settings_icon(int *x, int *y)
 	  .label = "title",       \
 	  .text = "Settings" }
 
-/* The press on a launched destination is its back: the launcher, as it was */
-#define SETTINGS_PRESS(what_)    \
-	{ .what = (what_),       \
-	  .event = WS_PRESS,     \
-	  .taker = "launched",   \
-	  .layer = "launcher",   \
-	  .front = ws_none,      \
-	  .check = side_by_side, \
-	  .view = 1 }
+/* The press on a launched destination is its back: the launcher, as it was under it */
+#define SETTINGS_PRESS(what_, tap_) \
+	{ .what = (what_),          \
+	  .event = WS_PRESS,        \
+	  .taker = "launched",      \
+	  .layer = "launcher",      \
+	  .front = ws_none,         \
+	  .check = at_settings,     \
+	  .view = (tap_) }
+
+/* What the launcher takes, and leaves the face for */
+#define FACE_BY(what_, event_) \
+	.what = (what_), .event = (event_), .taker = "launcher", .layer = "root", .front = ws_none
+#define FACE(what_, event_) { FACE_BY(what_, event_) }
 
 static const struct ws_step s_steps[] = {
 	FACE_PRESS("1 face crown press"),
 	TAP_SETTINGS("2 tap settings"),
-	SETTINGS_PRESS("3 settings crown press"),
-	/* 4: a turn through the zoom's whole travel, past where it opens the watch face: one
-	 * detent for the turn */
-	{ .what = "4 launcher turn +7",
-	  .event = WS_TURN,
-	  .contacts = WS_DETENTS(7),
-	  .taker = "launcher",
-	  .layer = "root",
-	  .front = ws_none,
-	  .pulse = "detent" },
+	SETTINGS_PRESS("3 settings crown press", 2),
+	/* 4: one press goes back to the face's icon and opens the face */
+	FACE("4 launcher crown press", WS_PRESS),
 	FACE_PRESS("5 face crown press"),
-	TAP_SETTINGS("6 tap settings"),
-	SETTINGS_PRESS("7 settings crown press"),
-	/* 8: one press opens the face */
-	{ .what = "8 launcher crown press",
-	  .event = WS_PRESS,
-	  .taker = "launcher",
-	  .layer = "root",
-	  .front = ws_none },
+	/* 6: a turn through the zoom's whole travel, past where it opens the watch face: one
+	 * detent for the turn */
+	{ FACE_BY("6 launcher turn +7", WS_TURN), .contacts = WS_DETENTS(7), .pulse = "detent" },
+	FACE_PRESS("7 face crown press"),
+	TAP_SETTINGS("8 tap settings"),
+	SETTINGS_PRESS("9 settings crown press", 8),
+	FACE("10 launcher crown press", WS_PRESS),
 };
 
 const struct ws_test ws_table = {

@@ -129,6 +129,17 @@ extern const char ws_none[];
 bool ws_launcher_icon(const char *name, int *x, int *y);
 
 /**
+ * @brief Tell whether the launcher is at rest with a destination's icon in the middle of the
+ *        screen: the one it was left for last, or the watch face's as it opens from that.
+ *
+ * @param name Its name in the catalog, NULL for the watch face.
+ * @param note Where to write what was seen, as a ws_step::check does.
+ * @param size The size of @p note, in bytes.
+ * @return True if it is.
+ */
+bool ws_launcher_rests(const char *name, char *note, size_t size);
+
+/**
  * @brief Report a finger at a point of the touch panel, or its lift there.
  *
  * For a step's action whose touches no event has: it reports the contacts and the lift itself.
@@ -318,6 +329,32 @@ struct ws_step {
 	 */
 	unsigned pace_as;
 };
+
+/**
+ * The two steps from Settings' root, as it opens, to its page General: the list turned past its
+ * end, felt last, where the page's row is, and a tap on that.
+ *
+ * @param settings_ The root's title, in the language of the watch.
+ * @param general_  The page's.
+ */
+#define WS_TO_GENERAL(settings_, general_)                                               \
+	{ .what = "settings turn +40",                                                   \
+	  .event = WS_TURN,                                                              \
+	  .contacts = WS_DETENTS(40),                                                    \
+	  .taker = "launched",                                                           \
+	  .layer = "launched",                                                           \
+	  .front = WS_SETTINGS,                                                          \
+	  .target = "list",                                                              \
+	  .from_end = true,                                                              \
+	  .label = "title",                                                              \
+	  .text = (settings_),                                                           \
+	  .pulse = "edge",                                                               \
+	  .several = true },                                                             \
+	{                                                                                \
+		.what = "tap general", .event = WS_TAP, .id = "general", .layer = "app", \
+		.front = WS_SETTINGS, .depth = 1, .target = "list", .label = "title",    \
+		.text = (general_)                                                       \
+	}
 
 /** A test. */
 struct ws_test {

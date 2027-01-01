@@ -5,9 +5,9 @@
  * The watch test of the system's text on the RAM image's volume, docs/development/ram-image.md,
  * "The volume", on the HK10 Pro Max+ only
  * (-DJANUS_TEST_RAM_STEPS=system_text), as steps of the watch step runner (watch_steps.h): the
- * language set to Chinese, then to English again, and in each the face, the launcher, Settings
- * and About, as tests/scripts/ram_image_text.bridge does on QEMU. In Chinese the labels on the
- * screen must have Chinese in them and in English none; no font may lack a code point the text
+ * language set to Chinese, then to English again, and in each the face, the launcher, Settings,
+ * General and About, as tests/scripts/ram_image_text.bridge does on QEMU. In Chinese the labels on
+ * the screen must have Chinese in them and in English none; no font may lack a code point the text
  * asks for, and a line of body text is as high in both as with the whole Chinese family. The
  * windows of About note what staging held at most. It ends in English, as the volume starts.
  */
@@ -92,9 +92,9 @@ static bool settings_cell(int *x, int *y)
 	return ws_launcher_icon(WS_SETTINGS, x, y);
 }
 
-/* The face, the launcher, Settings, About and back to the face in one language, whose windows
- * start at first_: the launcher is as Settings found it */
-#define LANGUAGE(name_, set_, title_, about_, first_)                                \
+/* The face, the launcher, Settings, General, About and back to the face in one language, whose
+ * windows start at first_: the launcher is as it was under Settings */
+#define LANGUAGE(name_, set_, title_, general_, about_, first_)                      \
 	{ .what = name_ " face",                                                     \
 	  .event = WS_ACTION,                                                        \
 	  .action = (set_),                                                          \
@@ -116,12 +116,13 @@ static bool settings_cell(int *x, int *y)
 		  .label = "title",                                                  \
 		  .text = (title_),                                                  \
 		  .check = text_drawn },                                             \
+		WS_TO_GENERAL(title_, general_),                                     \
 		{ .what = name_ " tap about",                                        \
 		  .event = WS_TAP,                                                   \
 		  .id = "about",                                                     \
 		  .layer = "app",                                                    \
 		  .front = "preferences",                                            \
-		  .depth = 1,                                                        \
+		  .depth = 2,                                                        \
 		  .target = "list",                                                  \
 		  .label = "title",                                                  \
 		  .text = (about_),                                                  \
@@ -131,15 +132,15 @@ static bool settings_cell(int *x, int *y)
 		  .taker = "app",                                                    \
 		  .layer = "launcher",                                               \
 		  .front = ws_none,                                                  \
-		  .view = (first_) + 1 },                                            \
+		  .view = (first_) + 2 },                                            \
 	{                                                                            \
 		.what = name_ " face again", .event = WS_PRESS, .taker = "launcher", \
 		.layer = "root", .front = ws_none, .check = text_drawn               \
 	}
 
 static const struct ws_step s_steps[] = {
-	LANGUAGE("zh", chinese, "设置", "关于", 1),
-	LANGUAGE("en", english, "Settings", "About", 7),
+	LANGUAGE("zh", chinese, "设置", "通用", "关于", 1),
+	LANGUAGE("en", english, "Settings", "General", "About", 9),
 };
 
 const struct ws_test ws_table = {

@@ -145,7 +145,9 @@ play to JanusOS over Bluetooth.
 The surface's position is tested with a clock that the test moves, and its page in `tests/wm` with the
 test in the companion's place: what the phone says, refuses and never answers, the pace of the volume,
 the dark, covers that are late, broken or replaced while they are read, and what a launch shows before
-the player is entered. The page's widgets and the decoder are tested in `tests/gui`, and `qemu_music`
+the player is entered. While the crown turns the volume, at each screen's size, a panel that gets only what
+is drawn again has to have the page as it is drawn whole, after each frame (`tests/wm/panel.h`). The page's
+widgets and the decoder are tested in `tests/gui`, and `qemu_music`
 takes the page's pictures in both languages. On the watch the [step
 table](../development/testing.md#step-tables-on-the-watch) `music` plays the phone, and times the covers
 and the frames of a title that runs.

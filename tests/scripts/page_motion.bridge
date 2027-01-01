@@ -2,10 +2,10 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # How pages follow a finger, for page_motion.cmake, which holds each line of the board's finger
-# (ports/mps2/finger.c) against its limits. Settings' three pages and hello3's second one go back by
-# a swipe from the left edge and by a tap on their own control, after a rest, as does the page for a
-# new date with a finger that goes down on one of its fields, and the root strip moves to a
-# neighbour. The finger goes by the board's clock, so that a page that is late is seen to be.
+# (ports/mps2/finger.c) against its limits. Three pages over Settings' General and hello3's second
+# one go back by a swipe from the left edge and by a tap on their own control, after a rest, General
+# goes off the root by a swipe, as does the page for a new date with a finger that goes down on one of
+# its fields, and the root strip moves to a neighbour. The finger goes by the board's clock, so that a page that is late is seen to be.
 
 wait 550
 x monitors hide
@@ -119,55 +119,78 @@ wait 1500
 x wm
 until 3000 foreground: preferences
 
+# General, over the root with its icons, whose row the crown brings into view
+x crown 3
+until 3000 crown turn 3 12: launched taken
+wait 1200
+p 205 428
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+x echo page motion 6 general slow
+until 3000 page motion 6 general slow
+x finger drag 5 250 205 250 150
+until 5000 finger: drag
+x wm
+until 3000 pm: depth 0
+p 205 428
+wait 60
+r
+wait 2200
+x wm
+until 3000 pm: depth 1
+
 # about
 p 205 126
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 6 about slow
-until 3000 page motion 6 about slow
+until 3000 pm: depth 2
+x echo page motion 7 about slow
+until 3000 page motion 7 about slow
 x finger drag 5 250 205 250 150
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 126
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 7 about
-until 3000 page motion 7 about
+until 3000 pm: depth 2
+x echo page motion 8 about
+until 3000 page motion 8 about
 x finger drag 5 250 305 250 600
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 126
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 8 about fast
-until 3000 page motion 8 about fast
+until 3000 pm: depth 2
+x echo page motion 9 about fast
+until 3000 page motion 9 about fast
 x finger drag 5 250 155 250 1500
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 126
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 9 about tap
-until 3000 page motion 9 about tap
+until 3000 pm: depth 2
+x echo page motion 10 about tap
+until 3000 page motion 10 about tap
 x finger tap 60 51 80
 until 5000 finger: tap
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 
 # datetime, with a row for the date and one for the time: no phone is known
 x dc set phone/link state=1 name=
@@ -177,49 +200,49 @@ wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 10 datetime slow
-until 3000 page motion 10 datetime slow
+until 3000 pm: depth 2
+x echo page motion 11 datetime slow
+until 3000 page motion 11 datetime slow
 x finger drag 5 250 205 250 150
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 220
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 11 datetime
-until 3000 page motion 11 datetime
+until 3000 pm: depth 2
+x echo page motion 12 datetime
+until 3000 page motion 12 datetime
 x finger drag 5 250 305 250 600
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 220
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 12 datetime fast
-until 3000 page motion 12 datetime fast
+until 3000 pm: depth 2
+x echo page motion 13 datetime fast
+until 3000 page motion 13 datetime fast
 x finger drag 5 250 155 250 1500
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 220
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 13 datetime tap
-until 3000 page motion 13 datetime tap
+until 3000 pm: depth 2
+x echo page motion 14 datetime tap
+until 3000 page motion 14 datetime tap
 x finger tap 60 51 80
 until 5000 finger: tap
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 
 # language
 p 205 314
@@ -227,49 +250,49 @@ wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 14 language slow
-until 3000 page motion 14 language slow
+until 3000 pm: depth 2
+x echo page motion 15 language slow
+until 3000 page motion 15 language slow
 x finger drag 5 250 205 250 150
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 314
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 15 language
-until 3000 page motion 15 language
+until 3000 pm: depth 2
+x echo page motion 16 language
+until 3000 page motion 16 language
 x finger drag 5 250 305 250 600
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 314
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 16 language fast
-until 3000 page motion 16 language fast
+until 3000 pm: depth 2
+x echo page motion 17 language fast
+until 3000 page motion 17 language fast
 x finger drag 5 250 155 250 1500
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 p 205 314
 wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 1
-x echo page motion 17 language tap
-until 3000 page motion 17 language tap
+until 3000 pm: depth 2
+x echo page motion 18 language tap
+until 3000 page motion 18 language tap
 x finger tap 60 51 80
 until 5000 finger: tap
 x wm
-until 3000 pm: depth 0
+until 3000 pm: depth 1
 
 # On the field of the year, which takes long to draw when it is chosen
 p 205 220
@@ -281,12 +304,12 @@ wait 60
 r
 wait 2200
 x wm
-until 3000 pm: depth 2
-x echo page motion 18 field
-until 3000 page motion 18 field
+until 3000 pm: depth 3
+x echo page motion 19 field
+until 3000 page motion 19 field
 x finger drag 25 220 325 220 600
 until 5000 finger: drag
 x wm
-until 3000 pm: depth 1
+until 3000 pm: depth 2
 x echo page motion done
 until 3000 page motion done

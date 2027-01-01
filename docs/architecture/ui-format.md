@@ -164,7 +164,10 @@ the top, `kind="bar"`, the default, a capsule that fills from the left. `bind` i
 `max`. A value outside is drawn as the end it is past, and a maximum not above the minimum as
 nothing. `color` is what is filled, white by default, `trackColor` what is not, which shows nothing
 of its own without it, and `thickness` the width of a ring's line, 8 px by default. A change of the
-value moves there in 0.3 s; `animated="false"` jumps. A ring opens from empty in 0.9 s, once the page
+value moves there in 0.3 s; `animated="false"` jumps. At rest any value above the minimum shows at least
+one px, or degree, and only the maximum all of them. On its way to an end a shape is there as soon as less
+than one is left: the motion may take another 0.2 s to come to rest, and the last px would
+stay alone for as long. A ring opens from empty in 0.9 s, once the page
 that shows it is in sight, and in the pictures of a slide it is empty. Nothing moves on a page that is
 hidden or in the dark: what changes there is at its end at once.
 

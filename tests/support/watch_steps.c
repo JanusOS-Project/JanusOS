@@ -179,6 +179,22 @@ bool ws_launcher_icon(const char *name, int *x, int *y)
 	return drawn;
 }
 
+bool ws_launcher_rests(const char *name, char *note, size_t size)
+{
+	struct launcher_view view = launcher_viewport();
+	lv_display_t *disp = lv_display_get_default();
+	int x, y;
+
+	if (!ws_launcher_icon(name, &x, &y)) {
+		snprintk(note, size, "its icon not drawn");
+		return false;
+	}
+	snprintk(note, size, "%s's icon at %d,%d", name ? name : "the face", x, y);
+	return view.zoom == HONEY_NORMAL_ZOOM && !view.preview && view.reveal < 0 &&
+	       x == lv_display_get_horizontal_resolution(disp) / 2 &&
+	       y == lv_display_get_vertical_resolution(disp) / 2;
+}
+
 /* The change of the language asked for: its status is 1 until the reply has come */
 static struct {
 	bool asked;

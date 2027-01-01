@@ -271,7 +271,8 @@ until 3000 layers: root launcher
 x crown press
 wait 1200
 
-# Settings from its button, behind the center, and the center over it
+# Settings from its button, behind the center, and the center over it. The launcher it is left for has
+# its icon in the middle, as if it had been opened from there
 x echo control settings
 until 3000 control settings
 x side press
@@ -298,6 +299,8 @@ until 3000 crown press: launched taken
 wait 1200
 x wm
 until 3000 layers: root launcher
+x launcher viewport
+until 3000 grid
 x crown press
 wait 1200
 x wm

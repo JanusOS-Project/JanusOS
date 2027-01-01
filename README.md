@@ -174,7 +174,7 @@ The [architecture overview](docs/architecture/overview.md) goes on from here.
 Bug reports, watch faces, translations, code and new watches are welcome.
 
 - Say what your watch did in an [issue](https://github.com/JanusOS-Project/JanusOS/issues), with the version from
-  Settings, About.
+  Settings, General, About.
 - Before a pull request, read the [rules of the code](AGENTS.md) and run the
   [tests](docs/development/testing.md) of what you changed.
 - Sign off your commits with `git commit -s`, and agree to the [contributor agreement](CLA.md).

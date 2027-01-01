@@ -2,8 +2,8 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # A crown press comes with a contact or two of the crown's turn, before it, while the key is down
-# and after it. It does its work all the same, to the clock from the clock's place, and back to that
-# place from another, and the contacts do nothing.
+# and after it. It does its work all the same, to the clock from the clock's place and from another
+# one, and the contacts do nothing.
 
 wait 550
 x crown press
@@ -33,7 +33,7 @@ r
 wait 600
 x launcher viewport
 until 3000 grid -{w*220+512/1024} 0 zoom 220
-# Away from the clock: the slide goes on through what the crown turns around the press
+# Away from the clock: the slide and the opening go on through what the crown turns around the press
 x crown phase -1
 wait 30
 x crown down
@@ -44,13 +44,13 @@ x crown up
 x crown phase 1
 wait 40
 x crown phase -1
-wait 500
-x launcher viewport
-until 3000 grid 0 0 zoom 220
+wait 700
 x wm
 until 3000 pm: depth
 x echo press two
 until 3000 press two
+x crown press
+wait 600
 p {w*220+512/1024+205} 247
 wait 40
 m 260 247
@@ -59,11 +59,15 @@ m 205 247
 wait 140
 r
 wait 600
-# In the middle of a zoom: back to the clock's place, and to the size it rests at
+# In the middle of a zoom, away from the clock and at its place
 x crown -3
 wait 150
 x crown press
-wait 500
+wait 750
+x wm
+until 3000 pm: depth
+x crown press
+wait 600
 x launcher viewport
 until 3000 grid 0 0 zoom 220
 x crown 2
