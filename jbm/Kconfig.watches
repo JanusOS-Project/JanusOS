@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The watches JBM installs on (jbm/Kconfig), also for the tests that build its sources
+# (tests/jbm/Kconfig). A watch's build has no choice: the board says which panels it can drive.
+
+config JBM_SERVES_PROMAX
+	bool "JBM installs on the HK10 Pro Max and Pro Max+" if BOARD_MPS2_AN521_CPU0_JANUS
+	default y if BOARD_HK10PROMAX_SF32LB525UC6
+	default y if BOARD_HK10PROMAX_SF32LB525UC6_PLUS
+	default y if BOARD_MPS2_AN521_CPU0_JANUS
+	help
+	  JBM installs only on watches whose screen it can drive: on any
+	  other its user would stand before a dark one
+	  (docs/architecture/boot-manager.md, "The watches a JBM serves").
+	  One whose name it knows but that this build does not serve is to
+	  it as one it does not know, and its menu says that the watch
+	  needs a boot manager of its own. The board's own on a watch.
+	  The simulator serves all of them, and turns this off for a test
+	  of a JBM on a watch of another.
+
+config JBM_SERVES_ULTRA3
+	bool "JBM installs on the HK10 ULTRA3" if BOARD_MPS2_AN521_CPU0_JANUS
+	default y if BOARD_HK10PROMAX_SF32LB525UC6_ULTRA3
+	default y if BOARD_MPS2_AN521_CPU0_JANUS
+	help
+	  As JBM_SERVES_PROMAX, for the ULTRA3, whose panel is another and
+	  the only one its board variant has.

@@ -20,6 +20,7 @@ project(jbm_test)
 
 set(jbm ${CMAKE_CURRENT_LIST_DIR}/../../jbm)
 target_sources(app PRIVATE main.c ${jbm}/guard/region.c ${jbm}/guard/bytes.c
+                           ${jbm}/guard/chip.c
                            ${jbm}/watch/model.c ${jbm}/watch/devinfo.c
                            ${jbm}/watch/vendor.c ${jbm}/start/recovery.c
                            ${jbm}/front/rest.c ${jbm}/front/screen_power.c

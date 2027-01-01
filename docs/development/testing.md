@@ -86,16 +86,26 @@ The [boot chain](#jbms-boot-chain) does the same on the other kinds of watch. A
 JBM built without the RAM load refuses the package. `jbm_q_charger_unknown` and
 `jbm_q_charger_known` run one script on a watch JBM does not know and on one it
 does: the first one's charger gets no register write, the second one's is set up
-once its model is known, its current going with the screen. `jbm_chain_charger`
+once its model is known, its current going with the screen. `jbm_q_charger_ultra3`
+runs it on an HK10 ULTRA3. `jbm_chain_charger`
 looks at that over whole starts, a watch taken over and a silent start among
-them. All three check that a start looks for the model once at most, and with
+them. All of them check that a start looks for the model once at most, and with
 the screen on by then. The simulator has no reset cause, so none of them wakes
 up from power-off. `jbm_q_off_unknown` asks a watch JBM does not know to power
 off, as the web page and as a button of the watch, in the menu, over the
 restore's question and during a backup: all of it is refused, the backup ends
 whole, and a finger where other menus have "Power off" finds "Restart".
-`jbm_q_off_known` has the same finger power off a watch JBM knows, and
-`jbm_chain_off` asks each kind of watch. JBM's simulator has the watch's touch
+`jbm_q_off_known` and `jbm_q_off_ultra3` have the same finger power off a watch JBM
+knows, and `jbm_chain_off` asks each kind of watch.
+
+The simulator's JBM [serves](../architecture/boot-manager.md#the-watches-a-jbm-serves) every
+watch, a watch's own only those of one kind. Two more builds are as the watches' are,
+each with one of `CONFIG_JBM_SERVES_PROMAX` and `CONFIG_JBM_SERVES_ULTRA3` off. In these
+`jbm_q_unserved`, `jbm_q_charger_unserved` and `jbm_q_off_unserved` put JBM on a watch of
+the other kind: no package is taken, the menu and the web page say why, and its charger and
+powering off are as on a watch JBM does not know. The restore tests run there too.
+
+JBM's simulator has the watch's touch
 controller, emulated, and its driver. Its supply comes
 on with the simulated panel, and every finger goes through both. `jbm_q_touch` checks that the
 controller is started after the panel and before the model is looked for, that no reset came without

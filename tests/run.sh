@@ -247,16 +247,28 @@ else
 fi
 
 # A bench supply still requires sufficient charge. A JBM built without the RAM load, which every
-# other one here has, refuses such a package.
-for mode in bench no_ram; do
+# other one here has, refuses such a package. And one that serves one kind of watch only, as the
+# watches' own do (jbm/Kconfig.watches), takes the other kind for watches it does not know.
+unserved='jbm_q_((charger_|off_)?unserved_kept|restore_.*)'
+for mode in bench no_ram only_promax only_ultra3; do
 	dir=$out/jbm_${mode}_${board//\//_}
 	rm -rf "$dir"
 	option=CONFIG_JANUS_BENCH_SUPPLY=y
 	test_name=jbm_q_bench
-	if [[ $mode == no_ram ]]; then
+	case $mode in
+	no_ram)
 		option=CONFIG_JBM_RAM_LOAD=n
 		test_name=jbm_q_ram_refused_kept
-	fi
+		;;
+	only_promax)
+		option=CONFIG_JBM_SERVES_ULTRA3=n
+		test_name=$unserved
+		;;
+	only_ultra3)
+		option=CONFIG_JBM_SERVES_PROMAX=n
+		test_name=$unserved
+		;;
+	esac
 	if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b "$board" -d "$dir" "$tests/../jbm" -- \
 	   "-D$option"; then
 		ctest --test-dir "$dir" -R "^$test_name$" --no-tests=error --output-on-failure ||

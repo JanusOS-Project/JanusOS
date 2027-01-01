@@ -5,8 +5,9 @@
  * JBM's regions (jbm/guard/region.c): what JBM may not write, it does not:
  * the watch's own firmware and the flash's tables; JanusOS's two slots, whole, and nothing of
  * the boot record, which is janus_boot's, whose own tests are tests/boot. And the watch's model
- * (model.c, vendor.c), from images made up in the layout each model's own firmware has, and
- * the device info block (devinfo.c). And where the regions of the slots are, by the table at 0x0.
+ * (model.c, vendor.c), from images made up in the layout each model's own firmware has, one that
+ * this build does not serve (jbm/Kconfig.watches) as one it does not know, and the device info
+ * block (devinfo.c). And where the regions of the slots are, by the table at 0x0.
  * And the charger's current for a screen that is dark or never came up (screen_power.c), which the
  * simulator's JBM, whose screen always comes up, does not show.
  * Each run starts by erasing what it uses, so that the second run of tests/run.sh, on the
@@ -21,10 +22,12 @@
 #include "jbm/start/recovery.h"
 #include "jbm/guard/battery.h"
 #include "jbm/guard/region.h"
+#include "jbm/session/view.h"
 #include "jbm/watch/vendor.h"
 
 #include "boot/ftab.h"
 #include "boot/record.h"
+#include "dfu/dfu.h"
 #include "janus/drivers/nand_bbm.h"
 #include "janus/drivers/sim_nand.h"
 
@@ -32,6 +35,7 @@
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/drivers/flash.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/storage/flash_map.h>
 #include <zephyr/sys/util.h>
@@ -260,10 +264,10 @@ static void fal_entry(uint32_t at, const char *name, const char *flash, uint32_t
 }
 
 /*
- * The image with the device info's code at code, its pool at pool, the number id, and the
- * partition table if fal: ldr r0, [pc, #n]; nop; movw r1, #id; strh r1, [r0]
+ * The image with the device info's code at code, its pool at pool, the watch's name, the number id,
+ * and the partition table if fal: ldr r0, [pc, #n]; nop; movw r1, #id; strh r1, [r0]
  */
-static void image(uint32_t code, uint32_t pool, uint16_t id, bool fal)
+static void image_of(const char *name, uint32_t code, uint32_t pool, uint16_t id, bool fal)
 {
 	static const char *const keys[] = { "device_name", "device_type_id", "sw_verno" };
 	uint32_t key[3], at = IMG_KEYS;
@@ -280,16 +284,22 @@ static void image(uint32_t code, uint32_t pool, uint16_t id, bool fal)
 	put16(code + 6, ((id >> 8) & 7) << 12 | 1 << 8 | (id & 0xff));
 	put16(code + 8, 0x8001);
 	put32(pool, key[0]);
-	strcpy((char *)&s_img[pool + 4], "HK10 PRO MAX ");
-	put32(pool + 20, key[1]);
-	put32(pool + 24, key[2]);
-	strcpy((char *)&s_img[pool + 28], "3.03");
+	strcpy((char *)&s_img[pool + 4], name);
+	pool += 4 + ROUND_UP(strlen(name) + 1, 4);
+	put32(pool, key[1]);
+	put32(pool + 4, key[2]);
+	strcpy((char *)&s_img[pool + 8], "3.03");
 	if (fal) {
 		fal_entry(IMG_FAL, "font", "nand", 0, 0);
 		fal_entry(IMG_FAL + 0x74, "sys", "nand", 0xc0000, 0x200000);
 		fal_entry(IMG_FAL + 2 * 0x74, "solution_code_Y", "nand", 0x660000, 0x389000);
 		fal_entry(IMG_FAL + 3 * 0x74, "psram_cache", "psram", 0x100000, 0x80000);
 	}
+}
+
+static void image(uint32_t code, uint32_t pool, uint16_t id, bool fal)
+{
+	image_of("HK10 PRO MAX ", code, pool, id, fal);
 }
 
 static int image_read(uint32_t off, void *buf, size_t len, void *user)
@@ -303,6 +313,9 @@ static int image_read(uint32_t off, void *buf, size_t len, void *user)
 	return 0;
 }
 
+#define SERVES_PROMAX IS_ENABLED(CONFIG_JBM_SERVES_PROMAX)
+#define SERVES_ULTRA3 IS_ENABLED(CONFIG_JBM_SERVES_ULTRA3)
+
 static void test_model(void)
 {
 	struct vendor_info vi;
@@ -312,13 +325,21 @@ static void test_model(void)
 	CHECK_EQ(model_of_name("HK10 PRO MAX "), MODEL_PROMAX);
 	CHECK_EQ(model_of_name("HK10 PRO MAX+"), MODEL_PROMAX_PLUS);
 	CHECK_EQ(model_of_name("HK10 PRO MAX+  "), MODEL_PROMAX_PLUS);
-	CHECK_EQ(model_of_name("HK10 ULTRA3"), MODEL_UNKNOWN);
+	CHECK_EQ(model_of_name("HK10 ULTRA3"), MODEL_ULTRA3);
+	CHECK_EQ(model_of_name("HK10 ULTRA3 "), MODEL_ULTRA3);
+	CHECK_EQ(model_of_name("HK10 ULTRA"), MODEL_UNKNOWN);
+	CHECK_EQ(model_of_name("HK10 ULTRA4"), MODEL_UNKNOWN);
 	CHECK_EQ(model_of_name(""), MODEL_UNKNOWN);
-	CHECK(model_installable(MODEL_PROMAX));
-	CHECK(model_installable(MODEL_PROMAX_PLUS));
+	CHECK_EQ(model_installable(MODEL_PROMAX), SERVES_PROMAX);
+	CHECK_EQ(model_installable(MODEL_PROMAX_PLUS), SERVES_PROMAX);
+	CHECK_EQ(model_installable(MODEL_ULTRA3), SERVES_ULTRA3);
+	CHECK(model_installable(MODEL_DEV));
 	CHECK(!model_installable(MODEL_UNKNOWN));
 	CHECK_STR(model_key(MODEL_PROMAX), "hk10promax");
 	CHECK_STR(model_key(MODEL_PROMAX_PLUS), "hk10promaxplus");
+	CHECK_STR(model_key(MODEL_ULTRA3), "hk10ultra3");
+	CHECK_STR(model_key(MODEL_UNKNOWN), "unknown");
+	CHECK_STR(model_name(MODEL_ULTRA3), "HK10 ULTRA3");
 
 	image(0x100, IMG_POOL, 6248, true);
 	CHECK_EQ(vendor_info_scan(image_read, NULL, IMG, &vi), 0);
@@ -359,6 +380,81 @@ static void test_model(void)
 	s_bad = IMG_POOL;
 	CHECK_EQ(vendor_info_scan(image_read, NULL, IMG, &vi), -EIO);
 	s_bad = IMG;
+}
+
+/*
+ * A watch as its own update leaves it, JBM in slot A: the table at 0x0 with slots of size, B at b,
+ * and there its own firmware, which calls the watch name
+ */
+static void put_watch(const char *name, uint32_t size, uint32_t b)
+{
+	static struct ftab t;
+	const struct flash_area *fa;
+
+	t = *ftab_template();
+	t.part[FTAB_PART_CODE_A] =
+		(struct ftab_part){ FTAB_NAND_BASE + 0x2c0000, size, FTAB_CODE_XIP, 0 };
+	t.part[FTAB_PART_CODE_B] = (struct ftab_part){ FTAB_NAND_BASE + b, size, FTAB_CODE_XIP, 0 };
+	t.part[FTAB_PART_BOOT].xip_base = 0x20020000;
+	t.imgs[FTAB_PART_BOOT - 2].length = 0x10000;
+	t.running_imgs[FTAB_CORE_BL] =
+		t.running_imgs[FTAB_CORE_HCPU] -
+		(FTAB_PART_CODE_A - FTAB_PART_BOOT) * sizeof(struct ftab_img);
+	t.imgs[FTAB_PART_CODE_A - 2].length = size;
+	t.imgs[FTAB_PART_CODE_B - 2].length = size;
+	put_main(&t);
+	put_backup(NULL);
+	CHECK_EQ(region_init(), 0);
+	image_of(name, 0x100, IMG_POOL, 5657, false);
+	CHECK_EQ(flash_area_open(PARTITION_ID(code_a_partition), &fa), 0);
+	CHECK_EQ(flash_erase(fa->fa_dev, b, region_block()), 0);
+	CHECK_EQ(flash_write(fa->fa_dev, b, s_img, sizeof(s_img)), 0);
+	flash_area_close(fa);
+}
+
+/*
+ * Each watch JBM knows by its name: known, if this build serves it, and else as one it does not
+ * know, for what JBM does and for the web page, but for the reason, which the menu shows whole
+ */
+static void test_detect(void)
+{
+	static const struct {
+		const char *name;
+		uint32_t size, b;
+		enum model model;
+		bool served;
+		const char *why;
+	} known[] = {
+		{ "HK10 PRO MAX ", 0x389000, 0x660000, MODEL_PROMAX, SERVES_PROMAX,
+		  "HK10 Pro Max needs a boot manager of its own." },
+		{ "HK10 PRO MAX+", 0x3b9000, 0x680000, MODEL_PROMAX_PLUS, SERVES_PROMAX,
+		  "HK10 Pro Max+ needs a boot manager of its own." },
+		{ "HK10 ULTRA3", 0x360000, 0x620000, MODEL_ULTRA3, SERVES_ULTRA3,
+		  "HK10 ULTRA3 needs a boot manager of its own." },
+	};
+	static struct dfu_device_info info;
+	const char *why;
+
+	for (size_t i = 0; i < ARRAY_SIZE(known); i++) {
+		enum model m;
+
+		put_watch(known[i].name, known[i].size, known[i].b);
+		m = model_detect(&why);
+		CHECK_EQ(m, known[i].served ? known[i].model : MODEL_UNKNOWN);
+		CHECK_EQ(model_installable(m), known[i].served);
+		if (known[i].served)
+			CHECK(why == NULL);
+		else
+			CHECK_STR(why, known[i].why);
+		CHECK(strlen(known[i].why) < sizeof(((struct jbm_view *)0)->why));
+		model_device_info(m, &info);
+		CHECK_STR(info.model, known[i].served ? model_key(known[i].model) : "unknown");
+		CHECK_STR(info.vendor_name, known[i].name);
+	}
+	/* No name JBM knows, whatever the build serves */
+	put_watch("HK10 ULTRA4", 0x360000, 0x620000);
+	CHECK_EQ(model_detect(&why), MODEL_UNKNOWN);
+	CHECK_STR(why, "HK10 ULTRA4 (5657) is not a watch JBM knows.");
 }
 
 /* The device info block: written once, whatever comes after */
@@ -604,6 +700,7 @@ static void runner(void *arg)
 	run("record", test_record);
 	run("model", test_model);
 	run("devinfo", test_devinfo);
+	run("detect", test_detect);
 	run("recovery", test_recovery);
 	run("rest", test_rest);
 	run("screen_power", test_screen_power);

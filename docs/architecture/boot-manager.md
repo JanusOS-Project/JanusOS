@@ -76,6 +76,28 @@ again by itself, and the keys and the web page are there without it. Before JBM 
 it stops the driver, as no reset would end a transfer that is under way. `CONFIG_JBM_TEST_TOUCH_UNSEEN`
 has JBM start the touch controller without a panel too, for a test on a board that has neither.
 
+## The watches a JBM serves
+
+JBM tells a watch by the name its own firmware has for it ([model.h](../../jbm/watch/include/jbm/watch/model.h)).
+It knows three: the HK10 Pro Max, the Pro Max+ and the ULTRA3. But a JBM installs only on a watch whose
+screen it can drive, as on another its user would stand before a dark one. The ULTRA3's panel is not the
+other two's, so there are two kinds of JBM. The board it is built for says which one it is
+([Kconfig.watches](../../jbm/Kconfig.watches)), and a build for a watch has no other choice:
+
+| Option | On for the board | Installs on |
+| --- | --- | --- |
+| `CONFIG_JBM_SERVES_PROMAX` | `hk10promax/sf32lb525uc6` and its variant `plus` | HK10 Pro Max, Pro Max+ |
+| `CONFIG_JBM_SERVES_ULTRA3` | The variant `ultra3` | HK10 ULTRA3 |
+
+The simulator's JBM serves all three. Turn an option off there to see a JBM on a watch of the other kind.
+
+A watch whose name JBM knows and which it does not serve is to it a watch it does not know, in all that is
+said of one below. Nothing is installed on it, its [charger](#the-charger-of-a-watch-jbm-does-not-know) is left
+alone, it is [not powered off](#powering-off-a-watch-jbm-does-not-know), JBM stays there once a client was
+allowed, and the way back to the watch's own firmware is as ever. The web page is told `unknown`, beside the
+name the watch has for itself. Only the reason is another one. The menu, the web page and the log say, for
+example, "HK10 ULTRA3 needs a boot manager of its own."
+
 ## Back to the watch's own firmware
 
 Until JBM begins to [take the watch over](#taking-the-watch-over), the watch's own firmware is still in
@@ -189,7 +211,8 @@ that the watch is one of its own ([power.c](../../jbm/start/power.c)), by either
   reads is of such a watch, or the backup table reads and runs one of JBM's slots. Where the backup does not
   read, the boot record says that something was begun. This is read from the chip itself, so it holds for a
   flash that is only read too. Whatever does not read is no evidence.
-- Or JBM installs on the watch: its flash can be written, and its model is one JBM knows.
+- Or JBM installs on the watch: its flash can be written, and its model is one JBM knows and
+  [serves](#the-watches-a-jbm-serves).
 
 Each is asked at a time of its own:
 
@@ -263,10 +286,19 @@ goes by the one at 0x0 and starts JBM's slot A.
 | --- | --- | --- |
 | `jbm-a`, 2 MB | 0x2c0000 | The start of the watch's own slot A, which the table at 0x0 runs |
 | `jbm-b`, 2 MB | 0x4c0000 | The rest of slot A, and the start of slot B |
-| `code-a`, 3.75 MB | 0x6c0000 | Slot B |
-| `code-b`, 3.75 MB | 0xa80000 | The end of slot B, and what follows |
+| `code-a`, 3.75 MB | 0x6c0000 | The rest of slot B, and what follows |
+| `code-b`, 3.75 MB | 0xa80000 | What follows slot B |
 
-From `boot-record` at 0xe40000 on, the layout goes by itself.
+Slot B begins elsewhere on each watch, but always inside `jbm-b`, and ends inside `code-a`:
+
+| Watch | Slot A, from 0x2c0000 | Slot B |
+| --- | --- | --- |
+| HK10 Pro Max | 0x389000 bytes | 0x660000 |
+| HK10 Pro Max+ | 0x3b9000 bytes | 0x680000 |
+| HK10 ULTRA3 | 0x360000 bytes | 0x620000 |
+
+So `jbm-a` has nothing of slot B on any of them, and a JBM has to fit the smallest of these slots, the
+ULTRA3's. From `boot-record` at 0xe40000 on, the layout goes by itself.
 
 JBM came into slot A or slot B by the watch's own update. The takeover makes the watch JBM's in these
 steps, and a cut in any of them leaves a watch that starts a whole JBM, which goes on from there:

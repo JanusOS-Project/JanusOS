@@ -1677,7 +1677,7 @@ FULL = os.path.join(HERE, 'full.bridge')
 # The bit of the boot state's word that says so (boot/include/boot/state.h)
 STAY_BIT = 1 << 15
 # Why JBM installs nothing: the tables, the model, the chip; and the slot JBM is in
-STAYERS = {'model': ('unknown', 'ultra', 'known', 'A'), 'flash': ('promax', 'promax', 'unlisted', 'B')}
+STAYERS = {'model': ('unknown', 'stranger', 'known', 'A'), 'flash': ('promax', 'promax', 'unlisted', 'B')}
 
 
 def stays(w):
@@ -1927,7 +1927,7 @@ def case_off(w):
     for tables in ('promax', 'promaxplus'):
         just_put(w, 'A', tables, tables)
         powers_off(w, True, f'just put on, {tables}')
-    just_put(w, 'A', 'unknown', 'ultra')
+    just_put(w, 'A', 'unknown', 'stranger')
     powers_off(w, False, 'a model JBM does not know')
     just_put(w)
     w.flash.play('unlisted')
@@ -2019,7 +2019,7 @@ def case_charger(w):
     for tables in ('promax', 'promaxplus'):
         just_put(w, 'A', tables, tables)
         charger_is(w, 'model', f'just put on, {tables}')
-    just_put(w, 'A', 'unknown', 'ultra')
+    just_put(w, 'A', 'unknown', 'stranger')
     charger_is(w, None, 'a model JBM does not know')
     just_put(w)
     w.flash.play('unlisted')

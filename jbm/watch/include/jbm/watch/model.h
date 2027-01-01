@@ -12,7 +12,8 @@
  * of one watch's firmware (a Pro Max+ 2.06 says 6540, 3.02 6529), so it is only logged and
  * recorded, never compared. A watch whose name is not one JBM knows, whose firmware has no
  * device info, or whose table at 0x0 is not one ftab_main_known() has, is backed up and
- * restored, but nothing is installed on it.
+ * restored, but nothing is installed on it. The same goes for a watch known by its name whose
+ * screen this build of JBM cannot drive: the watches it serves are in jbm/Kconfig.watches.
  */
 #ifndef JBM_MODEL_H
 #define JBM_MODEL_H
@@ -25,12 +26,14 @@ struct vendor_info;
 
 /** The models JBM knows. */
 enum model {
-	/* Not one JBM knows: backed up, but nothing installed */
+	/* Not one JBM knows, or one this build does not serve: backed up, but nothing installed */
 	MODEL_UNKNOWN,
 	/* HK10 Pro Max, "HK10 PRO MAX" */
 	MODEL_PROMAX,
 	/* HK10 Pro Max+, "HK10 PRO MAX+" */
 	MODEL_PROMAX_PLUS,
+	/* HK10 ULTRA3, "HK10 ULTRA3" */
+	MODEL_ULTRA3,
 	/*
 	 * A simulator's flash with no table at all, with CONFIG_JANUS_BOOT_BLANK_IS_DEV
 	 * only: installed onto as a known model
@@ -46,7 +49,7 @@ enum model {
  *
  * @param name The watch's own name of its model.
  *
- * @return The model.
+ * @return The model, one this build does not serve (model_installable()) too.
  */
 enum model model_of_name(const char *name);
 
@@ -56,12 +59,12 @@ enum model model_of_name(const char *name);
  * watch not taken over, from the watch's own firmware in the slot the tables do not run first, as
  * an update of the watch's own firmware leaves it beside JBM, then in the one they run. A watch
  * whose table at 0x0 is not as ftab_main_known() has it, or whose NAND the raw NAND only reads
- * (nand_info's read_only), is not known, whatever it is. why, if
- * not NULL, is set to why the model is not known, NULL if it is.
+ * (nand_info's read_only), is not known, whatever it is, and neither is one this build does not
+ * serve, whose why names it. why, if not NULL, is set to why the model is not known, NULL if it is.
  *
  * @param why Set to why the model is not known, or NULL; may be NULL.
  *
- * @return The model, MODEL_UNKNOWN for one JBM does not know.
+ * @return The model, MODEL_UNKNOWN for one JBM does not know or this build does not serve.
  */
 enum model model_detect(const char **why);
 
@@ -103,7 +106,7 @@ void model_device_info(enum model m, struct dfu_device_info *info);
  *
  * @param m The model.
  *
- * @return true for every model JBM knows.
+ * @return true for every model this build of JBM serves.
  */
 bool model_installable(enum model m);
 

@@ -111,7 +111,7 @@ async def test(args, log):
         command='jbm_peer', programs={}, flash=board.flash.path, record=args.record, out=args.dir,
         tables=args.jbm))
     try:
-        chain.just_put(watch, 'A', 'unknown', 'ultra')
+        chain.just_put(watch, 'A', 'unknown', 'stranger')
         mine = await phone.Phone('client', public=address).start(air)
         stranger = await phone.Phone('stranger', public=other).start(air)
         await start(board, watch, r'\d+ s')

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# Report the model's menu and what the web page is told of the watch.
+
+x screen
+until 30000 screen: menu
+x link_info
+until 3000 link_info: version
+x echo bridge done
+until 3000 bridge done

@@ -240,6 +240,7 @@ config JBM_STACK_SIZE
 	  "restore", which a restore runs on. Bigger takes that much more
 	  RAM for each.
 
+rsource "Kconfig.watches"
 rsource "Kconfig.log"
 
 endmenu

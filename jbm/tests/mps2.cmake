@@ -7,7 +7,8 @@
 set(jbm_scripts ${CMAKE_CURRENT_LIST_DIR})
 set(jbm_flashes "")
 foreach(t full sparse backup bench ram ram_refused unknown plus pick battery stop_abort wait_gone menu_shot rest keys client client_keys page
-          charger_unknown charger_known off_unknown off_known touch touch_broken touch_no_panel)
+          charger_unknown charger_known charger_ultra3 off_unknown off_known off_ultra3 ultra3
+          unserved charger_unserved off_unserved touch touch_broken touch_no_panel)
     set(${t}_flash ${CMAKE_BINARY_DIR}/jbm_q_${t}.bin)
     list(APPEND jbm_flashes ${${t}_flash})
 endforeach()
@@ -54,8 +55,8 @@ set_tests_properties(jbm_q_menu_shot PROPERTIES
     FAIL_REGULAR_EXPRESSION "${jbm_fail}|shot: no frame|bridge: QEMU exited")
 
 # An update of the watch's own firmware puts JBM into its slot JBM does not run from, which
-# is 0x389000 bytes on the Pro Max, the smaller of the two: the Cortex-M build is to fit it
-set(jbm_slot 0x389000)
+# is 0x360000 bytes on the ULTRA3, the smallest of all: the Cortex-M build is to fit it
+set(jbm_slot 0x360000)
 add_test(NAME jbm_q_fits
          COMMAND ${CMAKE_COMMAND} -DFILE=${CMAKE_BINARY_DIR}/zephyr/zephyr.bin -DMAX=${jbm_slot}
                  -P ${CMAKE_CURRENT_LIST_DIR}/fits.cmake)
@@ -154,10 +155,31 @@ endfunction()
 jbm_model_test(unknown unknown 0 unknown.bridge
     "model unknown.*nothing is installed.*the package is refused.*screen: menu.*bridge done"
     FAIL "preparing|receiving image|boot: trial")
-jbm_model_test(plus promaxplus 0x680000 menu.bridge
-    "model HK10 Pro Max[+].*id 6529, firmware 3[.]02, from slot B.*screen: menu.*bridge done")
-jbm_model_test(pick promax 0x660000 pick.bridge
-    "model HK10 Pro Max:.*not hk10promax: refused.*screen: waiting.*sending pick-promax-good.*JanusOS is in, slot A.*bridge: QEMU exited, status 77")
+if(CONFIG_JBM_SERVES_PROMAX)
+    jbm_model_test(plus promaxplus 0x680000 menu.bridge
+        "model HK10 Pro Max[+].*id 6529, firmware 3[.]02, from slot B.*screen: menu.*bridge done")
+    jbm_model_test(pick promax 0x660000 pick.bridge
+        "model HK10 Pro Max:.*not hk10promax: refused.*screen: waiting.*sending pick-promax-good.*JanusOS is in, slot A.*bridge: QEMU exited, status 77")
+endif()
+if(CONFIG_JBM_SERVES_ULTRA3)
+    jbm_model_test(ultra3 ultra3 0x620000 model.bridge
+        "model HK10 ULTRA3: [^\n]*id 5657, firmware 2[.]03, from slot B.*link_info: [^\n]*model hk10ultra3,.*bridge done")
+endif()
+# A watch JBM knows by its name that this build does not serve, its screen another's: as one it does
+# not know. In builds that serve one kind of watch only, as the watches' own do (tests/run.sh)
+if(NOT CONFIG_JBM_SERVES_ULTRA3)
+    set(unserved ultra3 0x620000)
+    set(unserved_name "HK10 ULTRA3")
+elseif(NOT CONFIG_JBM_SERVES_PROMAX)
+    set(unserved promaxplus 0x680000)
+    set(unserved_name "HK10 Pro Max[+]")
+endif()
+set(unserved_why "${unserved_name} needs a boot manager of its own[.]")
+if(unserved)
+    jbm_model_test(unserved ${unserved} unserved.bridge
+        "model unknown: .*the charger is left as it was found: ${unserved_why}\n.*nothing is installed.*link_info: [^\n]*model unknown,.* why '${unserved_why}'\n.*the package is refused.*screen: menu.*bridge done"
+        FAIL "preparing|receiving image|boot: trial")
+endif()
 # The charger: on a watch JBM does not know not one register written, from its start on, and nothing
 # said of a current; on one it knows its limits, with 96 mA while the screen is dark and else 8 mA.
 # The model is looked for once, with the screen on by then, and the regions are listed once: seconds
@@ -179,20 +201,45 @@ string(APPEND charger_twice "|charger: set up: .*charger: set up: |the charger i
 jbm_model_test(charger_unknown unknown 0 charger.bridge
     "jbm: display on\n.*jbm: NAND .*jbm: model unknown: .*the charger is left as it was found: The vendor's firmware says nothing of the watch.*${charger_left}"
     FAIL "charge current|charger: set up|${charger_twice}")
-jbm_model_test(charger_known promaxplus 0x680000 charger.bridge
-    "jbm: display on\n.*jbm: NAND .*jbm: model HK10 Pro Max[+].*charger: set up: .*jbm: charge current set to 8 mA, the screen on\n.*${charger_set}"
-    FAIL "charger is left as it was found|charge current not set|${charger_twice}")
+if(CONFIG_JBM_SERVES_PROMAX)
+    jbm_model_test(charger_known promaxplus 0x680000 charger.bridge
+        "jbm: display on\n.*jbm: NAND .*jbm: model HK10 Pro Max[+].*charger: set up: .*jbm: charge current set to 8 mA, the screen on\n.*${charger_set}"
+        FAIL "charger is left as it was found|charge current not set|${charger_twice}")
+endif()
+if(CONFIG_JBM_SERVES_ULTRA3)
+    jbm_model_test(charger_ultra3 ultra3 0x620000 charger.bridge
+        "jbm: display on\n.*jbm: NAND .*jbm: model HK10 ULTRA3: .*charger: set up: .*jbm: charge current set to 8 mA, the screen on\n.*${charger_set}"
+        FAIL "charger is left as it was found|charge current not set|${charger_twice}")
+endif()
+if(unserved)
+    jbm_model_test(charger_unserved ${unserved} charger.bridge
+        "jbm: display on\n.*jbm: NAND .*jbm: model unknown: .*the charger is left as it was found: ${unserved_why}\n.*${charger_left}"
+        FAIL "charge current|charger: set up|${charger_twice}")
+endif()
 # A watch JBM does not know might not turn on again: no "Power off" in its menu, Restart where it was,
 # and powering off refused whoever asks (12: DFU_ERR_UNEXPECT_STATE), the question, the backup and the
 # menu going on. One it knows is powered off by the same finger
 set(off_note "power off refused: the watch might not turn on again\n")
 set(off_page "the web page answers 10\n[^\n]*${off_note}[^\n]*answer 10: 12\n")
-jbm_model_test(off_unknown unknown 0 off_unknown.bridge
-    "off 1 menu\n.*${off_page}.* why 'Not powered off: this watch might not turn on again.'\n.*${off_page}[^\n]*${off_note}.*screen: menu.*off 2 question\n.*${off_page}.*screen: restore_ask.*off 3 backup\n.*backup offered\n.*${off_page}.*${off_page}.*screen: backing_up.*backup done\n.*screen: menu.*off 4 finger\n.*jbm: answered 9\n.*the watch restarts\n.*screen: menu.*bridge done"
-    FAIL "answer 10: 0|answered 10|powering off|board: power off|backup stopped|bridge: QEMU exited")
-jbm_model_test(off_known promaxplus 0x680000 off_known.bridge
-    "screen: menu.*jbm: answered 10\n.*jbm: powering off\n.*board: power off\n.*bridge: QEMU exited, status 0"
-    FAIL "power off refused|answered 9")
+set(off_refused
+    "off 1 menu\n.*${off_page}.* why 'Not powered off: this watch might not turn on again.'\n.*${off_page}[^\n]*${off_note}.*screen: menu.*off 2 question\n.*${off_page}.*screen: restore_ask.*off 3 backup\n.*backup offered\n.*${off_page}.*${off_page}.*screen: backing_up.*backup done\n.*screen: menu.*off 4 finger\n.*jbm: answered 9\n.*the watch restarts\n.*screen: menu.*bridge done")
+set(off_refused_fail
+    "answer 10: 0|answered 10|powering off|board: power off|backup stopped|bridge: QEMU exited")
+set(off_done
+    "screen: menu.*jbm: answered 10\n.*jbm: powering off\n.*board: power off\n.*bridge: QEMU exited, status 0")
+jbm_model_test(off_unknown unknown 0 off_unknown.bridge "${off_refused}" FAIL "${off_refused_fail}")
+if(unserved)
+    jbm_model_test(off_unserved ${unserved} off_unknown.bridge "${off_refused}"
+                   FAIL "${off_refused_fail}")
+endif()
+if(CONFIG_JBM_SERVES_PROMAX)
+    jbm_model_test(off_known promaxplus 0x680000 off_known.bridge "${off_done}"
+                   FAIL "power off refused|answered 9")
+endif()
+if(CONFIG_JBM_SERVES_ULTRA3)
+    jbm_model_test(off_ultra3 ultra3 0x620000 off_known.bridge "${off_done}"
+                   FAIL "power off refused|answered 9")
+endif()
 # A program into RAM on a watch JBM installs nothing on, off the charger with the battery empty; the
 # web page is told that JBM takes one (DEVICE_INFO, bit 0 of its flags). In a build without it, refused
 if(CONFIG_JBM_RAM_LOAD)
@@ -230,7 +277,7 @@ function(jbm_restore_test model slot vendor)
         PASS_REGULAR_EXPRESSION "boots: vendor [(]slot ${vendor}[)], by the backup table")
 endfunction()
 
-foreach(model promax promaxplus)
+foreach(model promax promaxplus ultra3)
     jbm_restore_test(${model} A B)
     jbm_restore_test(${model} B A)
 endforeach()

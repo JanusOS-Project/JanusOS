@@ -92,8 +92,22 @@ the ID (`0x11`) that the controller's reset cut off every 3 µs:
 
 ## The ULTRA3
 
-Its board is the Pro Max+'s but for the panel, and its NAND has the size of the Pro Max's. Nothing is
-released for it. Build JanusOS for it as a [RAM image](../development/ram-image.md).
+Its board is the Pro Max+'s but for the panel, and its NAND has the size of the Pro Max's. It needs a JBM
+built for it: a JBM installs only on watches
+[whose screen it can drive](../architecture/boot-manager.md#the-watches-a-jbm-serves). JanusOS has run on it as
+a [RAM image](../development/ram-image.md). Nothing has been installed on one yet.
+
+What its own firmware says of itself and its flash, as JBM reads it:
+
+| | |
+| --- | --- |
+| Name, number, version | "HK10 ULTRA3", 5657, 2.03 |
+| Slot A, which the table at 0x0 runs | 0x2c0000, 0x360000 bytes |
+| Slot B | 0x620000, 0x360000 bytes |
+| Boot loader | 0x60000, 0x10000 bytes |
+
+Once it is [taken over](../architecture/boot-manager.md#taking-the-watch-over) its flash is laid out as
+every other watch's.
 
 What is known of its panel, and how:
 

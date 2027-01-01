@@ -6,9 +6,10 @@
  * takeover wrote it, before that in the watch's own firmware in one of its code slots, as the
  * tables at 0x0 and 0x20000 have them (boot/ftab.h). And from the table at 0x0, which is the same
  * on every watch of the models known (ftab_main_known()). The models known are the HK10 Pro Max,
- * "HK10 PRO MAX", and the Pro Max+, "HK10 PRO MAX+"; the number each of their firmwares gives
- * with the name is only logged, as it changes between versions of one watch (6540 on a Pro Max+
- * of 2.06, 6529 on its 3.02).
+ * "HK10 PRO MAX", the Pro Max+, "HK10 PRO MAX+", and the ULTRA3, "HK10 ULTRA3"; the number each of
+ * their firmwares gives with the name is only logged, as it changes between versions of one watch
+ * (6540 on a Pro Max+ of 2.06, 6529 on its 3.02). Of the models known this build installs on those
+ * whose screen it can drive (jbm/Kconfig.watches).
  */
 #include "jbm/watch/model.h"
 
@@ -37,6 +38,18 @@ LOG_MODULE_DECLARE(jbm, CONFIG_JBM_LOG_LEVEL);
 #define BLANK_IS_DEV false
 #endif
 
+/* The watches this build of JBM can light the screen of (jbm/Kconfig.watches) */
+#ifdef CONFIG_JBM_SERVES_PROMAX
+#define SERVES_PROMAX true
+#else
+#define SERVES_PROMAX false
+#endif
+#ifdef CONFIG_JBM_SERVES_ULTRA3
+#define SERVES_ULTRA3 true
+#else
+#define SERVES_ULTRA3 false
+#endif
+
 /* A name's length without the spaces the watch's own firmware pads it with: "HK10 PRO MAX " */
 static int unpadded(const char *name)
 {
@@ -47,13 +60,18 @@ static int unpadded(const char *name)
 	return (int)n;
 }
 
-/* The models JBM knows, by the original name of each, as its own firmware has it, spaces trimmed */
+/*
+ * The models JBM knows, by the original name of each, as its own firmware has it, spaces trimmed,
+ * and whether this build serves it
+ */
 static const struct {
 	enum model model;
 	const char *name;
+	bool served;
 } s_known[] = {
-	{ MODEL_PROMAX, "HK10 PRO MAX" },
-	{ MODEL_PROMAX_PLUS, "HK10 PRO MAX+" },
+	{ MODEL_PROMAX, "HK10 PRO MAX", SERVES_PROMAX },
+	{ MODEL_PROMAX_PLUS, "HK10 PRO MAX+", SERVES_PROMAX },
+	{ MODEL_ULTRA3, "HK10 ULTRA3", SERVES_ULTRA3 },
 };
 
 /* 11 KB each, too much for JBM's stack */
@@ -72,6 +90,8 @@ const char *model_name(enum model m)
 		return "HK10 Pro Max";
 	case MODEL_PROMAX_PLUS:
 		return "HK10 Pro Max+";
+	case MODEL_ULTRA3:
+		return "HK10 ULTRA3";
 	case MODEL_DEV:
 		return "development";
 	default:
@@ -86,6 +106,8 @@ const char *model_key(enum model m)
 		return "hk10promax";
 	case MODEL_PROMAX_PLUS:
 		return "hk10promaxplus";
+	case MODEL_ULTRA3:
+		return "hk10ultra3";
 	case MODEL_DEV:
 		return "dev";
 	default:
@@ -95,7 +117,11 @@ const char *model_key(enum model m)
 
 bool model_installable(enum model m)
 {
-	return m != MODEL_UNKNOWN;
+	for (size_t i = 0; i < ARRAY_SIZE(s_known); i++) {
+		if (s_known[i].model == m)
+			return s_known[i].served;
+	}
+	return m == MODEL_DEV;
 }
 
 enum model model_of_name(const char *name)
@@ -199,7 +225,7 @@ enum model model_detect(const char **why)
 	enum ftab_slot jbm;
 	struct devinfo d;
 	uint64_t size = 0;
-	enum model m = MODEL_UNKNOWN;
+	enum model m = MODEL_UNKNOWN, named;
 
 	if (c != NULL) {
 		size = (uint64_t)c->blocks * c->pages_per_block * c->page_size;
@@ -230,8 +256,15 @@ enum model model_detect(const char **why)
 		no = "The vendor's firmware says nothing of the watch.";
 	}
 	if (s_have_vendor) {
-		m = model_of_name(s_vendor.name);
-		if (m == MODEL_UNKNOWN) {
+		named = model_of_name(s_vendor.name);
+		if (model_installable(named)) {
+			m = named;
+		} else if (named != MODEL_UNKNOWN) {
+			/* As one it does not know from here on, but the menu says what it needs */
+			snprintf(s_why, sizeof(s_why), "%s needs a boot manager of its own.",
+				 model_name(named));
+			no = s_why;
+		} else {
 			snprintf(s_why, sizeof(s_why), "%.*s (%u) is not a watch JBM knows.",
 				 unpadded(s_vendor.name), s_vendor.name,
 				 (unsigned int)s_vendor.type_id);

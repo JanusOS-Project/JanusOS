@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# A watch JBM knows by its name but this build does not serve: nothing is installed, and the menu and
+# the web page say why. The shot is to be looked at.
+
+x screen
+until 30000 screen: menu
+x link_info
+until 3000 link_info: version
+x remote_view
+until 3000 why '
+wait 300
+shot unserved_menu.png
+x send_janus good
+until 10000 the package is refused
+x screen
+until 10000 screen: menu
+x echo bridge done
+until 3000 bridge done

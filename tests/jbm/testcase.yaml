@@ -14,4 +14,11 @@ common:
     regex:
       - "^0 failure\\(s\\)$"
 tests:
+  # All watches served, as the simulator has it, and the watches' two kinds of build
   janus.jbm: {}
+  janus.jbm.promax:
+    extra_configs:
+      - CONFIG_JBM_SERVES_ULTRA3=n
+  janus.jbm.ultra3:
+    extra_configs:
+      - CONFIG_JBM_SERVES_PROMAX=n

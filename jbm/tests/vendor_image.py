@@ -8,8 +8,8 @@
 #
 #   vendor_image.py MODEL OUT
 #
-# MODEL is promax (the Pro Max's name and table), promaxplus (the Pro Max+'s), ultra (a
-# name JBM does not know), padded (the Pro Max's name, padded as its firmware pads it, with a
+# MODEL is promax (the Pro Max's name and table), promaxplus (the Pro Max+'s), ultra3 (the
+# ULTRA3's), stranger (a name JBM does not know), padded (the Pro Max's name, padded as its firmware pads it, with a
 # number no watch has: the number is only logged) or none, the start only. vendor_watch.py
 # imports image() from here.
 
@@ -30,12 +30,16 @@ PLUS_FAL = [('secure_data', 0x80000, 0x20000), ('upay_safety', 0xa0000, 0x20000)
             ('sys', 0xc0000, 0x200000), ('solution_code_Y', 0x680000, 0x3b9000),
             ('root', 0xa40000, 0x3d40000), ('dyn', 0x4780000, 0x1bc0000),
             ('music', 0x6340000, 0x18c0000)]
+# As far as it is known: what its firmware has after slot B is left out
+ULTRA3_FAL = [('secure_data', 0x80000, 0x20000), ('upay_safety', 0xa0000, 0x20000),
+              ('sys', 0xc0000, 0x200000), ('solution_code_Y', 0x620000, 0x360000)]
 
 # The original name, number and version of each, and its partition table
 MODELS = {
     'promax': ('HK10 PRO MAX ', 6248, '3.03', PROMAX_FAL),
     'promaxplus': ('HK10 PRO MAX+', 6529, '3.02', PLUS_FAL),
-    'ultra': ('HK10 ULTRA3', 7001, '1.05', PROMAX_FAL),
+    'ultra3': ('HK10 ULTRA3', 5657, '2.03', ULTRA3_FAL),
+    'stranger': ('HK10 STRANGER', 7001, '1.05', PROMAX_FAL),
     'padded': ('HK10 PRO MAX ', 7002, '3.03', PROMAX_FAL),
 }
 

@@ -7,13 +7,13 @@
  * @file
  * @brief What the watch's own firmware says of the watch, read from its image in a code slot: its
  * device info and its partition table. Both are in every image of the original seen (the HK10 Pro
- * Max's 3.03 and the Pro Max+'s 3.02), laid out alike:
+ * Max's 3.03, the Pro Max+'s 3.02 and the ULTRA3's 2.03), laid out alike:
  *
  * The device info is what its firmware stores in its /sys's key-value store at every start: the
  * keys "device_name", "device_type_id" and "sw_verno", the watch's name, the original number of
- * the model (6248 the Pro Max, 6529 the Pro Max+, which the original app and server tell the
- * models apart by) and the firmware's version. The function that stores them loads the name's
- * key from its literal pool with an LDR from the PC, the number with a MOVW stored by a STRH
+ * the model (6248 the Pro Max, 6529 the Pro Max+, 5657 the ULTRA3; the original app and server
+ * tell the models apart by it) and the firmware's version. The function that stores them loads the
+ * name's key from its literal pool with an LDR from the PC, the number with a MOVW stored by a STRH
  * just after; the pool holds the key, then the name, then the two other keys, then the version:
  *
  *   ldr  rX, [pc, #n]          @ -> pool: &"device_name"
