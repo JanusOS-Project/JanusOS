@@ -78,6 +78,9 @@ struct tr_run {
 	 * finger took it, its speed, and the time that is for (sheet.c) */
 	bool up;
 	int32_t y, grabbed, v;
+	/* And how many rows of its picture are drawn, from the top, and when it was some ahead */
+	int32_t rows;
+	uint32_t ahead_ms;
 	uint32_t at_ms;
 	/* Its view draws nothing, as the screen it is on is drawn into that one's picture */
 	bool apart;

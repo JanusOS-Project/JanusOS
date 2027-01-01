@@ -61,6 +61,13 @@ void gui_capture_cancel(struct gui_capture_job *job);
  */
 bool gui_capture_refresh(gui_surface_t id, lv_obj_t *obj, const lv_area_t *area);
 /**
+ * @brief Tell how much of an object is about to be drawn, for the screen or a picture: for what is
+ *        made only as far down as it is drawn.
+ * @param e The object's LV_EVENT_DRAW_MAIN_BEGIN.
+ * @return How many of its rows from its top on, 0 or less for none.
+ */
+int32_t gui_rows_drawn(lv_event_t *e);
+/**
  * @brief Keep an extra reference until replaced or evicted under pressure.
  * @param id Live surface retained by the caller.
  * @return True if the extra reference was acquired.

@@ -241,6 +241,11 @@ finger, as that lets go. A sheet that is asked for while it is on its way turns
 round from where it is, with the speed it has. Without memory for the pictures the screen changes
 without a motion.
 
+The sheet's own picture need not be there as it begins to come up. It is drawn from the top down,
+always as far as the sheet is in sight, and 32 rows more with each frame while the sheet is low. Once
+the screen below gets darker a frame has no time left for that, and by then the rows are there. So a
+finger that draws a sheet up waits for no picture of it. On its way down nothing of it is drawn.
+
 A drag nobody takes stays LVGL's, for whatever uses the movement itself: a list scrolls, a
 `Picker` turns and a widget that follows the finger goes on getting `LV_EVENT_PRESSING` and
 `LV_EVENT_RELEASED`. A widget that goes along with the finger one way, as a `Slider` does, says so with
@@ -374,8 +379,12 @@ An owner that shows no page itself names the one it shows next with `gui_still_n
 launcher does for [what the crown would open](window-management.md#back-and-interruption). Its still
 is drawn at rest, or between the frames of a motion if it is needed soon, and before those of
 `gui_still_pages`. `gui_capture_step()` then hands out the still itself, held once more, instead of
-a copy. While anyone else holds it nothing is drawn into it: a change after that goes into a new
-picture, and the old one stays as it was seen.
+a copy. While anyone else holds it nothing is drawn into it: a change after that goes into a copy
+of it, and the old one stays as it was seen.
+
+A screen that shows nothing but one page which covers it has that page's still for its own, as the
+pages' screen has with an open page or the watch face in front. Who wants a picture of the screen,
+as the control center does, draws none.
 
 A page in sight tells its changes by the areas LVGL is to draw again. Those a slide causes by
 moving, showing and hiding whole pages say nothing about their content and do not count. LVGL
