@@ -5,6 +5,8 @@
 # one page at it, what a user does there, and what is to be true of the flash file after (Case).
 
 import asyncio
+import collections
+import copy
 import os
 import random
 import re
@@ -20,11 +22,16 @@ import watch
 from watch import BLOCK, PAGE, boot_chain, simnand, vendor_watch
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-MODEL = 'hk10promax'
+# A watch a case can be of: its name in jbm/tests/vendor_watch.py and tools/gen_ftab.py, its key at
+# the page and in a package, and what the names of its builds and its cases begin with
+Model = collections.namedtuple('Model', 'name key prefix')
+PROMAX, ULTRA3 = Model('promax', 'hk10promax', ''), Model('ultra3', 'hk10ultra3', 'ultra3-')
 # JBM's screens, as the page has them (jbm/session/include/jbm/session/view.h)
 MENU, WAITING, ERROR = 11, 6, 14
 # A table's image headers, one for each partition from the third on, its length first (boot/ftab.h)
 IMAGES, IMAGE = 0x1000, 512
+# The slot that runs, as the backup table's state has it
+RUNNING = {'A': 1, 'B': 2}
 # As often as somebody connects by hand, or restarts the watch, before they give up
 CONNECTS = 12
 RESTARTS = ('to-jbm', 'reboot')
@@ -44,9 +51,10 @@ def sealed(f):
 class Setup:
     """What every case has: the builds, the packages made of them, the watch's layout."""
 
-    NAMES = ('jbm', 'jbm-next', 'jbm-hang', 'janus', 'janus-next', 'janus-crash', 'janus-hang')
-    # Those whose /sys is to be another one than janus's
-    OTHER_SYS = ('janus-next', 'janus-hang')
+    NAMES = ('jbm', 'jbm-next', 'jbm-hang', 'janus', 'janus-next', 'janus-crash', 'janus-hang',
+             'ultra3-jbm', 'ultra3-jbm-next', 'ultra3-janus', 'ultra3-janus-next')
+    # Those whose /sys is to be another one than that of the watch's janus
+    OTHER_SYS = ('janus-next', 'janus-hang', 'ultra3-janus-next')
 
     def __init__(self, args):
         self.args = args
@@ -61,12 +69,28 @@ class Setup:
         # What is made of the builds is made once for each of them
         self.made = os.path.join(args.out, f'made-{self._key():08x}')
         os.makedirs(self.made, exist_ok=True)
-        # A watch with JanusOS on it (Case.taken_over())
-        self.taken_over = os.path.join(self.made, 'taken-over.bin')
         for name in self.OTHER_SYS:
             if name in self.programs:
                 p = self.programs[name]
                 p.sys = self.make(f'{name}.sys', lambda path, p=p: self._other_sys(p.sys, path))
+
+    def taken_over(self, model):
+        """The file with such a watch with JanusOS on it (Case.taken_over())."""
+        return os.path.join(self.made, f'{model.prefix}taken-over.bin')
+
+    def programs_of(self, model):
+        """
+        The programs by the names a case of that watch has for them: those made for it plain,
+        'jbm-next', the other watch's with its name before, 'promax-jbm-next'.
+        """
+        named = {}
+        for build, program in self.programs.items():
+            its = ULTRA3 if build.startswith(ULTRA3.prefix) else PROMAX
+            p = copy.copy(program)
+            p.build, p.model, p.own = build, its, its is model
+            p.name = ('' if p.own else f'{its.name}-') + build.removeprefix(its.prefix)
+            named[p.name] = p
+        return named
 
     def _key(self):
         crc = 0
@@ -105,25 +129,27 @@ class Setup:
         with open(to, 'wb') as f:
             f.write(image)
 
-    def package(self, kind, name, model=MODEL):
+    def package(self, kind, p, key=None):
         """
-        A package of the program: 'install', a JanusOS with its /sys, 'code', its program alone,
-        or 'self-update', a JBM.
+        A package of a case's program: 'install', a JanusOS with its /sys, 'code', its program
+        alone, or 'self-update', a JBM. It says that it is for the watch the program is made for,
+        or for that of the key.
         """
-        p = self.programs[name]
+        key = key or p.model.key
         what = ['--jbm', p.bin] if kind == 'self-update' else ['--hcpu', p.bin]
         if kind == 'install':
             what += ['--res', p.sys]
-        return self.make(f'{name}-{kind}-{model}.zip', lambda path: subprocess.run(
-            ['node', os.path.join(ROOT, 'tools', 'webota', 'mkpkg.mjs'), *what, '--model', model,
+        return self.make(f'{p.build}-{kind}-{key}.zip', lambda path: subprocess.run(
+            ['node', os.path.join(ROOT, 'tools', 'webota', 'mkpkg.mjs'), *what, '--model', key,
              '-o', path], check=True, stdout=subprocess.DEVNULL))
 
 
 class Case:
-    """A watch and a page at it."""
+    """A watch, the Pro Max or the one given, and a page at it."""
 
-    def __init__(self, setup, name):
-        self.setup, self.name = setup, name
+    def __init__(self, setup, name, model=PROMAX):
+        self.setup, self.name, self.model = setup, name, model
+        self.programs = setup.programs_of(model)
         self.out = os.path.join(setup.args.out, name)
         os.makedirs(self.out, exist_ok=True)
         for old in os.listdir(self.out):
@@ -146,7 +172,7 @@ class Case:
     async def __aenter__(self):
         self.air = phone.Air()
         self.watch = watch.Watch(self.air, {'bridge': self.setup.bridge}, self.chip,
-                                 self.setup.programs.values(), self.out, self.log)
+                                 self.programs.values(), self.out, self.log)
         self.watch.asked = lambda number: self.page.job(self.trusted(number))
         self.watch.died = lambda why: self.page.fail(AssertionError(f'the watch is dead: {why}'))
         return self
@@ -155,7 +181,7 @@ class Case:
         """A page, which stays until the case ends."""
         self.page = await browser.Page(self.air, self.setup.args.webota, private=private,
                                        log=self.log).start()
-        await self.page.load(which or self.setup.args.page, **more)
+        await self.page.load(which or self.setup.args.page, **{'model': self.model.key, **more})
         return self.page
 
     async def __aexit__(self, wrong, *_):
@@ -185,6 +211,10 @@ class Case:
     def simnand(self, *words):
         simnand.main(['simnand', self.chip.path, *map(str, words)])
 
+    def package(self, kind, name, key=None):
+        """Setup.package() of a program by its name here."""
+        return self.setup.package(kind, self.programs[name], key)
+
     def vendor(self, jbm='A'):
         """
         A watch whose own firmware has just installed JBM, in the slot that did not run: its tables
@@ -194,12 +224,12 @@ class Case:
         self.simnand('new')
         # JBM makes none on a watch, nor here (jbm/boards/mps2_chain.conf)
         self.simnand('table')
-        tables = [os.path.join(self.setup.jbm, f'ftab_vendor_promax{x}.bin')
+        tables = [os.path.join(self.setup.jbm, f'ftab_vendor_{self.model.name}{x}.bin')
                   for x in ('', '_backup')]
         subprocess.run([sys.executable, '-I', boot_chain.VENDOR_WATCH, 'put', boot_chain.SIMNAND,
-                        self.chip.path, *tables, '--jbm', jbm, '--model', 'promax'], check=True,
-                       stdout=subprocess.DEVNULL)
-        self.chip.write(self.chip.slot(jbm)[0], self.setup.programs['jbm'].image)
+                        self.chip.path, *tables, '--jbm', jbm, '--model', self.model.name],
+                       check=True, stdout=subprocess.DEVNULL)
+        self.chip.write(self.chip.slot(jbm)[0], self.programs['jbm'].image)
         some = random.Random(1)
         for name in ('vendor_boot', 'secure', 'upay'):
             self.chip.write(self.setup.layout[name][0], some.randbytes(BLOCK))
@@ -209,15 +239,45 @@ class Case:
         self.first_block = self.chip.first()
         self.keep('ftab', 'vendor_boot', 'secure', 'upay')
 
+    def _backup_runs(self, slot):
+        """The backup table's block as the watch's own firmware has it, to run that slot."""
+        path = os.path.join(self.setup.jbm, f'ftab_vendor_{self.model.name}_backup.bin')
+        with open(path, 'rb') as f:
+            table = bytearray(f.read().ljust(BLOCK, b'\xff'))
+        struct.pack_into('<I', table, vendor_watch.RUNNING_HCPU,
+                         vendor_watch.img_addr(boot_chain.PART[slot]))
+        table[vendor_watch.INFO_OFFSET + 4] = RUNNING[slot]
+        return bytes(table)
+
+    def given_back(self, before, jbm='A'):
+        """
+        The watch off: its own firmware is what runs, from the slot that JBM, put into slot jbm, is
+        not in. The flash is as it was at that chip.state(), with JBM just put there, but for the
+        backup table, which is as it was before that.
+        """
+        c, slot = self.chip, boot_chain.other(jbm)
+        self.unchanged(before, 'the watch went back to its own firmware', but=('ftab_backup',))
+        expect(c.loader() == (slot, 'backup') and c.reads(BLOCK, BLOCK),
+               f'the boot loader goes by {c.loader()}')
+        expect(c.read(c.slot(slot)[0], 64).startswith(vendor_watch.VENDOR),
+               f"slot {slot} is not the watch's own firmware")
+        # After its last word, the byte of which slot runs, come three that nobody reads: JBM leaves
+        # them erased
+        last = vendor_watch.INFO_OFFSET + 5
+        is_now, was = c.backup(), self._backup_runs(slot)
+        expect(is_now[:last] == was[:last] and is_now[last + 3:] == was[last + 3:],
+               'the backup table is not what it was before JBM came')
+        self.kept()
+
     async def taken_over(self):
         """
         A watch with JanusOS `janus` in slot A and JBM `jbm`, both good, as first-a leaves it, which
         is run for it once for all cases.
         """
-        path = self.setup.taken_over
+        path = self.setup.taken_over(self.model)
         if not os.path.exists(path):
             self.log('no watch to begin with yet: one is made')
-            async with Case(self.setup, f'{self.name}.first') as c:
+            async with Case(self.setup, f'{self.name}.first', self.model) as c:
                 await c.first()
         boot_chain.copy_sparse(path, self.chip.path)
         self.chip.retain(0, 0, 0, 0)
@@ -238,7 +298,7 @@ class Case:
         await self.off()
         self.installed('janus')
         if jbm == 'A':
-            self.setup.make(self.setup.taken_over,
+            self.setup.make(os.path.basename(self.setup.taken_over(self.model)),
                             lambda path: boot_chain.copy_sparse(self.chip.path, path))
 
     def keep(self, *names):
@@ -304,7 +364,7 @@ class Case:
         What somebody does next who wants the program `name` on the watch, from what the page says:
         a button, 'done', or None to wait.
         """
-        want = self.setup.programs[name].version
+        want = self.programs[name].version
         if f.get('task'):
             return None
         if f['conn'] == 'off':
@@ -375,11 +435,10 @@ class Case:
 
     async def pick(self, janus='janus', jbm='jbm-next', kind='install', own=False):
         """The packages for the buttons, a release's; or the JBM's own, a file of the user's."""
-        package = self.setup.package
         for action in ('install', 'update'):
-            await self.page.pick(action, package(kind, janus))
-        if jbm in self.setup.programs:
-            await self.page.pick('self-update', package('self-update', jbm), own=own)
+            await self.page.pick(action, self.package(kind, janus))
+        if jbm in self.programs:
+            await self.page.pick('self-update', self.package('self-update', jbm), own=own)
 
     # ---- what goes wrong
 
@@ -430,12 +489,15 @@ class Case:
         self.alive()
         self.watch.on()
 
+    def jbms(self):
+        """The JBMs made for this watch."""
+        return [p for p in self.programs.values() if p.own and not p.is_janus]
+
     def alive(self):
         """The watch off: whatever happened to it, its boot loader finds a whole JBM."""
         c = self.chip
         slot, table = c.loader()
-        jbms = [p for p in self.setup.programs.values() if not p.is_janus]
-        p = c.program(jbms, c.slot(slot)[0])
+        p = c.program(self.jbms(), c.slot(slot)[0])
         expect(p, f'slot {slot}, which the boot loader starts by the {table} table, '
                   'is no whole JBM')
         self.log(f'the boot loader starts {p.name}, slot {slot}, by the {table} table')
@@ -445,7 +507,7 @@ class Case:
 
     def slot_of(self, name):
         """The slot JanusOS or JBM `name` is in and runs from, by the boot record; '' if in none."""
-        p = self.setup.programs[name]
+        p = self.programs[name]
         slots = self.chip.slots() if p.is_janus else self.chip.record()
         crc = zlib.crc32(p.image)
         for slot, r in slots.items():
@@ -492,11 +554,11 @@ class Case:
         whole and good too, and the table at 0x0 a whole one; and what is not Janus's is as it was.
         """
         c = self.chip
-        p, slot = self.setup.programs[janus], self.slot_of(janus)
+        p, slot = self.programs[janus], self.slot_of(janus)
         expect(slot, f'{janus} is not a JanusOS the record has as good: {c.slots()}')
         off = self.setup.layout[f'code_{slot.lower()}'][0]
         expect(c.program([p], off) is p, f'slot {slot} is not {janus}')
-        image = self.setup.programs[sys_of or janus].sys
+        image = self.programs[sys_of or janus].sys
         expect(c.holds_sys(image), f'/sys is not that of {sys_of or janus}')
         with open(image, 'rb') as f:
             expect(c.slots()[slot]['sys'] == (os.path.getsize(image), zlib.crc32(f.read())),
@@ -509,7 +571,7 @@ class Case:
         """The watch off: the boot loader starts JBM `jbm`, which the record has as good."""
         c = self.chip
         running, table = c.loader()
-        p = self.setup.programs[jbm]
+        p = self.programs[jbm]
         expect(c.program([p], c.slot(running)[0]) is p, f'the boot loader does not start {jbm}')
         expect(table == 'backup' and c.taken(), 'the backup table does not read, or is not JBM\'s')
         # The table at 0x0 is the watch's own for good: without the backup it starts slot A's JBM,
@@ -517,7 +579,7 @@ class Case:
         main, backup = c.main(), c.backup()
         expect(vendor_watch.running(main) == boot_chain.PART['A'] and
                c.slot('A', main)[0] == c.jbm_slots['A'][0], 'the table at 0x0 does not run slot A')
-        expect(c.whole('A') and c.program(self.setup.programs.values(), c.jbm_slots['A'][0]),
+        expect(c.whole('A') and c.program(self.jbms(), c.jbm_slots['A'][0]),
                'slot A holds no whole JBM')
         for table, slot in (main, 'A'), (backup, running):
             boots, = struct.unpack_from('<I', table, IMAGES + (boot_chain.PART[slot] - 2) * IMAGE)

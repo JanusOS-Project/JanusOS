@@ -1422,6 +1422,12 @@ against a watch made up from what we think JBM does. This is where that is check
 After each case the flash file is looked at: both partition tables, the boot record, the
 slots and `/sys` byte for byte, and that what is not JanusOS's is as it was.
 
+Each case is of one watch, with its tables, its own JBM and JanusOS, and that watch picked at
+the page. It is an HK10 Pro Max. With `ultra3-` before the name of a case it is an HK10 ULTRA3,
+whose JanusOS is built at the [size of its screen](#the-ultra3s-screen): `ultra3-update`,
+`ultra3-cut:code:lost:hcpu.260+`. There are four builds for that watch, a JBM and a JanusOS and
+the next of each, so the cases with a program that hangs or crashes are the Pro Max's alone.
+
 It needs Bumble (above), the key directory `mkpkg.mjs` needs, and a checkout of
 Janus-WebOTA, which is only read:
 
@@ -1451,8 +1457,9 @@ again. That alone does not show a sound watch: after a cut in the takeover or in
 update, JBM's update also has to go in, and the watch has to go back from the new JBM as
 from one that hangs.
 
-No cut is let through. `takeover-cuts` and `takeover-cuts-b` end the power in every write and
-erase of the takeover, but for most of the pages it copies out of slot B. A watch that nothing
+No cut is let through. `takeover-cuts` and `takeover-cuts-b`, and `ultra3-takeover-cuts-b`, end
+the power in every write and erase of the takeover, but for most of the pages it copies out of slot
+B. A watch that nothing
 starts again fails any case, and so does a change to the block of the table at 0x0
 ([boot-manager.md](../architecture/boot-manager.md#taking-the-watch-over)).
 
@@ -1472,6 +1479,7 @@ Two things are as they were designed, and the refusals are checked with them:
 - The programs run from their ELF files. Which one is started is read out of the slot: its
   bytes have to be, whole, those of one of the programs the test was given. Anything else
   there is a watch that is dead, and the case fails.
+- Each JBM serves the watches of its kind alone, as the watches' own do.
 - JBM's builds have `CONFIG_JBM_TEST_WHOLE`. The takeover then copies the whole program,
   not a page of a made up one, and JBM knows its slot by comparing its own bytes, as on
   the watch.
@@ -1498,9 +1506,9 @@ away. So the page's key goes into the next program through the log RAM, as on th
 is lost with the power: the watch then asks again, and JBM may be at its second address.
 
 The step from the watch's own firmware to JBM cannot run here, as that firmware does not.
-A case begins with the flash as that step leaves it. Nor does this show the radio's real
-speed, what Chrome and the phone's own Bluetooth remember of a watch, or anything of the
-watch's controller.
+The flash is made as that step leaves it, before a case begins. Nor does this
+show the radio's real speed, what Chrome and the phone's own Bluetooth remember of a watch, or
+anything of the watch's controller.
 
 ## The simulator's page
 

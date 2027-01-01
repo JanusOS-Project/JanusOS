@@ -10,7 +10,8 @@
 #            [--part I/N] [-j N] [--keep] [-v] CASE...|quick|long
 #
 #   --builds  the builds, e2e-jbm, -jbm-next, -jbm-hang, -janus, -janus-next, -janus-crash and
-#             -janus-hang in it (.github/ci.sh, e2e)
+#             -janus-hang in it, the HK10 Pro Max's, and the ULTRA3's, e2e-ultra3-jbm, -jbm-next,
+#             -janus and -janus-next (.github/ci.sh, e2e)
 #   --webota  a checkout of janus-webota, which is only read
 #   --out     where each case has a directory of its own: the consoles, what happened, and the flash
 #             file if it went wrong or with --keep; and what is made of the builds once
@@ -20,8 +21,10 @@
 #   -j        so many cases at a time, each in a process of its own
 #   -v        what happens, as it does; case.log in the case's directory has it in any case
 #
-# Prints "e2e: CASE passed", or what went wrong; exits 0 or 1. --list has the cases. A case with a
-# cut in it is named by where it is, and can be had again by its name:
+# Prints "e2e: CASE passed", or what went wrong; exits 0 or 1. --list has the cases. Each is of an
+# HK10 Pro Max, and with ultra3- before its name of an HK10 ULTRA3: any that needs no more than the
+# builds there are for it. A case with a cut in it is named by where it is, and can be had again by
+# its name:
 #
 #   cut:FLOW:HOW:POINT       case.py's cut(); FLOW is first, update, code or self
 #   write:FLOW:PLACE:N       the power goes in the Nth write or erase of a part of the flash
@@ -44,7 +47,7 @@ import browser  # noqa: E402,F401: puts tools/companion on the path
 import phone  # noqa: E402
 import watch  # noqa: E402
 from bumble import att, hci  # noqa: E402
-from case import ERROR, MENU, WAITING, Case, Setup, expect  # noqa: E402
+from case import ERROR, MENU, PROMAX, ULTRA3, WAITING, Case, Setup, expect  # noqa: E402
 from watch import BLOCK, PAGE, boot_chain, simnand  # noqa: E402
 
 PACKET = 2048
@@ -88,6 +91,7 @@ async def back_up(c):
 async def case_vendor_back(c):
     """Back to the watch's own firmware before the takeover, by JBM's menu over the link."""
     c.vendor()
+    before = c.chip.state()
     await c.open()
     c.watch.on()
     await c.at_menu()
@@ -95,8 +99,8 @@ async def case_vendor_back(c):
     await c.facts(lambda f: f.get('view') and f['view']['screen'] != MENU, 10, 'the question')
     await c.page.press('answer-restore')
     await vendor(c)
-    expect(c.chip.loader() == ('B', 'backup'), f'the boot loader goes by {c.chip.loader()}')
-    c.kept()
+    await c.off()
+    c.given_back(before)
 
 
 async def vendor(c):
@@ -264,7 +268,7 @@ async def case_self_mend(c):
     await c.confirmed()
     await c.off()
     c.installed('janus', 'jbm-next')
-    expect(c.chip.program(c.setup.programs.values(), c.chip.jbm_slots['A'][0]).name == 'jbm-next',
+    expect(c.chip.program(c.programs.values(), c.chip.jbm_slots['A'][0]).name == 'jbm-next',
            'slot A is not the JBM of slot B')
     c.watch.on()
     await c.user('self-update', 'jbm')
@@ -498,7 +502,7 @@ async def case_takeover_cuts_b(c):
     The same with JBM in slot B, which the takeover copies into slot A: of the copy's pages the
     first and the last ones and one in the middle, of all else every write and erase.
     """
-    size = len(c.setup.programs['jbm'].image)
+    size = len(c.programs['jbm'].image)
     erases, pages = math.ceil(size / BLOCK), math.ceil(size / PAGE)
     first, last = BEFORE_COPY + erases + 1, TAKEOVER + erases + pages
     for nth in [*range(1, first), first, first + 1, first + pages // 2, first + pages - 2,
@@ -692,7 +696,7 @@ async def case_refuse_model(c):
     picked at, by the page's rules and by the watch's: nothing is written.
     """
     await at_jbm(c, True)
-    other = c.setup.package('install', 'janus-next', OTHER_MODEL)
+    other = c.package('install', 'janus-next', OTHER_MODEL)
     before = c.chip.state()
     await c.page.pick('install', other)
     await closed(c, 'install', 'package-model')
@@ -711,8 +715,8 @@ async def case_refuse_damaged(c):
     program's, what is there stays the one that starts, and a good package is taken after.
     """
     await at_jbm(c, True)
-    good = {'install': c.setup.package('install', 'janus-next'),
-            'self-update': c.setup.package('self-update', 'jbm-next')}
+    good = {'install': c.package('install', 'janus-next'),
+            'self-update': c.package('self-update', 'jbm-next')}
     before = c.chip.state()
     for action, path in good.items():
         await c.page.pick(action, path, damage={'image': None})
@@ -774,17 +778,24 @@ QUICK = ['first-a', 'busy', 'hasty', 'vendor-back', 'vendor-torn', 'update-code'
          'cut:self:power:jbm.200', 'write:first:backup:3', 'write:self:backup@next:2']
 LONG = ['first-b', 'first-backup', 'takeover-cuts', 'takeover-cuts-b', 'update', 'self-mend',
         'repair-update', 'repair-back', 'repair-jbm', 'refuse-power', 'same:first', 'same:update',
-        'same:code', 'same:self']
+        'same:code', 'same:self', 'ultra3-first-a', 'ultra3-first-b', 'ultra3-vendor-back',
+        'ultra3-takeover-cuts-b', 'ultra3-update', 'ultra3-self']
 
 
 def directory(name):
     return name.replace(':', '-')
 
 
+def model_of(name):
+    return ULTRA3 if name.startswith(ULTRA3.prefix) else PROMAX
+
+
 async def run(setup, name):
-    kind, *how = name.split(':')
-    doing = KINDS.get(kind) or CASES[name]
-    async with Case(setup, directory(name)) as c:
+    model = model_of(name)
+    plain = name.removeprefix(model.prefix)
+    kind, *how = plain.split(':')
+    doing = KINDS.get(kind) or CASES[plain]
+    async with Case(setup, directory(name), model) as c:
         try:
             await doing(c, *how)
         except Exception as e:
@@ -811,7 +822,7 @@ def main():
     args = p.parse_args()
     if args.list and not args.builds:
         for name, fn in CASES.items():
-            print(f'{name:20} {" ".join(fn.__doc__.split())}')
+            print(f'{name:22} {" ".join(fn.__doc__.split())}')
         return 0
     args.out = os.path.abspath(args.out)
     setup = Setup(args)
@@ -828,12 +839,18 @@ def main():
         # Two runs of one name at a time would share its directory
         names = list(dict.fromkeys(names))
     if args.jobs > 1 and len(names) > 1:
-        # What they all begin with is made by one of them, first
-        if not os.path.exists(setup.taken_over):
-            go(setup, 'first-a')
+        done = {}
+
+        def one(name):
+            done[name] = subprocess.run(
+                [sys.executable, __file__, *map(str, alone(args)), name]).returncode == 0
+        # What those of each watch begin with is made by one of them, first
+        begin = [f'{model.prefix}first-a' for model in {model_of(name) for name in names}
+                 if not os.path.exists(setup.taken_over(model))]
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-            ok = list(pool.map(lambda name: subprocess.run(
-                [sys.executable, __file__, *map(str, alone(args)), name]).returncode == 0, names))
+            list(pool.map(one, begin))
+            list(pool.map(one, [name for name in names if name not in done]))
+        ok = [done[name] for name in names]
     else:
         ok = [go(setup, name) for name in names]
     failed = [name for name, good in zip(names, ok) if not good]
