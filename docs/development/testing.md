@@ -181,7 +181,7 @@ side by side and need no secret. What each does is in
 | --- | --- | --- |
 | Style and documents | `.github/ci.sh style` | The checker, clang-format among it, and its own tests |
 | Tools | `.github/ci.sh host` | The tests of the scripts, of the release scripts and of the browser tools, with SiFli's published example keys for signed packages |
-| QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-ram`, `main-ultra3`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), with the [ULTRA3's screen](#the-ultra3s-screen), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), and the [RAM image](#the-ram-image) with the JBM that starts it |
+| QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-pulse`, `main-ram`, `main-ultra3`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), with the [ULTRA3's screen](#the-ultra3s-screen), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), [recording light](#recorded-light), and the [RAM image](#the-ram-image) with the JBM that starts it |
 | QEMU, jbm-chain, 3 parts | `.github/ci.sh qemu jbm-chain 1/3` | JBM's [boot chain](#jbms-boot-chain), its four builds in each part. Without a part it runs all the tests |
 | Phone, one job each | `.github/ci.sh phone web`, `link`, `unowned`, `whole`, `ram` | JanusOS with a radio, and the CTests of the [link to a phone](#a-phone-for-qemu), the last with the address of the [RAM image](#the-ram-image). A run without Bumble fails here instead of being skipped |
 | Twister, 4 parts | `.github/ci.sh twister 1/4` | Every configuration under `tests/`, on the Cortex-M33 and the Cortex-M3 |
@@ -1132,6 +1132,26 @@ and reject the run if the session changed, even if counters are zero.
 their supply came on, or never, and on a bus that stays taken until it is recovered. Then it lets
 the health service bring up a chip that comes after 2 s and one that never does.
 
+`tests/heart_sensor/` runs the heart rate sensor's driver on an
+[emulated chip](../../drivers/sensor/emul_bd1688.c) that takes the time the watch's does. The light grows by
+one count a ms, so that each reading tells when it was taken. Every transfer of a start, a second and a stop
+fails once, and every one of them for good. The thread is held up for 3 to 250 ms in each of the 25 readings,
+and for 2.3 s. The chip's clock is set from 94 to 110 %. It stops and suspends in each reading. After each of these both
+lights have to be off, and no reading may stand in the place of another. It prints the transfers and the wake-ups of a
+measurement, and has to count none without one. The variant `dark` has the part that JBM has.
+
+`tests/heart/` has both chips on one emulated bus, with their drivers, the accelerometer's collector and the
+[backend](../architecture/heart-rate.md#light-and-movement) that gives seconds of light and movement. Each
+sample of the emulated accelerometer tells when it was taken, by a clock that is 2 % slow or fast in two of the
+runs. The arm is still, the sensor fails or falls silent, the accelerometer ends, and the one who measures is
+slow, and stops and starts from every thread. `tests/heart_align/` has the alignment alone, with batches of 1 to
+32 samples and clocks of up to 2 % apart. `tools/webota/test/pulse-align.test.mjs` runs the same program on this
+machine.
+
+`tests/heart_sim/` counts the beats that the [simulated sensor](../architecture/heart-rate.md#the-sensor) makes
+at four rates, and puts a recording of light and movement in and gets it back, in real time and 20 times as
+fast.
+
 The motion tests run with and without power history. With history enabled
 they check gesture timestamps across uptime wrap, an interrupted lower,
 a stale FIFO pulse and an autonomous restart without a display wake.
@@ -1810,6 +1830,26 @@ ctest --test-dir build/record -R '^qemu_record$'
 ```
 
 QEMU has no accelerometer, so the replay device is the sensor there.
+
+## Recorded light
+
+The [recorder of the heart rate's light](../architecture/heart-rate.md#the-recording) is tested with the
+simulated sensor. The CTest `qemu_pulse` loads a made-up recording into the whole firmware, has it replayed while the watch
+records, on the charger and with the screen dark, and has to fetch the same readings and samples:
+
+```sh
+west build -b mps2/an521/cpu0/janus -d build/pulse main -- \
+    "-DEXTRA_CONF_FILE=$PWD/main/replay.conf;$PWD/main/pulse_record.conf" \
+    -DEXTRA_DTC_OVERLAY_FILE=$PWD/main/replay.overlay -DJANUS_RAM_IMAGE=ON
+ctest --test-dir build/pulse -R '^qemu_pulse$'
+```
+
+`tools/webota/test/pulse-record.test.mjs` checks the reader against the watch's own packing, built for this machine,
+with links that break, files that were changed and the lines of a replay.
+
+On a watch look at `held` and `missing` first: a recording on a wrist has neither, but for some samples `held` in its
+first second, until the accelerometer is awake. `skin` is 1 on the wrist and 0 on a table. Nothing glows below
+the watch after `state=done`.
 
 ## Graphics accelerator
 

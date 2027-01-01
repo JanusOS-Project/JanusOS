@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Accelerometers supported by the sensor subsystem.
+# The sensors against the wrist and in it: the accelerometer, the heart rate sensor, and what stands
+# in for them.
 
 config SENSOR_SC7A20H
 	bool "Silan SC7A20H accelerometer"
@@ -12,6 +13,57 @@ config SENSOR_SC7A20H
 	help
 	  Verify the SC7A20H on I2C and expose its FIFO via the sensor API.
 	  Sampling starts when a consumer selects a frequency of 50 Hz.
+
+config SENSOR_BD1688
+	bool "BD1688 heart rate sensor"
+	default y
+	depends on SENSOR && DT_HAS_HK_BD1688_ENABLED
+	select I2C
+	select GPIO
+	help
+	  The light against the wrist, 25 readings a second, and the lamp
+	  that tells skin, behind the sensor API
+	  (docs/architecture/drivers.md). A thread of its own measures once
+	  a consumer asks for 25 Hz, and waits without a timer until then.
+
+if SENSOR_BD1688
+
+config SENSOR_BD1688_DARK
+	bool "Only put its lights out"
+	help
+	  For a program that does not measure, as JBM: once, as the device
+	  starts, the lamp's pin is driven low, and a chip that a program
+	  before it left converting is stopped. There is no sensor then.
+
+config SENSOR_BD1688_THREAD_PRIORITY
+	int "Priority of the thread that measures"
+	depends on !SENSOR_BD1688_DARK
+	range 0 32
+	default 8
+	help
+	  Zephyr's, preemptive. A reading has 1.4 ms of 40 to spare: above
+	  the GUI (17), the services (11) and the accelerometer's collector
+	  (10), none of which it holds up for longer than some 0.3 ms.
+
+config SENSOR_BD1688_STACK_SIZE
+	int "Stack size of the thread that measures"
+	depends on !SENSOR_BD1688_DARK
+	range 1024 8192
+	default 1536
+	help
+	  In bytes. 672 are used on QEMU, with a line of the log, which is
+	  formatted on it, and the emulated chip.
+
+config EMUL_BD1688
+	bool "Emulated BD1688"
+	default y
+	depends on EMUL && I2C_EMUL
+	help
+	  The chip on Zephyr's emulated I2C bus, for the driver's tests: it
+	  converts in the time the watch's does and sees the light a test
+	  gives it (janus/drivers/emul_bd1688.h).
+
+endif # SENSOR_BD1688
 
 config SENSOR_ACCEL_REPLAY
 	bool "Accelerometer that replays recorded movement"
@@ -41,3 +93,21 @@ config SENSOR_ACCEL_REPLAY_SPANS
 	  stretch takes 8 bytes of RAM.
 
 endif # SENSOR_ACCEL_REPLAY
+
+config SENSOR_SIM_PULSE
+	bool "Heart rate sensor without hardware"
+	depends on SENSOR && DT_HAS_JANUS_SIM_PULSE_ENABLED
+	default y
+	help
+	  For the simulator and for test images: a sensor device whose
+	  light is a pulse made by rule (janus/drivers/sim_pulse.h), or a
+	  recording that goes with the accelerometer's.
+
+config SENSOR_SIM_PULSE_SECONDS
+	int "Seconds a recording of the light holds at most"
+	depends on SENSOR_SIM_PULSE && SENSOR_ACCEL_REPLAY
+	range 1 86400
+	default 1200
+	help
+	  As long as the accelerometer's recording is by default. Each
+	  takes 56 bytes of RAM.

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The devicetree binding of janus,sim-pulse, a heart rate sensor without hardware.
+
+description: |
+  The light that a heart rate sensor sees, without one: a pulse made by rule, or a recording
+  played on the time line of the accelerometer's replay (janus,accel-replay). It answers Zephyr's
+  sensor interface like the watch's sensor (hk,bd1688), 25 readings handed over once a second. Name
+  it as the alias heart0. One node at most (janus/drivers/sim_pulse.h).
+
+compatible: "janus,sim-pulse"
+
+include: sensor-device.yaml

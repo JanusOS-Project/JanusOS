@@ -35,7 +35,8 @@ Use pinned dependencies for reproducible outputs.
   or rewrite a rule, the collector or what stands for the sensor. Keep recordings of people out of the
   tree: `webota/test/movement.mjs` makes movement up.
 - Read the recorder's pages in `webota/src/motion-record.js` alone. Test it on pages that the watch's own
-  packing has written (`replay/record_tool.c`), never on a second writer.
+  packing has written (`replay/record_tool.c`), never on a second writer. So with the recorded light,
+  `webota/src/pulse-record.js` and `replay/pulse_tool.c`.
 - Read language packs and the other `key = value` files of the watch with `kv.py`, which reads
   them as `gui/text/kv.c` does.
 - Keep Bumble out of the workspace's Python. `companion/phone.py` has the watch and the phone of the

@@ -2,16 +2,22 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The device that replays recorded movement as the accelerometer the health service reads, on
- * any board, given with replay.conf. A real one stays as the board describes it, and unread.
+ * The devices that replay a recording as the accelerometer and the heart rate sensor that the
+ * health service reads, on any board, given with replay.conf. Real ones stay as the board describes
+ * them, and unread.
  */
 
 / {
 	aliases {
 		accel0 = &accel_replay;
+		heart0 = &sim_pulse;
 	};
 
 	accel_replay: accel-replay {
 		compatible = "janus,accel-replay";
+	};
+
+	sim_pulse: sim-pulse {
+		compatible = "janus,sim-pulse";
 	};
 };

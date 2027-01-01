@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The heart rate sensor and the accelerometer on one bus, as on the watch.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	aliases {
+		accel0 = &test_accel;
+		heart0 = &test_heart;
+	};
+};
+
+&sim_i2c {
+	test_accel: accelerometer@19 {
+		compatible = "silan,sc7a20h";
+		reg = <0x19>;
+		int-gpios = <&sim_gpio 4 GPIO_ACTIVE_LOW>;
+	};
+
+	test_heart: heart-rate@39 {
+		compatible = "hk,bd1688";
+		reg = <0x39>;
+		lamp-gpios = <&sim_gpio 5 GPIO_ACTIVE_HIGH>;
+		zephyr,deferred-init;
+	};
+};
