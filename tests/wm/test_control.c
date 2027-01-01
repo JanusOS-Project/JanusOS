@@ -13,6 +13,7 @@
  * for them.
  */
 #include "harness.h"
+#include "panel.h"
 #include "settings_pages.h"
 
 #include "control/control.h"
@@ -1985,6 +1986,21 @@ static void buttons(void)
 	gone("root", __LINE__);
 }
 
+/* After each frame of a turn to both ends and back the panel has the page as it is */
+static void brightness_drawn(void)
+{
+	if (!panel_start(2))
+		return;
+	for (int i = 0; i < 220; i++) {
+		if (i < 150 && i % 5 == 0)
+			CHECK(turn(i < 60 ? 1 : i < 120 ? -2 : 1));
+		go(8);
+		panel_look(__FILE__, __LINE__);
+	}
+	panel_stop("the brightness", 60);
+	go(1200);
+}
+
 /* The bar of the brightness, by the crown and a finger. The number is the setting's, and the bar's
  * once it has been let go */
 static void brightness(void)
@@ -2037,6 +2053,7 @@ static void brightness(void)
 	go(500);
 	says("percent", "80%", __LINE__);
 	CHECK(lv_obj_has_state(find("light"), LV_STATE_CHECKED));
+	brightness_drawn();
 	/* A drag along the bar closes nothing, and the crown goes back to the buttons */
 	on_top("control_brightness", __LINE__);
 	CHECK(crown());
