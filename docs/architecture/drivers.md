@@ -29,7 +29,7 @@ control for each transfer, including after a rate change. Derive divisors
 from that rate and check the resulting bus frequency. A CPU frequency copied
 from a board specification can produce the wrong transfer rate.
 
-The ILI8688F driver owns panel reset, rail switches, regulator votes and
+The ILI8688F and SH8603 drivers own panel reset, rail switches, regulator votes and
 the tearing effect interrupt. The LCDC driver owns the bus interrupt,
 clock and pin control. The display worker can suspend this pair only after
 the GUI has finished rendering and the final transfer has completed.
@@ -41,18 +41,25 @@ Check this order with [the device PM tests](../../tests/display_pm/).
 
 The GUI attaches the requested brightness to each submitted update.
 At the end of a frame the display worker uses Zephyr
-`display_set_brightness()` only for changes and reveals. The ILI8688F
-and FT2308 retain the last successful level while blank and apply it
+`display_set_brightness()` only for changes and reveals. The panel
+drivers retain the last successful level while blank and apply it
 as the panel turns on. A missing brightness capability leaves the
 driver default intact. The lowest interactive setting remains visible.
 A failed adjustment retries on the next frame.
 
-While lit, both panel drivers enable the TE GPIO interrupt for a pending
+While lit, the panel drivers enable the TE GPIO interrupt for a pending
 transfer only. They disarm it on the edge and on timeout. A static frame
 therefore has no recurring synchronization request. Frame profiling now
 measures intervals between requested edges.
 
-A panel is lit with every pixel known. Going dark, both panel drivers forget what
+A panel driver reads what its IC is before it sends it anything else, and fails with `-ENODEV` if
+it is another. A board whose panel is one of a few lists them all, and the first that comes up is the
+screen. The [SH8603](../../drivers/display/display_sh8603.c) is the exception: it has no ID, and what it
+answers after a reset is not its alone, so it is its board's [only panel](../hardware/hk10promax.md#the-ultra3).
+As no other driver waits for that panel, one that does not start keeps its supplies, and the shell's `lcd`
+command still reaches its registers.
+
+A panel is lit with every pixel known. Going dark, the panel drivers forget what
 their memory holds. They then count the rows written from the top down, whether the frame comes
 in one write, as JanusOS sends it, or in strips, as JBM does. `display_blanking_off()`
 shows that frame. If a row is missing it clears the memory to black first.
@@ -61,8 +68,9 @@ A successful transfer can still produce a black screen. Check layer opacity,
 pixel format, source cache visibility and panel state independently. The
 RGB565 path needs an opaque source layer. Test the first full frame after
 blanking and several partial frames, including a timeout and the next transfer.
-[The panels' tests](../../tests/panel/) run both drivers, the screen and LVGL on a simulated
-bus and compare what the panel's memory holds once it is lit.
+[The panels' tests](../../tests/panel/) run each driver, the screen and LVGL on a simulated
+bus and compare what the panel's memory holds once it is lit. For the SH8603 they hold the
+commands too, to the byte and with their waits.
 
 ## Changing the HCPU rate
 

@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The HK10 ULTRA3's panel, as its board has it, on a bus main.c stands in for, and two that do not
+ * start: one whose bus fails, and one with another IC.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	chosen {
+		zephyr,display = &test_sh8603;
+	};
+
+	test_lcd: mspi@5000 {
+		compatible = "zephyr,mspi-emul-controller";
+		reg = <0x5000 0x500>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		test_sh8603: panel@2 {
+			compatible = "sinowealth,sh8603";
+			reg = <2>;
+			mspi-max-frequency = <48000000>;
+			mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+			mspi-endian = "MSPI_BIG_ENDIAN";
+			width = <412>;
+			height = <496>;
+			pixel-align = <4>;
+			default-brightness = <153>;
+			supply-gpios = <&sim_gpio 10 GPIO_ACTIVE_HIGH>;
+			reset-gpios = <&sim_gpio 8 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		test_sh8603_broken: panel@3 {
+			compatible = "sinowealth,sh8603";
+			reg = <3>;
+			mspi-max-frequency = <48000000>;
+			mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+			mspi-endian = "MSPI_BIG_ENDIAN";
+			width = <412>;
+			height = <496>;
+			pixel-align = <4>;
+			supply-gpios = <&sim_gpio 11 GPIO_ACTIVE_HIGH>;
+			reset-gpios = <&sim_gpio 9 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+
+		test_sh8603_other: panel@4 {
+			compatible = "sinowealth,sh8603";
+			reg = <4>;
+			mspi-max-frequency = <48000000>;
+			mspi-io-mode = "MSPI_IO_MODE_QUAD_1_1_4";
+			mspi-endian = "MSPI_BIG_ENDIAN";
+			width = <412>;
+			height = <496>;
+			pixel-align = <4>;
+			supply-gpios = <&sim_gpio 13 GPIO_ACTIVE_HIGH>;
+			reset-gpios = <&sim_gpio 12 GPIO_ACTIVE_LOW>;
+			zephyr,deferred-init;
+		};
+	};
+};

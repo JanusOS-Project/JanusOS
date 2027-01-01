@@ -144,9 +144,31 @@ for app in main jbm; do
 		fail "build of $app for hk10promax/plus"
 	fi
 done
+# The ULTRA3's variant, which JanusOS runs on from RAM, with the shell, whose lcd command knows its
+# panel. That panel's driver is there alone, and in no other watch's program: nothing tells its IC
+# from every other one. And the charger is left as it is found
+dir=$out/main_hk10promax_ultra3
+rm -rf "$dir"
+if ZEPHYR_TOOLCHAIN_VARIANT=$arm_variant west build -b hk10promax/sf32lb525uc6/ultra3 -d "$dir" \
+   "$tests/../main" -- -DEXTRA_CONF_FILE="$tests/../shell/shell.conf" -DJANUS_RAM_IMAGE=ON; then
+	ctest --test-dir "$dir" --output-on-failure || fail "ctest of main on hk10promax/ultra3"
+else
+	fail "build of main for hk10promax/ultra3"
+fi
+for line in CONFIG_JANUS_MODEL=\"hk10ultra3\" CONFIG_DISPLAY_SH8603=y \
+	CONFIG_CHARGER_ETA4662_AS_FOUND=y CONFIG_JANUS_SHELL=y; do
+	grep -q "^$line\$" "$dir/zephyr/.config" || fail "main on hk10promax/ultra3: no $line"
+done
+! grep -qE '^CONFIG_DISPLAY_(ILI8688F|FT2308)=y$' "$dir/zephyr/.config" ||
+	fail "main on hk10promax/ultra3: another watch's panel"
+for dir in main_hk10promax jbm_hk10promax main_hk10promax_plus jbm_hk10promax_plus; do
+	! grep -q '^CONFIG_DISPLAY_SH8603=y$' "$out/$dir/zephyr/.config" ||
+		fail "$dir: the ULTRA3's panel"
+done
 JANUS_BOARD_BUILD_MAIN="$out/main_${board//\//_}" \
 	JANUS_BOARD_BUILD_WATCH="$out/main_hk10promax" \
 	JANUS_BOARD_BUILD_PLUS="$out/main_hk10promax_plus" \
+	JANUS_BOARD_BUILD_ULTRA3="$out/main_hk10promax_ultra3" \
 	python3 -I "$tests/scripts/test_board_root_bindings.py" RealBoardBuilds ||
 	fail "board root bindings in the builds"
 # The development builds for a watch on the bench (dev.conf): JBM with the shell, and JanusOS

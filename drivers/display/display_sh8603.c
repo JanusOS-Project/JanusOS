@@ -3,11 +3,14 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * Sino Wealth SH8603, a QSPI AMOLED driver IC, on an MSPI bus, as the HK10 ULTRA3's 412x496 panel
- * has it. The settings, the init sequence and its times are those of the watch's own firmware.
- * That the IC is an SH8603 is known from there alone, as it tells no ID: DA, DB and DC read 0.
+ * has it. The settings, the init sequence and its times are those of the watch's own firmware,
+ * and light the panel. That the IC is an SH8603 is known from that firmware alone.
  *
- * So nothing is checked before the panel is set up, and another IC would be taken for this one:
- * only a board whose panel is known to have it may list it, and as its only panel.
+ * It has no ID of its own: DA, DB and DC read 0. What it is recognised by is its state after a
+ * reset, before any command: the power mode reads 0x08, the pixel format 0x77 and the ID 0, as
+ * measured on one watch. That tells it from no panel and from an ILI8688F, whose ID is another, but
+ * not from every other IC, as 0x08 is the reset's value of the standard command set. So only a
+ * board whose panel is known to have it may list it, and as its only panel.
  *
  * Over QSPI every command goes as an opcode and a 24-bit address on one line: 0x02 to write
  * registers, 0x03 to read them, then 0x00, the command and 0x00; pixels go with 0x32 and the
@@ -56,6 +59,9 @@ LOG_MODULE_REGISTER(display_sh8603, CONFIG_DISPLAY_LOG_LEVEL);
 #define CMD_RASET	 0x2bU
 #define CMD_WRITE_RAM	 0x2cU
 #define CMD_BRIGHTNESS	 0x51U
+#define CMD_ID1		 0xdaU
+#define CMD_ID2		 0xdbU
+#define CMD_ID3		 0xdcU
 
 /* Registers are written at the pixels' 48 MHz and read at 2 MHz */
 #define CMD_FREQ  48000000U
@@ -68,12 +74,21 @@ LOG_MODULE_REGISTER(display_sh8603, CONFIG_DISPLAY_LOG_LEVEL);
 #define START_MS 160
 /* From sleep in to the supplies switched off */
 #define SLEEP_IN_MS 120
-/* A frame is 20 ms at the 50 Hz that 91 is taken to set: a TE later than this does not come */
+/* A TE comes every 20.3 ms, 49.2 Hz, as measured: one later than this does not come */
 #define TE_TIMEOUT_MS 50
 /* A full screen goes out in 17 ms at 48 MHz */
 #define XFER_TIMEOUT_MS 200
 /* Rows of black the IC's memory is cleared with at a time, a multiple of the alignment */
 #define BLACK_ROWS 40
+
+/* What the IC answers after a reset and before any command */
+static const struct {
+	uint8_t cmd;
+	uint8_t value;
+} sh8603_after_reset[] = {
+	{ CMD_POWER_MODE, 0x08 }, { CMD_PIXEL_FORMAT, 0x77 }, { CMD_ID1, 0x00 },
+	{ CMD_ID2, 0x00 },	  { CMD_ID3, 0x00 },
+};
 
 struct init_cmd {
 	uint8_t cmd;
@@ -92,7 +107,7 @@ static const struct init_cmd sh8603_init_cmds[] = {
 	{ 0x3a, 1, { 0x55 } }, /* RGB565 */
 	{ CMD_BRIGHTNESS, 1, { 0x2a } },
 	{ 0x53, 1, { 0x20 } }, /* brightness control on, without dimming */
-	{ 0x91, 1, { 0x02 }, 80 }, /* the frame rate, 50 Hz as far as is known */
+	{ 0x91, 1, { 0x02 }, 80 }, /* the frame rate; the TE then comes at 49.2 Hz */
 	{ CMD_DISPLAY_ON, 0, { 0 }, 80 },
 };
 
@@ -547,6 +562,27 @@ static int reset(const struct device *dev)
 	return rc;
 }
 
+/* Whether the IC answers as an SH8603 does after its reset, before anything is sent to it */
+static int check_ic(const struct device *dev)
+{
+	uint8_t val[ARRAY_SIZE(sh8603_after_reset)];
+	bool same = true;
+	int rc;
+
+	for (size_t i = 0; i < ARRAY_SIZE(val); i++) {
+		rc = read_cmd(dev, sh8603_after_reset[i].cmd, &val[i]);
+		if (rc)
+			return rc;
+		same = same && val[i] == sh8603_after_reset[i].value;
+	}
+	if (!same) {
+		LOG_INF("power mode %02x, pixel format %02x, ID %02x %02x %02x: not an SH8603",
+			val[0], val[1], val[2], val[3], val[4]);
+		return -ENODEV;
+	}
+	return 0;
+}
+
 /*
  * The panel from its supplies on to black and lit, with the lock held. It shows what its memory
  * comes up with for the time the display takes to turn on, as with the watch's own firmware, whose
@@ -566,6 +602,8 @@ static int panel_start(const struct device *dev)
 	rc = power_on(dev);
 	if (rc == 0)
 		rc = reset(dev);
+	if (rc == 0)
+		rc = check_ic(dev);
 	for (size_t i = 0; rc == 0 && i < ARRAY_SIZE(sh8603_init_cmds); i++) {
 		const struct init_cmd *c = &sh8603_init_cmds[i];
 
@@ -650,8 +688,8 @@ static int sh8603_init(const struct device *dev)
 	rc = panel_start(dev);
 	if (rc == 0) {
 		/*
-		 * Whether the commands took, if the IC answers reads at all: out of sleep 0x10,
-		 * normal 0x08, display on 0x04; RGB565 0x55; TE on 0x80
+		 * Whether the commands took: as measured they read 0x9c, 0x55 for RGB565, and 0x80
+		 * for the TE on
 		 */
 		(void)read_cmd(dev, CMD_POWER_MODE, &power);
 		(void)read_cmd(dev, CMD_PIXEL_FORMAT, &format);

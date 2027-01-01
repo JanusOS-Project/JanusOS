@@ -30,6 +30,9 @@ signed with.
        -DEXTRA_CONF_FILE="$PWD/main/companion.conf" -DJANUS_RAM_IMAGE=ON
    ```
 
+   For the [HK10 ULTRA3](../hardware/hk10promax.md#the-ultra3) the board is `hk10promax/sf32lb525uc6/ultra3`,
+   and the model in step 2 `hk10ultra3`.
+
    `companion.conf` is what the released JanusOS has too. Without it no phone can be paired with the image.
    Fragments of your own go behind it, separated by semicolons.
 
@@ -228,7 +231,7 @@ probe lcd read da 3
 | `-DJANUS_TEST_STEPS_LANGUAGE=<en\|zh>` | The language the tables `daily_speed` and `ui_speed` run in, whatever the watch is set to |
 | `-DJANUS_RAM_IMAGE_SUBSET_FONTS=<families>` | The font families to cut, `noto-sans-sc` by default |
 | `-DJANUS_RAM_IMAGE_SKIP_FONTS=<families>` | The font families to leave out, none by default |
-| `-DCONFIG_CHARGER_ETA4662_AS_FOUND=y` | The charger is only read, for [a watch nobody knows](#a-watch-nobody-knows) |
+| `-DCONFIG_CHARGER_ETA4662_AS_FOUND=y` | The charger is only read, for [a watch nobody knows](#a-watch-nobody-knows). The default for the HK10 ULTRA3 |
 | `-DCONFIG_POWEROFF=n -DCONFIG_JANUS_RAM_TEST_LEASE_S=<s>` | The watch goes back to JBM [by itself](#without-a-hand-on-the-watch) when no client is there |
 | `-DCONFIG_JANUS_RAM_TEST_LIFE_S=<s>` | And so long after its start, whoever is there |
 | `-DCONFIG_JANUS_RAM_TEST_PROBE=y` | Shell commands for [a display nobody knows](#a-display-nobody-knows) |

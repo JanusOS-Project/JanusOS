@@ -50,8 +50,8 @@ int ft2308_raw(const struct device *dev, bool read, uint32_t addr, uint8_t *buf,
 /**
  * @brief Read or write a panel IC's register, under its driver's lock, as ili8688f_raw() does.
  *
- * After an init that failed, too: the panel keeps its supplies then. A write of no bytes sends the
- * one 0 that the IC's commands without parameters have.
+ * After an init that failed, too, whatever IC answered: the panel keeps its supplies then. A write
+ * of no bytes sends the one 0 that the IC's commands without parameters have.
  *
  * @param dev  The panel IC's device.
  * @param read true to read, false to write.

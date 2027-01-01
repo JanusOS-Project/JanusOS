@@ -1,12 +1,13 @@
 # HK10 Pro Max family
 
 The [board directory](../../boards/hk/hk10promax/) has a shared hardware
-description, separate storage layout and two board targets.
+description, separate storage layout and three board targets.
 
-| Board argument | Nominal NAND capacity |
-| --- | --- |
-| `hk10promax/sf32lb525uc6` | 128 MiB |
-| `hk10promax/sf32lb525uc6/plus` | 256 MiB |
+| Board argument | Watch | Nominal NAND capacity | Panel |
+| --- | --- | --- | --- |
+| `hk10promax/sf32lb525uc6` | HK10 Pro Max | 128 MiB | ILI8688F or FT2308, 410 by 494 |
+| `hk10promax/sf32lb525uc6/plus` | HK10 Pro Max+ | 256 MiB | ILI8688F or FT2308, 410 by 494 |
+| `hk10promax/sf32lb525uc6/ultra3` | HK10 ULTRA3 | 128 MiB | SH8603, 412 by 496 |
 
 Confirm chip identification and geometry independently. A model string or
 the ability to load a RAM image gives insufficient evidence for writing a
@@ -39,7 +40,8 @@ partition. Inspect the effective partition layout in each build.
   `CONFIG_CHARGER_ETA4662_AS_FOUND`: its driver writes nothing until JBM
   asks for the setup, on a watch it
   [knows](../architecture/boot-manager.md#the-charger-of-a-watch-jbm-does-not-know).
-- The SC7A20H accelerometer of the Plus is alone on I2C2, address `0x19`. LDO3
+- The SC7A20H accelerometer of the Plus and the ULTRA3 is on I2C2, address `0x19`. On the ULTRA3 two
+  more chips [answer there](#the-ultra3), which JanusOS has no driver for. LDO3
   supplies it and the panel. Without LDO3 both lines of the bus are low, and
   the bus has to be [recovered](#the-accelerometer-after-a-power-off) before
   the first transfer.
@@ -87,6 +89,54 @@ the ID (`0x11`) that the controller's reset cut off every 3 µs:
   2 of these SDA had been up before.
 - One clock at a time until SDA is up, then a START and a STOP while SCL stays
   up, freed it after 0 to 4 clocks each time. A byte of zeros can take nine.
+
+## The ULTRA3
+
+Its board is the Pro Max+'s but for the panel, and its NAND has the size of the Pro Max's. Nothing is
+released for it. Build JanusOS for it as a [RAM image](../development/ram-image.md).
+
+What is known of its panel, and how:
+
+| | | From |
+| --- | --- | --- |
+| Driver IC | SH8603 | The watch's own firmware, which has no other driver |
+| Size, areas | 412 by 496, each side on multiples of 4 | The same |
+| Pins, reset, supplies | Those of the Pro Max+ | The same, and the panel works with them |
+| After a reset, before any command | `0A` reads `08`, `0C` reads `77`, `DA` to `DC` read 0, on D0 | Measured on one watch |
+| After the init sequence | `0A` reads `9C`, `0C` reads `55`, `0E` reads `80` | Measured |
+| Tearing effect | Every 20.3 ms, 49.2 Hz, rising on PA02 | Measured |
+| Bus | 48 MHz, reads at 2 MHz | The firmware, and the driver works with them |
+| Picture | Complete, with the right colors, nothing cut off at the edges | Seen on the watch |
+| Brightness | `51` with one byte | The firmware, and seen on the watch |
+| Touch | Right in all four corners, 412 by 496 | Tried on the watch |
+
+Not tried is whether the outermost two columns and rows are behind glass: the watch's own pages are 410 by
+494 from the top left.
+
+The IC has no ID of its own, and another one could answer the same after a reset. So its
+[driver](../../drivers/display/display_sh8603.c) is in this variant's programs only, and the variant has no
+other panel. Do not add it to the Pro Max or the Pro Max+ as a third one to try.
+
+The GUI runs at the panel's 412 by 496, as the screen's size and alignment come from the chosen display. What a
+page sizes in percent or aligns to an edge grows with it, the rows of Settings for one by two pixels. What it
+places by numbers stays where it is on the other watches.
+
+What else is on the board, and how it is known:
+
+| | | From |
+| --- | --- | --- |
+| Third key, opposite the crown | PA25, high while pressed | Pressed on the watch. JanusOS logs it and has no use for it yet |
+| Magnetometer | AF8133 on I2C2, address `0x1c` | It answers; the name is from the watch's own firmware. No driver |
+| Heart rate | BD1688 on I2C2, address `0x39` | The same |
+| Key that turns the watch on | PA26, the crown | The firmware |
+
+Two defaults differ from the Pro Max+'s:
+
+- The charger is [left as it is found](../development/ram-image.md#a-watch-nobody-knows): the watch's own
+  firmware sets it up to the same 4.35 V as the Pro Max+'s, and the chip reads so, but JanusOS has not set it
+  up on one yet. `CONFIG_CHARGER_ETA4662_AS_FOUND` is on in every program for it.
+- The processor's supply stays as it is, as on the Pro Max. `CONFIG_SF32LB52X_DVFS` has not been tried in a build
+  for this variant.
 
 Review [SoC integration](sf32lb52x.md), [storage](../architecture/storage.md)
 and the [porting guide](../guides/porting-a-board.md) before adding a variant.
