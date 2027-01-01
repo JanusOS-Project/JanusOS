@@ -4,22 +4,20 @@
  *
  * From the quarters of an hour of health/history to the hours of today and the last seven days
  * (docs/architecture/steps.md). Pure computation, without a clock or a topic of its own; the tests
- * call it directly.
- *
- * A bucket belongs to the hour and the day its own offset gives: the local time as it was counted.
- * So a journey, or a clock changed for the summer, leaves what was walked before where it was.
+ * call it directly. A bucket belongs to the hour and the day its own offset gives (history.h).
  */
 
 #ifndef JANUS_WM_STEPS_BUCKETS_H
 #define JANUS_WM_STEPS_BUCKETS_H
 
 #include "datacenter/topics/health.h"
+#include "../history/history.h"
 
 #include <stddef.h>
 #include <stdint.h>
 
-#define STEPS_HOURS 24
-#define STEPS_DAYS  7
+#define STEPS_HOURS HISTORY_HOURS
+#define STEPS_DAYS  HISTORY_DAYS
 
 struct steps_sums {
 	/* The local day it is, in days since 1970-01-01 */

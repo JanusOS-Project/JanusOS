@@ -49,7 +49,8 @@ shows its parts by that value.
 - The history is read again also with each minute as long as there is none, with another offset from
   UTC, and when the count goes down: a day has begun, or a clock set back has taken steps away.
   Between two quarters the bars may be behind the count.
-- It is read a page of 32 buckets at a time. If it is another one before the last page, or an answer
+- It is read a page of 32 buckets at a time ([wm/history/](../../wm/history/), which the page of the
+  [heart rate](heart-rate.md) uses too). If it is another one before the last page, or an answer
   does not go on, none of it is shown until the next minute.
 - Steps of a local day that is still to come, as after a flight to the west, wait for that day. So
   does the count.
