@@ -126,6 +126,11 @@ if(CONFIG_JANUS_PULSE_RECORD AND NOT JANUS_RAM_IMAGE)
     message(FATAL_ERROR "CONFIG_JANUS_PULSE_RECORD (main/pulse_record.conf) is for an image that "
                         "runs from RAM: build it with -DJANUS_RAM_IMAGE=ON")
 endif()
+# The link has one place for the lines it gets (link/link_bt.c), and Zephyr's shell would have it
+if(CONFIG_JANUS_PULSE_RECORD AND CONFIG_JANUS_SHELL)
+    message(FATAL_ERROR "CONFIG_JANUS_PULSE_RECORD (main/pulse_record.conf) does not go with "
+                        "CONFIG_JANUS_SHELL (shell/shell.conf): \"pulse\" could not be reached")
+endif()
 # One that gives the watch back to JBM by itself, and its faults (docs/development/ram-image.md,
 # "Without a hand on the watch"). Kconfig would only warn, and build an image that keeps the watch
 if(CONFIG_JANUS_RAM_IMAGE AND NOT CONFIG_JANUS_RAM_TEST AND

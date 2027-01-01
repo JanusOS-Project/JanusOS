@@ -105,8 +105,10 @@ and none that is the rhythm of the steps.
 What the wrist of a real wearer gives is recorded on a watch to judge the pulse by: `CONFIG_JANUS_PULSE_RECORD`, a
 development option of [`main/pulse_record.conf`](../../main/pulse_record.conf) that only an
 [image in RAM](../development/ram-image.md) can have. The build stops without `-DJANUS_RAM_IMAGE=ON`, and a release
-with it is refused. It keeps up to twenty minutes of light and movement in RAM, writes nothing to the flash and
-nothing to the log, and gives them to a connected computer. They are the wearer's: they never go into a repository.
+with it is refused. Nor does it go with [`shell.conf`](../../shell/shell.conf), whose command line would be there in
+place of the recorder's: the build stops too. It keeps up to twenty minutes of light and movement in RAM, writes
+nothing to the flash and nothing to the log, and gives them to a connected computer. They are the wearer's: they
+never go into a repository.
 
 The watch shows nothing of it. A recording goes on in the dark, on the charger and out of the computer's reach, until
 its minutes are over, the sensor fails or somebody stops it. It has the seconds that the heart service gets, by the
