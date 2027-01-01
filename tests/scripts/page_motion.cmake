@@ -14,10 +14,12 @@ cmake_minimum_required(VERSION 3.20.0)
 
 # For a movement whose name ends so, else the last: the first frame with the page off its place, in
 # ms after the touch, or after the lift for a tap; the page in it, in px, at least and at most; how
-# far the finger is ahead of the page then; and at any time after
+# far the finger is ahead of the page then; and at any time after. Where in a frame the finger lands
+# is up to chance, so the first frame may be one later: at 1500 px/s the page then begins with 22 to
+# 30 px in place of 7, as it does with 9 to 12 in place of 3 at 600
 set(limits
     "slow$|54|1|8|8|8"
-    "fast$|40|1|20|36|36"
+    "fast$|40|1|32|36|36"
     "tap$|36|20|80|0|0"
     ".|40|1|12|18|18")
 # The movements of the script, and the time from a frame to the next in all of them
