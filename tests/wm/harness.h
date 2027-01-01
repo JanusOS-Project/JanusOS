@@ -158,6 +158,12 @@ extern int test_surface_enters, test_surface_leaves, test_surface_answer;
 bool test_surface_told(const char *calls);
 /* Through navigation, the launcher and the app manager */
 void test_surface(void);
+/* A state of the surface's that nobody publishes but test_registry(), what a destination may be
+ * there only with */
+struct test_there {
+	uint8_t kind;
+};
+extern const struct dc_topic test_surface_there;
 
 /*
  * The surface's other pages, which its actions publish on tsurface/ui: "under", a page to start a

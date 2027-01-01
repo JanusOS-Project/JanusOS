@@ -159,6 +159,52 @@ static void invalid_destinations(void)
 	CHECK(!apps_validate(&c, NULL));
 }
 
+/*
+ * A destination about something not every watch has: until the state it names has a value there is
+ * none. No place of the launcher is its, no name finds it, and the one after it closes up
+ */
+static void only_on_some(void)
+{
+	static const struct apps_page page = { "root", "S:system/tonly/root.xml" };
+	struct apps_desc only = {
+		.name = "tonly",
+		.pages = &page,
+		.npages = 1,
+		.system = &s_controller,
+		.flags = APP_NO_ROOT,
+		.only_with = &test_surface_there,
+	};
+	const struct apps_desc *items[] = { apps_builtin[0], &only, apps_builtin[1] };
+	const struct apps_catalog c = { items, 3 };
+	const struct test_there none = { 0 };
+	struct launcher_model model = { 0 };
+
+	CHECK(apps_validate(&c, NULL));
+	CHECK(!apps_present(&only) && !apps_present(NULL) && apps_present(items[0]));
+	CHECK(apps_find(&c, "tonly") == NULL);
+	CHECK(apps_find(&c, items[2]->name) == items[2]);
+	CHECK(launcher_model_open(&model, &c, 410, 494));
+	CHECK_EQ(model.grid.count, 3);
+	CHECK(launcher_slot(&model, 1) == items[0] && launcher_slot(&model, 2) == items[2]);
+	launcher_model_close(&model);
+
+	/* Any value will do */
+	CHECK_EQ(dc_publish(&test_surface_there, &none, sizeof(none)), DC_OK);
+	CHECK(apps_present(&only));
+	CHECK(apps_find(&c, "tonly") == &only);
+	CHECK(launcher_model_open(&model, &c, 410, 494));
+	CHECK_EQ(model.grid.count, 4);
+	CHECK(launcher_target(&model, 2) == &only && launcher_slot(&model, 3) == items[2]);
+	launcher_model_close(&model);
+
+	/* The strip is made before anybody knows, and only a state keeps its value */
+	only.flags = 0;
+	CHECK(!apps_validate(&c, NULL));
+	only.flags = APP_NO_ROOT;
+	only.only_with = &dc_settings_locale_set;
+	CHECK(!apps_validate(&c, NULL));
+}
+
 /* A firmware that gives no application out: an empty catalog is one, for all that reads it */
 static void check_empty(void)
 {
@@ -723,6 +769,7 @@ void test_registry(void)
 
 	invalid_manifests();
 	invalid_destinations();
+	only_on_some();
 	check_empty();
 	check_destinations(0);
 	check_destinations(3);

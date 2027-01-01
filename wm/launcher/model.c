@@ -17,6 +17,11 @@ void launcher_model_close(struct launcher_model *m)
 	*m = (struct launcher_model){ 0 };
 }
 
+static bool shown(const struct apps_desc *app)
+{
+	return !(app->flags & APP_HIDDEN) && apps_present(app);
+}
+
 bool launcher_model_open(struct launcher_model *m, const struct apps_catalog *catalog, int width,
 			 int height)
 {
@@ -26,7 +31,7 @@ bool launcher_model_open(struct launcher_model *m, const struct apps_catalog *ca
 	if (!catalog || m->slots)
 		return false;
 	for (size_t i = 0; i < catalog->count; i++)
-		if (!(catalog->items[i]->flags & APP_HIDDEN))
+		if (shown(catalog->items[i]))
 			count++;
 	if (count > 4096)
 		return false;
@@ -39,7 +44,7 @@ bool launcher_model_open(struct launcher_model *m, const struct apps_catalog *ca
 	}
 	memset(m->slots, 0, count * sizeof(*m->slots));
 	for (size_t i = 0; i < catalog->count; i++) {
-		if (!(catalog->items[i]->flags & APP_HIDDEN))
+		if (shown(catalog->items[i]))
 			m->slots[index++] = catalog->items[i];
 	}
 	return true;

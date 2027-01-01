@@ -82,6 +82,31 @@ A destination of either kind that makes no sense without something the phone doe
 it in `needs`. The system then keeps it waiting while the phone at hand cannot do it
 ([what the connected phone can do](phone-features.md#a-destination)).
 
+#### Only on some watches
+
+A destination about something that not every watch has, a sensor for one, names in
+`only_with` a state that has a value only on a watch that has it:
+
+```c
+struct apps_desc {
+	/* ... */
+	/** Without a value of this state the watch does not have the destination. */
+	const struct dc_topic *only_with;
+};
+```
+
+Without a value the destination is not there. It is not dim and does not wait, as one
+that needs a phone does: a phone may come, a sensor never does. No icon stands for it, so
+the others close up, and `apps_find()` and `apps_lookup()` do not find it, so no page, no
+link and no command opens it by its name. `apps_present()` is the one place that asks.
+
+The value itself does not matter, only that there is one (`dc_has_value()`). The service
+that owns the state publishes it when it starts, or never: services start before the GUI
+thread builds the first page ([bootstrap sequence](runtime-and-lifecycle.md)), so the
+answer is the same from the first frame to the last. The strip beside the watch face is
+made earlier, before the data center is. `apps_validate()` therefore refuses `only_with`
+without `APP_NO_ROOT`, and a topic that is no state.
+
 Validation in `apps_validate` requires exactly one of `entry` and
 `system`. Application pages stay under `S:apps/`. A system surface's pages
 must be under `S:system/<name>/`, and an application may not name a path

@@ -279,6 +279,13 @@ int dc_publish(const struct dc_topic *t, const void *data, size_t size)
 	return DC_OK;
 }
 
+bool dc_has_value(const struct dc_topic *t)
+{
+	/* Set once and never cleared, a byte: no lock */
+	return t != NULL && dc_ready() && t->kind == DC_STATE && *t->rt != NULL &&
+	       dc_rt(t)->has_value;
+}
+
 int dc_read(const struct dc_topic *t, void *buf, size_t size)
 {
 	struct dc_topic_rt *rt;

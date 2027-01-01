@@ -354,6 +354,7 @@ static void test_state(void)
 	struct t_ev ev = { 0 };
 
 	CHECK_EQ(dc_read(&t_state, &out, sizeof(out)), DC_ENODATA);
+	CHECK(!dc_has_value(&t_state) && !dc_has_value(NULL));
 	CHECK_EQ(dc_read(&t_state, &out, sizeof(out) - 1), DC_EINVAL);
 	CHECK_EQ(dc_read(&t_event, &ev, sizeof(ev)), DC_EINVAL);
 	CHECK_EQ(dc_read(NULL, &out, sizeof(out)), DC_EINVAL);
@@ -363,6 +364,10 @@ static void test_state(void)
 	CHECK_EQ(dc_publish(&t_cmd, &v, sizeof(uint32_t)), DC_EINVAL);
 
 	CHECK_EQ(dc_publish(&t_state, &v, sizeof(v)), DC_OK);
+	CHECK(dc_has_value(&t_state));
+	/* Of states alone, of the table */
+	CHECK_EQ(dc_publish(&t_event, &ev, sizeof(ev)), DC_OK);
+	CHECK(!dc_has_value(&t_event) && !dc_has_value(&t_query) && !dc_has_value(&dc_health_hr));
 	memset(&out, 0, sizeof(out));
 	CHECK_EQ(dc_read(&t_state, &out, sizeof(out)), DC_OK);
 	CHECK(memcmp(&out, &v, sizeof(v)) == 0);

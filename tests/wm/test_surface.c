@@ -84,11 +84,18 @@ static const struct apps_page pages[] = {
 
 RTM_APP_EVENTS_DEFINE(test_surface_ui, "tsurface");
 
+/* Something only some watches have: test_registry.c publishes it */
+static const struct dc_field there_fields[] = { DC_FIELD(struct test_there, kind, DC_U8) };
+DC_STATE_DEFINE(test_surface_there, "tsurface/there", struct test_there, there_fields);
+static const struct dc_topic *const topics[] = { &test_surface_there };
+
 /* No icon: the launcher draws its letter tile */
 const struct apps_desc test_surface_desc = {
 	.name = "tsurface",
 	.pages = pages,
 	.npages = DC_ARRAY_SIZE(pages),
+	.topics = topics,
+	.ntopics = DC_ARRAY_SIZE(topics),
 	.events = &test_surface_ui,
 	.title = "Test surface",
 	.system = &controller,

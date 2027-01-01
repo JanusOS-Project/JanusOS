@@ -509,10 +509,11 @@ static void cmd_wm(void)
 	}
 	/* The catalog's destinations, the system surfaces among them; a system page has no row */
 	sim_echo("\napps:");
-	for (size_t i = 0; i < apps_catalog()->count; i++) {
+	for (size_t i = 0, n = 0; i < apps_catalog()->count; i++) {
 		const char *name = apps_catalog()->items[i]->name;
 
-		sim_echo("%s %s %s", i ? "," : "", name, states[am_state(am_find(name))]);
+		if (apps_present(apps_catalog()->items[i]))
+			sim_echo("%s %s %s", n++ ? "," : "", name, states[am_state(am_find(name))]);
 	}
 	sim_echo("\npm: depth %u\n", (unsigned int)pm_depth());
 }
