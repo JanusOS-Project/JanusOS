@@ -261,6 +261,25 @@ steps.days = Last 7 Days
 steps.mean = {days.mean|group} a day on average
 steps.today = {days.day6|weekday}
 steps.unset = Set the time to see when you walked
+heart.title = Heart Rate
+heart.unit = BPM
+heart.none = --
+heart.state.0 = Not measuring
+heart.state.1 = Measuring…
+heart.state.2 = Current
+heart.state.3 = Put your watch on
+heart.state.4 = Couldn’t measure
+heart.hint = Keep your arm still
+heart.ago = {health/hr.at|ago}
+heart.just = Just now
+heart.earlier = Earlier
+heart.hours = Today by Hour
+heart.empty = No readings yet
+heart.resting = Resting Rate
+heart.not_today = Not enough yet today
+heart.few = Not enough readings yet\nWear your watch all day
+heart.today = {week.day6|weekday}
+heart.unset = Set the time to\nsee your readings
 
 # Breathe: a session of slow breaths, by the phase it is in, and what is told after it
 breathe.title = Breathe

@@ -270,8 +270,9 @@ static void through_app_manager(const struct am_app *s, const struct am_app *h0,
 	CHECK_EQ(am_activate(NULL), 0);
 	am_stats(&before);
 	CHECK_EQ(before.registered, apps_catalog()->count);
-	/* With Settings and Breathe left out: tsurface, needsys, Steps and Now Playing */
-	CHECK_EQ(before.system, 4);
+	/* With Settings and Breathe left out: tsurface, needsys, Steps, Now Playing and the heart
+	 * rate */
+	CHECK_EQ(before.system, 5);
 	am_hint(s);
 	CHECK_EQ(am_state(s), AM_REGISTERED);
 	CHECK_EQ(am_prepare(s), 1);

@@ -52,6 +52,8 @@ target_sources(app PRIVATE
 	test_buckets.c
 	test_steps.c
 	test_breathe.c
+	test_rates.c
+	test_heart.c
 	sys_page.c
 	../common/exit.c
 )

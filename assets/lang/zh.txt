@@ -252,6 +252,25 @@ steps.days = 最近七天
 steps.mean = 平均每天 {days.mean|group} 步
 steps.today = 今天
 steps.unset = 设好时间后才有记录
+heart.title = 心率
+heart.unit = 次/分
+heart.none = --
+heart.state.0 = 未在测量
+heart.state.1 = 正在测量…
+heart.state.2 = 当前
+heart.state.3 = 请戴好手表
+heart.state.4 = 测不到心率
+heart.hint = 手臂保持不动
+heart.ago = {health/hr.at|ago}
+heart.just = 刚刚
+heart.earlier = 之前
+heart.hours = 今天每小时
+heart.empty = 还没有读数
+heart.resting = 静息心率
+heart.not_today = 今天的读数还不够
+heart.few = 读数还不够\n白天请多戴手表
+heart.today = 今天
+heart.unset = 设好时间后才有记录
 
 # Breathe: a session of slow breaths, by the phase it is in, and what is told after it
 breathe.title = 呼吸

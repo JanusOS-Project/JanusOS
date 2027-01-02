@@ -231,6 +231,28 @@ static void draw_flower(lv_layer_t *layer, const struct honey_cell *c, uint32_t 
 		     0xffffff, (lv_opa_t)(opa * 2 / 5));
 }
 
+/* A heart of two thick lines, each round at the end that is a lobe and square at the other, where
+ * they cross at the tip, in hundredths of r from the middle of the tile */
+static void draw_heart(lv_layer_t *layer, const struct honey_cell *c, uint32_t bg, lv_opa_t opa)
+{
+	lv_draw_line_dsc_t line;
+	int r = c->r;
+
+	(void)bg;
+	lv_draw_line_dsc_init(&line);
+	line.round_start = 1;
+	line.width = r * 72 / 100;
+	line.color = lv_color_hex(0xff3347);
+	line.opa = opa;
+	for (int side = -1; side <= 1; side += 2) {
+		line.p1.x = c->x + side * r * 255 / 1000;
+		line.p1.y = c->y - r * 18 / 100;
+		line.p2.x = c->x - side * r * 255 / 1000;
+		line.p2.y = c->y + r * 33 / 100;
+		lv_draw_line(layer, &line);
+	}
+}
+
 /*
  * The launcher's symbols, by the name a descriptor's icon gives: the tile's colour and what is
  * drawn on it, at a radius of 10 or more. A name not here draws the letter tile.
@@ -244,6 +266,7 @@ static const struct symbol {
 	{ "chat", 0x28c975, draw_chat },     { "clock", 0xff9226, draw_clock },
 	{ "gear", 0x8e8e93, draw_gear },     { "steps", 0xffd60a, draw_steps },
 	{ "flower", 0x12a594, draw_flower }, { "note", 0xfa2d55, draw_note },
+	{ "heart", 0xffffff, draw_heart },
 };
 
 /* The tile of a destination whose icon names no symbol */

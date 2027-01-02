@@ -161,7 +161,8 @@ kinds in the `app` layer.
 The model places catalog entries in order after the watch face's icon
 ([The grid of the launcher](window-management.md#the-grid-of-the-launcher)).
 Surfaces are the last of the catalog, in the order of `wm_system_surfaces()`:
-Settings first, then [Steps](steps.md) and [Breathe](breathing.md). A new one
+Settings first, then [Steps](steps.md), [Breathe](breathing.md),
+[Now Playing](now-playing.md) and the [heart rate](heart-rate.md#the-page). A new one
 goes to the end, so that it moves none of the others to another place.
 
 `icon` names a launcher symbol. [icons.c](../../wm/launcher/icons.c)
@@ -823,7 +824,8 @@ shares with the battery panel:
   and `system`, and gets one `enter` and one `leave` per foreground period;
   a refused `enter` cancels navigation.
 - Launcher: Settings, Steps, Breathe and Now Playing after the applications, or
-  alone after the watch face, an unknown symbol drawn as a letter tile.
+  alone after the watch face, and the heart rate behind them only with its sensor;
+  an unknown symbol drawn as a letter tile.
 - Pages: `close` on a nested page and on a home page, `close` with `page`
   rejected; `Repeat` limits, unknown fields and nesting; string `When`.
 - `page_closed`: once, with the page gone, for each way a page closes and each

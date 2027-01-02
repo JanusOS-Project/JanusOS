@@ -54,4 +54,4 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}
                       system/preferences/quiet_for.xml system/preferences/sit.xml
                       system/preferences/interval.xml system/preferences/daytime.xml
                       system/steps/root.xml system/breathe/root.xml
-                      system/music/root.xml)
+                      system/music/root.xml system/heart/root.xml)

@@ -9,6 +9,7 @@
 
 #include "apps/apps.h"
 #include "datacenter/datacenter.h"
+#include "datacenter/topics/health.h"
 #include "datacenter/topics/settings.h"
 #include "wm/app_manager.h"
 #include "wm/launcher.h"
@@ -239,12 +240,16 @@ static const struct {
 	{ "breathe", 161, 323 },
 	/* At the left of the watch face */
 	{ "music", 117, 247 },
+	/* Above it, only on a watch with the sensor, so that no other place depends on that */
+	{ "heart", 161, 171 },
 };
 
-static void check_places(const struct launcher_model *model)
+static void check_places(const struct launcher_model *model, bool sensor)
 {
-	CHECK_EQ(model->grid.count, DC_ARRAY_SIZE(places));
-	for (size_t i = 0; i < DC_ARRAY_SIZE(places); i++) {
+	size_t count = DC_ARRAY_SIZE(places) - !sensor;
+
+	CHECK_EQ(model->grid.count, count);
+	for (size_t i = 0; i < count; i++) {
 		const struct apps_desc *app = launcher_target(model, i);
 		struct honey_cell c = { 0 };
 
@@ -261,14 +266,15 @@ static void check_places(const struct launcher_model *model)
 /*
  * A firmware's catalog as main/ composes it, with so many of the applications of tests/apps: they
  * take the places after the watch face's in order, and the system surfaces those after them, in the
- * order of wm_system_surfaces(), Settings the first. Their root pages are on /sys.
+ * order of wm_system_surfaces(), Settings the first. Their root pages are on /sys. The last of
+ * them, the heart rate, is none without the sensor.
  */
-static void check_destinations(size_t apps)
+static void check_destinations(size_t apps, bool sensor)
 {
 	const struct apps_desc *items[12];
 	struct apps_catalog c = { items, 0 };
 	struct launcher_model model = { 0 };
-	size_t nsys = 0;
+	size_t nsys = 0, shown;
 	const struct apps_desc *const *sys = wm_system_surfaces(&nsys);
 	const struct apps_desc *settings = NULL;
 
@@ -280,12 +286,14 @@ static void check_destinations(size_t apps)
 	for (size_t i = 0; i < nsys; i++)
 		items[c.count++] = sys[i];
 	CHECK(apps_validate(&c, on_disk));
+	CHECK((apps_find(&c, "heart") != NULL) == sensor);
+	shown = nsys - !sensor;
 	settings = apps_find(&c, "preferences");
 	CHECK(settings != NULL && settings->system != NULL && !settings->entry);
 	CHECK(launcher_model_open(&model, &c, 410, 494));
 	if (!model.slots)
 		return;
-	CHECK_EQ(model.grid.count, 1 + apps + nsys);
+	CHECK_EQ(model.grid.count, 1 + apps + shown);
 	CHECK(launcher_slot(&model, 0) == NULL);
 	for (size_t i = 0; i < apps; i++) {
 		bool opens = !(apps_builtin[i]->flags & APP_UNAVAILABLE);
@@ -294,15 +302,15 @@ static void check_destinations(size_t apps)
 		CHECK(launcher_target(&model, 1 + i) == (opens ? apps_builtin[i] : NULL));
 	}
 	CHECK(launcher_target(&model, 1 + apps) == settings);
-	for (size_t i = 0; i < nsys; i++)
+	for (size_t i = 0; i < shown; i++)
 		CHECK(launcher_target(&model, 1 + apps + i) == sys[i]);
-	CHECK(launcher_slot(&model, 1 + apps + nsys) == NULL);
+	CHECK(launcher_slot(&model, 1 + apps + shown) == NULL);
 	/* Seen whole, or panned, with the watch face in the middle: honeycomb.h */
 	CHECK_EQ(model.grid.fits, model.grid.count <= 7);
 	CHECK(!model.grid.x && !model.grid.y);
 	CHECK_EQ(honey_hit(&model.grid, 205, 247), 0);
 	if (!apps)
-		check_places(&model);
+		check_places(&model, sensor);
 	launcher_model_close(&model);
 }
 
@@ -766,14 +774,22 @@ void test_registry(void)
 	static const struct apps_desc *items[256];
 	static char ids[256][10], paths[256][28];
 	const size_t sizes[] = { 4, 16, 32, 64, 128, 256 };
+	const struct dc_health_hr_measure measure = { .state = DC_HR_IDLE };
 
 	invalid_manifests();
 	invalid_destinations();
 	only_on_some();
 	check_empty();
-	check_destinations(0);
-	check_destinations(3);
-	check_destinations(apps_builtin_count);
+	for (int sensor = 0; sensor < 2; sensor++) {
+		check_destinations(0, sensor);
+		check_destinations(3, sensor);
+		check_destinations(apps_builtin_count, sensor);
+		/* As the health service does on a watch with a sensor for the heart rate, and it
+		 * stays so for the groups after this one */
+		if (!sensor)
+			CHECK_EQ(dc_publish(&dc_health_hr_measure, &measure, sizeof(measure)),
+				 DC_OK);
+	}
 #if LV_USE_CANVAS
 	check_letter_tiles();
 	check_symbol_sizes();
