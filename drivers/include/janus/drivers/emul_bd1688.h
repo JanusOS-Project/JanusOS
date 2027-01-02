@@ -65,6 +65,16 @@ void emul_bd1688_fail(const struct emul *target, unsigned first, unsigned count,
 		      enum emul_bd1688_fault fault, unsigned busy_ms);
 
 /**
+ * @brief Make transfers take time, as on a wire at 400 kHz. They take none as it starts.
+ *
+ * Nobody else has the processor meanwhile, as nobody else has the bus.
+ *
+ * @param target The emulated chip.
+ * @param us     How long each takes besides its bytes, 0 for none of it.
+ */
+void emul_bd1688_takes(const struct emul *target, unsigned us);
+
+/**
  * @brief Set the chip's clock.
  *
  * @param target  The emulated chip.
