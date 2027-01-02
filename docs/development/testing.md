@@ -1152,6 +1152,20 @@ falls silent, the accelerometer ends, and the one who measures is slow, and stop
 `tests/heart_align/` has the alignment alone, with batches of 1 to 32 samples and clocks of up to 2 % apart.
 `tools/webota/test/pulse-align.test.mjs` runs the same program on this machine.
 
+When it is measured has its tests in `tests/services`. `test_measure.c` plays the rules by a table of scenes, a second
+at a time and over a wrap of the uptime, and then 60 000 events in any order, in which there is never light without a
+reason. `janus.services.heart` has the service on a watch with the sensor, which is a fake with a second every
+second while its light is on: each thing that holds a measurement back or ends it, a sensor that does not begin and
+one that ends, 10 000 events in any order, after each of which the light is off unless `health/hr_measure` says that it
+measures, and a restart. It counts readings into quarters with an open page, an arm that moves and steps, over
+midnight and with a clock that is set to and fro, and the resting rate of a day. `janus.services.heart_history`
+does so with the log: before the clock is set, over two restarts, and with a clock that has lost its time. It counts
+the appends: heart rates alone make none. `janus.services.heart_sim` has all of it from the light of the
+[simulated sensor](../architecture/heart-rate.md#the-sensor) on, with its backend, the accelerometer and the pulse: four
+rates on a page, no skin, a sensor that ends, and an hour on an arm and one on a table, of which it prints how long there
+was light. In `janus.services` the firmware has all of it and does not find the sensor, and in
+`janus.services.no_health_sensor` it is not built in.
+
 `tests/heart_sim/` counts the beats that the [simulated sensor](../architecture/heart-rate.md#the-sensor) makes
 at four rates, and puts a recording of light and movement in and gets it back, in real time and 20 times as
 fast.
@@ -1280,11 +1294,12 @@ suite for changes crossing layers.
 
 Review the [debugging guide](debugging.md) for evidence to collect on failures.
 
-## History of steps
+## History of steps and heart rates
 
 The history of steps has its tests in `tests/services`. `test_history.c` checks the
 arithmetic of buckets, a clock set forward and back, and the stored form without a
-clock or flash. `test_activity.c` runs the service, and `janus.services.history` runs
+clock or flash, and the same of heart rates, with a clock that is set 5000 times, the resting
+rate, a block from before there were any, and 20 000 broken ones. `test_activity.c` runs the service, and `janus.services.history` runs
 it over a restart with the log on the simulated NAND.
 
 ## Phone companion
@@ -1303,6 +1318,7 @@ credit and reports a watch that does not.
 | Session | Hello and what comes before it, limits, unknown messages, the order of answers, the end from either side and at each packet |
 | Features | Time, battery, locate, today, history, settings, ringing and forgetting, with the services' own answers and refusals; who sets the clock, asked before and after the wait, and a watch without a phone |
 | Media | What plays in every state, texts at and over their limits, commands and the volumes that are passed over, who looks, a cover in pieces, replaced in the middle, resumed, wrong in every way and named again, a command that passes a cover, a session cut after every packet, hours in which nobody looks, and answers that come twice, too early or too late |
+| Heart rate | Nothing of it on a watch without the sensor. With one its history in every size of page, the resting rates with the last page alone and over the ends of months, its setting, and a phone that knows only version 1 of the activity service. In `janus.companion.heart` what the service measures of the simulated sensor's pulse |
 | Events | The shortest time between two and those that do not wait for it, one event for many changes, the latest value after waiting for credit |
 | Lines | The second protocol, on its own endpoint beside ours |
 | Hostile | Random bytes, messages, answers and flipped bits, a phone that is silent or takes nothing, the stack's lowest mark |

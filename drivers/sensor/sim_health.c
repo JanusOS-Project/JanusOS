@@ -2,9 +2,9 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The simulator's heart rate and step sensor, see sim_health.h: a small Zephyr sensor driver.
- * A fetch takes the values as they are now; the channels give the last fetch, as a real
- * sensor's driver gives its last sample.
+ * The simulator's step sensor, see sim_health.h: a small Zephyr sensor driver. A fetch takes the
+ * count as it is now; the channel gives the last fetch, as a real sensor's driver gives its last
+ * sample.
  */
 #include "janus/drivers/sim_health.h"
 
@@ -18,25 +18,17 @@
 
 #define HEALTH_NODE DT_INST(0, janus_sim_health)
 
-BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(janus_sim_health) <= 1, "one health sensor only");
-
-struct health_values {
-	uint16_t bpm;
-	uint8_t confidence;
-	uint32_t steps;
-};
+BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(janus_sim_health) <= 1, "one step sensor only");
 
 static struct k_spinlock s_lock;
-/* What the sensor reads now, and what the last fetch took */
-static struct health_values s_now, s_sample;
+/* What the sensor has counted, and what the last fetch took */
+static uint32_t s_now, s_sample;
 
-void sim_health_set(uint16_t bpm, uint32_t steps, bool set_steps)
+void sim_health_set(uint32_t steps)
 {
 	k_spinlock_key_t key = k_spin_lock(&s_lock);
 
-	s_now.bpm = bpm;
-	if (set_steps)
-		s_now.steps = steps;
+	s_now = steps;
 	k_spin_unlock(&s_lock, key);
 }
 
@@ -57,27 +49,17 @@ static int health_fetch(const struct device *dev, enum sensor_channel chan)
 
 static int health_get(const struct device *dev, enum sensor_channel chan, struct sensor_value *val)
 {
-	k_spinlock_key_t key = k_spin_lock(&s_lock);
-	int rc = 0;
+	k_spinlock_key_t key;
 
 	ARG_UNUSED(dev);
+	if ((int)chan != JANUS_SENSOR_CHAN_STEPS)
+		return -ENOTSUP;
+	key = k_spin_lock(&s_lock);
+	/* A sensor_value holds an int32_t: past it, the count stops */
+	val->val1 = s_sample > INT32_MAX ? INT32_MAX : (int32_t)s_sample;
 	val->val2 = 0;
-	switch ((int)chan) {
-	case JANUS_SENSOR_CHAN_HR_BPM:
-		val->val1 = s_sample.bpm;
-		break;
-	case JANUS_SENSOR_CHAN_HR_CONFIDENCE:
-		val->val1 = s_sample.confidence;
-		break;
-	case JANUS_SENSOR_CHAN_STEPS:
-		/* A sensor_value holds an int32_t: past it, the count stops */
-		val->val1 = s_sample.steps > INT32_MAX ? INT32_MAX : (int32_t)s_sample.steps;
-		break;
-	default:
-		rc = -ENOTSUP;
-	}
 	k_spin_unlock(&s_lock, key);
-	return rc;
+	return 0;
 }
 
 static DEVICE_API(sensor, health_api) = {
@@ -88,9 +70,7 @@ static DEVICE_API(sensor, health_api) = {
 static int health_init(const struct device *dev)
 {
 	ARG_UNUSED(dev);
-	s_now.bpm = DT_PROP(HEALTH_NODE, bpm);
-	s_now.confidence = DT_PROP(HEALTH_NODE, confidence);
-	s_now.steps = DT_PROP(HEALTH_NODE, steps);
+	s_now = DT_PROP(HEALTH_NODE, steps);
 	return 0;
 }
 

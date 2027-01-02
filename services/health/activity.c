@@ -6,10 +6,13 @@
  * and CONFIG_JANUS_HEALTH_HISTORY_SAVE keeps across a restart, in the log "health".
  * docs/architecture/services.md, "Activity history". And health/goal, once a day.
  *
- * Steps come from the motion collector's thread or the system work queue, the clock, the goal and
- * the storage's answers on the system work queue, and a query from any thread: s_lock guards all of
- * it. health/steps is published under it, so that the values come in the order they were counted
- * in; no subscriber runs within the publish on the same thread.
+ * And the same for the heart rate, on a watch that has the sensor: health/hr, health/hr_day and
+ * health/hr_history. docs/architecture/heart-rate.md, "The history".
+ *
+ * Steps come from the motion collector's thread or the system work queue, heart rates from the
+ * sensor's thread, the clock, the goal and the storage's answers on the system work queue, and a
+ * query from any thread: s_lock guards all of it. What is published is under it, so that the values
+ * come in the order they were counted in; no subscriber runs within the publish on the same thread.
  *
  * The steps of the day are always the sum of the day's buckets, and so are the same after a
  * restart, plus what was counted before the clock and the stored history were there.
@@ -19,6 +22,7 @@
 #include "services/services.h"
 
 #include "core/svc.h"
+#include "health/heart_hw.h"
 #include "health/history.h"
 #ifdef CONFIG_JANUS_MOTION_OUTCOME
 #include "health/outcome.h"
@@ -43,8 +47,14 @@ LOG_MODULE_DECLARE(svc_health, CONFIG_JANUS_SVC_HEALTH_LOG_LEVEL);
 
 _Static_assert(HISTORY_BUCKET_S == DC_HEALTH_BUCKET_S, "the length of a bucket");
 
+/* At rest is who has not taken a step for so long */
+#define REST_MS 300000u
+
 static osal_mutex_t s_lock;
+static struct history_bucket s_steps_ring[HISTORY_MAX];
 static struct history s_history;
+/* Of the heart rates, NULL on a watch without the sensor, which has no memory for it */
+static struct history *s_rates;
 /* The time/clock published last, and time_sets() with it; year 0 before the first */
 static struct dc_time_clock s_clock;
 static uint32_t s_sets;
@@ -66,6 +76,13 @@ static uint32_t s_today;
 static bool s_counting;
 static uint32_t s_goal;
 static struct dc_health_steps s_published;
+/* health/hr, bpm 0 before the first one, and when it was measured by the uptime */
+static struct dc_health_hr s_rate;
+static uint32_t s_rate_ms;
+/* The last step by the uptime, or the start: what was before that nobody knows */
+static uint32_t s_stepped_ms;
+/* health/hr_day as published last, day 0 before that */
+static struct dc_health_hr_day s_hr_day;
 /*
  * A step has made the day's total reach the goal, which is still to be told; the local day that was
  * told of last, and whether what is stored of it is back
@@ -119,6 +136,8 @@ static void publish(bool always)
 /* The one place where steps are added to the day, and so where it reaches the goal */
 static void count(uint32_t steps)
 {
+	if (steps != 0)
+		s_stepped_ms = osal_time_ms();
 	if (!s_begun) {
 		s_pending += steps;
 		return;
@@ -153,6 +172,40 @@ static bool look_at_day(bool anew)
 	return other;
 }
 
+/*
+ * Today's heart rate, if it is another one than before; anew if the day is, or the buckets have
+ * moved, and otherwise only today's can have changed
+ */
+static void publish_hr_day(bool anew)
+{
+	struct dc_health_hr_day d;
+
+	if (s_rates == NULL || !s_begun)
+		return;
+	/* With what is between the members, for the comparison */
+	memcpy(&d, &s_hr_day, sizeof(d));
+	d.day = s_clock.year * 10000u + s_clock.month * 100u + s_clock.day;
+	history_range(s_rates, s_day, &d.low, &d.high);
+	for (int i = 0; i < (anew ? DC_HR_DAYS : 1); i++)
+		d.resting[i] = history_resting(s_rates, &s_history, s_day - i);
+	if (!memcmp(&d, &s_hr_day, sizeof(d)))
+		return;
+	memcpy(&s_hr_day, &d, sizeof(d));
+	dc_publish(&dc_health_hr_day, &d, sizeof(d));
+}
+
+/*
+ * The heart rate measured last, if there is one, with the time of it by the clock as it is now, or
+ * without one while that is not known
+ */
+static void publish_rate(void)
+{
+	if (s_rate.bpm == 0)
+		return;
+	s_rate.at = s_trusted ? now_of(&s_clock) - (osal_time_ms() - s_rate_ms) / 1000 : 0;
+	dc_publish(&dc_health_hr, &s_rate, sizeof(s_rate));
+}
+
 /* The clock shows a time somebody has set */
 static void trust(void)
 {
@@ -160,6 +213,15 @@ static void trust(void)
 	/* The time is as good a number as any other, and no two histories begin at the same one */
 	if (s_block.id == 0)
 		s_block.id = now_of(&s_clock);
+	publish_rate();
+}
+
+/* s_clock was set, and shows now, jump_s more than the one before it */
+static void set_histories(uint32_t now, int64_t jump_s)
+{
+	history_set(&s_history, now, s_clock.utc_offset_min, jump_s);
+	if (s_rates != NULL)
+		history_set(s_rates, now, s_clock.utc_offset_min, jump_s);
 }
 
 /*
@@ -176,14 +238,16 @@ static void begin(void)
 	now = now_of(&s_clock);
 	if (s_sets != 0) {
 		/* Set in this session already, before anything was counted into the history */
-		history_set(&s_history, now, s_clock.utc_offset_min, 0);
+		set_histories(now, 0);
 		trust();
-	} else if (!time_unset() && !s_block.unset && history_last(&s_history) <= now) {
+	} else if (!time_unset() && !s_block.unset && history_last(&s_history) <= now &&
+		   (s_rates == NULL || history_last(s_rates) <= now)) {
 		trust();
 	} else {
 		LOG_INF("the clock was not set yet: the history of steps waits for it");
 	}
 	look_at_day(true);
+	publish_hr_day(true);
 	count(s_pending);
 	s_pending = 0;
 }
@@ -203,11 +267,12 @@ static void on_clock(const struct dc_topic *t, const void *data, void *user)
 	if (s_begun) {
 		if (set) {
 			/* What this clock shows, less what the one before it would show now */
-			history_set(&s_history, now_of(c), c->utc_offset_min,
-				    (int64_t)now_of(c) - now_of(&old));
+			set_histories(now_of(c), (int64_t)now_of(c) - now_of(&old));
 			trust();
 		}
 		other = look_at_day(set);
+		if (set || other)
+			publish_hr_day(true);
 	}
 	s_sets = sets;
 	begin();
@@ -271,6 +336,30 @@ void activity_counter(uint32_t reading)
 	osal_mutex_unlock(s_lock);
 }
 
+void activity_heart(uint8_t bpm, uint8_t confidence)
+{
+	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
+	s_rate.bpm = bpm;
+	s_rate.confidence = confidence;
+	s_rate_ms = osal_time_ms();
+	publish_rate();
+	osal_mutex_unlock(s_lock);
+}
+
+/* One from before the stored history is back belongs to a second in which nobody can be sure yet */
+void activity_heart_count(uint8_t bpm, bool still)
+{
+	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
+	if (s_rates != NULL && s_begun) {
+		bool rest = still && s_counting && osal_time_ms() - s_stepped_ms >= REST_MS;
+
+		history_add_rate(s_rates, now_of(&s_clock), s_clock.utc_offset_min, bpm, rest,
+				 !s_trusted);
+		publish_hr_day(false);
+	}
+	osal_mutex_unlock(s_lock);
+}
+
 void services_set_steps(uint32_t steps)
 {
 	uint32_t now;
@@ -322,47 +411,90 @@ static void on_told_known(int status, void *user)
 	osal_mutex_unlock(s_lock);
 }
 
-/* ---------------------------------------------------------------- the query */
+/* ---------------------------------------------------------------- the queries */
 
-static int on_history(const void *key, void *buf, size_t size, size_t *len, void *user)
+/* A bucket as its topic has it */
+union given {
+	struct dc_health_bucket steps;
+	struct dc_health_hr_bucket rates;
+};
+
+static void give_steps(const struct history_bucket *b, union given *to)
+{
+	to->steps = (struct dc_health_bucket){
+		.start = b->start,
+		.steps = b->value,
+		.utc_offset_min = b->offset_min,
+	};
+}
+
+static void give_rates(const struct history_bucket *b, union given *to)
+{
+	const struct history_rates r = history_rates(b);
+
+	to->rates = (struct dc_health_hr_bucket){
+		.start = b->start,
+		.utc_offset_min = b->offset_min,
+		.low = r.low,
+		.high = r.high,
+		.mean = (uint8_t)((r.sum + r.count / 2) / r.count),
+		.rest = r.rest_count != 0 ?
+				(uint8_t)((r.rest_sum + r.rest_count / 2) / r.rest_count) :
+				0,
+		.count = r.count,
+	};
+}
+
+/* The buckets of h from the key on, as many of one bytes each as there is room for */
+static int answer(const struct history *h, size_t one,
+		  void (*give)(const struct history_bucket *b, union given *to), const void *key,
+		  void *buf, size_t size, size_t *len)
 {
 	struct dc_health_history head = { 0 };
 	uint8_t *out = buf;
 	uint32_t from, now;
 	size_t place, left, room;
 
-	(void)user;
-	if (size < sizeof(head) + sizeof(struct dc_health_bucket))
+	if (size < sizeof(head) + one)
 		return DC_EINVAL;
 	memcpy(&from, key, sizeof(from));
-	room = (size - sizeof(head)) / sizeof(struct dc_health_bucket);
+	room = (size - sizeof(head)) / one;
 	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
 	if (!s_begun || !s_trusted) {
 		osal_mutex_unlock(s_lock);
 		return DC_ENODATA;
 	}
 	now = now_of(&s_clock);
-	place = history_find(&s_history, from, &left);
+	place = history_find(h, from, &left);
 	head.id = s_block.id;
 	head.more = left > room;
 	head.count = (uint16_t)(head.more ? room : left);
 	for (size_t i = 0; i < head.count; i++) {
-		const struct history_bucket *b = history_at(&s_history, place + i);
-		const struct dc_health_bucket to = {
-			.start = b->start,
-			.steps = b->steps,
-			.utc_offset_min = b->offset_min,
-		};
+		union given to;
 
-		memcpy(out + sizeof(head) + i * sizeof(to), &to, sizeof(to));
+		give(history_at(h, place + i), &to);
+		memcpy(out + sizeof(head) + i * one, &to, one);
 	}
-	head.next = head.more ? history_at(&s_history, place + head.count)->start :
-				history_start(now);
+	head.next = head.more ? history_at(h, place + head.count)->start : history_start(now);
 	head.covered_until = head.more ? head.next : now;
 	osal_mutex_unlock(s_lock);
 	memcpy(out, &head, sizeof(head));
-	*len = sizeof(head) + head.count * sizeof(struct dc_health_bucket);
+	*len = sizeof(head) + head.count * one;
 	return DC_OK;
+}
+
+static int on_history(const void *key, void *buf, size_t size, size_t *len, void *user)
+{
+	(void)user;
+	return answer(&s_history, sizeof(struct dc_health_bucket), give_steps, key, buf, size, len);
+}
+
+static int on_heart_history(const void *key, void *buf, size_t size, size_t *len, void *user)
+{
+	(void)user;
+	if (s_rates == NULL)
+		return DC_ENODATA;
+	return answer(s_rates, sizeof(struct dc_health_hr_bucket), give_rates, key, buf, size, len);
 }
 
 /* ---------------------------------------------------------------- kept across a restart */
@@ -419,7 +551,7 @@ static void on_read(void)
 		return;
 	}
 	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
-	rc = history_import(&s_history, s_buf, (size_t)s_rc, &s_block);
+	rc = history_import(&s_history, s_rates, s_buf, (size_t)s_rc, &s_block);
 	osal_mutex_unlock(s_lock);
 	if (rc != 0)
 		LOG_WRN("%d stored bytes of the history of steps are of another version", s_rc);
@@ -428,27 +560,29 @@ static void on_read(void)
 
 /*
  * Append what has changed since the last time, if anything. The buffer is made for it: that is
- * seldom, and mostly for a few dozen bytes
+ * seldom, and mostly for a few dozen bytes. Heart rates alone are worth it only if they are not to
+ * wait for the next steps: a night of them is stored as the day begins
  */
-static void store(void)
+static void store(bool all)
 {
-	size_t left = 0, size;
+	size_t size;
 
 	s_stored_ms = osal_time_ms();
 	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
 	s_block.unset = !s_trusted;
-	if (!s_begun || (!s_history.changed && s_block.unset == s_stored_unset)) {
+	if (!s_begun || (!s_history.changed && s_block.unset == s_stored_unset &&
+			 !(all && s_rates != NULL && s_rates->changed))) {
 		osal_mutex_unlock(s_lock);
 		return;
 	}
-	if (s_history.changed)
-		history_find(&s_history, s_history.changed_from, &left);
-	size = HISTORY_BLOCK_SIZE(left > 0 ? left : 1);
+	/* Room for one of each at least: neither has one left if the clock went back */
+	size = history_export_size(&s_history, s_rates) + HISTORY_BLOCK_SIZE_RATES(1, 1) -
+	       HISTORY_BLOCK_SIZE(0);
 	if (size > STO_LOG_BLOCK_MAX)
 		size = STO_LOG_BLOCK_MAX;
 	s_buf = osal_malloc(size);
 	if (s_buf != NULL)
-		size = history_export(&s_history, &s_block, s_buf, size);
+		size = history_export(&s_history, s_rates, &s_block, s_buf, size);
 	osal_mutex_unlock(s_lock);
 	if (s_buf == NULL)
 		return;
@@ -457,10 +591,16 @@ static void store(void)
 		return;
 	s_busy = false;
 	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
-	history_export_failed(&s_history, s_buf);
+	history_export_failed(&s_history, s_rates, s_buf);
 	osal_mutex_unlock(s_lock);
 	osal_free(s_buf);
 	s_buf = NULL;
+}
+
+/* With s_lock held: whether h has something to store from before this quarter of an hour */
+static bool has_old(const struct history *h)
+{
+	return h->changed && h->changed_from < history_start(now_of(&s_clock));
 }
 
 static void on_stored(void)
@@ -469,19 +609,18 @@ static void on_stored(void)
 
 	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
 	if (s_rc != STO_OK)
-		history_export_failed(&s_history, s_buf);
+		history_export_failed(&s_history, s_rates, s_buf);
 	else
 		s_stored_unset = s_block.unset;
 	/* Only a history that did not fit one block goes on at once; steps since then can wait */
-	more = s_rc == STO_OK && s_history.changed &&
-	       s_history.changed_from < history_start(now_of(&s_clock));
+	more = s_rc == STO_OK && (has_old(&s_history) || (s_rates != NULL && has_old(s_rates)));
 	osal_mutex_unlock(s_lock);
 	if (s_rc != STO_OK)
 		LOG_WRN("the history of steps is not stored, trying again later");
 	osal_free(s_buf);
 	s_buf = NULL;
 	if (more)
-		store();
+		store(true);
 }
 
 /*
@@ -527,7 +666,7 @@ void activity_stopping(uint32_t wait_ms)
 	if (s_log == NULL)
 		return;
 	if (finish(start, wait_ms)) {
-		store();
+		store(true);
 		if (finish(start, wait_ms))
 			return;
 	}
@@ -537,7 +676,7 @@ void activity_stopping(uint32_t wait_ms)
 static void store_if_due(void)
 {
 	if (s_log != NULL && s_restored && !s_busy && osal_time_ms() - s_stored_ms >= SAVE_MS)
-		store();
+		store(false);
 }
 
 /* Without the log the history only starts empty: counting never depends on the flash */
@@ -567,10 +706,34 @@ static void restore(void)
 }
 #endif
 
+/*
+ * Before what is stored is read. This is the first to ask for the heart rate's sensor, on every
+ * image: that puts out a light that was left on by a crash
+ */
+static void begin_histories(void)
+{
+	static struct history rates;
+	struct history_rate_bucket *ring;
+
+	history_begin(&s_history, &history_of_steps, s_steps_ring);
+	if (!heart_hw_present())
+		return;
+	ring = osal_malloc(HISTORY_MAX * sizeof(*ring));
+	if (ring == NULL) {
+		LOG_ERR("out of memory: no history of the heart rate");
+		return;
+	}
+	history_begin(&rates, &history_of_rates, ring);
+	s_rates = &rates;
+}
+
 int activity_start(void)
 {
+	begin_histories();
+	s_stepped_ms = osal_time_ms();
 	s_lock = osal_mutex_create();
 	if (s_lock == NULL || dc_query_provide(&dc_health_history, on_history, NULL) != DC_OK ||
+	    dc_query_provide(&dc_health_hr_history, on_heart_history, NULL) != DC_OK ||
 	    dc_subscribe(&dc_time_clock, svc_system_ex(), on_clock, NULL) == NULL ||
 	    dc_subscribe(&dc_settings_health, svc_system_ex(), on_goal, NULL) == NULL) {
 		LOG_ERR("cannot count the day's steps");

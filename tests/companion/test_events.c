@@ -275,7 +275,7 @@ void test_events_values(void)
 	jcp_Today today = jcp_Today_init_zero;
 	uint32_t steps, count = 60000;
 
-	sim_health_set(70, count, true);
+	sim_health_set(count);
 	osal_sleep_ms(CONFIG_JANUS_HEALTH_POLL_S * 1000 + 10);
 	phone_hello();
 	CHECK_EQ(subscribe(w, 2, &r), 0);
@@ -296,7 +296,7 @@ void test_events_values(void)
 	m = phone_event(DEVICE, 3000);
 	CHECK(m != NULL);
 
-	sim_health_set(70, count + 55, true);
+	sim_health_set(count + 55);
 	do {
 		m = phone_event(ACTIVITY, CONFIG_JANUS_HEALTH_POLL_S * 1000 + 1100);
 		CHECK(m != NULL && phone_decode(m, jcp_Today_fields, &today));

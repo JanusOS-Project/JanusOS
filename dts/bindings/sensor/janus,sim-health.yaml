@@ -1,29 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# The devicetree binding of janus,sim-health, the simulator's heart rate and step sensor.
+# The devicetree binding of janus,sim-health, the simulator's step sensor.
 
 description: |
-  The simulator's heart rate and step sensor: values that are only numbers, changed from the
-  debug commands (health BPM [STEPS]). It answers Zephyr's sensor interface on the channels of
-  janus/drivers/sensor/health.h like a real sensor, so that the health service reads it as it will
-  read the watch's.
+  The simulator's step sensor: a number that the debug command "health STEPS" changes. It answers
+  Zephyr's sensor interface on the channel of janus/drivers/sensor/health.h like a real sensor.
 
 compatible: "janus,sim-health"
 
 include: sensor-device.yaml
 
 properties:
-  bpm:
-    type: int
-    default: 72
-    description: Heart rate at boot, in beats per minute.
-
-  confidence:
-    type: int
-    default: 90
-    description: Confidence of the heart rate at boot, 0 to 100.
-
   steps:
     type: int
     default: 8432

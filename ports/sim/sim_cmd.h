@@ -48,9 +48,9 @@
  *             how many register writes it was sent since the board started
  *   charger off|charging|full
  *             the fake charger alone, the charge as it is, but 100 with "full"
- *   health BPM [STEPS]
- *             the fake heart rate sensor: the heart rate, and the steps counted if given; the
- *             health service sees them at its next reading
+ *   health STEPS
+ *             the fake step sensor: the steps counted since it started; the health service sees
+ *             them at its next reading
  *   heart [rate N] [strength N] [breathing N] [movement N] [noise N] [skin 0|1] [error N]
  *             what the fake sensor of the skin's light sees from the next second on (struct
  *             sim_pulse, janus/drivers/sim_pulse.h), error N being -N; then "heart: on|off rate N

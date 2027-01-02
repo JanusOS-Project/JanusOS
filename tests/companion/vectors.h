@@ -81,17 +81,27 @@ struct vector_history {
 	size_t bucket_count;
 };
 
+struct vector_heart {
+	jcp_ReadHeartHistoryResponse response;
+	const jcp_HeartBucket *buckets;
+	size_t bucket_count;
+};
+
 struct vector_cover {
 	uint32_t total;
 	struct vector_bytes data;
 };
 
-/* A payload's value: of a type of size bytes, or a history, or a piece of a cover, or none */
+/*
+ * A payload's value: of a type of size bytes, or a history of the steps or the heart rate, or a
+ * piece of a cover, or none
+ */
 struct vector_payload {
 	const pb_msgdesc_t *type;
 	size_t size;
 	const void *value;
 	const struct vector_history *history;
+	const struct vector_heart *heart;
 	const struct vector_cover *cover;
 };
 

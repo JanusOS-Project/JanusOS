@@ -50,55 +50,55 @@ x echo steps 2 week
 until 3000 steps 2 week
 x dc call time/set_local year=2026 month=12 day=11 hour=10 minute=0
 until 3000 time/set_local: status=0
-x health 72 9120
+x health 9120
 wait 5200
 x dc call time/set_local year=2026 month=12 day=12 hour=10 minute=0
 until 3000 time/set_local: status=0
-x health 72 15600
+x health 15600
 wait 5200
 x dc call time/set_local year=2026 month=12 day=13 hour=10 minute=0
 until 3000 time/set_local: status=0
 # Past the goal: the alert that says so is over the page, and goes
-x health 72 25910
+x health 25910
 until 8000 alert_goal shown
 x crown press
 until 3000 crown press: alert taken
 wait 500
 x dc call time/set_local year=2026 month=12 day=15 hour=10 minute=0
 until 3000 time/set_local: status=0
-x health 72 31120
+x health 31120
 wait 5200
 x dc call time/set_local year=2026 month=12 day=16 hour=10 minute=0
 until 3000 time/set_local: status=0
-x health 72 39580
+x health 39580
 wait 5200
 x dc call time/set_local year=2026 month=12 day=17 hour=6 minute=20
 until 3000 time/set_local: status=0
-x health 72 39900
+x health 39900
 wait 5200
 x dc call time/set_local year=2026 month=12 day=17 hour=7 minute=20
 until 3000 time/set_local: status=0
-x health 72 41080
+x health 41080
 wait 5200
 x dc call time/set_local year=2026 month=12 day=17 hour=8 minute=20
 until 3000 time/set_local: status=0
-x health 72 43090
+x health 43090
 wait 5200
 x dc call time/set_local year=2026 month=12 day=17 hour=9 minute=20
 until 3000 time/set_local: status=0
-x health 72 43950
+x health 43950
 wait 5200
 x dc call time/set_local year=2026 month=12 day=17 hour=10 minute=20
 until 3000 time/set_local: status=0
-x health 72 44260
+x health 44260
 wait 5200
 x dc call time/set_local year=2026 month=12 day=17 hour=11 minute=20
 until 3000 time/set_local: status=0
-x health 72 44680
+x health 44680
 wait 5200
 x dc call time/set_local year=2026 month=12 day=17 hour=12 minute=20
 until 3000 time/set_local: status=0
-x health 72 46030
+x health 46030
 wait 5200
 x dc call time/set_local year=2026 month=12 day=17 hour=13 minute=15
 until 3000 time/set_local: status=0
@@ -327,13 +327,13 @@ wait 900
 # On to the goal, in sight, and over 10,000
 x echo steps 6 goal
 until 3000 steps 6 goal
-x health 72 47030
+x health 47030
 wait 5200
 x dc get steps/today
 until 3000 steps/today: reached=0
 x dc call settings/health_set step_goal=8000
 until 3000 settings/health_set: status=0
-x health 72 47630
+x health 47630
 until 8000 alert_goal shown
 x crown press
 until 3000 crown press: alert taken
@@ -349,7 +349,7 @@ until 3000 clock redrawn
 shot steps_goal_en.png
 x clock run
 until 3000 clock running
-x health 72 51925
+x health 51925
 wait 5200
 x dc get steps/today
 until 3000 steps/today: reached=1 wide=1

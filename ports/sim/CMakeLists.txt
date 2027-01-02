@@ -3,7 +3,7 @@
 #
 # What QEMU runs in JanusOS's firmware, beside its own main/sim/: the parts as the board
 # powers on (sim_battery.c), the log lines the debug commands print (sim_log.c), the debug
-# commands' interface (sim_cmd.h), and with the services the fake heart rate sensor they read.
+# commands' interface (sim_cmd.h), and with the services the fake step sensor they read.
 
 target_sources(app PRIVATE sim_battery.c sim_log.c)
 if(CONFIG_JANUS_SERVICES)

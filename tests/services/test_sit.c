@@ -293,7 +293,7 @@ void test_sitting_steps(void)
 	uint32_t start, count = 200000;
 
 	CHECK(dc_subscribe(&dc_health_sat, dc_exec_create_workq(q), on_sat, NULL) != NULL);
-	sim_health_set(72, count, true);
+	sim_health_set(count);
 	osal_sleep_ms(POLL_MS);
 	/* Nobody has touched the switch: a new watch, and one with an update, say nothing */
 	set_clock(T_10H);
@@ -306,7 +306,7 @@ void test_sitting_steps(void)
 	osal_sleep_ms(MINUTE / 2);
 	for (int i = 0; i < 14; i++) {
 		count += 9;
-		sim_health_set(72, count, true);
+		sim_health_set(count);
 		osal_sleep_ms(POLL_MS);
 	}
 	osal_sleep_ms(60 * MINUTE);
@@ -314,7 +314,7 @@ void test_sitting_steps(void)
 	osal_sleep_ms(MINUTE);
 	check_told(start, 63 + 60, 60);
 	/* Steps that come all at once are no minute of walking, however many they are */
-	sim_health_set(72, count + 5000, true);
+	sim_health_set(count + 5000);
 	osal_sleep_ms(60 * MINUTE);
 	check_told(start, 63 + 120, 120);
 }

@@ -12,9 +12,13 @@ set(EXTRA_CONF_FILE ${CMAKE_CURRENT_LIST_DIR}/services.conf)
 # The flash and its partitions, as the firmware has them
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/janus_app_board.cmake)
 janus_app_board_overlay(${CMAKE_CURRENT_LIST_DIR}/../../main EXTRA_DTC_OVERLAY_FILE)
-# A board without the heart rate sensor's alias (testcase.yaml)
+# A board without the step sensor's alias (testcase.yaml)
 if(TEST_NO_HEALTH_SENSOR)
     list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/no_health_sensor.overlay)
+endif()
+# The heart rate from its simulated sensor on, with the movement that goes with it (testcase.yaml)
+if(TEST_HEART_SIM)
+    list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/../../main/replay.overlay)
 endif()
 # The battery read as the watch's is: curves, averaging and smoothing (testcase.yaml)
 if(TEST_POWER_CURVE)
@@ -31,6 +35,9 @@ endif()
 if(TEST_POWER_CURVE)
     target_compile_definitions(app PRIVATE TEST_POWER_CURVE)
 endif()
+if(TEST_HEART)
+    target_compile_definitions(app PRIVATE TEST_HEART)
+endif()
 
 target_sources(app PRIVATE
     main.c
@@ -45,6 +52,7 @@ target_sources(app PRIVATE
     test_history.c
     test_activity.c
     test_sit.c
+    test_measure.c
     test_trial.c
     test_haptics.c
     test_score.c
@@ -56,6 +64,16 @@ target_sources(app PRIVATE
     # The battery as the board powers on, and parts that do not come up, none here
     ../../ports/sim/sim_battery.c
 )
+# The heart rate's sensor and the pulse are fakes, in every other scenario that has the heart rate
+if(TEST_HEART_SIM)
+    target_compile_definitions(app PRIVATE TEST_HEART_SIM)
+    target_sources(app PRIVATE test_heart_sim.c)
+elseif(CONFIG_JANUS_HEART)
+    target_sources(app PRIVATE test_heart.c)
+    foreach(fn heart_hw_present heart_hw_start heart_hw_stop pulse_begin pulse_feed)
+        zephyr_link_libraries(-Wl,--wrap=${fn})
+    endforeach()
+endif()
 # What a subsystem of Zephyr's saves (testcase.yaml)
 if(CONFIG_JANUS_STORAGE_SETTINGS)
     target_sources(app PRIVATE test_zephyr_settings.c)

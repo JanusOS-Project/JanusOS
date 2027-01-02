@@ -11,7 +11,7 @@
 
 #include "core/svc.h"
 #ifdef CONFIG_JANUS_HEART
-#include "health/heart_hw.h"
+#include "health/heart.h"
 #endif
 #ifdef CONFIG_JANUS_WEBLINK
 #include "phone/ask.h"
@@ -201,7 +201,7 @@ void svc_stopping(void)
 {
 #ifdef CONFIG_JANUS_HEART
 	/* A restart does not reset the sensor, whose light would stay on */
-	heart_hw_stop();
+	heart_stopping();
 #endif
 	stop_store();
 #ifdef CONFIG_JANUS_COMPANION

@@ -211,6 +211,32 @@ In daily wear a measurement is not begun
 It never lights the screen, never vibrates, and never holds up what the user does. It begins with a
 `time/clock`, which wakes the watch anyway, and has no timer of its own between two of them.
 
+The table is of daily wear alone. A page measures on the charger too, in power saving and with a clock that was
+never set: somebody asks. And where the two meet, or something else goes on:
+
+| What happens | What follows |
+| --- | --- |
+| Both reasons hold | One measurement, and the light stays on until neither does. A sure reading is the daily one's end, whoever asked for it |
+| The page closes while a daily one runs | That goes on, until half a minute from its own start |
+| A daily one is due while the page measures | None begins. The next is due a period after the page's last sure reading |
+| No skin for three seconds | The watch is off the arm. A daily one ends; the page's goes on and says so |
+| The charger, power saving or the switch comes in the middle | A daily one ends at once |
+| The sensor does not begin, or ends by itself | The page says so. It is tried again with the next minute, as the page opens again and as the screen lights up. A daily one is not missed by anybody: the next is a period later |
+| A [recording](#the-recording) has the sensor | A daily one is left out without a word; the page says that it cannot be measured |
+| The clock is set | Nothing. All of this is counted by the uptime, and a `time/clock` is only the occasion to look |
+| A restart, or the power goes | The light goes out before anything is stored, and nothing lights it again. After the start the first daily one is due a period later, so that a watch that restarts again and again does not shine all the time |
+
+"Moves" is a sample more than 50 mg off the mean of its batch, or a batch more than 100 mg off the one before, in
+the last five seconds. A model whose accelerometer JanusOS does not read knows neither: it never puts a measurement
+off, looks again every ten minutes on a table, for three seconds each, and has no reading at rest, as it counts no
+steps. "Lies as it lay" is a pose within 20 mg per axis, as for the
+[reminder to get up](alerts.md#the-reminder-to-get-up): no arm comes back to it so exactly.
+
+The rules are in `services/health/measure.c`, without a clock, a sensor or a topic. `services/health/heart.c`
+tells them what goes on and turns the sensor on and off, on a work queue of its own that does nothing else: both
+talk to the chip, and off also waits for the sensor's thread, for which the system work queue has no time. The
+pulse is worked out on the sensor's thread, below the GUI.
+
 ## What a reading is
 
 - `health/hr` has the last one: beats a minute, how sure (0 to 100), and when. Below 50 nothing is
@@ -225,6 +251,11 @@ It never lights the screen, never vibrates, and never holds up what the user doe
 | `NOT_WORN` | There is no skin under it | Says to put it on |
 | `FAILED` | The sensor does not answer | Says that it cannot be measured |
 
+  It has a value if and only if the watch has the sensor, from before the first page is built. That is
+  how the page, the settings and the phone know.
+- `health/hr_day` has today's lowest and highest and the resting rates of the week, and says which day
+  today is: whoever gives a rate to a day needs no clock for it, which could be a day on already.
+
 - The pulse module is given light and motion at the same moments, and nothing else. It is pure, counts
   in integers, and knows no clock, no topic and no sensor. Motion is what it is most often wrong by:
   steps make a rhythm of their own in the light. A rhythm that motion has too is believed only if the
@@ -234,18 +265,35 @@ It never lights the screen, never vibrates, and never holds up what the user doe
 
 Readings go into quarters of an hour, as the [steps](services.md#activity-history) do and by the same
 rules for a clock that is set, a journey and a restart: the lowest, the highest, how many and their
-mean, and the same of those at rest. `health/hr_history` gives them from a moment on, a phone pages through
-them as through the steps, and the watch keeps them for `CONFIG_JANUS_HEALTH_HISTORY_DAYS`. Readings of
-the open page count with one a minute, so that a minute of looking does not weigh more than a day.
+mean, and how many and the mean of those at rest. It is the same code. `health/hr_history` gives them from a
+moment on, a phone pages through them as through the steps, and the watch keeps them for
+`CONFIG_JANUS_HEALTH_HISTORY_DAYS`. Readings of the open page count with one a minute, so that a minute of
+looking does not weigh more than a day.
 
-**At rest** is a reading without a step in the five minutes before it, on an arm that is still.
+A quarter keeps sums and no means: each reading added to a rounded mean would move it by another fraction. It
+holds 31 readings, which is twice what there is in one. Two quarters that a clock set back makes one are added up
+exactly.
+
+**At rest** is a reading without a step in the five minutes before it, on an arm that is still. In the first five
+minutes after a start nobody knows that, nor on a watch that does not count steps, and none is.
 
 **The resting rate** of a day is the mean of the lowest fifth of its quarters at rest in which the wearer
 was awake, from ten such quarters on. Awake is a quarter with steps within the two hours before it.
 Without enough of them the day has none, and nothing is shown.
 
-The history is stored in `/user/health/` with the steps, at the same times. It goes to a paired phone and
+`health/hr_day` is worked out from the same quarters: with each reading, at midnight, when the clock is set, and
+once the stored history is there after a start. While nobody has set the clock it has today's readings by the
+clock there is, and the history answers with `DC_ENODATA`.
+
+The history is stored in `/user/health/` with the steps, at the same times, and in the
+[same blocks](services.md#what-is-stored). Heart rates alone do not write the flash, except before a restart: those
+of a night go with the first steps of the morning. A crash before that loses them. It goes to a paired phone and
 nowhere else. No reading is ever written to a log.
+
+`health/hr` has no value after a restart until there is a reading. What is stored are quarters, and a mean of one is
+nothing that was ever measured.
+
+It takes 1152 bytes of RAM a day, 9 KB with the usual eight days, and only on a watch that has the sensor.
 
 ## The page
 
@@ -267,4 +315,5 @@ Three parts below each other, as in [Steps](steps.md):
 
 `Today.heart` is the last reading. `activity.ReadHeartHistory` gives the quarters, by the rules of
 `ReadHistory`. `settings.heart.on` is the switch. All three are absent on a watch without a sensor, and the app
-then shows nothing of heart rate. One with a sensor but an older app behaves as before.
+then shows nothing of heart rate: `ReadHeartHistory` is answered with `NOT_FOUND`. One with a sensor but
+an older app behaves as before.

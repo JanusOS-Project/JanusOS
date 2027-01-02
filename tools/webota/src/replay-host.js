@@ -18,7 +18,7 @@ const SOURCES = ['tools/replay/replay_tool.c', 'drivers/sensor/accel_player.c', 
 // Of services/health all but the service itself: replay_tool.c has its calls. So a new file of the
 // rules comes along
 const HEALTH = 'services/health';
-const SERVICE = ['activity.c', 'health.c', 'history.c', 'sitting.c'];
+const SERVICE = ['activity.c', 'health.c', 'heart.c', 'history.c', 'sitting.c'];
 const INCLUDES = ['tools/replay', 'services', 'drivers/sensor', 'drivers/include', 'datacenter/include', 'osal/include', 'power/include'];
 // As main/replay.conf has them, with room for the rows of a day
 const DEFINES = ['JANUS_MOTION=1', 'JANUS_MOTION_IDLE=1', 'JANUS_MOTION_OUTCOME=1', 'JANUS_MOTION_REPLAY=1', 'JANUS_MOTION_REPLAY_ROWS=1048576',

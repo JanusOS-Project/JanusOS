@@ -388,7 +388,7 @@ there for an app that wants to know now whether the watch still answers.
 | 0x0000 | [`core`](#core-0x0000) | Watch | Version 1 | [core.proto](../../companion/proto/janus/companion/v1/core.proto) |
 | 0x0001 | [`device`](#device-0x0001) | Watch | Version 1 | [device.proto](../../companion/proto/janus/companion/v1/device.proto) |
 | 0x0002 | [`time`](#time-0x0002) | Watch | Version 1 | [time.proto](../../companion/proto/janus/companion/v1/time.proto) |
-| 0x0003 | [`activity`](#activity-0x0003) | Watch | Version 1 | [activity.proto](../../companion/proto/janus/companion/v1/activity.proto) |
+| 0x0003 | [`activity`](#activity-0x0003) | Watch | Version 2 | [activity.proto](../../companion/proto/janus/companion/v1/activity.proto) |
 | 0x0004 | [`settings`](#settings-0x0004) | Watch | Version 1 | [settings.proto](../../companion/proto/janus/companion/v1/settings.proto) |
 | 0x0005 | [`phone`](#phone-0x0005) | Phone | Version 1 | [phone.proto](../../companion/proto/janus/companion/v1/phone.proto) |
 | 0x0010 | [`notifications`](#planned-services) | Watch | Draft | [notifications.proto](../../companion/proto/janus/companion/draft/notifications.proto) |
@@ -476,14 +476,16 @@ behind.
 
 ### `activity` (0x0003)
 
-| Number | Name | Direction | Request | Response |
-| --- | --- | --- | --- | --- |
-| 1 | `GetToday` | P→W | Empty | `Today` |
-| 2 | `ReadHistory` | P→W | `ReadHistoryRequest` | `ReadHistoryResponse` |
-| 0x8001 | `TodayChanged` | Event, state | `Today` | |
+| Number | Name | Direction | Request | Response | From version |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `GetToday` | P→W | Empty | `Today` | 1 |
+| 2 | `ReadHistory` | P→W | `ReadHistoryRequest` | `ReadHistoryResponse` | 1 |
+| 3 | `ReadHeartHistory` | P→W | `ReadHistoryRequest` | `ReadHeartHistoryResponse` | 2 |
+| 0x8001 | `TodayChanged` | Event, state | `Today` | | 1 |
 
 `Today` is what the watch shows for its local day. A value the watch cannot
-measure is absent. The app must then show nothing for it, not 0.
+measure is absent. The app must then show nothing for it, not 0. `heart` alone is
+not of that day: it is the last one measured, with its time, of any day.
 
 The watch keeps a history as *buckets* of 15 minutes. A bucket starts at a
 multiple of 900 s of Unix time and says how many steps were counted in it. The
@@ -512,6 +514,23 @@ copy with one number of state per watch:
 The phone should set the time before it reads the history. If the watch's clock
 goes back, buckets that would then lie in the future are deleted. Requests should
 go on channel 1.
+
+`ReadHeartHistory` is the same for the heart rate, with everything said above: a second
+copy with a `next` of its own, and the `history_id` of the watch's one history. A quarter
+in which nothing was measured has no bucket. A bucket has the lowest, the highest and the
+mean reading in beats per minute, `count` of them, and with `resting` the mean of those
+taken at rest. Where there is no `resting` there was none.
+
+The answer that has `more` = false, and no other, has the resting rate of each of the
+last 7 local days of which the watch knows one. What counts as at rest, and how a day's
+rate comes from that, is for the [watch](heart-rate.md#the-history) to say: the phone
+does not work it out from the buckets. It keeps them by `day`, and a later one of the same
+day replaces it, as today's moves until the day is over. That a day is absent deletes
+nothing.
+
+A watch without a heart rate sensor answers `NOT_FOUND`. There `Today.heart` and the
+setting [`heart`](#settings-0x0004) are absent as well. To a watch whose `activity` is of
+version 1 the phone must not send the request.
 
 ### `settings` (0x0004)
 
@@ -547,7 +566,10 @@ its language and script (`zh-hant`), else the one whose `code` is its language a
 | `language`, `automatic = false` | The user has chosen this one | The same |
 | `automatic = true`, with `language` or without | The watch goes by the phone from now on | The same |
 
-`quiet`, `haptics` and `sit` came later than the rest: a watch may be without any of them.
+`quiet`, `haptics`, `sit` and `heart` came later than the rest: a watch may be without any
+of them. `heart` is also absent where there is no heart rate sensor. In a `Set` a value
+that the watch does not have changes nothing, like a field that it does not know, and the
+rest of it counts.
 The two moments of `quiet`, and those of `sit`, are local minutes of the day. A period
 whose end is below its beginning goes over midnight. The two are never the same. In a
 `Set` with one of them alone the other one is the watch's, and the pair has to be right.

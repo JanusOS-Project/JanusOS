@@ -65,6 +65,9 @@ static void to_tree(jcp_Settings *t, const struct feature_settings *f)
 	t->sit.from_min = f->sit_from_min;
 	t->sit.has_to_min = f->has & FEATURE_SIT_TO;
 	t->sit.to_min = f->sit_to_min;
+	t->has_heart = f->has & FEATURE_HEART;
+	t->heart.has_on = f->has & FEATURE_HEART;
+	t->heart.on = f->heart;
 }
 
 /* A branch that is absent was zeroed: none of its values is there */
@@ -86,7 +89,7 @@ static void from_tree(struct feature_settings *f, const jcp_Settings *t)
 		 (t->haptics.has_on ? FEATURE_HAPTICS : 0u) | (t->sit.has_on ? FEATURE_SIT : 0u) |
 		 (t->sit.has_interval_min ? FEATURE_SIT_INTERVAL : 0u) |
 		 (t->sit.has_from_min ? FEATURE_SIT_FROM : 0u) |
-		 (t->sit.has_to_min ? FEATURE_SIT_TO : 0u);
+		 (t->sit.has_to_min ? FEATURE_SIT_TO : 0u) | (t->heart.has_on ? FEATURE_HEART : 0u);
 	f->brightness = t->display.brightness;
 	f->raise_to_wake = t->display.raise_to_wake;
 	f->timeout_s = t->display.timeout_s;
@@ -104,6 +107,7 @@ static void from_tree(struct feature_settings *f, const jcp_Settings *t)
 	f->sit_interval_min = t->sit.interval_min;
 	f->sit_from_min = t->sit.from_min;
 	f->sit_to_min = t->sit.to_min;
+	f->heart = t->heart.on;
 }
 
 enum jcp_status jcp_settings_give(pb_ostream_t *out)

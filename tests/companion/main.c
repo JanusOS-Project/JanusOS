@@ -67,6 +67,11 @@ static void runner(void *arg)
 	(void)arg;
 	CHECK_EQ(services_wait_ready(2000), 0);
 
+#ifdef CONFIG_JANUS_HEART
+	run("heart: measured", test_heart_measured);
+	printf("%d failure(s)\n", test_failures);
+	exit(test_failures != 0);
+#endif
 	if (!resource_overrides()) {
 		run("settings: languages on /user", test_settings_languages_passed_over);
 		printf("%d failure(s)\n", test_failures);
@@ -107,6 +112,7 @@ static void runner(void *arg)
 	run("locate", test_locate);
 	run("today", test_today);
 	run("history", test_history);
+	run("heart: no sensor", test_heart_none);
 	run("settings: languages", test_settings_languages);
 	run("settings", test_settings);
 	run("settings: refused", test_settings_refused);
@@ -139,6 +145,11 @@ static void runner(void *arg)
 	run("events: locate", test_events_locate);
 	run("events: automatic", test_events_automatic);
 	run("events: language", test_events_language);
+	/* From here on the watch has a heart rate sensor */
+	run("heart: history", test_heart_history);
+	run("heart: today", test_heart_today);
+	run("heart: setting", test_heart_setting);
+	run("heart: a phone of version 1", test_heart_old_phone);
 	run("lines: start", test_lines_start);
 	run("lines", test_lines);
 	run("features: sessions", test_features_sessions);
