@@ -180,7 +180,9 @@ static void publish_hr_day(bool anew)
 {
 	struct dc_health_hr_day d;
 
-	if (s_rates == NULL || !s_begun)
+	/* With a clock that nobody has set there is no today. Once it is set all of it
+	 * is published anew */
+	if (s_rates == NULL || !s_begun || !s_trusted)
 		return;
 	/* With what is between the members, for the comparison */
 	memcpy(&d, &s_hr_day, sizeof(d));

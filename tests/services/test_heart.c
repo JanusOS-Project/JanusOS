@@ -910,8 +910,8 @@ static void test_first_start(void)
 	saver(false);
 	look(58, 90, false, 2000);
 	CHECK_EQ(read_page(0, &p), DC_ENODATA);
-	d = day_now();
-	CHECK(d.low == 58 && d.high == 58);
+	osal_sleep_ms(10);
+	CHECK_EQ(dc_read(&dc_health_hr_day, &d, sizeof(d)), DC_ENODATA);
 	set_clock(T_10H + 600);
 	CHECK_EQ(read_page(0, &p), DC_OK);
 	CHECK_EQ(p.head.count, 1);
