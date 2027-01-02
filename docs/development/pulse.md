@@ -171,12 +171,13 @@ makes the rate come sooner:
 Of the starts at rest 73 % are sure within 10 s and 85 % within 30 s, where it was 52 and 72 %. Light without a pulse
 gets a rate in at most 0.22 % of the seconds.
 
-On that arm the first recording of 20 minutes had a rate for 490 s in place of 326 s with the noise left out and the loud
-weighing less. The second one, with the weaker pulse and a hand that seldom lay still, went from 15 s of 930 to 39 s with
-that, and to 118 s with what makes the rate come sooner. In a third one, of 6 minutes at a keyboard, half the starts on a
-hand that lay still had a rate after 5 s in place of 9.5 s. Typing leaves next to none: it moves the light by 5 to 20
-times what this pulse does. Nobody took an electrocardiogram along there, so this says nothing of how right it was. A stronger amplifier made
-the pulse and the noise stronger alike and was of no use, and a longer window than eight seconds made it worse.
+On that arm the first recording of 20 minutes had a rate for 490 s in place of 326 s with the noise left out and the
+loud weighing less. The second one, with the weaker pulse and a hand that seldom lay still, went from 15 s of 930 to
+39 s with that, and to 118 s with what makes the rate come sooner. In a third one, of 6 minutes at a keyboard, half
+the starts on a hand that lay still had a rate after 5 s in place of 9.5 s. Typing leaves next to none: it moves the
+light by 5 to 20 times what this pulse does. Nobody took an electrocardiogram along there, so this says nothing of how
+right it was. A stronger amplifier made the pulse and the noise stronger alike and was of no use, and a longer window
+than eight seconds made it worse.
 
 ### Another way
 

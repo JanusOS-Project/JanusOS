@@ -120,7 +120,7 @@ What it reaches with people whose recordings were not used for making it
 | Everything of a day | 2.3 beats a minute | 59 % |
 
 The mean error is what it has to be but for one set of walks, in which the steps of one of twelve people were taken for
-the heart. For a single person it can be more: of six who walked in a day's life four were 4 to 8 beats off. How often
+the heart. For a single person it can be more: of six who walked in a day's life four were 4 to 9 beats off. How often
 there is a rate falls short: by a point at rest and over a day, and on a walk wherever the heart beats near the
 rhythm of the steps. The first sure value comes within 10 s in 86 % of the starts at rest and within 30 s in 97 %.
 
