@@ -199,7 +199,8 @@ commit.
    releases before.
 4. For JanusOS, ask whether it still works with the JBM that `needs.jbm`
    [names](#which-jbm-janusos-needs), and whether each watch has a JBM.
-5. Rehearse it. Start the Release workflow by hand on `main` and choose `jbm`,
+5. Rehearse it, as the long set of [the life of a watch](testing.md#the-life-of-a-watch)
+   runs nowhere else. Start the Release workflow by hand on `main` and choose `jbm`,
    `janusos` or `both`. It does everything up to the verification and publishes
    nothing. The files have the commit in their version, because there is no tag
    yet. [act](testing.md#in-continuous-integration) rehearses it on your own
@@ -275,6 +276,7 @@ puts it right.
 | --- | --- | --- |
 | Prepare | Finds the program from the tag, and stops before anything is built if it cannot be a release. Finds [which install page is out](#the-install-page-that-is-out) | [prepare.py](../../tools/release/prepare.py), [deployed.py](../../tools/release/deployed.py) |
 | CI | All of `ci.yml`. It builds the watches' firmware with [build.py](../../tools/release/build.py), each watch's in a job of its own, and that very firmware goes out | [ci.sh](../../.github/ci.sh) |
+| The life of a watch, long | Beside the CI, all cases of [the life of a watch](testing.md#the-life-of-a-watch) that the CI's `quick` leaves out, in 8 parts, with the [install page that is out](#the-install-page-that-is-out). A failure makes the run fail but does not keep the draft from being made | [e2e.yml](../../.github/workflows/e2e.yml) |
 | Released | Beside the CI, builds for QEMU the [released programs](#with-what-watches-have) that the new one is tried with | [partner.py](../../tools/release/partner.py) |
 | Package | Signs the program's packages, collects its symbols and the licenses, writes `about.json`, the sums and the release's text | [package.py](../../tools/release/package.py) |
 | Verify | Reads all of it back and installs it in QEMU, also with the released programs | [verify.py](../../tools/release/verify.py), [install.py](../../tools/release/install.py) |
@@ -355,7 +357,8 @@ People install a release with the page of
 apart from `tools/webota/`. The newest commit there need not be out: its tests may have
 failed, or still run. [deployed.py](../../tools/release/deployed.py) asks GitHub for the last
 run of that repository's `pages.yml` that went well for `main`, after a push or started by
-hand, and prints the commit it was of. The whole run uses this one commit. If GitHub does not
+hand, and prints the commit it was of. The whole run uses this one commit, the CI's job with
+the web page too. If GitHub does not
 say, the release stops in its first job. It takes no other commit instead.
 
 A page given out while the release runs is not looked at, nor is one given out by running an
@@ -414,6 +417,7 @@ that did not go to its end.
 | `the commit ... is not on origin/main` | Merge it first. Releases are made from `main` |
 | `builds with ... warnings`, `does not build` | Fix it on `main`. The end of the log is in the job, all of it in the artifact `failed-firmware-<model>`. An image that is too big does not link: a region `overflowed`, or the linker `cannot move location counter backwards` |
 | A test failed | The artifacts `failed-qemu-*` and `failed-twister-*` have the logs and screenshots |
+| `e2e: ... FAILED` | The artifact `failed-e2e-<cases>-<part>` has the consoles of the case. [Run it by its name](testing.md#the-life-of-a-watch), with the page's commit that the job `The commits` wrote to its log |
 | `the firmware does not know its commit` | It was built in a copy of the tree without git. Build it in a clone |
 | `no build of ... for ...`, `janus-<model>-v0.0.2.zip is missing` | A watch of the table has no firmware or no package. Its job `Firmware, <model>` did not go to its end, or `build.py` was given one model on your own machine |
 | `built as the model ..., not ...`, `its model reads as ..., not ...`, `this JanusOS is built for the model ...` | The firmware or the package is another watch's. Nobody may get it: build again, and look for how it came there |

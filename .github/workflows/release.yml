@@ -68,6 +68,19 @@ jobs:
     name: CI
     needs: prepare
     uses: ./.github/workflows/ci.yml
+    with:
+      webota: ${{ needs.prepare.outputs.webota }}
+
+  # The cases that quick, in the CI, leaves out: the power or the link gone at each place
+  e2e:
+    name: The life of a watch, long
+    needs: prepare
+    uses: ./.github/workflows/e2e.yml
+    with:
+      janusos: ${{ github.sha }}
+      webota: ${{ needs.prepare.outputs.webota }}
+      cases: long
+      parts: 8
 
   # What watches have: the released programs that this one is tried with, each built for QEMU from
   # the tree of its tag

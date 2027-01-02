@@ -235,7 +235,8 @@ builds and a Python of their own ([below](#a-phone-for-qemu)). Nor is
 ### With the web page
 
 A change here can break the web page that is out, and one there can break this. So every run of
-`ci.yml` tries its commit with the `main` of Janus-WebOTA. Where a change needs both sides, start
+`ci.yml` tries its commit with the `main` of Janus-WebOTA, and a [release](release.md) with the
+commit that is out, `quick` in one job and `long` in 8 parts. Where a change needs both sides, start
 the workflow by hand and give the branch of Janus-WebOTA as `webota`:
 
 ```sh
@@ -300,8 +301,10 @@ next one, some 2 GB. Remove it to start over. With 4 processors a job, a whole r
 of `ci` took 50 minutes here one matrix after the other.
 
 `actions/checkout` wants a token to fetch another repository, a public one too, and act has
-none. So [the life of a watch](#with-the-web-page) needs `-s GITHUB_TOKEN=<token>`. A token
-without any permission is enough.
+none. So [the life of a watch](#with-the-web-page) and a release's verification need
+`-s GITHUB_TOKEN=<token>`. A token without any permission is enough. A release also runs the long
+set of the life of a watch, which takes hours on one machine. `-j verify` runs that job with those
+it needs, and not the long set.
 
 Three things differ from GitHub:
 

@@ -19,6 +19,11 @@ on:
         type: string
         default: main
   workflow_call:
+    inputs:
+      webota:
+        description: The same, for a release the commit that is out
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -149,7 +154,7 @@ jobs:
             build/ci/*/ram_image_link.log
             build/ci/*/Testing/Temporary/*.log
 
-  # One case of each kind, with the web page as it is now
+  # One case of each kind, with the web page as it is now, or the one a release is given
   e2e:
     name: The life of a watch
     uses: ./.github/workflows/e2e.yml
