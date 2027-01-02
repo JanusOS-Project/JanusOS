@@ -198,10 +198,15 @@ screenshots for 14 days in an artifact named `failed-<job>`.
 A part of the boot chain, such as `2/3`, is every third of its CTests from the
 second on, in the order CMake registers them, so a new test is in one part by
 itself. The takeovers other tests start from are set up in each part that needs
-them. A part that does not exist or has no test fails. On GitHub's two
-processors the builds take about 9 minutes and all the tests about 40, so a
-part takes up to 25 of its job's 45. When the parts grow towards that limit,
-raise their number in `ci.yml` and in the table above.
+them. A part that does not exist or has no test fails. On two processors the
+builds take about 9 minutes and all the tests about 40, so a part takes up to 25
+of its job's 45. When the parts grow towards that limit, raise their number in
+`ci.yml` and in the table above.
+
+Those times are from GitHub's machines for a private repository, which have two
+processors. Those for a public one, `ubuntu-24.04` among them, have
+[four, and 16 GB of memory](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories).
+The limits were set by the two.
 
 The jobs use the Arm GNU toolchain 14.3.Rel1 and QEMU 11.1.4, both fetched at a
 pinned version and checked by their SHA-256
