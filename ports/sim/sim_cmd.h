@@ -141,6 +141,12 @@ bool sim_cmd(const char *cmd, const char *args, int *rc);
  */
 void sim_page_start(uint32_t epoch);
 
+/*
+ * The upper edge of the sheet that is on its way over the screen, in px from the screen's, or -1
+ * without one. In the gui thread. Each program has its own, as JBM has no sheets
+ */
+int32_t sim_sheet_top(void);
+
 /* "battery ..." and "charger ...", JBM's as well: 0, or -1 for an error (sim_battery.c) */
 int sim_cmd_battery(const char *args);
 int sim_cmd_charger(const char *args);

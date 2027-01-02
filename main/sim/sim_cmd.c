@@ -94,6 +94,7 @@
 #include "../../wm/overlay/notice.h"
 #include "gui/honeycomb.h"
 #include "gui/target.h"
+#include "gui/transition.h"
 #include "wm/launcher.h"
 #include <stdlib.h>
 #include "../profile.h"
@@ -1298,6 +1299,11 @@ static void interrupt_motion(lv_timer_t *timer)
 	profile_input();
 	crown_press();
 	wm_crown_key(false);
+}
+
+int32_t sim_sheet_top(void)
+{
+	return tr_sheet_top();
 }
 
 bool sim_cmd(const char *cmd, const char *args, int *rc)

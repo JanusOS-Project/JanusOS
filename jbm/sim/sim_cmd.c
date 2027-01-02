@@ -425,6 +425,11 @@ static bool link_cmd(const char *cmd, const char *args, int *rc)
 	return true;
 }
 
+int32_t sim_sheet_top(void)
+{
+	return -1;
+}
+
 bool sim_cmd(const char *cmd, const char *args, int *rc)
 {
 	struct jbm_view v;

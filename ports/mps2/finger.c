@@ -19,12 +19,12 @@
  *           for, whoever moved, the first of them T ms after its beginning
  *   finger: swipe moved_ms=T finger_px=F behind_px=B frames=N gap_ms=G most_px=M mean_px=A on_ms=O
  *           last_px=L
- *           a finger as one on a wrist is, that draws a sheet up (tr_sheet()): the first frame with
- *           the sheet in sight came T ms after the touch, the finger F px from where it was and B
- *           px before the sheet's edge; in the N frames from there to the lift, the longest G ms
- *           after the one before, the two were M px apart at most and A on average; from O ms after
- *           the touch on they were never farther apart than the finger goes in two frames; in the
- *           last one the finger was L px before the edge
+ *           a finger as one on a wrist is, that draws a sheet up (sim_sheet_top()): the first frame
+ *           with the sheet in sight came T ms after the touch, the finger F px from where it was
+ *           and B px before the sheet's edge; in the N frames from there to the lift, the longest G
+ *           ms after the one before, the two were M px apart at most and A on average; from O ms
+ *           after the touch on they were never farther apart than the finger goes in two frames; in
+ *           the last one the finger was L px before the edge
  *
  * A number that did not come up is -1: the page never moved.
  */
@@ -32,7 +32,6 @@
 
 #include "sim_cmd.h"
 
-#include "gui/transition.h"
 #include "osal/osal.h"
 
 #include <zephyr/kernel.h>
@@ -198,7 +197,7 @@ static void look(uint32_t now)
 /* A frame with a sheet on its way, up to the lift */
 static void sheet_frame(lv_display_t *disp, uint32_t now)
 {
-	int ms = (int)(now - s_way.down), px = gone((uint32_t)ms), top = tr_sheet_top(), apart;
+	int ms = (int)(now - s_way.down), px = gone((uint32_t)ms), top = sim_sheet_top(), apart;
 
 	if (top < 0 || (s_seen.moved < 0 && top >= lv_display_get_vertical_resolution(disp)))
 		return;
