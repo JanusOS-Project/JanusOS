@@ -345,8 +345,27 @@ void test_activity_rtc(void)
 		test_rtc_set(s_kept.rtc);
 }
 
-/* Restart as the user does; the clock shows rtc then, or has lost its time with 0 */
-static void restart(uint32_t rtc)
+uint32_t test_activity_start(void)
+{
+	if (!test_activity_again()) {
+		s_kept.start = 1;
+		return 1;
+	}
+	test_failures = s_kept.failures;
+	return s_kept.start;
+}
+
+void test_activity_over(void)
+{
+	s_kept.magic = 0;
+}
+
+uint32_t test_activity_appends(void)
+{
+	return s_appends;
+}
+
+void test_activity_restart(uint32_t rtc)
 {
 	const struct dc_system_reboot again = { .recovery = 0 };
 
@@ -433,7 +452,7 @@ static void test_restart_on_time(void)
 	CHECK_EQ(s_goals, 1);
 	osal_sleep_ms(CONFIG_JANUS_STORAGE_SAVE_DELAY_MS + 100);
 	/* Half a day has passed since test_first_start() set the clock, and it is 23:00 */
-	restart(T_10H + 13 * HOUR);
+	test_activity_restart(T_10H + 13 * HOUR);
 }
 
 /* The clock went on: the day goes on where it was, and the sensor's own count is not new */
@@ -460,7 +479,7 @@ static void test_day_is_back(void)
 	set_clock(T_10H + DAY);
 	walk(12);
 	CHECK_EQ(steps_now().steps, 12);
-	restart(0);
+	test_activity_restart(0);
 }
 
 /*
@@ -489,7 +508,7 @@ static void test_time_lost(void)
 	CHECK(p.b[1].start == next || p.b[1].start == next - 900);
 	CHECK_EQ(p.b[1].steps, 21);
 	/* Set back a day while the watch was off, as by another system */
-	restart(T_10H + HOUR);
+	test_activity_restart(T_10H + HOUR);
 }
 
 static void test_time_went_back(void)
@@ -504,7 +523,7 @@ static void test_time_went_back(void)
 	CHECK_EQ(p.head.count, 0);
 	CHECK_EQ(read_page(0, &p), DC_OK);
 	check_page(&p, 0, T_10H, PRESET + 68, 0);
-	restart(T_10H + HOUR + 1000);
+	test_activity_restart(T_10H + HOUR + 1000);
 }
 
 /* Without /user the history starts empty, under another name, and counting goes on */
@@ -535,16 +554,14 @@ static void test_no_volume(void)
 
 void test_activity(void (*run)(const char *name, void (*fn)(void)))
 {
-	uint32_t start = test_activity_again() ? s_kept.start : 1;
+	uint32_t start = test_activity_start();
 
 	if (start == 1) {
-		s_kept.start = 1;
 		run("activity: before the clock is set", test_first_start);
 		run("activity: stored", test_saves);
 		run("activity: restart", test_restart_on_time);
 		return;
 	}
-	test_failures = s_kept.failures;
 	if (start == 2) {
 		run("activity: the day is back", test_day_is_back);
 	} else if (start == 3) {
@@ -553,7 +570,7 @@ void test_activity(void (*run)(const char *name, void (*fn)(void)))
 		run("activity: the clock went back", test_time_went_back);
 	} else {
 		run("activity: no volume", test_no_volume);
-		s_kept.magic = 0;
+		test_activity_over();
 	}
 }
 #endif /* CONFIG_JANUS_HEALTH_HISTORY_SAVE */

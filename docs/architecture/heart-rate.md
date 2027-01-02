@@ -7,6 +7,7 @@ history.
 | Part | Where | Does |
 | --- | --- | --- |
 | The sensor's driver | `drivers/sensor/` | Turns the light on and off, sets its strength, gives raw samples |
+| The backend | `services/health/zephyr/heart.c` | A second of light with the [movement of the same second](#light-and-movement) |
 | The pulse | `services/health/pulse.c` | From samples of light and of motion to beats a minute, and how sure that is |
 | The heart service | `services/health/heart.c` | Decides when to measure, publishes, keeps the history |
 | The page | `wm/heart/`, `assets/system/heart/` | A [system surface](system-surfaces.md), a destination of the launcher |
@@ -27,12 +28,13 @@ and steps.
 | 0x81 | 256 minus the cycles in which light is counted, of 0.5 ms each. The counts go with it: 0xc7 gives twice 0xe3's |
 | 0x82 | Gain in bits 2 and 3: 1, 4, 32, 128 |
 | 0x83 | The light's current in bits 0 to 3, 0 for off. 0x07 gives half of 0x0f's counts. Never more than 0x0f |
-| 0x85 | 256 minus the cycles of waiting before them. All eight bits read back as written, which tells that the chip is there |
+| 0x85 | 256 minus the cycles of waiting before them, which the counts do not go with: 0xf0 and 0xfe gave the same. All eight bits read back as written, which tells that the chip is there |
 | 0x92 | Bit 0: a result is ready. Cleared by a new beginning, not by a read |
 | 0x94, 0x95 | The result, 16 bits, little endian, read together |
 
-From a beginning to its result there are 2 ms and the cycles of both, 38.3 ms with 0xc7 and 0xf0, which its maker
-uses. So a reading every 40 ms fits, begun by the driver at that moment and read at the next.
+From a beginning to its result there are 2 ms and the cycles of both: 38.3 ms with 0xc7 and 0xf0, which its maker
+uses, and 31.3 ms with 0xc7 and 0xfe, which the driver does. A reading every 40 ms, begun at that moment and read at the
+next, needs [the difference for its transfers](drivers.md#a-reading-every-40-ms).
 
 A pin of the processor lights a second lamp, to tell skin from anything else or nothing. It is lit for one
 conversion at a time and never left on, whatever fails: the driver sees to it, not who uses it.
@@ -47,13 +49,38 @@ time somebody asked for, its light too.
 | --- | --- |
 | `SENSOR_CHAN_GREEN` | Counts of a reading, the next of the second with each call, `PULSE_MISSING` for none |
 | `SENSOR_CHAN_AMBIENT_LIGHT` | Counts without light |
-| `SENSOR_CHAN_PROX` | 1 if that second was on skin, by the three readings. The limits are the driver's: they are of its lamps and its glass |
+| `SENSOR_CHAN_PROX` | 1 if that second was on skin, by the three readings. The limits are the driver's: they are of its lamps and its glass. As the second before if one of them is missing |
+| `JANUS_SENSOR_CHAN_SECOND_LAMP` | Counts with the second lamp alone |
+| `JANUS_SENSOR_CHAN_UPTIME` | When the light of the second's first reading was counted, which the [movement](#the-pulse) is matched by |
 
 `SENSOR_ATTR_SAMPLING_FREQUENCY` of 25 begins and 0 ends, and the trigger is `SENSOR_TRIG_FIFO_WATERMARK`, once a
 second, as with the accelerometer.
 
-On the simulator a device with the same channels plays a pulse made by rule: its rate, its strength, how much the arm
-moves, whether there is skin, or a recording put into it.
+On the simulator [`janus,sim-pulse`](../../drivers/sensor/sim_pulse.c) has the same channels and the same trigger.
+What its light sees is a pulse made by rule ([`sim_pulse.h`](../../drivers/include/janus/drivers/sim_pulse.h)): its rate and
+strength, breathing, how much the arm moves, noise, whether there is skin, or an error. Tests set it, and
+in a script `x heart rate 90 movement 300` does. In an image with
+[replayed movement](motion-recording.md#light) it plays a recording of the light along with it.
+
+## Light and movement
+
+[`heart_hw.h`](../../services/health/heart_hw.h) is all that the heart service sees of the hardware: it starts and
+stops, and gets a second of both at a time, or the error that ended it. The seconds come on a thread of
+their own, `heart`, below the GUI.
+
+The accelerometer has a clock of its own and gives its samples in batches, so the two have to be brought
+together. [`align.c`](../../services/health/align.c) gives each of the second's 50 moments the sample that was taken
+nearest to it, by its time stamp. Nothing is calculated from two samples. Of two clocks that run apart a sample is there
+twice now and then, or left out, and the error stays below 30 ms for as long as it goes on.
+
+- While the light is on the [collector](services.md#motion-sampling) is asked for batches of 80 ms and does not wait for a
+  movement (`motion_hw_stay()`). So a second is there within 100 ms of its end.
+- A second whose movement is missing waits 2 s for it. Then it has the last pose in place of each sample that
+  did not come. Those after it do not wait until there is a sample again.
+- A sensor that says nothing for 5 s, as one that was suspended with the system, has failed (`-ETIMEDOUT`).
+
+`heart_hw_present()` is asked once as the system starts. It also puts out a light that was left on by a crash. Before
+a restart `svc_stopping()` turns it off.
 
 ## The pulse
 
@@ -73,12 +100,93 @@ anyone can get are used for that and do not go into this repository. What it has
 The first sure value comes within 10 s on an arm at rest. Running is not promised: then there is no value more often,
 and none that is the rhythm of the steps.
 
+It looks at a spectrum of the last eight seconds, leaves out what the movement has too, and keeps for every rate from
+35 to 210 how likely it is the heart's, which spreads and gains with each second. What it gives is the likeliest rate
+and how likely that is. A rate of which nothing is seen for four seconds is no longer given.
+
+What it reaches with people whose recordings were not used for making it
+([how it is judged](../development/pulse.md)):
+
+| Wearer | Mean error, where it is at least 50 sure | Seconds in which it is |
+| --- | --- | --- |
+| Sitting or sleeping | 1.4 to 2.0 beats a minute | 84 to 90 % |
+| Walking | 3.3 in a day's life, 2.1 and 5.1 in a laboratory | 70 %, 31 and 50 % |
+| Everything of a day | 2.8 beats a minute | 57 % |
+
+The mean error is what it has to be but for one set of walks, in which the steps of one of twelve people were taken for
+the heart. For a single person it can be more: of six who walked in a day's life four were 5 to 9 beats off. How often
+there is a rate falls short: by up to 6 points at rest, by 3.5 over a day, and on a walk wherever the heart beats near
+the rhythm of the steps. The first sure value comes within 10 s in 82 % of the starts at rest and within 30 s in 96 %.
+Recordings of a watch have to tell what its own light gives.
+
 ## The recording
 
 What the wrist of a real wearer gives is recorded on a watch to judge the pulse by: `CONFIG_JANUS_PULSE_RECORD`, a
-development option that only an image in RAM can have. It keeps the last twenty minutes of light and movement in RAM,
-writes nothing to the flash, and gives them to the [command line](../development/ram-image.md) of a connected
-computer. They are the wearer's: they never go into a repository.
+development option of [`main/pulse_record.conf`](../../main/pulse_record.conf) that only an
+[image in RAM](../development/ram-image.md) can have. The build stops without `-DJANUS_RAM_IMAGE=ON`, and a release
+with it is refused. Nor does it go with [`shell.conf`](../../shell/shell.conf), whose command line would be there in
+place of the recorder's: the build stops too. It keeps up to twenty minutes of light and movement in RAM, writes
+nothing to the flash and nothing to the log, and gives them to a connected computer. They are the wearer's: they
+never go into a repository.
+
+The watch shows nothing of it. A recording goes on in the dark, on the charger and out of the computer's reach, until
+its minutes are over, the sensor fails or somebody stops it. It has the seconds that the heart service gets, by the
+same [backend](#light-and-movement), which serves one at a time: nobody else measures meanwhile.
+
+```sh
+west build -b hk10promax/sf32lb525uc6/ultra3 -d build/ram-image main -- \
+    "-DEXTRA_CONF_FILE=$PWD/main/companion.conf;$PWD/main/pulse_record.conf" -DJANUS_RAM_IMAGE=ON
+```
+
+Its version ends in `+pulse`. Make a package of it and [load it](../development/ram-image.md#build-and-load), with the
+page in a Chrome with DevTools as for a [replay](../development/testing.md#replayed-movement), and leave the page
+connected. Then
+
+```sh
+node tools/webota/pulse-record.mjs record wear.csv --minutes 5
+```
+
+begins, waits and writes the file. `start`, `status`, `stop` and `fetch wear.csv` do the same one by one, and `fetch`
+gets what there is so far of one that still runs. A lost link is waited for. The next start forgets the
+recording before it, and so does a restart of the watch.
+
+### Its command
+
+| Line | Effect |
+| --- | --- |
+| `pulse` | One line: `state` (`empty`, `recording`, `done`, `failed`), `format`, `seconds` of the `of` asked for, readings `missing` besides the two of each second, samples `held` for want of one, and the `error` it failed with. With a second there also how long `ago` the first one began, in ms, and of the last one `skin`, the mean of its `light`, `dark` and `lamp` |
+| `pulse start [MINUTES]` | Forget what there is, and record 1 to 20 minutes, 20 if not said. `-EBUSY` while one runs or somebody else measures, `-ENODEV` without a sensor |
+| `pulse stop` | End it. What there is stays |
+| `pulse rows N` | The seconds from number `N` on, as many as an answer has room for, each `N:BASE64` on a line of its own. Empty behind the last one |
+
+A packed second ([`pulse_row.h`](../../services/health/pulse_row.h)) has its uptime, the skin and the two special
+readings in 9 bytes. The 25 readings and 150 numbers of movement follow as differences, in half bytes as few as each
+needs. Walking in the simulator takes 221 bytes of an answer, and twenty minutes are 265 kB in 134 answers.
+The most a second can take is 534 bytes before base64.
+
+### Its file
+
+Text, with `#` in front of what is about it: `# janus pulse 1` in the first line, then `began`, the computer's time at the
+first second, and `error`, 0 or what the sensor failed with. After the names come fifty lines for each second, 20 ms apart:
+
+| Column | Content |
+| --- | --- |
+| `ms` | Since the first second, by the watch's clock |
+| `x`, `y`, `z` | The movement in mg |
+| `light` | Counts, in every other line, as the light has half the rate. Empty where a reading is missing |
+| `dark`, `lamp` | In a second's first line: counts without light and with the second lamp. Empty where missing |
+| `skin` | In a second's first line: 1 on skin, else 0 |
+| `held` | In a second's first line: how many of its samples are the one before again, for want of a new one |
+
+A second that is not there has no lines. `pulse-record.mjs show wear.csv` says how long a recording is and what it
+lacks, and
+
+```sh
+node tools/webota/pulse-record.mjs convert wear.csv wear.txt --script
+```
+
+makes the lines that load it into the [simulated sensor and the accelerometer's place](motion-recording.md#light), for
+a QEMU script. `x replay start` behind them plays both on one time line. Without `--script` they are as a watch takes them.
 
 ## When it measures
 
@@ -102,6 +210,32 @@ In daily wear a measurement is not begun
 
 It never lights the screen, never vibrates, and never holds up what the user does. It begins with a
 `time/clock`, which wakes the watch anyway, and has no timer of its own between two of them.
+
+The table is of daily wear alone. A page measures on the charger too, in power saving and with a clock that was
+never set: somebody asks. And where the two meet, or something else goes on:
+
+| What happens | What follows |
+| --- | --- |
+| Both reasons hold | One measurement, and the light stays on until neither does. A sure reading is the daily one's end, whoever asked for it |
+| The page closes while a daily one runs | That goes on, until half a minute from its own start |
+| A daily one is due while the page measures | None begins. The next is due a period after the page's last sure reading |
+| No skin for three seconds | The watch is off the arm. A daily one ends; the page's goes on and says so |
+| The charger, power saving or the switch comes in the middle | A daily one ends at once |
+| The sensor does not begin, or ends by itself | The page says so. It is tried again with the next minute, as the page opens again and as the screen lights up. A daily one is not missed by anybody: the next is a period later |
+| A [recording](#the-recording) has the sensor | A daily one is left out without a word; the page says that it cannot be measured |
+| The clock is set | Nothing. All of this is counted by the uptime, and a `time/clock` is only the occasion to look |
+| A restart, or the power goes | The light goes out before anything is stored, and nothing lights it again. After the start the first daily one is due a period later, so that a watch that restarts again and again does not shine all the time |
+
+"Moves" is a sample more than 50 mg off the mean of its batch, or a batch more than 100 mg off the one before, in
+the last five seconds. A model whose accelerometer JanusOS does not read knows neither: it never puts a measurement
+off, looks again every ten minutes on a table, for three seconds each, and has no reading at rest, as it counts no
+steps. "Lies as it lay" is a pose within 20 mg per axis, as for the
+[reminder to get up](alerts.md#the-reminder-to-get-up): no arm comes back to it so exactly.
+
+The rules are in `services/health/measure.c`, without a clock, a sensor or a topic. `services/health/heart.c`
+tells them what goes on and turns the sensor on and off, on a work queue of its own that does nothing else: both
+talk to the chip, and off also waits for the sensor's thread, for which the system work queue has no time. The
+pulse is worked out on the sensor's thread, below the GUI.
 
 ## What a reading is
 
@@ -131,18 +265,35 @@ It never lights the screen, never vibrates, and never holds up what the user doe
 
 Readings go into quarters of an hour, as the [steps](services.md#activity-history) do and by the same
 rules for a clock that is set, a journey and a restart: the lowest, the highest, how many and their
-mean, and the same of those at rest. `health/hr_history` gives them from a moment on, a phone pages through
-them as through the steps, and the watch keeps them for `CONFIG_JANUS_HEALTH_HISTORY_DAYS`. Readings of
-the open page count with one a minute, so that a minute of looking does not weigh more than a day.
+mean, and how many and the mean of those at rest. It is the same code. `health/hr_history` gives them from a
+moment on, a phone pages through them as through the steps, and the watch keeps them for
+`CONFIG_JANUS_HEALTH_HISTORY_DAYS`. Readings of the open page count with one a minute, so that a minute of
+looking does not weigh more than a day.
 
-**At rest** is a reading without a step in the five minutes before it, on an arm that is still.
+A quarter keeps sums and no means: each reading added to a rounded mean would move it by another fraction. It
+holds 31 readings, which is twice what there is in one. Two quarters that a clock set back makes one are added up
+exactly.
+
+**At rest** is a reading without a step in the five minutes before it, on an arm that is still. In the first five
+minutes after a start nobody knows that, nor on a watch that does not count steps, and none is.
 
 **The resting rate** of a day is the mean of the lowest fifth of its quarters at rest in which the wearer
 was awake, from ten such quarters on. Awake is a quarter with steps within the two hours before it.
 Without enough of them the day has none, and nothing is shown.
 
-The history is stored in `/user/health/` with the steps, at the same times. It goes to a paired phone and
+`health/hr_day` is worked out from the same quarters: with each reading, at midnight, when the clock is set, and
+once the stored history is there after a start. While nobody has set the clock it has today's readings by the
+clock there is, and the history answers with `DC_ENODATA`.
+
+The history is stored in `/user/health/` with the steps, at the same times, and in the
+[same blocks](services.md#what-is-stored). Heart rates alone do not write the flash, except before a restart: those
+of a night go with the first steps of the morning. A crash before that loses them. It goes to a paired phone and
 nowhere else. No reading is ever written to a log.
+
+`health/hr` has no value after a restart until there is a reading. What is stored are quarters, and a mean of one is
+nothing that was ever measured.
+
+It takes 1152 bytes of RAM a day, 9 KB with the usual eight days, and only on a watch that has the sensor.
 
 ## The page
 

@@ -289,3 +289,17 @@
 		steps = <8432>;
 	};
 };
+
+/*
+ * And the sensor that gives the light a heart rate is found in, with the channels of the watch's
+ * (hk,bd1688): what it sees the debug command "heart" says.
+ */
+/ {
+	aliases {
+		heart0 = &sim_pulse;
+	};
+
+	sim_pulse: sim-pulse {
+		compatible = "janus,sim-pulse";
+	};
+};

@@ -35,6 +35,8 @@ janus_add_layer(services_zephyr SRC_DIRS ${backend_dirs} DEPS janus_datacenter j
                 PRIVATE_DEPS zephyr_interface kernel janus_drivers janus_resources janus_power)
 target_include_directories(janus_services_zephyr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(janus_services_zephyr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# What the heart rate's backend and its recorder calculate, which sees no Zephyr itself
+target_sources(janus_services_zephyr PRIVATE health/align.c health/pulse_row.c)
 
 set(storage_include ${CMAKE_CURRENT_BINARY_DIR}/storage_include)
 file(MAKE_DIRECTORY ${storage_include}/storage)
@@ -55,9 +57,11 @@ target_include_directories(janus_motion_algorithms SYSTEM PUBLIC ${filter_dir})
 target_link_libraries(janus_motion_algorithms PRIVATE janus_os_flags)
 add_dependencies(janus_motion_algorithms zephyr_generated_headers)
 
-janus_add_layer(services EXCLUDE "^storage/|/zephyr/|^weblink/|^phone/|^confirm/|^usage/" DEPS janus_storage janus_services_zephyr
+janus_add_layer(services EXCLUDE "^storage/|/zephyr/|^health/(align|pulse_row)|^weblink/|^phone/|^confirm/|^usage/" DEPS janus_storage janus_services_zephyr
                 janus_datacenter janus_osal PRIVATE_DEPS janus_power janus_motion_algorithms)
 target_include_directories(janus_services PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# Two transforms and a loop over every rate in each second of measuring: for speed, not for size
+set_source_files_properties(health/pulse.c PROPERTIES COMPILE_OPTIONS -O2)
 # system/reboot's request for JBM's menu, through the boot state
 # and JanusOS's confirmation of a trial (services/confirm.h), on the board's partitions. A RAM image
 # has none, nor the code that erases them

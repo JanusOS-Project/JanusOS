@@ -18,7 +18,7 @@ const SOURCES = ['tools/replay/replay_tool.c', 'drivers/sensor/accel_player.c', 
 // Of services/health all but the service itself: replay_tool.c has its calls. So a new file of the
 // rules comes along
 const HEALTH = 'services/health';
-const SERVICE = ['activity.c', 'health.c', 'history.c', 'sitting.c'];
+const SERVICE = ['activity.c', 'health.c', 'heart.c', 'history.c', 'sitting.c'];
 const INCLUDES = ['tools/replay', 'services', 'drivers/sensor', 'drivers/include', 'datacenter/include', 'osal/include', 'power/include'];
 // As main/replay.conf has them, with room for the rows of a day
 const DEFINES = ['JANUS_MOTION=1', 'JANUS_MOTION_IDLE=1', 'JANUS_MOTION_OUTCOME=1', 'JANUS_MOTION_REPLAY=1', 'JANUS_MOTION_REPLAY_ROWS=1048576',
@@ -65,6 +65,22 @@ export function buildRecorder(dir, root = ROOT) {
 // The recording that record_tool makes of its input's lines
 export const writeRecord = (tool, lines) =>
   new Uint8Array(must('record_tool', spawnSync(tool, [], { maxBuffer: 1 << 30, input: `${lines.join('\n')}\n` })));
+
+// tools/replay/pulse_tool.c, which packs seconds of light and movement as the watch does; its path
+export function buildPulse(dir, root = ROOT) {
+  const cc = process.env.CC ?? 'cc';
+  const out = join(dir, 'pulse_tool');
+  must(`${cc} pulse_tool`, spawnSync(cc, ['-std=gnu11', '-O2', '-g', '-Wall', '-Wextra', '-Werror', '-I', join(root, 'services'),
+    join(root, 'tools/replay/pulse_tool.c'), join(root, 'services/health/pulse_row.c'), '-o', out], quiet));
+  return out;
+}
+
+// The lines that "pulse rows" has for these seconds (pulse-record.js), the first one's number 0
+export function packPulse(tool, seconds) {
+  const input = seconds.map((s) => [s.ms, Number(s.skin), s.held, s.dark ?? 0xffff, s.lamp ?? 0xffff, ...s.light.map((n) => n ?? 0xffff), ...s.motion.flat()].join(' '));
+  const rows = must('pulse_tool', spawnSync(tool, [], { ...quiet, input: `${input.join('\n')}\n` })).trim().split('\n');
+  return rows.map((hex, n) => `${n}:${Buffer.from(hex, 'hex').toString('base64')}`);
+}
 
 // Do fn(dir) with a directory that is gone afterwards
 export function withDir(fn) {

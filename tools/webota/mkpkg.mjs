@@ -101,7 +101,7 @@ async function main() {
     console.error('WARNING: the package does not say which watch it is for: the page sends it to none it knows. Give --model');
   if (!values.ram) return;
   const { program, version } = packageKind(pkg);
-  if (program === 'janus' && !/\+(ram|record)/.test(version))
+  if (program === 'janus' && !/\+(ram|record|pulse)/.test(version))
     console.error(`WARNING: JanusOS ${version} is no RAM image: run from RAM it writes the flash like an installed one ` +
       '(docs/development/ram-image.md)');
 }

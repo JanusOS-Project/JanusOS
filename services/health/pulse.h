@@ -16,12 +16,12 @@
 #define PULSE_HZ	25U
 #define PULSE_MOTION_HZ (1000U / MOTION_SAMPLE_MS)
 /* In place of a reading that there is not: the sensor did something else then */
-#define PULSE_MISSING	0xffffU
+#define PULSE_MISSING 0xffffU
 /* Below this a rate is not to be shown, kept or sent */
-#define PULSE_SURE	50U
+#define PULSE_SURE 50U
 /* No rate outside of these is ever given */
-#define PULSE_BPM_MIN	35U
-#define PULSE_BPM_MAX	210U
+#define PULSE_BPM_MIN 35U
+#define PULSE_BPM_MAX 210U
 
 /* One second of both, sample 0 of each from the same moment, the next second going on from it */
 struct pulse_second {

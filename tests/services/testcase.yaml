@@ -21,10 +21,34 @@ tests:
   janus.services.boot_charging:
     extra_args: EXTRA_CFLAGS=-DTEST_BOOT_CHARGING
     timeout: 300
-  # A board without a sensor that counts steps
+  # A board without a sensor that counts steps, and without one of the heart rate: elsewhere the
+  # firmware has that, and does not find the sensor
   janus.services.no_health_sensor:
     timeout: 300
     extra_args: TEST_NO_HEALTH_SENSOR=1
+    extra_configs:
+      - CONFIG_JANUS_HEART=n
+  # A watch with the heart rate's sensor: when it measures
+  janus.services.heart:
+    timeout: 300
+    extra_args: TEST_HEART=1
+  # And from the light of the simulated sensor to the topics, with the movement of the arm
+  janus.services.heart_sim:
+    timeout: 300
+    extra_args: TEST_HEART_SIM=1
+    extra_configs:
+      - CONFIG_JANUS_MOTION=y
+      - CONFIG_JANUS_MOTION_IDLE=y
+      - CONFIG_SENSOR_SIM_PULSE_SECONDS=1
+      - CONFIG_SENSOR_ACCEL_REPLAY_SAMPLES=1000
+      - CONFIG_THREAD_STACK_INFO=y
+      - CONFIG_INIT_STACKS=y
+  # What it keeps over two restarts
+  janus.services.heart_history:
+    timeout: 300
+    extra_args: TEST_HEART=1
+    extra_configs:
+      - CONFIG_JANUS_HEALTH_HISTORY_SAVE=y
   # Storage left alone until attached, as on a trial run of Janus
   janus.services.user_later:
     extra_args: EXTRA_CFLAGS=-DTEST_USER_LATER

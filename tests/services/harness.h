@@ -129,11 +129,30 @@ void test_history_loose(void);
 void test_history_days(void);
 void test_history_blocks(void);
 void test_history_bad_blocks(void);
+void test_rates_count(void);
+void test_rates_set(void);
+void test_rates_jumps(void);
+void test_rates_day(void);
+void test_rates_resting(void);
+void test_rates_blocks(void);
+void test_rates_full(void);
+void test_rates_bad_blocks(void);
 void test_activity_goal(void);
 void test_activity_history(void);
 void test_activity_query(void);
 void test_activity_goal_reached(void);
 void test_sit_rules(void);
+void test_measure_rules(void);
+void test_measure_readings(void);
+void test_measure_anything(void);
+#ifdef TEST_HEART
+/* The groups of the heart rate, each through run (test_heart.c) */
+void test_heart(void (*run)(const char *name, void (*fn)(void)));
+#endif
+#ifdef TEST_HEART_SIM
+/* And those with the simulated sensor (test_heart_sim.c) */
+void test_heart_sim(void (*run)(const char *name, void (*fn)(void)));
+#endif
 void test_sitting_steps(void);
 void test_sitting_still(void);
 void test_sitting_charger(void);
@@ -145,6 +164,14 @@ bool test_activity_again(void);
 bool test_activity_no_mount(void);
 /* Before the services start: the RTC as the restart left it */
 void test_activity_rtc(void);
+/* Which start of the board it is, 1 for the first, with the failures of those before it */
+uint32_t test_activity_start(void);
+/* Restart as the user does; the clock shows rtc then, or has lost its time with 0 */
+void test_activity_restart(uint32_t rtc);
+/* No other start goes on from this one */
+void test_activity_over(void);
+/* How often the history was appended to its log in this start */
+uint32_t test_activity_appends(void);
 #endif
 void test_power_boot(void);
 #ifdef CONFIG_JANUS_POWER_MINUTE_POLL

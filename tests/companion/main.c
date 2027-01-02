@@ -67,6 +67,11 @@ static void runner(void *arg)
 	(void)arg;
 	CHECK_EQ(services_wait_ready(2000), 0);
 
+#ifdef CONFIG_JANUS_HEART
+	run("heart: measured", test_heart_measured);
+	printf("%d failure(s)\n", test_failures);
+	exit(test_failures != 0);
+#endif
 	if (!resource_overrides()) {
 		run("settings: languages on /user", test_settings_languages_passed_over);
 		printf("%d failure(s)\n", test_failures);

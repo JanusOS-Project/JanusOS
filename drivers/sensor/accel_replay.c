@@ -10,6 +10,7 @@
 
 #include "accel_player.h"
 #include "janus/drivers/sensor/accel_replay.h"
+#include "janus/drivers/sim_pulse.h"
 
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>
@@ -41,6 +42,8 @@ static unsigned speed = 1, stream_speed = 1;
 /* The sample fetched last */
 static struct accel_frame frame;
 static bool fetched;
+/* accel_replay_follow() */
+static void (*follower)(void);
 
 static void notify(struct k_work *work)
 {
@@ -154,11 +157,22 @@ static int attr_set(const struct device *dev, enum sensor_channel chan, enum sen
 	k_mutex_lock(&lock, K_FOREVER);
 	stream(value->val1 != 0);
 	k_mutex_unlock(&lock);
+	if (follower)
+		follower();
 	return 0;
+}
+
+/* As accel_replay_now() */
+static uint32_t dated(void)
+{
+	/* The position is past the sample read last */
+	return (uint32_t)(dated_ms + ((int64_t)player.now - 1 - origin) * ACCEL_PLAYER_MS);
 }
 
 static int fetch(const struct device *dev, enum sensor_channel chan)
 {
+	uint32_t ms;
+	bool rest;
 	int rc;
 
 	ARG_UNUSED(dev);
@@ -170,7 +184,12 @@ static int fetch(const struct device *dev, enum sensor_channel chan)
 	fetched = !rc;
 	if (rc == -EAGAIN)
 		arm(false);
+	rest = !rc && !player.recorded;
+	ms = dated();
 	k_mutex_unlock(&lock);
+	/* The arm that the light is made by rule for */
+	if (IS_ENABLED(CONFIG_SENSOR_SIM_PULSE) && rest)
+		sim_pulse_move(ms, frame.mg);
 	return rc;
 }
 
@@ -287,8 +306,7 @@ uint32_t accel_replay_now(void)
 	uint32_t ms;
 
 	k_mutex_lock(&lock, K_FOREVER);
-	/* The position is past the sample read last */
-	ms = (uint32_t)(dated_ms + ((int64_t)player.now - 1 - origin) * ACCEL_PLAYER_MS);
+	ms = dated();
 	k_mutex_unlock(&lock);
 	return ms;
 }
@@ -303,4 +321,26 @@ bool accel_replay_last(uint32_t *at)
 		*at = player.read - 1;
 	k_mutex_unlock(&lock);
 	return recorded;
+}
+
+bool accel_replay_line(struct accel_replay_line *line)
+{
+	bool plays;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	plays = player.state == ACCEL_PLAYING || player.state == ACCEL_ENDING;
+	if (plays)
+		*line = (struct accel_replay_line){
+			.origin = origin,
+			.origin_ms = origin_ms,
+			.dated_ms = dated_ms,
+			.speed = stream_speed,
+		};
+	k_mutex_unlock(&lock);
+	return plays;
+}
+
+void accel_replay_follow(void (*changed)(void))
+{
+	follower = changed;
 }

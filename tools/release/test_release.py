@@ -1224,6 +1224,8 @@ class Packages(Quiet):
                                  ('janus-ram', 'FLASH_NAND_BBM_MAKE_TABLE=y'),
                                  ('janus-ram', 'SHELL=y'), ('janus-ram', 'JANUS_BENCH_SUPPLY=y'),
                                  ('janus-ram', 'JANUS_LINK_TEST_ANSWER=y'),
+                                 ('janus-ram', 'JANUS_PULSE_RECORD=y'),
+                                 ('janus-trace', 'JANUS_PULSE_RECORD=y'),
                                  ('janus-ram', 'JANUS_LINK_TEST_PEER="00:00:5E:00:53:AF"'),
                                  ('janus-ram', 'JANUS_RAM_TEST_LEASE_S=300'),
                                  ('janus-ram', 'JANUS_RAM_TEST_LIFE_S=3600'),

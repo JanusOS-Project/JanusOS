@@ -411,3 +411,76 @@ In a test image another device can be `accel0`:
 [`janus,accel-replay`](../../dts/bindings/sensor/janus,accel-replay.yaml) answers the
 same calls with [recorded movement](motion-recording.md#replay). Change both when
 the contract with the collector changes.
+
+## Heart rate sensor
+
+The [BD1688](../../drivers/sensor/bd1688.c) is on the accelerometer's bus and supply. What its
+registers do is in [heart rate](heart-rate.md#the-sensor). A rate of 25 Hz begins and 0 ends, and
+`SENSOR_TRIG_FIFO_WATERMARK` on `SENSOR_CHAN_GREEN` tells of each second, on the system work queue. A
+fetch takes the second, or gives the error that ended it all. The caller serializes fetch and get.
+
+### A reading every 40 ms
+
+The chip has no FIFO and no interrupt, and of 40 ms a conversion takes 31.3. So the processor has to be
+there 25 times a second, and not much later than it was meant to be. The driver has a thread for it,
+`heart_light`, above the GUI, the services and the accelerometer's collector. The system work queue would not
+do: whatever else runs there waits for other chips as well, a touch controller on a bus that hangs for up to
+60 ms. Each time the thread
+
+1. reads the result, two bytes in one transfer,
+2. sets the light, if the next reading wants another one,
+3. clears and sets the bit that begins the next conversion.
+
+The moments come from the uptime the measurement began at, never from the end of the last transfer. A
+reading has its place by the moment it was begun at. What fails or comes too late leaves
+`JANUS_SENSOR_NO_READING` there and moves nothing:
+
+| | What becomes of it |
+| --- | --- |
+| Up to 3 ms late, as by a transfer of the accelerometer | Begun late, and read 36 ms after that. So the next one is back in its place |
+| Later | The result that waits is still good and is read. The reading that would begin now is given up |
+| The result of a conversion that another one may have followed | Given up |
+| A failed transfer | The reading is lost, the bus is freed, the next one is begun anew |
+| A second in which the thread never ran | Not given. The uptime of the next one shows it |
+| Three failures in a row | Everything off, and the error goes to the caller. Each may hold the processor for 60 ms |
+
+A conversion counts the light in its last 28 ms. So a light that is switched as it begins is not in it, and
+none of the one before is.
+
+What a slot is late by must not go over into the next one. A conversion is begun after the transfers that come
+before it, and is over for certain 36 ms later, with a clock 10 % slower than the one that was measured. So 4 of the
+40 ms are for the transfers of a slot. There are three, and a fourth where the light changes, of about 0.4 ms each on the
+watch, by the readings it lost before. With 1.5 ms of them 2.5 ms are left, and a slot that was 3 ms late
+for another reason is followed by one in its place. Transfers would have to take three times as long to lose a reading.
+
+Its maker lets the chip wait 7 ms longer before it counts, `0xf0` in register 0x85, and a conversion takes 38.3 ms.
+Beside that the transfers had no room: each slot began later than the one before until one was given up, and an ULTRA3 lost
+5 % of its readings, most of them behind the second lamp's. The counts are the same with both.
+
+Of a chip that needs more than 40 ms every result would be the last but one, and nothing would show it. So the first
+conversion has to say that it is done. If it does not the measurement ends with `-ETIME`.
+
+### Dark whatever happens
+
+- The second lamp is lit for one conversion a second. The thread puts it out before it reads the result. If it
+  does not get there, a timer does after 42 ms, in its interrupt. While it is lit retained idle is kept out, which
+  isolates the pads.
+- The current in register 0x83 is 0x0f or 0. Nothing in the driver gives more.
+- An end, an error and a suspend all put both lights out first. The chip is told twice, and again after 1, 5 and 30 s
+  if it did not hear it. Each of its two registers ends the light alone.
+- As the driver starts it puts out what a program before it may have left lit, since a restart resets the
+  processor and not the chip. JBM has no use for the sensor, but a JanusOS that crashed while it measured
+  starts JBM: [`bd1688_dark.c`](../../drivers/sensor/bd1688_dark.c) in place of the driver does that alone
+  (`CONFIG_SENSOR_BD1688_DARK`). It writes only to a chip that says it converts.
+
+While nothing is measured there is no timer, no transfer and no reference to the supply. The thread waits
+without a limit. After a suspend whoever measured has to begin again.
+
+### One that is not there
+
+The driver writes 0x21 to register 0x85 and reads it back. No answer, or another one, and the device is not ready: one
+line in the log and nothing else. JanusOS defers it (`zephyr,deferred-init`), as a bus that hangs keeps the
+processor for some 130 ms: whoever wants it calls `device_init()` from a thread below the GUI.
+
+On the simulator and in a test image [`janus,sim-pulse`](../../dts/bindings/sensor/janus,sim-pulse.yaml) is
+[`heart0`](heart-rate.md#the-sensor). Change both when the contract with the backend changes.

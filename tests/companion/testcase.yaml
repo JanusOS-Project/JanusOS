@@ -19,5 +19,9 @@ tests:
     extra_configs:
       # Its list of languages is on /user, in place of the one on /sys, as with the resource editor
       - CONFIG_JANUS_TEST_OVERRIDES=y
+  # A watch whose heart rate sensor is there, if only simulated: what it measured, for the phone
+  janus.companion.heart:
+    extra_configs:
+      - CONFIG_JANUS_HEART=y
   # Without that, as a release, that list alone, passed over
   janus.companion.sys_only: {}

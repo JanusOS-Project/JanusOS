@@ -3,8 +3,9 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * The day's activity, inside services/health only: the one place that steps are counted into,
- * whatever counted them, the motion stream or a sensor with a counter of its own. It publishes
- * health/steps and keeps the history that health/history gives out.
+ * whatever counted them, the motion stream or a sensor with a counter of its own, and that heart
+ * rates are told to. It publishes health/steps, health/hr and health/hr_day, and keeps the
+ * histories that health/history and health/hr_history give out.
  */
 #ifndef SERVICES_HEALTH_ACTIVITY_H
 #define SERVICES_HEALTH_ACTIVITY_H
@@ -29,6 +30,18 @@ void activity_steps(uint32_t steps);
  * reading is where it counts from. On the system work queue.
  */
 void activity_counter(uint32_t count);
+
+/*
+ * A heart rate was measured just now, and it is sure enough to be told (PULSE_SURE): health/hr.
+ * From any thread but an interrupt.
+ */
+void activity_heart(uint8_t bpm, uint8_t confidence);
+
+/*
+ * And it counts for the history and the day, which not every one of a page does. still: the arm
+ * was; it is a rate at rest if there was no step in the five minutes before it either.
+ */
+void activity_heart_count(uint8_t bpm, bool still);
 
 /*
  * Whether the clock shows a time that somebody has set, in this session or one before, and the
