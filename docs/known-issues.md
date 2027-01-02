@@ -19,7 +19,7 @@ repair it is said by the [install page](https://github.com/JanusOS-Project/Janus
 
 ## What it does not have
 
-- Heart rate, blood oxygen, sleep and any sport but steps
+- Blood oxygen, sleep and any sport but steps
 - Notifications, calls and weather
 - Music of its own. [Now Playing](architecture/now-playing.md) is a remote control for the player on the phone
 - Sound: neither the speaker nor the microphone is used
