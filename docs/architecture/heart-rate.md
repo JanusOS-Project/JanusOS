@@ -222,6 +222,7 @@ never set: somebody asks. And where the two meet, or something else goes on:
 | No skin for three seconds | The watch is off the arm. A daily one ends; the page's goes on and says so |
 | The charger, power saving or the switch comes in the middle | A daily one ends at once |
 | The sensor does not begin, or ends by itself | The page says so. It is tried again with the next minute, as the page opens again and as the screen lights up. A daily one is not missed by anybody: the next is a period later |
+| A [recording](#the-recording) has the sensor | A daily one is left out without a word; the page says that it cannot be measured |
 | The clock is set | Nothing. All of this is counted by the uptime, and a `time/clock` is only the occasion to look |
 | A restart, or the power goes | The light goes out before anything is stored, and nothing lights it again. After the start the first daily one is due a period later, so that a watch that restarts again and again does not shine all the time |
 

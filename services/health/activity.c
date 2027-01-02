@@ -706,7 +706,10 @@ static void restore(void)
 }
 #endif
 
-/* Before what is stored is read */
+/*
+ * Before what is stored is read. This is the first to ask for the heart rate's sensor, on every
+ * image: that puts out a light that was left on by a crash
+ */
 static void begin_histories(void)
 {
 	static struct history rates;

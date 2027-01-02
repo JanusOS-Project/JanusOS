@@ -35,6 +35,7 @@
 #include "osal/log.h"
 #include "osal/osal.h"
 
+#include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -83,7 +84,9 @@ static void failed(int err)
 	if (s_on) {
 		s_on = false;
 		measure_failed(&s_rules);
-		LOG_WRN("the heart rate sensor does not measure (%d)", err);
+		/* A development recording has it (pulse_record.h), which is no fault */
+		if (err != -EBUSY)
+			LOG_WRN("the heart rate sensor does not measure (%d)", err);
 	}
 	settle();
 	osal_mutex_unlock(s_lock);

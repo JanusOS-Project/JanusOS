@@ -656,9 +656,9 @@ static void test_fails(void)
 	screen(false);
 	osal_sleep_ms(100);
 
-	/* A daily one nobody hears of, and a period later the next */
+	/* A daily one nobody hears of, as during a recording, and the next a period later */
 	daily_from_now();
-	s_arm.start_err = -EIO;
+	s_arm.start_err = -EBUSY;
 	osal_sleep_ms(PERIOD_MS + MINUTE);
 	CHECK_EQ(s_told.state, DC_HR_IDLE);
 	CHECK_EQ(s_hw.starts, 0);
