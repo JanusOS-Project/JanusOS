@@ -1527,7 +1527,7 @@ class Deployed(Quiet):
 
         class Api(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                event = re.search('event=([a-z_]+)', self.path).group(1)
+                event = re.search('event=([a-z_]+)|/commits/', self.path).group(1) or 'commit'
                 test.asked.append((event, self.path, self.headers['Authorization']))
                 status, body = test.answers[event]
                 body = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -1594,12 +1594,16 @@ class Deployed(Quiet):
                 self.stops('which page is out is not known: .*' + why, self.commit)
                 self.assertEqual(len(self.asked), 1 + times)
 
-    def main(self):
+    def main(self, rehearse='', event='push'):
         """What the workflow's step does: its exit status, and what it leaves for other jobs."""
-        out, real = self.top / 'output', deployed.commit
+        out, real, by_hand = self.top / 'output', deployed.commit, deployed.rehearsed
         out.write_text('')
-        with mock.patch.object(sys, 'argv', ['deployed.py', '--github', str(out)]), \
+        with mock.patch.object(sys, 'argv', ['deployed.py', '--rehearse', rehearse, '--github',
+                                             str(out)]), \
+                mock.patch.dict(os.environ, GITHUB_EVENT_NAME=event), \
                 mock.patch.object(deployed, 'commit', lambda **kw: real(self.api, pause=0, **kw)), \
+                mock.patch.object(deployed, 'rehearsed',
+                                  lambda ref, **kw: by_hand(ref, self.api, pause=0, **kw)), \
                 contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
             try:
@@ -1616,6 +1620,37 @@ class Deployed(Quiet):
         self.assertNotIn(status, (0, None))
         self.assertEqual(left, '')
 
+    def test_rehearsed_with_another(self):
+        self.answers['commit'] = 200, {'sha': self.NEW}
+        self.assertEqual(self.main('dev/next', 'workflow_dispatch'), (0, 'webota=%s\n' % self.NEW))
+        # One path, whatever is in the name; and nobody was asked which page is out
+        self.assertEqual([(e, p) for e, p, _ in self.asked],
+                         [('commit', '/repos/x/commits/dev%2Fnext')])
+        # By hand without one it is the page that is out
+        self.assertEqual(self.main('', 'workflow_dispatch'), (0, 'webota=%s\n' % self.OLD))
+
+    def test_a_release_takes_the_page_that_is_out(self):
+        self.answers['commit'] = 200, {'sha': self.NEW}
+        for event in ('push', 'schedule', 'workflow_call', ''):
+            with self.subTest(event=event):
+                self.asked.clear()
+                self.assertEqual(self.main(self.NEW, event), (0, 'webota=%s\n' % self.OLD))
+                self.assertNotIn('commit', [e for e, _, _ in self.asked])
+        # Nor is the other one taken where that is not known
+        self.answers['push'] = 500, {}
+        status, left = self.main(self.NEW, 'push')
+        self.assertNotIn(status, (0, None))
+        self.assertEqual(left, '')
+
+    def test_nothing_to_rehearse_with(self):
+        # The page that is out is not taken for one that was asked for
+        for answer in ((404, {}), (422, {}), (502, {}), (200, {}), (200, []), (200, {'sha': 'main'})):
+            with self.subTest(answer=answer):
+                self.answers['commit'] = answer
+                status, left = self.main('nowhere', 'workflow_dispatch')
+                self.assertNotIn(status, (0, None))
+                self.assertEqual(left, '')
+
 
 class Workflows(unittest.TestCase):
     """What the workflows ask of the scripts, as far as it can be told without a build."""
@@ -1624,7 +1659,12 @@ class Workflows(unittest.TestCase):
         text = Path(ROOT, '.github', 'workflows', 'release.yml').read_text()
         self.assertIn('      webota: ${{ steps.page.outputs.webota }}\n', text)
         self.assertRegex(text, r'- id: page\n(?: .*\n)*?        run: python3 -I '
-                               r'tools/release/deployed.py --github "\$GITHUB_OUTPUT"\n')
+                               r'tools/release/deployed.py --rehearse "\$REHEARSE" '
+                               r'--github "\$GITHUB_OUTPUT"\n')
+        # What is put in by hand goes there alone, and only from a run started by hand
+        self.assertEqual(re.findall(r'.*inputs\.webota.*', text),
+                         ["          REHEARSE: ${{ github.event_name == 'workflow_dispatch' && "
+                          "inputs.webota || '' }}"])
         # Whatever takes the page takes that one: main would be a page nobody has
         found = re.findall(r'^ +repository: JanusOS-Project/Janus-WebOTA\n +ref: (.*)$'
                            r'|^ +webota: (?!\$\{\{ steps)(.*)$', text, re.M)

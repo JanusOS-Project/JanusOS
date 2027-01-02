@@ -22,7 +22,8 @@ out, package it and check the packages. They contact no watch. Each has its use 
   of the page people install from, a checkout of Janus-WebOTA (`read.mjs --lib`). The two are
   maintained apart, so each is asked. Write no reader of your own: it would prove nothing about them.
 - Take that page at the commit that is out (`deployed.py`), one for the whole run. Where it cannot be
-  known, stop. Never take that repository's `main` in its place.
+  known, stop. Never take that repository's `main` in its place. Another commit is for a rehearsal
+  started by hand, which puts nothing up. A release never takes one.
 - Let `verify.py` compare with the build (`build.json`), not with what `package.py` meant to do.
   When an option must not go out, add it to `NEVER` or `PLAIN` there with the reason.
 - Keep the outputs a function of their inputs: sorted names, the commit's time, which `build.py`

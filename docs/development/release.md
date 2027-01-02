@@ -213,6 +213,14 @@ commit.
    ```
 
    Without a tag, `.github/act.sh release both` does what starting it by hand does.
+
+   When the page has to change for this release, rehearse with its new commit before it is given
+   out, as `webota`. Once it is out, rehearse without it:
+
+   ```sh
+   gh workflow run release.yml --repo JanusOS-Project/JanusOS --ref <branch> \
+       -f program=both -f webota=<commit of Janus-WebOTA>
+   ```
 6. Try the packages on each of the watches. No check of the workflow runs a
    program built for one ([below](#what-the-verification-shows)).
 7. Tag the commit and push the tag to the remote that is the repository on
@@ -359,7 +367,8 @@ failed, or still run. [deployed.py](../../tools/release/deployed.py) asks GitHub
 run of that repository's `pages.yml` that went well for `main`, after a push or started by
 hand, and prints the commit it was of. The whole run uses this one commit, the CI's job with
 the web page too. If GitHub does not
-say, the release stops in its first job. It takes no other commit instead.
+say, the release stops in its first job. It takes no other commit instead. Only a rehearsal can be
+given another one, `webota`, and its first job says so. A tag's run ignores it.
 
 A page given out while the release runs is not looked at, nor is one given out by running an
 old run of `pages.yml` again, which its date does not show.

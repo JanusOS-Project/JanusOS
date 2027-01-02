@@ -20,6 +20,10 @@ on:
         type: choice
         options: [both, jbm, janusos]
         default: both
+      webota:
+        description: A commit or branch of Janus-WebOTA to rehearse with. Without one the page that is out
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -37,7 +41,8 @@ jobs:
       # The program and the version of each release: one of a tag's, or two of a rehearsal's
       releases: ${{ steps.prepare.outputs.releases }}
       partners: ${{ steps.prepare.outputs.partners }}
-      # The commit of Janus-WebOTA that the install page is of now: one for the whole run
+      # The commit of Janus-WebOTA that the install page is of now, or the one to rehearse with: one
+      # for the whole run
       webota: ${{ steps.page.outputs.webota }}
     steps:
       # With all the tags, and main: this one is to be higher than the last, and on main
@@ -62,7 +67,9 @@ jobs:
         name: Which install page is out
         env:
           GITHUB_TOKEN: ${{ !env.ACT && github.token || '' }}
-        run: python3 -I tools/release/deployed.py --github "$GITHUB_OUTPUT"
+          # Of a run started by hand alone. The script takes it in no other
+          REHEARSE: ${{ github.event_name == 'workflow_dispatch' && inputs.webota || '' }}
+        run: python3 -I tools/release/deployed.py --rehearse "$REHEARSE" --github "$GITHUB_OUTPUT"
 
   ci:
     name: CI
