@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Usage: verify.py --program jbm|janusos [--version VERSION] [--out DIR]
+# Usage: verify.py --program jbm|janusos [--version VERSION] [--out DIR] [--webota DIR]
 #                  [--jbm DIR --janus DIR PROGRAM@TAG...]
 #
 # Whether what package.py made of a program in DIR/<program>/dist may be given out, against the
@@ -10,8 +10,10 @@
 # every reason found, unless
 #   - dist/ has the program's files of variants.json and no others, and each has its sum in
 #     SHA256SUMS;
-#   - the web page's own code (read.mjs) reads each package back as the kind, the version and the
+#   - the browser tools' code (read.mjs) reads each package back as the kind, the version and the
 #     model it is to be, its images, byte for byte, those that were built;
+#   - with --webota, a checkout of Janus-WebOTA, the library of the page people install from reads
+#     them as the same. It is kept apart from the browser tools, so neither speaks for the other;
 #   - each image fits the partition it goes into, by the build's devicetree;
 #   - each configuration is one to give out: of the board of the watch its package is for, and a
 #     JanusOS that says so itself; no shell, no bench supply, no option for tests in any, of the
@@ -23,7 +25,7 @@
 #     watches, every one of variants.json with all that the install page takes, the JBM that a
 #     JanusOS needs, and what changes.json has of the number.
 #
-# With --jbm and --janus, build directories of both for QEMU, it then installs each of JanusOS's
+# With --jbm and --janus, which go with --webota, build directories of both for QEMU, it then installs each of JanusOS's
 # packages through JBM in QEMU, and starts a JanusOS built for QEMU installed the same way
 # (install.py, which says what that shows and what it does not). A watch has the other program from
 # another release, so it does that with those too, as prepare.py names them and partner.py builds
@@ -129,11 +131,18 @@ def sums(dist, want):
     return wrong
 
 
-def read(paths):
-    r = subprocess.run(['node', os.path.join(release.HERE, 'read.mjs'), *paths],
+def read(paths, webota=None):
+    """What the browser tools make of the packages, or the library in a checkout of Janus-WebOTA."""
+    lib = []
+    if webota is not None:
+        lib = ['--lib', os.path.join(webota, 'lib')]
+        if not os.path.isdir(lib[1]):
+            raise Stop('there is no library of the page in %s' % webota)
+    r = subprocess.run(['node', os.path.join(release.HERE, 'read.mjs'), *lib, *paths],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        raise Stop('a package does not read: ' + r.stderr.strip())
+        raise Stop(('the page that is out does not read a package: ' if lib else
+                    'a package does not read: ') + r.stderr.strip())
     return json.loads(r.stdout)
 
 
@@ -205,7 +214,7 @@ def about(path, t, program, version, builds, packages):
         for key in sorted(set(want) | set(got)) if got.get(key) != want.get(key)]
 
 
-def verify(out, program, version=None, t=None, say=print):
+def verify(out, program, version=None, t=None, say=print, webota=None):
     """Everything that needs no QEMU; the packages of JanusOS and what they were made of."""
     t = release.only(t or release.table(), program)
     dist = os.path.join(out, program, 'dist')
@@ -228,10 +237,13 @@ def verify(out, program, version=None, t=None, say=print):
                 if not knows(m, z.read()):
                     found.append('the program does not know this watch')
             wrong += ['%s for %s: %s' % (f['name'], m['name'], w) for w in found]
-    have = read([os.path.join(dist, k['file']) for k in packages])
-    for k, got in zip(packages, have):
-        b = builds[k['model']['name'], k['firmware']['name']]
-        wrong += ['%s: %s' % (k['file'], w) for w in package(k, got, b, version)]
+    paths = [os.path.join(dist, k['file']) for k in packages]
+    have = read(paths)
+    page = read(paths, webota) if webota is not None else []
+    for by, read_as in (('', have), ('to the page that is out, ', page)):
+        for k, got in zip(packages, read_as):
+            b = builds[k['model']['name'], k['firmware']['name']]
+            wrong += ['%s: %s%s' % (k['file'], by, w) for w in package(k, got, b, version)]
     wrong += symbols(os.path.join(dist, others[0]), program, version, builds)
     wrong += about(os.path.join(dist, release.ABOUT), t, program, version, builds, have)
     with open(os.path.join(dist, release.NOTICE), encoding='utf-8') as f:
@@ -241,8 +253,8 @@ def verify(out, program, version=None, t=None, say=print):
                   for n in json.load(f) if n['name'] not in text]
     if wrong:
         raise Stop('not to be given out:\n  - ' + '\n  - '.join(wrong))
-    say('%d packages of %s %s: each what it is to be' % (len(packages), program, version),
-        flush=True)
+    say('%d packages of %s %s: each what it is to be, %s read by the page that is out'
+        % (len(packages), program, version, 'not' if webota is None else 'also'), flush=True)
     return [(os.path.join(dist, k['file']),
              release.firmware_dir(out, k['model'], k['firmware']))
             for k in packages if k['kind'] == 'janus']
@@ -267,16 +279,20 @@ def main():
     p.add_argument('--program', required=True, choices=release.PROGRAMS)
     p.add_argument('--version')
     p.add_argument('--out', default=release.OUT)
+    p.add_argument('--webota')
     p.add_argument('--jbm')
     p.add_argument('--janus')
     p.add_argument('partners', nargs='*', metavar='PROGRAM@TAG')
     a = p.parse_args()
     if (a.jbm is None) != (a.janus is None) or a.partners and not a.jbm:
         p.error('--jbm, --janus and what was released go together')
+    if a.jbm and a.webota is None:
+        p.error('a release is to be read by the page that is out too: --webota, a checkout of the '
+                'commit that deployed.py names')
     out = os.path.abspath(a.out)
     if a.jbm:
         partners(a.program, a.partners, release.table())
-    given = verify(out, a.program, a.version)
+    given = verify(out, a.program, a.version, webota=a.webota)
     if a.jbm:
         logs = os.path.join(out, 'install', a.program)
         os.makedirs(logs, exist_ok=True)

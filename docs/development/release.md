@@ -273,7 +273,7 @@ puts it right.
 
 | Job | What it does | Script |
 | --- | --- | --- |
-| Prepare | Finds the program from the tag, and stops before anything is built if it cannot be a release | [prepare.py](../../tools/release/prepare.py) |
+| Prepare | Finds the program from the tag, and stops before anything is built if it cannot be a release. Finds [which install page is out](#the-install-page-that-is-out) | [prepare.py](../../tools/release/prepare.py), [deployed.py](../../tools/release/deployed.py) |
 | CI | All of `ci.yml`. It builds the watches' firmware with [build.py](../../tools/release/build.py), each watch's in a job of its own, and that very firmware goes out | [ci.sh](../../.github/ci.sh) |
 | Released | Beside the CI, builds for QEMU the [released programs](#with-what-watches-have) that the new one is tried with | [partner.py](../../tools/release/partner.py) |
 | Package | Signs the program's packages, collects its symbols and the licenses, writes `about.json`, the sums and the release's text | [package.py](../../tools/release/package.py) |
@@ -289,13 +289,17 @@ python3 -I tools/release/prepare.py --program jbm
 python3 -I tools/release/build.py --ctest
 python3 -I tools/release/package.py --program jbm
 python3 -I tools/release/partner.py janusos@v0.0.1 jbm@v0.0.1
-python3 -I tools/release/verify.py --program jbm --jbm build/jbm-qemu --janus build/qemu \
-    janusos@v0.0.1 jbm@v0.0.1
+python3 -I tools/release/deployed.py
+git clone https://github.com/JanusOS-Project/Janus-WebOTA build/webota
+git -C build/webota checkout <the commit deployed.py names>
+python3 -I tools/release/verify.py --program jbm --webota build/webota \
+    --jbm build/jbm-qemu --janus build/qemu janusos@v0.0.1 jbm@v0.0.1
 ```
 
 and the same with `janusos`. `prepare.py` says which released programs the last two
 take. `verify.py` also takes the two QEMU builds of
-[Getting started](getting-started.md); without them it only reads the files back.
+[Getting started](getting-started.md), and then needs the page as well; without them it only
+reads the files back, and without `--webota` by the browser tools alone.
 `build.py` leaves the firmware of both programs in `out/release/firmware/`, and each
 release goes to a directory of its own, `out/release/jbm/` or `out/release/janusos/`.
 The same firmware gives the same packages and archive again, byte for byte.
@@ -304,12 +308,13 @@ The same firmware gives the same packages and archive again, byte for byte.
 
 For each package `verify.py` checks that
 
-- the web page's own code reads it as the right kind, version and model;
+- the code of the browser tools, `tools/webota/`, reads it as the right kind, version and
+  model, and so does the library of the [install page that is out](#the-install-page-that-is-out);
 - the firmware in it was built for that model, by its board and by what a JanusOS
   says it is for, and knows that watch: a JBM that does not would install nothing
   on it;
-- the images in it are the ones the CI built and fit the partitions of the
-  build's devicetree;
+- the images in it, as either of the two reads them, are the ones the CI built and fit
+  the partitions of the build's devicetree;
 - the firmware's configuration has no shell, bench supply or option for tests,
   and for the plain variants no diary or measurement;
 - every JBM can load a program into RAM, and the JanusOS in the `-ram` package,
@@ -342,6 +347,19 @@ from `-update.zip`, and one loading a `-ram.zip`. The packages of the last three
 are read back but neither installed nor loaded. JBM's own update and loading a
 program into RAM are tested with JBM's QEMU builds by the
 [boot chain](testing.md#jbms-boot-chain).
+
+### The install page that is out
+
+People install a release with the page of
+[Janus-WebOTA](https://github.com/JanusOS-Project/Janus-WebOTA), whose library is maintained
+apart from `tools/webota/`. The newest commit there need not be out: its tests may have
+failed, or still run. [deployed.py](../../tools/release/deployed.py) asks GitHub for the last
+run of that repository's `pages.yml` that went well for `main`, after a push or started by
+hand, and prints the commit it was of. The whole run uses this one commit. If GitHub does not
+say, the release stops in its first job. It takes no other commit instead.
+
+A page given out while the release runs is not looked at, nor is one given out by running an
+old run of `pages.yml` again, which its date does not show.
 
 ### With what watches have
 
@@ -412,6 +430,8 @@ that did not go to its end.
 | `there is no release to try jbm with` | The clone has no tags: `git fetch --tags` |
 | `there is no workspace here` | `partner.py` needs the [workspace](getting-started.md) of the tree it is in |
 | `jbm@v0.0.1 does not build for QEMU`, `the workspace of v0.0.1 is not to be had` | The old tree does not build with today's tools, or a source it pins is gone. The log is in the artifact `failed-partner-<name>` |
+| `which page is out is not known: ...` | GitHub did not answer, or `pages.yml` of Janus-WebOTA has no run for `main` that went well. Look at that repository's runs, then run the job again. Do not put in a commit by hand |
+| `the page that is out does not read a package`, `...zip: to the page that is out, ...` | The page people have cannot install this release. Give out a page that can first, then start over |
 | `has not the files of ...` | The directory is of another release |
 | `what is on GitHub is not what was verified` | Run the job Draft again. It deletes the draft and starts over, and what you changed in the draft's text is lost |
 | `whether there is a release ... is not known` | GitHub did not answer. Run the job again |

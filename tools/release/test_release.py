@@ -9,10 +9,14 @@
 # repositories made for it, with tags of their own; package.py and verify.py on firmware made up
 # of a few bytes, signed with a key made for it: once as it is to be, then spoilt in each way
 # verify.py is there to stop at; publish.sh on a gh played by a script. Of the trials with released
-# programs it is which there are and what is put together (partner.py, install.py). Nothing is
-# built, QEMU does not run, and nothing is asked of the network.
+# programs it is which there are and what is put together (partner.py, install.py). Which page is
+# out is asked of a server of its own (deployed.py), and a library like that page's made of the
+# browser tools'. Nothing is built, QEMU does not run, and nothing is asked of the network.
 
+import contextlib
 import fnmatch
+import http.server
+import io
 import json
 import os
 from pathlib import Path
@@ -30,6 +34,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import build
+import deployed
 import install
 import keys
 import package
@@ -889,8 +894,8 @@ class Packages(Quiet):
     def make(self, program='janusos', version='0.0.1'):
         return package.make(str(self.top), program, version, self.t, say=self.say)
 
-    def verify(self, program='janusos', version='0.0.1'):
-        return verify.verify(str(self.top), program, version, self.t, say=self.say)
+    def verify(self, program='janusos', version='0.0.1', webota=None):
+        return verify.verify(str(self.top), program, version, self.t, say=self.say, webota=webota)
 
     def dist(self, program='janusos'):
         return self.top / program / 'dist'
@@ -1138,6 +1143,72 @@ class Packages(Quiet):
                     (self.dist(program) / name).write_bytes(had)
                     self.sum_again(program)
                     self.verify(program)
+
+    def page(self, package='', kind=''):
+        """A checkout of Janus-WebOTA as far as read.mjs goes: a library with its interface, which
+        is that of tools/webota/src/ but for what is inflated by whom and how a refusal is said,
+        and with package or kind in place of a part of it."""
+        lib = self.top / 'webota' / 'lib'
+        lib.mkdir(parents=True, exist_ok=True)
+        src = Path(ROOT, 'tools', 'webota', 'src').as_uri()
+        (lib / 'protocol.js').write_text("export * from '%s/protocol.js';\n" % src)
+        (lib / 'package.js').write_text("""
+import * as src from '%s/package.js';
+export const { imageData, unsparse } = src;
+export async function readPackage(buf, inflate) {
+  if (inflate(Uint8Array.of(3, 0)).length !== 0) throw new Error('not inflated');
+  return src.readPackage(buf);
+}
+export function checkHcpu(body) { return { ok: src.checkHcpu(body).ok }; }
+""" % src if not package else package)
+        (lib / 'kind.js').write_text(kind or "export * from '%s/kind.js';\n" % src)
+        return str(lib.parent)
+
+    def test_page_that_is_out(self):
+        for program in release.PROGRAMS:
+            self.make(program)
+            self.said.clear()
+            self.verify(program, webota=self.page())
+            self.assertIn('also read by the page that is out', self.said[-1])
+            self.said.clear()
+            self.verify(program)
+            self.assertIn('not read by the page that is out', self.said[-1])
+
+    def test_page_that_is_out_reads_something_else(self):
+        src = Path(ROOT, 'tools', 'webota', 'src').as_uri()
+        self.make()
+        own = "import * as src from '%s/package.js';\n" \
+              "export const { readPackage, unsparse } = src;\n" % src
+        for given, why in (
+                ({'kind': "export const packageKind = () => ({ kind: 'code', version: '0.0.1', "
+                          "program: 'janus', model: 'hk10ultra3' });"},
+                 'its kind reads as code, not janus'),
+                ({'package': own + 'export const checkHcpu = () => ({ ok: true });\n'
+                  'export function imageData(body) {\n'
+                  '  const d = src.imageData(body);\n'
+                  '  if (d[0] !== 0x4a) d[9] ^= 1; // not of /sys, whose form begins so\n'
+                  '  return d;\n}'},
+                 'its zephyr.bin is not the one built'),
+                ({'package': own + 'export const { imageData } = src;\n'
+                  'export const checkHcpu = () => ({ ok: false });'},
+                 'its program: not linked for the watch')):
+            with self.subTest(why=why):
+                said = self.stops('v0.0.1.zip: to the page that is out, ' + why, self.verify,
+                                  webota=self.page(**given))
+                # That of the browser tools, which reads them as they are, says nothing
+                self.assertNotIn('.zip: its', said)
+
+    def test_page_that_is_out_does_not_read(self):
+        src = Path(ROOT, 'tools', 'webota', 'src').as_uri()
+        self.make()
+        self.stops('there is no library of the page in .*nothing', self.verify,
+                   webota=str(self.top / 'nothing'))
+        self.stops('the page that is out does not read a package: zip-broken', self.verify,
+                   webota=self.page("export * from '%s/package.js';\nexport async function "
+                                    "readPackage() { throw new Error('zip-broken'); }" % src))
+        # Another interface is not taken for a package that is right
+        self.stops('does not read a package: kind.js has no packageKind', self.verify,
+                   webota=self.page(kind='export const kindOf = 1;'))
 
     def test_another_kind(self):
         self.make('jbm')
@@ -1444,8 +1515,121 @@ class Publish(Quiet):
         self.assertEqual(self.calls(), [])
 
 
+class Deployed(Quiet):
+    """Which page is out, of an API that answers what each test gives it."""
+
+    OLD, NEW = 'a' * 40, 'b' * 40
+
+    def setUp(self):
+        super().setUp()
+        test = self
+        self.answers, self.asked = {}, []
+
+        class Api(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                event = re.search('event=([a-z_]+)', self.path).group(1)
+                test.asked.append((event, self.path, self.headers['Authorization']))
+                status, body = test.answers[event]
+                body = body if isinstance(body, bytes) else json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.api = 'http://127.0.0.1:%d/repos/x' % server.server_port
+        self.runs(push=[self.run_of(self.OLD, 1)], workflow_dispatch=[])
+
+    def run_of(self, sha, day, event='push', **more):
+        return dict({'head_sha': sha, 'event': event, 'head_branch': 'main',
+                     'conclusion': 'success', 'created_at': '2027-01-%02dT00:00:00Z' % day}, **more)
+
+    def runs(self, **runs):
+        for event, found in runs.items():
+            self.answers[event] = 200, {'total_count': len(found), 'workflow_runs': found}
+
+    def commit(self, **kw):
+        return deployed.commit(self.api, pause=0, **kw)
+
+    def test_the_newest_that_went_well(self):
+        self.assertEqual(self.commit(), self.OLD)
+        by_hand = self.run_of(self.NEW, 2, 'workflow_dispatch')
+        self.runs(workflow_dispatch=[by_hand])
+        self.assertEqual(self.commit(token='t'), self.NEW)
+        self.runs(workflow_dispatch=[dict(by_hand, created_at='2026-12-31T00:00:00Z')])
+        self.assertEqual(self.commit(), self.OLD)
+        for event, path, token in self.asked:
+            self.assertIn('/actions/workflows/pages.yml/runs?branch=main&', path)
+            self.assertIn('status=success', path)
+        self.assertEqual([t for _, _, t in self.asked], [None] * 2 + ['Bearer t'] * 2 + [None] * 2)
+
+    def test_none(self):
+        self.runs(push=[])
+        self.stops('no run of pages.yml for the main of Janus-WebOTA has gone well', self.commit)
+        # Nor one that was not asked for
+        for more in ({'conclusion': 'failure'}, {'conclusion': None}, {'head_branch': 'next'},
+                     {'event': 'schedule'}, {'head_sha': 'main'}, {'head_sha': 'a' * 7},
+                     {'head_sha': None}, {'created_at': None}):
+            with self.subTest(more=more):
+                self.runs(push=[dict(self.run_of(self.NEW, 3), **more)])
+                self.stops('has gone well', self.commit)
+
+    def test_no_answer(self):
+        # What the first says is not enough: the second may have a newer one
+        for answer, why, times in (
+                ((404, {}), 'HTTP 404', 1), ((403, {}), 'HTTP 403', 1),
+                ((502, {}), 'HTTP 502', deployed.TRIES), ((200, b'<html>'), 'Expecting value',
+                                                          deployed.TRIES),
+                ((200, {'message': 'no'}), 'no list of runs', 1),
+                ((200, []), 'no list of runs', 1)):
+            with self.subTest(answer=answer):
+                self.asked.clear()
+                self.answers['workflow_dispatch'] = answer
+                self.stops('which page is out is not known: .*' + why, self.commit)
+                self.assertEqual(len(self.asked), 1 + times)
+
+    def main(self):
+        """What the workflow's step does: its exit status, and what it leaves for other jobs."""
+        out, real = self.top / 'output', deployed.commit
+        out.write_text('')
+        with mock.patch.object(sys, 'argv', ['deployed.py', '--github', str(out)]), \
+                mock.patch.object(deployed, 'commit', lambda **kw: real(self.api, pause=0, **kw)), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            try:
+                release.main(deployed.main)
+                status = 0
+            except SystemExit as e:
+                status = e.code
+        return status, out.read_text()
+
+    def test_step(self):
+        self.assertEqual(self.main(), (0, 'webota=%s\n' % self.OLD))
+        self.answers['push'] = 500, {}
+        status, left = self.main()
+        self.assertNotIn(status, (0, None))
+        self.assertEqual(left, '')
+
+
 class Workflows(unittest.TestCase):
-    """What the workflows ask of .github/ci.sh, as far as it can be told without a build."""
+    """What the workflows ask of the scripts, as far as it can be told without a build."""
+
+    def test_one_page_for_a_release(self):
+        text = Path(ROOT, '.github', 'workflows', 'release.yml').read_text()
+        self.assertIn('      webota: ${{ steps.page.outputs.webota }}\n', text)
+        self.assertRegex(text, r'- id: page\n(?: .*\n)*?        run: python3 -I '
+                               r'tools/release/deployed.py --github "\$GITHUB_OUTPUT"\n')
+        # Whatever takes the page takes that one: main would be a page nobody has
+        found = re.findall(r'^ +repository: JanusOS-Project/Janus-WebOTA\n +ref: (.*)$'
+                           r'|^ +webota: (?!\$\{\{ steps)(.*)$', text, re.M)
+        self.assertTrue(found)
+        self.assertEqual({a or b for a, b in found}, {'${{ needs.prepare.outputs.webota }}'})
 
     def e2e(self, *args):
         # Nothing it needs is there, so it stops at that at the latest
@@ -1571,9 +1755,16 @@ class Install(Quiet):
         # This commit's own JBM is tried in any case
         verify.partners('janusos', [], dict(t, needs={'jbm': release.number('jbm')}))
         # Said before anything is looked at
-        with mock.patch.object(sys, 'argv', ['verify.py', '--program', 'jbm', '--jbm', 'a',
-                                             '--janus', 'b', '--out', str(self.top)]):
+        given = ['verify.py', '--program', 'jbm', '--jbm', 'a', '--janus', 'b', '--out',
+                 str(self.top)]
+        with mock.patch.object(sys, 'argv', [*given, '--webota', 'c']):
             self.stops('a released janusos and jbm:', verify.main)
+        # Nor without the page that is out
+        said = io.StringIO()
+        with mock.patch.object(sys, 'argv', given), contextlib.redirect_stderr(said), \
+                self.assertRaises(SystemExit):
+            verify.main()
+        self.assertIn('--webota', said.getvalue())
 
     # What the programs say of themselves from the install on
     FIRST = 'boot: on trial, /user left alone\nsvc: ready at 1\ngui: started at 2\n' \

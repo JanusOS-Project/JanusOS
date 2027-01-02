@@ -37,6 +37,8 @@ jobs:
       # The program and the version of each release: one of a tag's, or two of a rehearsal's
       releases: ${{ steps.prepare.outputs.releases }}
       partners: ${{ steps.prepare.outputs.partners }}
+      # The commit of Janus-WebOTA that the install page is of now: one for the whole run
+      webota: ${{ steps.page.outputs.webota }}
     steps:
       # With all the tags, and main: this one is to be higher than the last, and on main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,6 +57,12 @@ jobs:
         run: |
           python3 -I tools/release/prepare.py ${TAG:+--tag "$TAG"} \
             ${PROGRAM:+--program "$PROGRAM"} --github "$GITHUB_OUTPUT"
+      # The token is for the number of requests GitHub's API answers. It gives up if it is not told
+      - id: page
+        name: Which install page is out
+        env:
+          GITHUB_TOKEN: ${{ !env.ACT && github.token || '' }}
+        run: python3 -I tools/release/deployed.py --github "$GITHUB_OUTPUT"
 
   ci:
     name: CI
@@ -161,6 +169,12 @@ jobs:
         with:
           get: release-${{ matrix.program }}
           path: out/release/${{ matrix.program }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: JanusOS-Project/Janus-WebOTA
+          ref: ${{ needs.prepare.outputs.webota }}
+          path: build/webota
       - name: Verify and install in QEMU
         env:
           PROGRAM: ${{ matrix.program }}
@@ -170,7 +184,7 @@ jobs:
           for t in build/ci/main.tar build/ci/jbm.tar; do tar -C build/ci -xf "$t"; done
           # Each a word of its own
           python3 -I tools/release/verify.py --program "$PROGRAM" --version "$VERSION" \
-            --jbm build/ci/jbm --janus build/ci/main $PARTNERS
+            --webota build/webota --jbm build/ci/jbm --janus build/ci/main $PARTNERS
       - name: Keep what went wrong
         uses: ./.github/actions/handover
         if: ${{ failure() }}

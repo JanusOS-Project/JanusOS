@@ -18,8 +18,11 @@ out, package it and check the packages. They contact no watch. Each has its use 
   its form is a new `format`, which the page has to know first; a key more is none.
 - Use Python's own library only and stop with `release.Stop`, which says every reason found and
   what to do about it. The [guide](../../docs/development/release.md#when-it-stops) lists them.
-- Make and read packages with the browser tools' code (`mkpkg.mjs`, `read.mjs`). A second reader
-  would prove nothing about the page.
+- Make packages with the browser tools' code (`mkpkg.mjs`) and read them with it and with the library
+  of the page people install from, a checkout of Janus-WebOTA (`read.mjs --lib`). The two are
+  maintained apart, so each is asked. Write no reader of your own: it would prove nothing about them.
+- Take that page at the commit that is out (`deployed.py`), one for the whole run. Where it cannot be
+  known, stop. Never take that repository's `main` in its place.
 - Let `verify.py` compare with the build (`build.json`), not with what `package.py` meant to do.
   When an option must not go out, add it to `NEVER` or `PLAIN` there with the reason.
 - Keep the outputs a function of their inputs: sorted names, the commit's time, which `build.py`
