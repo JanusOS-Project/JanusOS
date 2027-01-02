@@ -61,6 +61,7 @@ Use pinned dependencies for reproducible outputs.
 
 Run checker self-tests for rule changes, `test_gen_font_family.py` for the font family
 generator, `test_gen_font_subset.py` for the RAM image's font cut,
+`tests/scripts/test_pulse.py` for the pulse module that `pulse/` builds,
 `tests/scripts/test_mksys.py` for `mksys.py`, `repeat_source.py`, `repeat_tool.c` and
 `gen_lang_index.py`, the CTests labelled `companion` for `companion/phone.py`, `release/test_release.py` for the
 release scripts, and Node tests for browser changes.

@@ -134,6 +134,43 @@ Once it follows a wrong rhythm it stays there, as each next one is near, and is 
 on mains of 60 Hz for as long as that shines, and of the movement of a run alone in up to 16 % of the seconds. The one
 taken keeps every rate in view at once, so that a wrong one loses as soon as the right one explains more.
 
+## What it costs
+
+`tests/pulse/` counts on QEMU, with the compiler and the options of the firmware, and fails above its limits:
+
+| | |
+| --- | --- |
+| Instructions a call | about 225 000, always nearly the same. 240 000 are allowed |
+| Stack | less than 400 bytes. 512 are allowed |
+| Static memory | 9.4 KB |
+| Code and tables | 5.7 KB, built for speed (`-O2`). Built for size it is 1.2 KB less and takes 271 000 instructions |
+
+That is a number of instructions and not a time: QEMU knows nothing of cycles. 10 ms at 48 MHz are 480 000 cycles, so
+an instruction may take 2.1 of them in the mean. Most take a Cortex-M33 one, multiplications among them; a load or a
+jump takes two or three at times, and a division up to a dozen, of which there are some 1500. With an assumed mean of
+1.5 a call takes 7 ms, if the code and the data are in fast memory. That is an estimate: only a watch can tell.
+
+## The tests
+
+[`tests/pulse/`](../../tests/pulse/) makes light and movement by rule, in integers (`made.c`): a pulse with its
+harmonic and uneven beats, breathing, steps at any rate, an arm that waves, a loose strap, a lamp that changes, and
+light with nothing in it. It tells whether the [rules](../architecture/heart-rate.md#the-pulse) are kept, and never
+how good the module is.
+
+```sh
+west build -b mps2/an521/cpu0/janus -d build/pulse tests/pulse
+ninja -C build/pulse run
+python3 -I tests/scripts/test_pulse.py
+```
+
+The last one runs the same cases on the computer, where the compiler watches each access and each sum. One number
+over ten minutes of everything is the same on both, so the watch answers what `judge.py` sees. Whoever changes
+what the module answers puts the new number into `cases.c`, after `judge.py` has said that it is better.
+
+It also puts faults into a copy of the module, one at a time, and fails if the cases do not notice: missing readings
+taken for zero, movement ignored, harmonics not told apart, a rate never let go or never forgotten, a confidence that
+is always the same, and others.
+
 ## What it cannot do
 
 - **A pulse in the steps' rhythm**, or in that of every second step, cannot be told from them by anyone. What was known
