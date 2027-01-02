@@ -1670,8 +1670,9 @@ Three things are as they were designed, and the refusals are checked with them:
 - JBM's options for the radio are the watch's
   ([mps2_radio.conf](../../jbm/boards/mps2_radio.conf)): the buffers, the queues and the
   MTU, so that what is lost there is lost here.
-- The page's library refuses a program that is not linked for the watch. No program for
-  QEMU is, so this one check is shown a watch's first words. The package goes as it is.
+- The page's library refuses a program that is not linked for the watch, JBM's own update
+  too. No program for QEMU is, so this one check is shown a watch's first words. The package
+  goes as it is.
 - The updates to JanusOS have another `/sys` than the first: the same files, and
   something in blocks no file uses.
 

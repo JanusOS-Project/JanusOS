@@ -762,6 +762,9 @@ async def case_ultra3_jbm_foreign_b(c):
     await jbm_foreign(c, 'B')
 
 
+NEEDS_ITS_OWN = 'HK10 ULTRA3 needs a boot manager of its own.'
+
+
 async def jbm_foreign(c, jbm):
     c.vendor(jbm, 'promax-jbm')
     before = c.chip.state()
@@ -773,7 +776,7 @@ async def jbm_foreign(c, jbm):
     f = await c.at_menu()
     expect([bad['reason'] for bad in f['bad']] == ['jbm-foreign'] and f['model'] == 'unknown',
            f'the page does not know the JBM of another watch: {f["model"]}, {f["bad"]}')
-    expect(f['view']['why'] == 'HK10 ULTRA3 needs a boot manager of its own.',
+    expect(f['view']['why'] == NEEDS_ITS_OWN,
            f'the menu says {f["view"]["why"]}')
     c.unchanged(before, 'JBM came up on a watch it is not for')
     # The packages of this watch, and of the one the JBM is for; JBM as a main program is what
@@ -790,7 +793,7 @@ async def jbm_foreign(c, jbm):
     await c.at_menu()
     for whose in ('', 'promax-'):
         await c.page.pick('install', c.package('install', f'{whose}janus'))
-        await fails(c, 'install', 'watch-said')
+        await needs_its_own(c)
         for package in (('install', f'{whose}janus'), ('self-update', f'{whose}jbm')):
             await c.page.pick('self-update', c.package(*package))
             await fails(c, 'self-update', 'wrong-watch')
@@ -810,6 +813,16 @@ async def jbm_foreign(c, jbm):
     expect(f['model'] == c.model.key and not f['bad'], f'not its JBM: {f["model"]}, {f["bad"]}')
     await c.user(*FLOWS['first'][2])
     await end(c, 'first')
+
+
+async def needs_its_own(c):
+    """
+    JBM refuses an install with that sentence. The page that is out and the next one have two names
+    for it: one that does not know the sentence gives it as the watch's own, watch-said, and one
+    that does as jbm-foreign. Either is right only with the sentence, which both hand on.
+    """
+    why = await fails(c, 'install', 'watch-said', 'jbm-foreign')
+    expect(why.get('text') == NEEDS_ITS_OWN, f'the install is refused for something else: {why}')
 
 
 async def case_refuse_damaged(c):
@@ -842,10 +855,12 @@ async def case_refuse_damaged(c):
 
 
 async def fails(c, action, *reasons):
+    """The action begins and ends by one of the reasons: what the page has of it."""
     ended = await c.press(action)
     expect(ended and ended['failed'] and ended['why']['reason'] in reasons,
            f'{action} did not fail by {" or ".join(reasons)}: {ended}')
     await c.at_menu()
+    return ended['why']
 
 
 # ---- both pages

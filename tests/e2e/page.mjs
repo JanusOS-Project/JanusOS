@@ -238,11 +238,12 @@ let page = null, said = '';
 /*
  * The library's own rules (rules.js missing()), but for the one of them no program for QEMU can
  * keep: that a program's first words are the watch's (package.js checkHcpu()). They are shown the
- * package with a watch's in their place; what is sent is the package as it is
+ * package with a watch's in their place, in a main program and in JBM's own update, which are those
+ * they look at; what is sent is the package as it is
  */
 function rules(action, facts, file, agreed) {
   const shown = file && { ...file, pkg: { ...file.pkg, images: file.pkg.images.map((i) => {
-    if (i.id !== IMG.HCPU) return i;
+    if (![IMG.HCPU, IMG.JBM].includes(i.id)) return i;
     const body = i.body.slice(0, PACKET_HEAD + 8);
     put32(body, PACKET_HEAD, 0x20010000);
     put32(body, PACKET_HEAD + 4, 0x10000401);
