@@ -58,6 +58,8 @@ add_dependencies(janus_motion_algorithms zephyr_generated_headers)
 janus_add_layer(services EXCLUDE "^storage/|/zephyr/|^weblink/|^phone/|^confirm/|^usage/" DEPS janus_storage janus_services_zephyr
                 janus_datacenter janus_osal PRIVATE_DEPS janus_power janus_motion_algorithms)
 target_include_directories(janus_services PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# Two transforms and a loop over every rate in each second of measuring: for speed, not for size
+set_source_files_properties(health/pulse.c PROPERTIES COMPILE_OPTIONS -O2)
 # system/reboot's request for JBM's menu, through the boot state
 # and JanusOS's confirmation of a trial (services/confirm.h), on the board's partitions. A RAM image
 # has none, nor the code that erases them

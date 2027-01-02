@@ -73,6 +73,11 @@ anyone can get are used for that and do not go into this repository. What it has
 The first sure value comes within 10 s on an arm at rest. Running is not promised: then there is no value more often,
 and none that is the rhythm of the steps.
 
+It looks at a spectrum of the last eight seconds, leaves out what the movement has too, and keeps for every rate from
+35 to 210 how likely it is the heart's, which spreads and gains with each second. What it gives is the likeliest rate
+and how likely that is. A rate of which nothing is seen for four seconds is no longer given. [How that
+works](../development/pulse.md).
+
 ## The recording
 
 What the wrist of a real wearer gives is recorded on a watch to judge the pulse by: `CONFIG_JANUS_PULSE_RECORD`, a
