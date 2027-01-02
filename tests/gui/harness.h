@@ -120,6 +120,8 @@ void test_honeycomb(void);
 void test_breath(void);
 void test_breath_picture(void);
 void test_breath_element(void);
+/* The Heart element and what it is made of (test_heart.c) */
+void test_heart(void);
 void test_gesture(void);
 void test_pointer(void);
 void test_crown(void);

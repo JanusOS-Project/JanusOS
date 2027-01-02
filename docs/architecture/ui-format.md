@@ -136,6 +136,7 @@ never name a renderer class or register its own code.
 | Name | Attributes | What it is |
 | --- | --- | --- |
 | `Breath` | `bind`, `minutesBind`, `petal`, `restPetal`, `restY` | The flower of a [breathing](breathing.md) session |
+| `Heart` | `bind`, `beating`, `resting` | A heart that beats at a rate |
 
 `Breath` runs by the uptime in ms at which the session began, the integer subject `bind`, for as
 many minutes as `minutesBind` says; at 0 it is at rest. `petal` is the radius of an open circle
@@ -143,6 +144,14 @@ in px, and as far is its center from the middle. `restPetal` is the same for the
 and `restY` how far below the middle of the element that lies. It paints black where the flower
 is not. Its children are the words: they are as opaque as the moment of the breath has it, and
 not seen at rest.
+
+`Heart` beats at the integer subject `bind`, in beats a minute, and is at rest at 0. At the top of a
+beat it is as wide as the element, at rest 84 % of that. `beating` and `resting` are its colors, as
+any color; it paints black around itself. Where it is in a beat follows from how much of beats has
+passed ([gui/heartbeat.h](../../gui/include/gui/heartbeat.h)), so that another rate neither leaves
+one out nor has one twice, and its size never jumps. It asks for frames only while it swells and
+shrinks, for 54 % of a beat; one timer waits for the next. Of the screen only its own box is drawn
+again. Out of sight and in the dark neither goes on.
 
 An attribute that names a subject as `bind` does looks it up with `loader_attr_subject()`. A page
 that names one it does not have fails, as with `bind`.
