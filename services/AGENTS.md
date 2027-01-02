@@ -53,6 +53,11 @@ fits. Add the movement it is for to `tests/motion/test_raise.c`, and see the cas
 without the condition. Only integers per sample. Judge rest by time stamps, as the
 sensor pauses. Keep the promise that one answer follows each `WRIST_TURN`.
 
+`health/pulse.c` finds the [heart rate](../docs/architecture/heart-rate.md#the-pulse). Keep it pure: integers, no clock,
+no topic, no sensor. Change a number in it only by recordings of people, as [its
+description](../docs/development/pulse.md) says, on those that are for choosing and never on those of the report, and the
+report with it. Give no rate and less confidence sooner than a wrong one.
+
 `record/` is the only code that writes to the flash past the file system. Keep every write
 behind `record_hw_check()` and inside the window that its overlay opens, and out of the check
 build altogether. It never formats, marks or swaps, never erases what is not a recording's, and

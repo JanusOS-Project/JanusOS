@@ -75,8 +75,22 @@ and none that is the rhythm of the steps.
 
 It looks at a spectrum of the last eight seconds, leaves out what the movement has too, and keeps for every rate from
 35 to 210 how likely it is the heart's, which spreads and gains with each second. What it gives is the likeliest rate
-and how likely that is. A rate of which nothing is seen for four seconds is no longer given. [How that
-works](../development/pulse.md).
+and how likely that is. A rate of which nothing is seen for four seconds is no longer given.
+
+What it reaches with people whose recordings were not used for making it
+([how it is judged](../development/pulse.md)):
+
+| Wearer | Mean error, where it is at least 50 sure | Seconds in which it is |
+| --- | --- | --- |
+| Sitting or sleeping | 1.4 to 2.0 beats a minute | 84 to 90 % |
+| Walking | 3.3 in a day's life, 2.1 and 5.1 in a laboratory | 70 %, 31 and 50 % |
+| Everything of a day | 2.8 beats a minute | 57 % |
+
+The mean error is what it has to be but for one set of walks, in which the steps of one of twelve people were taken for
+the heart. For a single person it can be more: of six who walked in a day's life four were 5 to 9 beats off. How often
+there is a rate falls short: by up to 6 points at rest, by 3.5 over a day, and on a walk wherever the heart beats near
+the rhythm of the steps. The first sure value comes within 10 s in 82 % of the starts at rest and within 30 s in 96 %.
+Recordings of a watch have to tell what its own light gives.
 
 ## The recording
 
