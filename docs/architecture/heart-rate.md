@@ -105,23 +105,24 @@ anyone can get are used for that and do not go into this repository. What it has
 The first sure value comes within 10 s on an arm at rest. Running is not promised: then there is no value more often,
 and none that is the rhythm of the steps.
 
-It looks at a spectrum of the last eight seconds, leaves out what the movement has too, and keeps for every rate from
-35 to 210 how likely it is the heart's, which spreads and gains with each second. What it gives is the likeliest rate
-and how likely that is. A rate of which nothing is seen for four seconds is no longer given.
+It looks at a spectrum of the last eight seconds, leaves out what the movement has too, and keeps for every rate
+from 35 to 210 how likely it is the heart's, which spreads and gains with each second. What it gives is the
+likeliest rate and how likely that is, moved to where it is in the newest light. A rate of which nothing is seen
+for four seconds is no longer given.
 
 What it reaches with people whose recordings were not used for making it
 ([how it is judged](../development/pulse.md)):
 
 | Wearer | Mean error, where it is at least 50 sure | Seconds in which it is |
 | --- | --- | --- |
-| Sitting or sleeping | 1.5 to 1.9 beats a minute | 87 to 90 % |
-| Walking | 2.9 in a day's life, 2.0 and 5.4 in a laboratory | 66 %, 29 and 51 % |
-| Everything of a day | 2.7 beats a minute | 57 % |
+| Sitting or sleeping | 1.1 to 2.2 beats a minute | 89 to 92 % |
+| Walking | 2.9 in a day's life, 2.4 and 5.6 in a laboratory | 66 %, 30 and 52 % |
+| Everything of a day | 2.3 beats a minute | 59 % |
 
 The mean error is what it has to be but for one set of walks, in which the steps of one of twelve people were taken for
 the heart. For a single person it can be more: of six who walked in a day's life four were 4 to 8 beats off. How often
-there is a rate falls short: by up to 3 points at rest and over a day, and on a walk wherever the heart beats near the
-rhythm of the steps. The first sure value comes within 10 s in 84 % of the starts at rest and within 30 s in 96 %.
+there is a rate falls short: by a point at rest and over a day, and on a walk wherever the heart beats near the
+rhythm of the steps. The first sure value comes within 10 s in 86 % of the starts at rest and within 30 s in 97 %.
 
 The pulse in this watch's light is much [weaker](../development/pulse.md#a-weak-pulse), and how weak goes by how the
 watch sits on the arm. With one like that there is a rate in 60 to 86 % of the seconds at rest, and it takes an arm that
