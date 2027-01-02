@@ -226,8 +226,46 @@ shared change before asking for a review:
 
 The CTests with the label `companion` are not part of the runner, as they need
 builds and a Python of their own ([below](#a-phone-for-qemu)). Nor is
-[the life of a watch](#the-life-of-a-watch), which no job runs either: it needs a checkout
-of Janus-WebOTA.
+[the life of a watch](#the-life-of-a-watch), which needs a checkout of Janus-WebOTA.
+
+### With the web page
+
+[e2e.yml](../../.github/workflows/e2e.yml) runs [the life of a watch](#the-life-of-a-watch),
+`.github/ci.sh e2e`, with a commit of JanusOS and one of
+[Janus-WebOTA](https://github.com/JanusOS-Project/Janus-WebOTA). It starts only when another
+workflow calls it, from either repository:
+
+```yaml
+permissions:
+  contents: read
+jobs:
+  e2e:
+    uses: JanusOS-Project/JanusOS/.github/workflows/e2e.yml@<commit of JanusOS>
+    with:
+      janusos: main
+      webota: ${{ github.sha }}
+```
+
+| Input | What it is |
+| --- | --- |
+| `janusos` | A commit, branch or tag of JanusOS. Required |
+| `webota` | The same of Janus-WebOTA. Required |
+| `cases` | `quick`, the default, or `long` |
+| `parts` | The number of jobs to deal the cases out to, 1 by default |
+
+Neither commit has a default, and an empty one fails. The job `The commits` finds what a branch
+is at, writes both commits to the log and gives them to all parts, so that they test the same
+when a branch moves. JanusOS is checked out at the root of the workspace and the page in
+`build/webota`, whichever repository calls. The scripts, the actions and the pinned tools are
+therefore those of the JanusOS that is tested, and only `e2e.yml` itself is that of the commit
+after the `@`. No secret is needed, as both repositories are public and the keys are SiFli's
+published ones.
+
+With four processors a job builds three programs at a time and runs two cases at a time. Most of
+`quick` is its 7 builds, and a part of `long` makes 11. On another machine, told to do four things
+at once, the builds of `quick` took 18 minutes with nothing kept from before and its cases 5. The
+limits, 60 minutes for `quick` and 90 for a part of `long`, leave room for a first run, which also
+compiles QEMU. They have not been held against a run on GitHub yet.
 
 ### On your own machine
 

@@ -69,6 +69,14 @@ tests() {
 	ctest --test-dir "build/ci/$1" -j "$jobs" --output-on-failure "${@:2}"
 }
 
+# Ends it all if what is given is not a part of several
+is_part() {
+	if [[ ! $1 =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] || ((BASH_REMATCH[1] > BASH_REMATCH[2])); then
+		echo "ci.sh: '$1' is no PART/PARTS, as 1/3 to 3/3 are"
+		exit 2
+	fi
+}
+
 # tests_part DIRECTORY PART PARTS PATTERN: of the CTests whose names fit, every PARTSth from the
 # PARTth on, so that each is in one part, a new one too. A test that sets something up for others
 # is in one as well, and ctest runs it once more in each part that has one of those
@@ -108,10 +116,7 @@ qemu() {
 		echo "ci.sh: $name has no parts"
 		exit 2
 	fi
-	if [[ ! $part =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] || ((BASH_REMATCH[1] > BASH_REMATCH[2])); then
-		echo "ci.sh: '$part' is no PART/PARTS, as 1/3 to 3/3 are"
-		exit 2
-	fi
+	is_part "$part"
 	case $name in
 	main) build main main ;;
 	# With the tests' applications in place of the firmware's, for the tests of applications
@@ -237,9 +242,9 @@ phone() {
 }
 
 # The web page's library against JBM and JanusOS, start after start (docs/development/testing.md,
-# "The life of a watch"). No workflow has it: it needs a checkout of janus-webota
+# "The life of a watch"): .github/workflows/e2e.yml
 e2e() {
-	local name kind app conf dts options pid builds=() cases=${1:-quick} part=${2:-1/1}
+	local name kind app conf dts options pid builds=() cases=${1:-quick} part=${2-1/1}
 	local overlay="$root/jbm/boards/mps2_chain.overlay;$root/tests/e2e/radio.overlay"
 	local jbm="$root/jbm/boards/mps2_chain.conf;$root/jbm/boards/mps2_radio.conf;$root/tests/e2e/jbm.conf"
 	local janus="$root/main/boards/mps2_radio.conf;$root/main/companion.conf;$root/tests/e2e/janus.conf"
@@ -249,6 +254,12 @@ e2e() {
 		[janus-next]='-DCONFIG_JANUS_VERSION="0.9.0"'
 		[janus-crash]='-DCONFIG_JANUS_VERSION="0.9.1" -DCONFIG_JANUS_TEST_FAULT_MS=3000'
 		[janus-hang]='-DCONFIG_JANUS_VERSION="0.9.2" -DCONFIG_JANUS_TEST_FAULT_MS=3000 -DCONFIG_JANUS_TEST_FAULT_HANG=y')
+	# Before minutes of builds
+	if [[ $cases != quick && $cases != long ]]; then
+		echo "ci.sh: '$cases' is not quick or long; flows.py runs a single case"
+		exit 2
+	fi
+	is_part "$part"
 	"${JANUS_BUMBLE_PYTHON:?is not set: the Python that has Bumble}" -c 'import bumble'
 	: "${JANUS_WEBOTA:?is not set: a checkout of janus-webota}" "${SIFLI02_KEYS:?is not set}"
 	# The HK10 Pro Max's, and those of the ULTRA3, whose JBM and JanusOS are others

@@ -1444,6 +1444,32 @@ class Publish(Quiet):
         self.assertEqual(self.calls(), [])
 
 
+class Workflows(unittest.TestCase):
+    """What the workflows ask of .github/ci.sh, as far as it can be told without a build."""
+
+    def e2e(self, *args):
+        # Nothing it needs is there, so it stops at that at the latest
+        env = {k: v for k, v in os.environ.items()
+               if k not in ('JANUS_BUMBLE_PYTHON', 'JANUS_WEBOTA', 'SIFLI02_KEYS')}
+        r = subprocess.run([os.path.join(ROOT, '.github', 'ci.sh'), 'e2e', *args], env=env,
+                           capture_output=True, text=True)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_parts_of_the_life_of_a_watch(self):
+        for args in ((), ('quick',), ('quick', '1/1'), ('long', '1/8'), ('long', '8/8')):
+            status, said = self.e2e(*args)
+            self.assertNotEqual(status, 0)
+            self.assertIn('JANUS_BUMBLE_PYTHON', said, args)
+        # A part too many would pass with the cases of no part run
+        for part in ('0/8', '9/8', '8', '1/0', 'all', ''):
+            status, said = self.e2e('long', part)
+            self.assertEqual(status, 2, said)
+            self.assertIn("'%s' is no PART/PARTS" % part, said)
+        status, said = self.e2e('lnog')
+        self.assertEqual(status, 2, said)
+        self.assertIn("'lnog' is not quick or long", said)
+
+
 class Notice(Quiet):
     def setUp(self):
         super().setUp()

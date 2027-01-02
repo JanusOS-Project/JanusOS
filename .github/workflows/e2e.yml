@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The life of a watch: JBM and JanusOS of one commit in QEMU, with the web page's library of a
+# commit of Janus-WebOTA (docs/development/testing.md, "The life of a watch"). Other workflows call
+# it, those of Janus-WebOTA too:
+#
+#   uses: JanusOS-Project/JanusOS/.github/workflows/e2e.yml@<commit>
+#
+# Whoever calls it, JanusOS is what is checked out at the root, as its own actions need it, and
+# Janus-WebOTA below it. Both are public, so it takes no secret and only reads.
+name: The life of a watch
+
+on:
+  workflow_call:
+    inputs:
+      janusos:
+        description: The commit, branch or tag of JanusOS
+        type: string
+        required: true
+      webota:
+        description: The commit, branch or tag of Janus-WebOTA
+        type: string
+        required: true
+      cases:
+        description: quick, one case of each kind, or long, all the others
+        type: string
+        default: quick
+      parts:
+        description: How many jobs the cases are dealt out to
+        type: number
+        default: 1
+
+permissions:
+  contents: read
+
+jobs:
+  # A branch may move while the parts run, or before one of them is run again: all take these two
+  commits:
+    name: The commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      janusos: ${{ steps.commits.outputs.janusos }}
+      webota: ${{ steps.commits.outputs.webota }}
+      parts: ${{ steps.commits.outputs.parts }}
+    steps:
+      # checkout takes an empty ref for the default branch, which nobody asked for
+      - name: What is asked for
+        env:
+          JANUSOS: ${{ inputs.janusos }}
+          WEBOTA: ${{ inputs.webota }}
+        run: |
+          echo "JanusOS ${JANUSOS:?no commit or branch of it is given}"
+          echo "Janus-WebOTA ${WEBOTA:?no commit or branch of it is given}"
+      # The commit the run is of is one of the repository it runs in, which may be a fork; under
+      # act it is the tree as it is
+      - if: ${{ inputs.janusos == github.sha }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: ${{ inputs.janusos != github.sha }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: JanusOS-Project/JanusOS
+          ref: ${{ inputs.janusos }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ${{ inputs.webota == github.sha && github.repository || 'JanusOS-Project/Janus-WebOTA' }}
+          ref: ${{ inputs.webota }}
+          path: build/webota
+      - id: commits
+        name: What was found
+        env:
+          PARTS: ${{ inputs.parts }}
+        run: |
+          # Each by itself: one that fails inside an echo would go unnoticed
+          janusos=$(git -c safe.directory='*' rev-parse HEAD)
+          webota=$(git -c safe.directory='*' -C build/webota rev-parse HEAD)
+          parts=$(seq -s , "$PARTS")
+          printf 'janusos=%s\nwebota=%s\nparts=[%s]\n' "$janusos" "$webota" "$parts" |
+            tee -a "$GITHUB_OUTPUT"
+
+  cases:
+    name: ${{ inputs.cases }}, part ${{ matrix.part }}
+    needs: commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.cases == 'long' && 90 || 60 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.commits.outputs.parts) }}
+    steps:
+      - if: ${{ needs.commits.outputs.janusos == github.sha }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: ${{ needs.commits.outputs.janusos != github.sha }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: JanusOS-Project/JanusOS
+          ref: ${{ needs.commits.outputs.janusos }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ${{ needs.commits.outputs.webota == github.sha && github.repository || 'JanusOS-Project/Janus-WebOTA' }}
+          ref: ${{ needs.commits.outputs.webota }}
+          path: build/webota
+      # Of the JanusOS above, whichever repository this runs in
+      - uses: ./.github/actions/setup
+        with:
+          qemu: 'true'
+          phone: 'true'
+          keys: 'true'
+      - name: Build and test
+        env:
+          CASES: ${{ inputs.cases }}
+          PART: ${{ matrix.part }}/${{ inputs.parts }}
+        run: JANUS_WEBOTA=$PWD/build/webota .github/ci.sh e2e "$CASES" "$PART"
+      - name: Keep what went wrong
+        uses: ./.github/actions/handover
+        if: ${{ failure() }}
+        with:
+          put: failed-e2e-${{ inputs.cases }}-${{ matrix.part }}
+          missing: ignore
+          path: |
+            build/ci/*.log
+            build/ci/e2e/**/*.log
