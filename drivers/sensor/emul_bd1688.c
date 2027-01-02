@@ -11,7 +11,7 @@
  *   each.
  * - The counts go with the cycles, the gain and the current. Each light is counted for as long as
  *   it is on while the chip counts, and no longer: a lamp switched at the wrong moment shows.
- * - Its own light is stronger after a conversion without it, and less so with each one that follows.
+ * - Its own light is stronger after a time without it, and less so with each conversion after it.
  *
  * Time is the processor's cycle counter, looked at with each transfer and each time the lamp's pin
  * is set. It has no timer, and never wakes the processor.

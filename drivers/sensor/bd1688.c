@@ -49,13 +49,13 @@ LOG_MODULE_REGISTER(bd1688, CONFIG_SENSOR_LOG_LEVEL);
 /* Written and read back to tell that it is this chip */
 #define PROBE 0x21
 
-/* The least of the second lamp's light that skin sends back. Its maker asks for 700, which an arm in
- * an HK10 ULTRA3 often stays below: that gave 540 to 750, and a table 70 to 76 */
+/* The least of the second lamp's light that skin sends back. Its maker asks for 700. An arm in an
+ * HK10 ULTRA3 gave 430 to 800 and a table 70 to 76 */
 #define LAMP_SKIN 300
 
 /* The light is stronger after a slot without it, in which it cools: by so many millionths in the
- * first slot after that, the second and so on. It is the same share of a table's light and of an arm's. Left
- * in, it is a pulse of 120 beats a minute, half as strong as that of an arm */
+ * first slot after that, the second and so on. It is the same share of a table's light and of an
+ * arm's. Left in, it is a pulse of 120 beats a minute, half as strong as that of an arm */
 static const uint16_t s_cooled[] = { 600, 230, 130, 85, 55, 40, 30, 15 };
 
 /* In ms from the one a conversion was begun in: the middle of the time its light is counted in;
@@ -402,8 +402,8 @@ static int begin(const struct device *dev, int slot)
 	return 0;
 }
 
-/* What a reading of the light would be had the light never been off. ms is how long after it was put
- * on the reading was begun */
+/* What a reading of the light would be had the light never been off. It was begun so many ms after
+ * the light was put on */
 static uint16_t evened(uint16_t counts, int64_t ms)
 {
 	int64_t n = (ms + PERIOD_MS / 2) / PERIOD_MS;

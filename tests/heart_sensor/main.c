@@ -399,7 +399,7 @@ static void one_failure(unsigned n, enum emul_bd1688_fault fault, unsigned busy_
 	s = next(1300);
 	CHECK_EQ(s.rc, 0);
 	/* Of a light that did or did not come on with the transfer that failed nobody knows how
-	 * long it was on. Three readings may be as far off as that is, half as far as the next one */
+	 * long it was on. Three readings may be as far off as that is, half a slot */
 	CHECK(missing(&s, 25) <= (busy_ms ? 3 : 2));
 	for (unsigned i = 0; i < SLOTS; i++)
 		apart += s.light[i] != NONE && abs(off(&s, i)) > 4;
