@@ -29,6 +29,8 @@ import numpy as np
 MOTION_HZ = 50
 # The rate the module is judged by is that of the same last seconds that it looks at
 TRUTH_S = 8
+# And that of the last ones, for how late the module is: three beats of a slow heart
+NOW_S = 4
 # Two beats further apart than this, or closer together, are a beat missed or made up in the truth,
 # and so are two whose distance is so far from the usual one of those eight seconds
 GAP_S, CLOSE_S = 2.2, 0.25
@@ -56,21 +58,21 @@ def resample(signal, hz, to_hz, seconds):
     return np.stack([np.interp(at, have, c) for c in signal.T], axis=1)
 
 
-def truth(beats, seconds):
-    """For each second the mean rate over the TRUTH_S up to its end; nan where the beats are unsure"""
+def truth(beats, seconds, over=TRUTH_S):
+    """For each second the mean rate over as many up to its end; nan where the beats are unsure"""
     beats = np.unique(np.asarray(beats, float))
     out = np.full(seconds, np.nan)
     for s in range(seconds):
         end = s + 1
-        b = beats[np.searchsorted(beats, end - TRUTH_S):np.searchsorted(beats, end)]
-        if end < TRUTH_S or len(b) < 3:
+        b = beats[np.searchsorted(beats, end - over):np.searchsorted(beats, end)]
+        if end < over or len(b) < 3:
             continue
         between = np.diff(b)
         usual = np.median(between)
         if between.max() > min(GAP_S, usual * ODD) or between.min() < max(CLOSE_S, usual / ODD):
             continue
         # The beats must span the time, or it is the rate of another one
-        if b[0] - (end - TRUTH_S) > GAP_S or end - b[-1] > GAP_S:
+        if b[0] - (end - over) > GAP_S or end - b[-1] > GAP_S:
             continue
         out[s] = 60 * (len(b) - 1) / (b[-1] - b[0])
     return out
@@ -105,13 +107,15 @@ def beats_of(ecg, hz):
     return np.array(beats) / hz
 
 
-def store(out, kind, person, name, light, light_hz, motion, bpm, does):
+def store(out, kind, person, name, light, light_hz, motion, beats, does):
     """light is raw where it has its mean (kind "raw") and inverted to light that comes back"""
     path = out / f"{kind}-{person}-{name}.npz"
+    bpm, now = (truth(beats, len(does), over) for over in (TRUTH_S, NOW_S))
     np.savez_compressed(path, kind=kind, person=person, name=name,
                         light=np.asarray(light, np.float32), light_hz=light_hz,
                         motion=np.clip(np.rint(motion), -32768, 32767).astype(np.int16),
-                        truth=np.asarray(bpm, np.float32), does=np.asarray(does))
+                        truth=np.asarray(bpm, np.float32),
+                        now=np.asarray(now, np.float32), does=np.asarray(does))
     known = np.isfinite(bpm)
     print(f"{path.name}: {len(bpm)} s, {known.sum()} with a known rate, "
           f"{np.nanmin(bpm) if known.any() else 0:.0f} to "
@@ -157,7 +161,7 @@ def dalia(source, out):
             # The wristband gives blood volume without its mean: more blood is less light
             store(out, "dalia", person, "day", -np.ravel(wrist["BVP"]), DALIA_LIGHT_HZ,
                   resample(wrist["ACC"] * 1000, DALIA_MOTION_HZ, MOTION_HZ, seconds),
-                  truth(np.ravel(data["rpeaks"]) / DALIA_ECG_HZ, seconds), does)
+                  np.ravel(data["rpeaks"]) / DALIA_ECG_HZ, does)
 
 
 # ---------------------------------------------------------------- GalaxyPPG
@@ -216,7 +220,7 @@ def galaxy(source, out):
                     does[since[what]:second] = re.sub(r"-\d+$", "", what)
             strap[:, 0] = (strap[:, 0] - POLAR_AHEAD_MS - first) / 1000
             strap_hz = (len(strap) - 1) / (strap[-1, 0] - strap[0, 0])
-            bpm = truth(strap[0, 0] + beats_of(strap[:, 1], strap_hz), seconds)
+            beats = strap[0, 0] + beats_of(strap[:, 1], strap_hz)
             for kind, lit, hz, moved, scale, unit in (
                     ("galaxy", light, GALAXY_HZ, motion, 1, 1000 / 9.80665),
                     ("band", band, E4_LIGHT_HZ, band_motion, 1000, 1000 / 64)):
@@ -227,7 +231,7 @@ def galaxy(source, out):
                 # Without movement there is nothing to judge: an arm that seems to lie still
                 store(out, kind, f"{n:02}", "hour",
                       placed((lit[:, 0] / scale - first) / 1000, value, hz, seconds)[:, 0], hz,
-                      np.nan_to_num(moves), bpm, does)
+                      np.nan_to_num(moves), beats, does)
 
 
 # ---------------------------------------------------------------- Wrist PPG During Exercise
@@ -301,7 +305,7 @@ def wrist(source, out):
             real = (b - a - 1) / (at[-1] - at[0])
             store(out, "wrist", person.zfill(2), f"{what}-{n}", signals["wrist_ppg"][a:b], real,
                   resample(axes[a:b] / 9.80665 * 1000, real, MOTION_HZ, seconds),
-                  truth(beats - at[0], seconds), [WRIST_DOES[what]] * seconds)
+                  beats - at[0], [WRIST_DOES[what]] * seconds)
 
 
 def main():

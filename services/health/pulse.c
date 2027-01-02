@@ -64,6 +64,17 @@
 #define QUIETER 30U
 #define LOUDER	20U
 /*
+ * And once it lies still again for SINCE seconds, only those are looked at. A second is loud if the
+ * light changes in it by more than RESTLESS times the mean square of the second quietest one.
+ */
+#define RESTLESS 4U
+#define SINCE	 5U
+/*
+ * The first look at a pulse counts as so many: all of the seconds in it are new, where each later
+ * one has a single new second.
+ */
+#define FIRST 3U
+/*
  * The sensor makes up some change itself, as much of it at one speed as at another. What is faster
  * than any pulse, in the lines from FASTER to FASTEST, tells how much. More than LOUDEST of ALL in
  * a reading, 200 millionths of the light, is something else. OWN percent of it are not counted as
@@ -93,6 +104,18 @@
 #define SEEN   50U
 #define MEMORY 20U
 #define CLEAR  100U
+
+/*
+ * What is believed is the rate of some seconds ago, as most of its light is from then. The one of
+ * now is the strongest up to ASIDE beats a minute to each side of it in the last NEWEST changes,
+ * of which those near the end weigh most: RISE percent of them weigh more and more. If less than
+ * CALM percent are left of them without what is loud, they say less than what is believed.
+ */
+#define NEWEST (5U * PULSE_HZ - 1)
+#define RISE   90U
+#define ASIDE  14U
+#define STEP   2U
+#define CALM   85U
 
 /*
  * Movement takes a rhythm out of the light altogether if it is nearly as strong as the strongest of
@@ -147,7 +170,8 @@ static struct {
 	/* Seconds of each, and seconds since something was seen of the rate, and since it was
 	 * clear */
 	uint8_t lit, felt, unseen, faint;
-	bool begun;
+	/* Nothing has been looked at since nothing was known */
+	bool begun, first;
 } past;
 
 static uint32_t belief[RATES];
@@ -162,11 +186,17 @@ static union {
 	} line[POINTS];
 	uint64_t likely[RATES];
 	uint32_t loud[SPAN];
+	int32_t upto[SPAN];
 } work;
 
 /* The change from each reading to the next, and how much each reading weighs, of ONE */
 static int32_t change[SPAN];
 static int16_t weight[SPAN];
+/* The last of the changes, how many they are, and how many are left of them without what is loud,
+ * in 256ths */
+static int32_t newest[NEWEST];
+static uint8_t newer;
+static uint16_t calm;
 /* For how much of them that is, of 65536: less where the loud ones weigh less */
 static uint32_t heard;
 
@@ -409,6 +439,76 @@ static void even_out(unsigned count)
 		change[i] = (change[i] + change[i - 1]) / 2;
 }
 
+/* Puts the changes since the last loud second first if there are enough of them, and gives how many
+ * of the count there are to look at */
+static unsigned leave_out_before(unsigned count)
+{
+	const unsigned seconds = count / PULSE_HZ;
+	uint64_t of[SECONDS] = { 0 }, least = UINT64_MAX, next = UINT64_MAX;
+	unsigned still = 0;
+
+	for (unsigned i = 0; i < count; i++)
+		of[i / PULSE_HZ] += (uint64_t)((int64_t)change[i] * change[i]);
+	for (unsigned i = 0; i < seconds; i++) {
+		if (of[i] < least) {
+			next = least;
+			least = of[i];
+		} else if (of[i] < next) {
+			next = of[i];
+		}
+	}
+	while (still < seconds && of[seconds - 1 - still] <= next * RESTLESS)
+		still++;
+	if (still < SINCE || still == seconds)
+		return count;
+	memmove(change, &change[count - still * PULSE_HZ], still * PULSE_HZ * sizeof(change[0]));
+	return still * PULSE_HZ;
+}
+
+/*
+ * An arm that turns a little lets the light drift for seconds, by many times what a pulse moves it.
+ * So of each change the mean of those around it is left out, of as many to each side as there are.
+ */
+static void leave_out_drift(unsigned count)
+{
+	int32_t sum = 0;
+
+	/* None is above 1 << 23, so there is room for the sum of SPAN of them */
+	for (unsigned i = 0; i < count; i++) {
+		sum += change[i];
+		work.upto[i] = sum;
+	}
+	for (unsigned i = 0; i < count; i++) {
+		unsigned reach = i < count - 1 - i ? i : count - 1 - i;
+
+		sum = work.upto[i + reach] - (i > reach ? work.upto[i - reach - 1] : 0);
+		change[i] -= sum / (int32_t)(2 * reach + 1);
+	}
+}
+
+/* Keeps the newest of the count changes, as much as each weighs, for rate_now() */
+static void keep_newest(unsigned count)
+{
+	const unsigned n = count < NEWEST ? count : NEWEST, rise = n * RISE / 100;
+	uint32_t high = 0;
+	unsigned up;
+
+	for (unsigned i = 0; i < n; i++) {
+		uint32_t w = i < rise ? sine((2 * i + 1) * (POINTS / 4) / rise) :
+					sine((2 * (n - i) - 1) * (POINTS / 4) / (n - rise));
+		int32_t of = change[count - n + i];
+
+		newest[i] = (int32_t)((int64_t)of * (int32_t)(w * w / ONE) >> 15);
+		high |= (uint32_t)(newest[i] < 0 ? -newest[i] : newest[i]);
+	}
+	/* As large as there is room for in strength_of(), and no smaller than they are */
+	up = high != 0 ? (unsigned)__builtin_clz(high) : 32;
+	up = up > 32 - 20 ? up - (32 - 20) : 0;
+	for (unsigned i = 0; i < n; i++)
+		newest[i] = newest[i] * (1 << up) / 4;
+	newer = (uint8_t)n;
+}
+
 /* By how many bits to shift something to have it below 1 << bits */
 static unsigned excess(uint64_t value, unsigned bits)
 {
@@ -463,13 +563,18 @@ static void leave_out_loud(unsigned count)
 		}
 	}
 	limit = nth(work.loud, count, count * QUIETER / 100) / 8 * LOUDER / 10 * 8;
+	calm = 0;
 	for (unsigned i = 0; i < count; i++) {
+		uint32_t left = 256;
+
 		if (work.loud[i] > limit) {
 			unsigned down = excess(work.loud[i], 17);
 
 			weight[i] = (int16_t)((uint32_t)weight[i] * (limit >> down) /
 					      (work.loud[i] >> down));
+			left = left * (limit >> down) / (work.loud[i] >> down);
 		}
+		calm += i + newer >= count ? (uint16_t)left : 0;
 		all += (uint32_t)weight[i];
 		squares += (uint32_t)(weight[i] * weight[i]);
 	}
@@ -784,7 +889,8 @@ static void believe(bool seen)
 	 * usual() */
 	const uint32_t given =
 		(uint32_t)(65536ULL * GIVEN * (ONE + SPREAD) / ((1000 - GIVEN) * (ONE - SPREAD)));
-	const uint32_t times = 3 * heard / 65536, part = 3 * heard % 65536;
+	const uint32_t power_of = (past.first ? FIRST : 1) * 3 * heard;
+	const uint32_t times = power_of / 65536, part = power_of % 65536;
 	uint64_t sum = 0, scale;
 	uint32_t flow = 0;
 	unsigned shift;
@@ -808,21 +914,77 @@ static void believe(bool seen)
 		 * By the third power of what is left unexplained, as noise would leave it,
 		 * with a part of the readings' number for a power, as each second is looked at
 		 * eight times. With less of it if not all of them are heard. Between two powers it
-		 * is on a line
+		 * is on a line. What is likely has room for 1 << 31
 		 */
 		rest = UINT32_MAX / (65535 - q);
 		gain = 65536 + ((uint64_t)(rest - 65536) * part >> 16);
-		for (unsigned n = 0; n < times; n++)
+		for (unsigned n = 0; n < times && gain < 1U << 31; n++)
 			gain = gain * rest >> 16;
+		gain = gain < 1U << 31 ? gain : 1U << 31;
 		work.likely[i] =
 			(work.likely[i] + ((uint64_t)usual(PULSE_BPM_MIN + i) * given >> 16)) *
 			(gain >> 4);
 		sum += work.likely[i];
 	}
+	past.first = past.first && !seen;
 	shift = excess(sum, 32);
 	scale = (1ULL << 63) / (sum >> shift);
 	for (unsigned i = 0; i < RATES; i++)
 		belief[i] = (uint32_t)((work.likely[i] >> shift) * scale >> 39);
+}
+
+/* How strong a rhythm of so many beats a minute is in the newest light, by Goertzel's filter */
+static uint64_t strength_of(uint32_t bpm)
+{
+	/* Twice the cosine of the turn from one reading to the next, in 1 / (1 << 30) */
+	const uint32_t at = line_of(bpm) * 2, i = at / 512, part = at % 512;
+	const int32_t a = i <= POINTS / 4 ? quarter[POINTS / 4 - i] : -quarter[i - POINTS / 4];
+	const int32_t b = i < POINTS / 4 ? quarter[POINTS / 4 - i - 1] :
+					   -quarter[i + 1 - POINTS / 4];
+	const int32_t twice = (a * (int32_t)(512 - part) + b * (int32_t)part) * 128;
+	int32_t one = 0, two = 0;
+
+	_Static_assert(NEWEST % 2 == 0 && ENOUGH * PULSE_HZ % 2 == 0, "two at a time");
+	for (unsigned n = 0; n < newer; n += 2) {
+		two = newest[n] + (int32_t)((int64_t)twice * one >> 32) * 4 - two;
+		one = newest[n + 1] + (int32_t)((int64_t)twice * two >> 32) * 4 - one;
+	}
+	return power(one, two) - (uint64_t)(((int64_t)twice * one >> 30) * two);
+}
+
+/* The rate of now, if the one that is believed is this */
+static uint8_t rate_now(uint32_t bpm)
+{
+	/* How likely the heart is so much further since, of 256: a bell with 8 to its shoulder */
+	static const uint8_t likely[ASIDE / STEP + 1] = { 255, 248, 226, 193, 155, 117, 83, 55 };
+	uint64_t of[ASIDE / STEP * 2 + 1];
+	unsigned best = 0, shift;
+	int32_t off;
+
+	for (unsigned i = 0; i < sizeof(of) / sizeof(of[0]); i++) {
+		uint32_t rate = bpm + i * STEP - ASIDE;
+		unsigned far = i < ASIDE / STEP ? ASIDE / STEP - i : i - ASIDE / STEP;
+
+		/* The harmonic helps, and is not as sure to be the pulse's */
+		of[i] = (strength_of(rate) + strength_of(2 * rate) / 2) * likely[far];
+		best = of[i] > of[best] ? i : best;
+	}
+	off = (int32_t)(best * STEP) - (int32_t)ASIDE;
+	if (best > 0 && best < ASIDE / STEP * 2) {
+		/* Where the top is of the curve through the three, in 256ths */
+		int32_t low, top, high, round;
+
+		shift = excess(of[best], 20);
+		low = (int32_t)(of[best - 1] >> shift);
+		top = (int32_t)(of[best] >> shift);
+		high = (int32_t)(of[best + 1] >> shift);
+		round = 2 * top - low - high;
+		if (round > 0)
+			off += ((high - low) * (int32_t)(STEP * 128) / round + 128) >> 8;
+	}
+	off += (int32_t)bpm;
+	off = off < (int32_t)PULSE_BPM_MIN ? (int32_t)PULSE_BPM_MIN : off;
+	return (uint8_t)(off < (int32_t)PULSE_BPM_MAX ? off : (int32_t)PULSE_BPM_MAX);
 }
 
 static bool is_moving(void)
@@ -858,6 +1020,7 @@ static void forget(void)
 		belief[i] = usual(PULSE_BPM_MIN + i);
 	past.unseen = HOLD + 1;
 	past.faint = 0;
+	past.first = true;
 }
 
 void pulse_begin(void)
@@ -881,11 +1044,16 @@ struct pulse_rate pulse_feed(const struct pulse_second *s)
 	seen = take(s) && past.lit >= ENOUGH;
 	rate.moving = is_moving();
 	if (seen) {
-		find_weights(past.lit * PULSE_HZ);
-		find_changes(past.lit * PULSE_HZ);
-		even_out(past.lit * PULSE_HZ);
-		leave_out_loud(past.lit * PULSE_HZ);
-		leave_out_movement(past.lit * PULSE_HZ, find_lines(past.lit * PULSE_HZ));
+		unsigned count = past.lit * PULSE_HZ;
+
+		find_changes(count);
+		count = leave_out_before(count);
+		find_weights(count);
+		even_out(count);
+		leave_out_drift(count);
+		keep_newest(count);
+		leave_out_loud(count);
+		leave_out_movement(count, find_lines(count));
 	}
 	believe(seen);
 
@@ -912,6 +1080,8 @@ struct pulse_rate pulse_feed(const struct pulse_second *s)
 	if (past.unseen > HOLD || near == 0)
 		return rate;
 	rate.bpm = (uint8_t)(PULSE_BPM_MIN + (sum + near / 2) / near);
+	if (past.unseen == 0 && calm * 100U >= CALM * 256 * newer)
+		rate.bpm = rate_now(rate.bpm);
 	rate.confidence = confidence((uint32_t)((uint64_t)near * 100 / BELIEF));
 	return rate;
 }

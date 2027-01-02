@@ -146,6 +146,20 @@ def judged(tool, path, args):
     return out
 
 
+LATEST_S = 10
+
+
+def late(tool, path, args):
+    """Where it is sure at rest: how far off the rate of now, and of each so many seconds ago"""
+    rec, s = stream(path, args)
+    got, now = run(tool, s), rec["now"].astype(float)
+    sure = (got["confidence"] >= SURE) & np.isin(rec["does"], GROUPS[0][1])
+    sure[:LATEST_S] = False
+    at = np.flatnonzero(sure)
+    off = np.abs(got["bpm"][at, None] - now[at[:, None] - np.arange(LATEST_S)])
+    return off[np.isfinite(off).all(axis=1)]
+
+
 STARTS_S, START_S = 60, 30
 
 
@@ -316,6 +330,7 @@ def main():
     parser.add_argument("--persons", action="store_true", help="a table for each person too")
     parser.add_argument("--all", action="store_true", help="every kind of activity by itself")
     parser.add_argument("--starts", action="store_true", help="the time to the first sure value")
+    parser.add_argument("--late", action="store_true", help="how far behind the heart it is")
     parser.add_argument("--no-pulse", action="store_true", help="light in which there is none")
     parser.add_argument("--level", type=float, default=12000, help="counts of the light")
     parser.add_argument("--depth", type=float, default=1, help="%% of it that a usual pulse moves")
@@ -341,6 +356,13 @@ def main():
                   f"{np.median(when):.0f} s, 90 % after {np.sort(when)[len(when) * 9 // 10]:.0f} s; the "
                   f"first sure value is {np.nanmean(off):.2f} off, within {NEAR} in "
                   f"{100 * (off[np.isfinite(off)] <= NEAR).mean():.1f} %")
+            return
+        if args.late:
+            off = np.concatenate(list(pool.map(lambda p: late(tool, p, args), paths)))
+            ago = off.mean(axis=0)
+            print(f"{len(off)} sure seconds at rest: {ago[0]:.2f} off the rate of now, within 3 in "
+                  f"{100 * (off[:, 0] <= 3).mean():.1f} %; it is most like the rate "
+                  f"{ago.argmin()} s ago, {ago.min():.2f} off")
             return
         if args.no_pulse:
             no_pulse(tool, paths, args, pool)

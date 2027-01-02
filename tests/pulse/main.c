@@ -19,10 +19,10 @@ int test_failures;
 #define NS_PER_INSTRUCTION (1U << CONFIG_QEMU_ICOUNT_SHIFT)
 /*
  * pulse_feed() may take 10 ms of a processor at 48 MHz, 480000 cycles. With so many instructions
- * it stays within them as long as one takes 1.6 cycles at most in the mean
+ * it stays within them as long as one takes 1.5 cycles at most in the mean
  * (docs/development/pulse.md).
  */
-#define INSTRUCTIONS_MAX 300000U
+#define INSTRUCTIONS_MAX 320000U
 #define STACK_MAX	 512U
 
 #define STACK_SIZE 2048U

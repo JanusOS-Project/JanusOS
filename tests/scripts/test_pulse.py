@@ -58,14 +58,34 @@ FAULTS = [
     ('beginning anew leaves what was believed',
      'belief[i] = usual(PULSE_BPM_MIN + i);',
      'belief[i] = belief[i] != 0 ? belief[i] : usual(PULSE_BPM_MIN + i);',
-     ['begin']),
+     ['faint', 'drifting']),
     ('the lamp is not followed',
      'follow_lamp(s->light);',
      '(void)follow_lamp;',
-     ['lamp']),
+     ['loose']),
     ('a loud second counts as much as the others',
      'if (work.loud[i] > limit) {',
      'if (false) {',
+     ['now and then']),
+    ('a loud second is looked at for as long as the others',
+     'if (still < SINCE || still == seconds)',
+     'if (still <= SECONDS)',
+     ['soon']),
+    ('the first look counts as little as the later ones',
+     '(past.first ? FIRST : 1)',
+     '1',
+     ['soon']),
+    ('the drift of the light is taken for change',
+     'change[i] -= sum / (int32_t)(2 * reach + 1);',
+     'sum /= (int32_t)(2 * reach + 1);',
+     ['drifting']),
+    ('the rate is that of some seconds ago',
+     'if (past.unseen == 0 && ',
+     'if (past.unseen > HOLD && ',
+     ['now']),
+    ('a hand that moves is taken for the rate of now',
+     'calm * 100U >= CALM * 256 * newer',
+     'calm >= newer',
      ['now and then']),
     ('the noise of the sensor is taken for change',
      'noise = noise < of ? noise : (uint32_t)of;',
@@ -96,7 +116,7 @@ class Pulse(unittest.TestCase):
         done = subprocess.run([tool], stdout=subprocess.PIPE, text=True, timeout=120)
         got = {name: int(n) for name, n in
                re.findall(r'^([a-z ]+): (\d+) failure\(s\)$', done.stdout, re.M)}
-        self.assertEqual(len(got), 26, done.stdout)
+        self.assertEqual(len(got), 29, done.stdout)
         self.assertEqual(done.returncode, 1 if sum(got.values()) else 0, done.stdout)
         return got, done.stdout
 

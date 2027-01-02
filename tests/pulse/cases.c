@@ -552,6 +552,114 @@ static void test_now_and_then(void)
 	}
 }
 
+/* Seconds until it is sure of the pulse, and how many it is sure of something else before */
+static unsigned until_sure(struct made *m, unsigned *wrong)
+{
+	struct pulse_second s;
+
+	for (unsigned n = 1; n <= 60; n++) {
+		struct pulse_rate r;
+
+		made_second(m, &s);
+		r = feed(&s);
+		if (r.confidence < PULSE_SURE)
+			continue;
+		if (abs(r.bpm - made_heart(m)) <= 5)
+			return n;
+		++*wrong;
+	}
+	return 99;
+}
+
+/* As weak as a watch may have it, 1 / 10000 of the light for each of pulse */
+static struct made made_weak(int bpm, int pulse)
+{
+	struct made m = made_rest(bpm);
+
+	m.light = 5600;
+	m.noise = 1;
+	m.pulse = pulse;
+	m.breathing = 10;
+	return m;
+}
+
+/* Who looks at the watch waits: for the first rate, and for the next once the hand is laid down */
+static void test_soon(void)
+{
+	static const unsigned moves[] = { 1, 4, 8 };
+	unsigned first = 0, again = 0, wrong = 0, hearts = 0;
+
+	for (int rate = 56; rate <= 120; rate += 4) {
+		struct made m = made_weak(rate, 6);
+
+		hearts++;
+		pulse_begin();
+		first += until_sure(&m, &wrong);
+		for (unsigned i = 0; i < sizeof(moves) / sizeof(moves[0]); i++) {
+			m = made_weak(rate, 4);
+			begin(&m, 25, 5);
+			m.waving = 300;
+			m.waved = 60;
+			go(&m, moves[i], 5);
+			m.waving = m.waved = 0;
+			again += until_sure(&m, &wrong);
+		}
+	}
+	if (wrong != 0 || first > 5 * hearts || again > 36 * hearts)
+		printf("  soon: of %u hearts, first after %u s, again after %u s, wrong %u\n",
+		       hearts, first, again, wrong);
+	CHECK(first <= 5 * hearts);
+	CHECK(again <= 36 * hearts);
+	CHECK_EQ(wrong, 0);
+}
+
+/* A heart that gets faster or slower is not some seconds ago */
+static void test_now(void)
+{
+	static const int rates[] = { 65, 80, 95 };
+	unsigned late = 0, seconds = 0;
+
+	for (unsigned i = 0; i < sizeof(rates) / sizeof(rates[0]) * 2; i++) {
+		struct made m = made_weak(rates[i / 2], 10);
+		struct pulse_second s;
+
+		begin(&m, 20, 5);
+		m.faster = i % 2 ? -75 : 75;
+		for (unsigned n = 0; n < 20; n++) {
+			int now;
+
+			made_second(&m, &s);
+			now = feed(&s).bpm * 100;
+			late += n < 5 ? 0 : (unsigned)abs(now - m.bpm);
+			seconds += n >= 5;
+		}
+	}
+	/* In hundredths of a beat a minute, of which it makes 75 in a second */
+	if (late > 300 * seconds)
+		printf("  now: %u off in the mean\n", late / seconds);
+	CHECK(late <= 300 * seconds);
+}
+
+/* An arm that sinks or turns lets the light drift by much more than a pulse moves it */
+static void test_drifting(void)
+{
+	static const int rates[] = { 75, 92, 110 };
+
+	for (unsigned i = 0; i < sizeof(rates) / sizeof(rates[0]); i++) {
+		struct made m = made_weak(rates[i], 6);
+		struct run r;
+
+		m.breaths = 500;
+		m.breathing = 300;
+		r = begin(&m, 120, 5);
+		if (r.wrong != 0 || r.sure < 105)
+			printf("  drifting, %d beats: first %u, sure %u, wrong %u\n", rates[i],
+			       r.first, r.sure, r.wrong);
+		CHECK_EQ(r.wrong, 0);
+		CHECK(r.sure >= 105);
+	}
+}
+
 /* ---------------------------------------------------------------- light without a pulse */
 
 enum nothing {
@@ -773,7 +881,7 @@ static void test_anything(void)
  * The same numbers on the host and on the watch's processor. Whoever changes what the module does
  * puts in what the host says, after judge.py has said that it is better, and QEMU must agree.
  */
-#define ANSWERS 0xe6ab8d65U
+#define ANSWERS 0x2fbec34bU
 
 static void test_same(void)
 {
@@ -833,6 +941,9 @@ void test_pulse(void)
 		{ "loose", test_loose },
 		{ "faint", test_faint },
 		{ "now and then", test_now_and_then },
+		{ "soon", test_soon },
+		{ "drifting", test_drifting },
+		{ "now", test_now },
 		{ "no pulse", test_no_pulse },
 		{ "gone", test_gone },
 		{ "another", test_another },
