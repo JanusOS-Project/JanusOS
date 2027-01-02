@@ -1153,7 +1153,10 @@ at a time and over a wrap of the uptime, and then 60 000 events in any order, in
 reason. `janus.services.heart` has the service on a watch with the sensor, which is a fake with a second every
 second while its light is on: each thing that holds a measurement back or ends it, a sensor that does not begin and
 one that ends, 10 000 events in any order, after each of which the light is off unless `health/hr_measure` says that it
-measures, and a restart. In `janus.services` the firmware has all of it and does not find the sensor, and in
+measures, and a restart. It counts readings into quarters with an open page, an arm that moves and steps, over
+midnight and with a clock that is set to and fro, and the resting rate of a day. `janus.services.heart_history`
+does so with the log: before the clock is set, over two restarts, and with a clock that has lost its time. It counts
+the appends: heart rates alone make none. In `janus.services` the firmware has all of it and does not find the sensor, and in
 `janus.services.no_health_sensor` it is not built in.
 
 `tests/heart_sim/` counts the beats that the [simulated sensor](../architecture/heart-rate.md#the-sensor) makes
@@ -1284,11 +1287,12 @@ suite for changes crossing layers.
 
 Review the [debugging guide](debugging.md) for evidence to collect on failures.
 
-## History of steps
+## History of steps and heart rates
 
 The history of steps has its tests in `tests/services`. `test_history.c` checks the
 arithmetic of buckets, a clock set forward and back, and the stored form without a
-clock or flash. `test_activity.c` runs the service, and `janus.services.history` runs
+clock or flash, and the same of heart rates, with a clock that is set 5000 times, the resting
+rate, a block from before there were any, and 20 000 broken ones. `test_activity.c` runs the service, and `janus.services.history` runs
 it over a restart with the log on the simulated NAND.
 
 ## Phone companion

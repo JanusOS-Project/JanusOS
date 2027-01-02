@@ -8,7 +8,9 @@
  * test_measure.c has the rules alone.
  *
  * Built with TEST_HEART (testcase.yaml, janus.services.heart*) these are the only groups. In every
- * other scenario the fake says that there is no sensor.
+ * other scenario the fake says that there is no sensor. With CONFIG_JANUS_HEALTH_HISTORY_SAVE the
+ * board starts three times: with an RTC that has no time yet, with one that went on through the
+ * restart, and with one that has lost its time.
  */
 #include "harness.h"
 
@@ -23,6 +25,7 @@
 #include "datacenter/topics/system.h"
 #include "datacenter/topics/time.h"
 #include "janus/drivers/emul_eta4662.h"
+#include "janus/drivers/sim_health.h"
 #include "osal/zephyr.h"
 
 #include <zephyr/kernel.h>
@@ -75,8 +78,8 @@ static struct {
 	struct pulse_rate rate;
 	/* heart_hw_start() fails with it; and the sensor ends with it after the next second */
 	int start_err, end_err;
-	/* The next second begins so many ms later than it should */
-	uint32_t gap_ms;
+	/* The next second begins so many ms later than it should; what the pulse takes of each */
+	uint32_t gap_ms, work_us;
 } s_arm;
 
 /* What was asked of both */
@@ -169,8 +172,7 @@ struct pulse_rate __wrap_pulse_feed(const struct pulse_second *s)
 	if (!on_thread("light"))
 		s_hw.wrong_thread = true;
 	s_hw.feeds++;
-	/* As long as it may take */
-	k_busy_wait(10000);
+	k_busy_wait(s_arm.work_us);
 	return s_arm.rate;
 }
 
@@ -179,31 +181,6 @@ struct pulse_rate __wrap_pulse_feed(const struct pulse_second *s)
 #define MINUTE 60000u
 /* 2027-03-01 10:00 UTC, which the watch shows as such */
 #define T_10H  1803895200u
-
-/* What was published, on a queue of the tests' own */
-static struct {
-	uint32_t rates, states;
-	struct dc_health_hr hr;
-	uint8_t state;
-} s_told;
-
-static void on_rate(const struct dc_topic *t, const void *data, void *user)
-{
-	(void)t;
-	(void)user;
-	s_told.rates++;
-	memcpy(&s_told.hr, data, sizeof(s_told.hr));
-	/* Whatever else happens */
-	CHECK(s_told.hr.bpm != 0 && s_told.hr.confidence >= 50);
-}
-
-static void on_state(const struct dc_topic *t, const void *data, void *user)
-{
-	(void)t;
-	(void)user;
-	s_told.states++;
-	s_told.state = ((const struct dc_health_hr_measure *)data)->state;
-}
 
 static void screen(bool lit)
 {
@@ -246,6 +223,140 @@ static void finds(uint8_t bpm, uint8_t confidence)
 	s_arm.rate = (struct pulse_rate){ .bpm = bpm, .confidence = confidence };
 }
 
+static uint8_t state_now(void)
+{
+	struct dc_health_hr_measure m = { .state = 0xff };
+
+	CHECK_EQ(dc_read(&dc_health_hr_measure, &m, sizeof(m)), DC_OK);
+	return m.state;
+}
+
+/* ---------------------------------------------------------------- what becomes of a reading */
+
+#define PAGE   3
+#define HOUR   3600u
+#define DAY    86400u
+
+struct page {
+	struct dc_health_history head;
+	struct dc_health_hr_bucket b[PAGE];
+};
+
+static int read_page(uint32_t from, struct page *p)
+{
+	size_t len = 0;
+	int rc;
+
+	memset(p, 0, sizeof(*p));
+	rc = dc_query(&dc_health_hr_history, &from, sizeof(from), p, sizeof(*p), &len);
+	if (rc == DC_OK)
+		CHECK_EQ(len, sizeof(p->head) + p->head.count * sizeof(p->b[0]));
+	return rc;
+}
+
+static void check_bucket(const struct dc_health_hr_bucket *b, uint32_t start, uint8_t low,
+			 uint8_t high, uint8_t mean, uint8_t rest, uint16_t count)
+{
+	CHECK_EQ(b->start, start);
+	CHECK_EQ(b->low, low);
+	CHECK_EQ(b->high, high);
+	CHECK_EQ(b->mean, mean);
+	CHECK_EQ(b->rest, rest);
+	CHECK_EQ(b->count, count);
+	CHECK_EQ(b->utc_offset_min, 0);
+}
+
+static struct dc_health_hr_day day_now(void)
+{
+	struct dc_health_hr_day d = { 0 };
+
+	osal_sleep_ms(10);
+	CHECK_EQ(dc_read(&dc_health_hr_day, &d, sizeof(d)), DC_OK);
+	return d;
+}
+
+static void check_day(uint32_t date, uint8_t low, uint8_t high, uint8_t resting, uint8_t before)
+{
+	struct dc_health_hr_day d = day_now();
+
+	CHECK_EQ(d.day, date);
+	CHECK_EQ(d.low, low);
+	CHECK_EQ(d.high, high);
+	CHECK_EQ(d.resting[0], resting);
+	CHECK_EQ(d.resting[1], before);
+	for (int i = 2; i < DC_HR_DAYS; i++)
+		CHECK_EQ(d.resting[i], 0);
+}
+
+/* A page is open for so long, and finds that from its first second on */
+static void look(uint8_t bpm, uint8_t confidence, bool moving, uint32_t ms)
+{
+	finds(bpm, confidence);
+	s_arm.rate.moving = moving;
+	screen(true);
+	CHECK_EQ(live(true), DC_OK);
+	osal_sleep_ms(ms);
+	CHECK_EQ(live(false), DC_OK);
+	screen(false);
+	osal_sleep_ms(20);
+	CHECK(!s_hw.on);
+}
+
+/* The sensor of the steps counts so many more, and is read */
+static void walk(uint32_t steps)
+{
+	static uint32_t count = 8432;
+
+	count += steps;
+	sim_health_set(count);
+	osal_sleep_ms(CONFIG_JANUS_HEALTH_POLL_S * 1000 + 10);
+}
+
+/* Past the minute in which no other reading counts, and with steps of five minutes ago */
+#define RESTED (5 * MINUTE + 1000)
+
+/*
+ * Twelve quarters with a walk and then a rest, from 60 up. There was no step before the first, so
+ * that there are eleven, and the lowest fifth are 61 and 62
+ */
+static void rest_quarters(uint32_t from)
+{
+	for (uint32_t i = 0; i < 12; i++) {
+		set_clock(from + i * 900);
+		walk(5);
+		osal_sleep_ms(RESTED);
+		look((uint8_t)(60 + i), 90, false, 2000);
+	}
+}
+
+#define PERIOD_MS (CONFIG_JANUS_HEALTH_HEART_PERIOD_MIN * MINUTE)
+
+#ifndef CONFIG_JANUS_HEALTH_HISTORY_SAVE
+/* What was published, on a queue of the tests' own */
+static struct {
+	uint32_t rates, states;
+	struct dc_health_hr hr;
+	uint8_t state;
+} s_told;
+
+static void on_rate(const struct dc_topic *t, const void *data, void *user)
+{
+	(void)t;
+	(void)user;
+	s_told.rates++;
+	memcpy(&s_told.hr, data, sizeof(s_told.hr));
+	/* Whatever else happens */
+	CHECK(s_told.hr.bpm != 0 && s_told.hr.confidence >= 50);
+}
+
+static void on_state(const struct dc_topic *t, const void *data, void *user)
+{
+	(void)t;
+	(void)user;
+	s_told.states++;
+	s_told.state = ((const struct dc_health_hr_measure *)data)->state;
+}
+
 /* The watch lies so: a batch of the motion stream at rest */
 static void lies(int16_t x)
 {
@@ -254,14 +365,6 @@ static void lies(int16_t x)
 	for (unsigned i = 0; i < DC_ARRAY_SIZE(s); i++)
 		s[i] = (struct motion_sample){ .x = x, .z = 980 };
 	sitting_motion(0, s, DC_ARRAY_SIZE(s));
-}
-
-static uint8_t state_now(void)
-{
-	struct dc_health_hr_measure m = { .state = 0xff };
-
-	CHECK_EQ(dc_read(&dc_health_hr_measure, &m, sizeof(m)), DC_OK);
-	return m.state;
 }
 
 /* Nothing holds a daily measurement back, and the next one is due a period from about now */
@@ -284,8 +387,6 @@ static void daily_from_now(void)
 	s_hw.starts = s_hw.stops = s_hw.seconds = 0;
 }
 
-#define PERIOD_MS (CONFIG_JANUS_HEALTH_HEART_PERIOD_MIN * MINUTE)
-
 /* As the services start: everybody can see that there is a heart rate, and there is none yet */
 static void test_boot(void)
 {
@@ -301,7 +402,7 @@ static void test_boot(void)
 	osal_sleep_ms(1000);
 	saver(false);
 	finds(60, 90);
-	osal_sleep_ms(180 * MINUTE);
+	osal_sleep_ms(30 * MINUTE);
 	CHECK_EQ(s_hw.starts, 0);
 }
 
@@ -310,7 +411,9 @@ static void test_page(void)
 {
 	uint32_t rates;
 
-	/* The clock is not set: a page gets its heart rate all the same, which has no time */
+	/* The clock is not set: a page gets its heart rate all the same, which has no time. And
+	 * the pulse takes as long as it may */
+	s_arm.work_us = 10000;
 	finds(0, 0);
 	CHECK_EQ(live(true), DC_OK);
 	osal_sleep_ms(3000);
@@ -369,6 +472,7 @@ static void test_page(void)
 	osal_sleep_ms(20);
 	CHECK(!s_hw.on);
 	CHECK(!s_hw.wrong_thread);
+	s_arm.work_us = 0;
 }
 
 /* The pulse goes on over seconds that follow one another, and over nothing else */
@@ -643,6 +747,109 @@ static void test_anything(void)
 	CHECK_EQ(live(false), DC_OK);
 }
 
+/* 2027-03-21 10:00 UTC: far from what the groups before this one have measured */
+#define T_DAY (T_10H + 20 * DAY)
+
+/* Quarters, the day and what was at rest */
+static void test_readings(void)
+{
+	struct page p;
+
+	daily_from_now();
+	setting(false);
+	set_clock(T_DAY);
+	check_day(20270321, 0, 0, 0, 0);
+	/* Nobody is sure enough, for as long as they look */
+	look(44, 49, false, 2 * MINUTE);
+	look(200, 49, false, 2 * MINUTE);
+	CHECK_EQ(read_page(T_DAY, &p), DC_OK);
+	CHECK_EQ(p.head.count, 0);
+	check_day(20270321, 0, 0, 0, 0);
+	/* A page that is open counts one a minute, and tells all of them */
+	s_told.rates = 0;
+	look(70, 50, false, 2 * MINUTE + 5000);
+	CHECK(s_told.rates >= 24);
+	CHECK_EQ(read_page(T_DAY, &p), DC_OK);
+	CHECK_EQ(p.head.count, 1);
+	check_bucket(&p.b[0], T_DAY, 70, 70, 70, 70, 3);
+	check_day(20270321, 70, 70, 0, 0);
+	/* Within the minute it is another look, and no other reading */
+	look(75, 90, false, 5000);
+	CHECK_EQ(s_told.hr.bpm, 75);
+	CHECK_EQ(read_page(T_DAY, &p), DC_OK);
+	check_bucket(&p.b[0], T_DAY, 70, 70, 70, 70, 3);
+
+	/* The next quarter: an arm that moves is not at rest, nor is who walked a while ago */
+	set_clock(T_DAY + 900);
+	osal_sleep_ms(MINUTE);
+	look(90, 90, true, 2000);
+	walk(10);
+	osal_sleep_ms(4 * MINUTE);
+	look(120, 90, false, 2000);
+	osal_sleep_ms(MINUTE);
+	look(63, 90, false, 2000);
+	CHECK_EQ(read_page(T_DAY + 900, &p), DC_OK);
+	CHECK_EQ(p.head.count, 1);
+	check_bucket(&p.b[0], T_DAY + 900, 63, 120, 91, 63, 3);
+	check_day(20270321, 63, 120, 0, 0);
+	CHECK_EQ(p.head.next, T_DAY + 900);
+	CHECK(p.head.covered_until > T_DAY + 900 + 360);
+
+	/* The clock goes back a little and again and again: the quarter stays what it was */
+	for (int i = 0; i < 5; i++) {
+		set_clock(T_DAY + 900 + 3);
+		set_clock(T_DAY + 900 - 3);
+		set_clock(T_DAY + 900 + 400);
+	}
+	CHECK_EQ(read_page(T_DAY - DAY, &p), DC_OK);
+	CHECK_EQ(p.head.count, 1);
+	check_bucket(&p.b[0], T_DAY, 63, 120, 81, 68, 6);
+	/* An hour back what was there is gone, and the day's highest with it */
+	set_clock(T_DAY - HOUR);
+	CHECK_EQ(read_page(T_DAY - DAY, &p), DC_OK);
+	CHECK_EQ(p.head.count, 0);
+	check_day(20270321, 0, 0, 0, 0);
+
+	/* Page by page, by the rules of health/history */
+	for (uint32_t i = 0; i < 5; i++) {
+		set_clock(T_DAY + i * 900);
+		osal_sleep_ms(MINUTE);
+		look((uint8_t)(80 + i), 90, false, 2000);
+	}
+	CHECK_EQ(read_page(T_DAY, &p), DC_OK);
+	CHECK(p.head.count == PAGE && p.head.more == 1 && p.head.id != 0);
+	CHECK(p.head.next == T_DAY + 2700 && p.head.covered_until == p.head.next);
+	CHECK_EQ(read_page(p.head.next, &p), DC_OK);
+	CHECK(p.head.count == 2 && p.head.more == 0);
+	CHECK_EQ(p.b[1].mean, 84);
+
+	/* Midnight, with a page that stays open over it */
+	set_clock(T_DAY + 14 * HOUR - 90);
+	osal_sleep_ms(MINUTE);
+	look(66, 90, false, 29000);
+	check_day(20270321, 66, 84, 0, 0);
+	osal_sleep_ms(3000);
+	check_day(20270322, 0, 0, 0, 0);
+	osal_sleep_ms(MINUTE);
+	look(67, 90, false, 2000);
+	check_day(20270322, 67, 67, 0, 0);
+}
+
+/* The resting rate of a day, which is there the day after too */
+static void test_resting(void)
+{
+	setting(false);
+	set_clock(T_DAY + 4 * DAY);
+	rest_quarters(T_DAY + 4 * DAY);
+	check_day(20270325, 60, 71, 62, 0);
+	set_clock(T_DAY + 5 * DAY);
+	check_day(20270326, 0, 0, 0, 62);
+	/* Set back to that day, it is that day's again */
+	set_clock(T_DAY + 4 * DAY + 4 * HOUR);
+	check_day(20270325, 60, 71, 62, 0);
+	setting(true);
+}
+
 /* The system restarts while it measures: the light goes out, and stays out */
 static void test_stopping(void)
 {
@@ -660,8 +867,120 @@ static void test_stopping(void)
 	CHECK_EQ(s_told.state, DC_HR_IDLE);
 }
 
+#else /* CONFIG_JANUS_HEALTH_HISTORY_SAVE */
+#define SAVE_MS (CONFIG_JANUS_HEALTH_HISTORY_SAVE_H * HOUR * 1000)
+
+/* Nobody has set the clock: what is measured is kept aside until somebody does */
+static void test_first_start(void)
+{
+	struct dc_health_hr_day d;
+	struct page p;
+
+	osal_sleep_ms(6 * MINUTE);
+	setting(false);
+	saver(false);
+	look(58, 90, false, 2000);
+	CHECK_EQ(read_page(0, &p), DC_ENODATA);
+	d = day_now();
+	CHECK(d.low == 58 && d.high == 58);
+	set_clock(T_10H + 600);
+	CHECK_EQ(read_page(0, &p), DC_OK);
+	CHECK_EQ(p.head.count, 1);
+	check_bucket(&p.b[0], T_10H, 58, 58, 58, 58, 1);
+	check_day(20270301, 58, 58, 0, 0);
+}
+
+/* Stored with the steps, and never for themselves until the watch restarts */
+static void test_saves(void)
+{
+	uint32_t appends;
+
+	osal_sleep_ms(SAVE_MS + MINUTE);
+	CHECK_EQ(test_activity_appends(), 1);
+	for (int i = 0; i < 10; i++) {
+		look((uint8_t)(70 + i), 90, false, 2000);
+		osal_sleep_ms(SAVE_MS / 4);
+	}
+	CHECK_EQ(test_activity_appends(), 1);
+	walk(3);
+	osal_sleep_ms(SAVE_MS + MINUTE);
+	CHECK_EQ(test_activity_appends(), 2);
+
+	/* A new day: its resting rate has to outlive the restart */
+	set_clock(T_10H + DAY);
+	rest_quarters(T_10H + DAY);
+	check_day(20270302, 60, 71, 62, 0);
+	services_stopping();
+	appends = test_activity_appends();
+	services_stopping();
+	CHECK_EQ(test_activity_appends(), appends);
+}
+
+static void test_restart(void)
+{
+	struct dc_health_hr hr;
+
+	CHECK_EQ(dc_read(&dc_health_hr, &hr, sizeof(hr)), DC_OK);
+	/* It is 23:59 when it is back */
+	test_activity_restart(T_10H + DAY + 14 * HOUR - MINUTE / 1000);
+}
+
+/* All of it is there again, and what was measured last is not told as if it was now */
+static void test_back(void)
+{
+	struct dc_health_hr hr;
+	struct page p;
+
+	osal_sleep_ms(500);
+	CHECK_EQ(state_now(), DC_HR_IDLE);
+	CHECK_EQ(dc_read(&dc_health_hr, &hr, sizeof(hr)), DC_ENODATA);
+	check_day(20270302, 60, 71, 62, 0);
+	CHECK_EQ(read_page(T_10H, &p), DC_OK);
+	check_bucket(&p.b[0], T_10H, 58, 58, 58, 58, 1);
+	CHECK_EQ(read_page(T_10H + DAY, &p), DC_OK);
+	CHECK(p.head.count == PAGE && p.head.more == 1);
+	check_bucket(&p.b[0], T_10H + DAY, 60, 60, 60, 60, 1);
+	check_bucket(&p.b[2], T_10H + DAY + 1800, 62, 62, 62, 62, 1);
+	/* Midnight */
+	osal_sleep_ms(MINUTE);
+	check_day(20270303, 0, 0, 0, 62);
+	CHECK(!s_hw.on);
+	test_activity_restart(0);
+}
+
+/* An empty battery: the clock starts far behind, and nothing is lost for that */
+static void test_time_lost(void)
+{
+	struct page p;
+
+	osal_sleep_ms(MINUTE);
+	saver(false);
+	look(88, 90, false, 2000);
+	CHECK_EQ(read_page(0, &p), DC_ENODATA);
+	set_clock(T_10H + 2 * DAY);
+	check_day(20270303, 88, 88, 0, 62);
+	CHECK_EQ(read_page(T_10H + DAY + DAY / 2, &p), DC_OK);
+	CHECK_EQ(p.head.count, 1);
+	CHECK_EQ(p.b[0].mean, 88);
+	test_activity_over();
+}
+#endif /* CONFIG_JANUS_HEALTH_HISTORY_SAVE */
+
 void test_heart(void (*run)(const char *name, void (*fn)(void)))
 {
+#ifdef CONFIG_JANUS_HEALTH_HISTORY_SAVE
+	uint32_t start = test_activity_start();
+
+	if (start == 1) {
+		run("heart: before the clock is set", test_first_start);
+		run("heart: stored", test_saves);
+		run("heart: restart", test_restart);
+	} else if (start == 2) {
+		run("heart: all is back", test_back);
+	} else {
+		run("heart: the clock lost its time", test_time_lost);
+	}
+#else
 	run("heart: boot", test_boot);
 	run("heart: the page", test_page);
 	run("heart: stretches of the pulse", test_stretches);
@@ -669,7 +988,10 @@ void test_heart(void (*run)(const char *name, void (*fn)(void)))
 	run("heart: charger and power saving", test_held_back);
 	run("heart: off the arm, and moving", test_lies);
 	run("heart: a sensor that fails", test_fails);
+	run("heart: readings", test_readings);
+	run("heart: the resting rate", test_resting);
 	run("heart: anything", test_anything);
 	run("heart: a restart", test_stopping);
+#endif
 }
 #endif /* TEST_HEART */

@@ -32,6 +32,12 @@ tests:
   janus.services.heart:
     timeout: 300
     extra_args: TEST_HEART=1
+  # And what it keeps over two restarts
+  janus.services.heart_history:
+    timeout: 300
+    extra_args: TEST_HEART=1
+    extra_configs:
+      - CONFIG_JANUS_HEALTH_HISTORY_SAVE=y
   # Storage left alone until attached, as on a trial run of Janus
   janus.services.user_later:
     extra_args: EXTRA_CFLAGS=-DTEST_USER_LATER

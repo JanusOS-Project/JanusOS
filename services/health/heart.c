@@ -116,6 +116,8 @@ static void on_second(const struct heart_second *s, int err, void *user)
 		s_left_known = sitting_pose(&s_left);
 	if (todo & MEASURE_TELL)
 		activity_heart(rate.bpm, rate.confidence);
+	if (todo & MEASURE_COUNT)
+		activity_heart_count(rate.bpm, !rate.moving);
 	settle();
 	osal_mutex_unlock(s_lock);
 }

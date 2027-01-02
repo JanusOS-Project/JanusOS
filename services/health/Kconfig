@@ -24,17 +24,19 @@ config JANUS_HEALTH_STEP_GOAL
 	  health/steps carries.
 
 config JANUS_HEALTH_HISTORY_DAYS
-	int "Days of steps kept, at least"
+	int "Days of steps and heart rates kept, at least"
 	range 7 31
 	default 8
 	help
 	  How many days health/history goes back: steps in quarters of an
 	  hour, for a phone that comes back after a while. A quarter
 	  without steps takes no room, so that they go back further
-	  than this. 768 bytes of RAM a day.
+	  than this. 768 bytes of RAM a day. On a watch that has the heart
+	  rate's sensor its history takes 1152 more, which one without it
+	  does not ask for.
 
 config JANUS_HEALTH_HISTORY_SAVE
-	bool "Keep the history of steps across a restart"
+	bool "Keep the history of steps and heart rates across a restart"
 	select JANUS_STORAGE_LOG
 	help
 	  Store the history in /user/health/ now and then and before a
@@ -50,7 +52,8 @@ config JANUS_HEALTH_HISTORY_SAVE_H
 	default 2
 	help
 	  What was counted since the last store is appended after so many
-	  hours, if there is any. A restart the system knows of stores the
+	  hours, if there is any. Heart rates go with the steps, and wait
+	  for some. A restart the system knows of stores the
 	  rest; one it does not, such as a crash, loses up to this much.
 	  Each append costs the flash about a block's erase.
 
@@ -60,9 +63,10 @@ config JANUS_HEALTH_HISTORY_FILE_KB
 	default 32
 	help
 	  When one file is full the other is emptied and used, so one full
-	  file must hold the days of JANUS_HEALTH_HISTORY_DAYS. A day of
-	  walking takes about 2 KB, stored every 2 hours, and each restart
-	  about 50 bytes.
+	  file must hold the days of JANUS_HEALTH_HISTORY_DAYS. A day with
+	  steps in every quarter of an hour takes 1.3 KB, stored every 2
+	  hours, one with heart rates in each 1.4 KB more, and each restart
+	  about 60 bytes.
 
 endif # JANUS_HEALTH_HISTORY_SAVE
 

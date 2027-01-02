@@ -306,6 +306,14 @@ static void runner(void *arg)
 	run("history: days", test_history_days);
 	run("history: stored form", test_history_blocks);
 	run("history: bad blocks", test_history_bad_blocks);
+	run("heart rates: count", test_rates_count);
+	run("heart rates: clock set", test_rates_set);
+	run("heart rates: clock set at random", test_rates_jumps);
+	run("heart rates: the day", test_rates_day);
+	run("heart rates: the resting rate", test_rates_resting);
+	run("heart rates: stored form", test_rates_blocks);
+	run("heart rates: all of it stored", test_rates_full);
+	run("heart rates: old and bad blocks", test_rates_bad_blocks);
 	run("activity: goal", test_activity_goal);
 	run("activity: history", test_activity_history);
 	run("activity: query", test_activity_query);
