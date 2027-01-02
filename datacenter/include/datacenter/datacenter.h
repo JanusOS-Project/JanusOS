@@ -390,6 +390,15 @@ int dc_publish(const struct dc_topic *t, const void *data, size_t size);
 int dc_read(const struct dc_topic *t, void *buf, size_t size);
 
 /**
+ * @brief Tell whether a state topic has a value, whatever it is.
+ *
+ * @param t A state topic.
+ * @return true if it has been published at least once. false if not, before dc_init(), and if
+ *         @p t is NULL, not a state topic or not in the table.
+ */
+bool dc_has_value(const struct dc_topic *t);
+
+/**
  * @brief Subscription callback.
  *
  * @param t    The topic.

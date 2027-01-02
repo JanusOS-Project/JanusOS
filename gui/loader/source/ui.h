@@ -168,8 +168,8 @@ enum ui_key {
 	UI_HIDDEN,
 	/* Values as shapes (docs/architecture/ui-format.md): a Gauge's kind, bar or ring; what is
 	 * filled, what is not, and the stub of an entry of 0; the width of a ring's line; whether
-	 * a change moves there; what a detent moves a Slider by; and the line across Bars, or the
-	 * subject with its value */
+	 * a change moves there; what a detent moves a Slider by; the line across Bars, or the
+	 * subject with its value; and the series of where each column of Bars begins */
 	UI_GAUGE_KIND,
 	UI_FILL_COLOR,
 	UI_TRACK_COLOR,
@@ -179,6 +179,7 @@ enum ui_key {
 	UI_STEP,
 	UI_MARK,
 	UI_MARK_BIND,
+	UI_FROM_BIND,
 	/* The size of an element under a finger, in percent */
 	UI_PRESSED_SCALE,
 };

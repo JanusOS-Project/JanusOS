@@ -10,6 +10,11 @@
  * GUI's: a picture of the pages, that picture made soft for the ground, and the stills of both
  * screens. The center's pages are boxes on its screen, each with the ground of its own behind what
  * it shows, so that one can slide over the other.
+ *
+ * A finger that draws it up does not wait for all of that. The pages have their picture for a swipe
+ * already, and it is made soft at an eighth of its size. What is left, the ground at its full size
+ * and the center on it, is made from the top down as far as the sheet has come up (sheet.c): what
+ * draws a part of a page has that part of the ground made first.
  */
 #include "control.h"
 
@@ -44,6 +49,8 @@ LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 
 /* The rows of a picture drawn in one step, some 4 ms on the watch */
 #define BAND_ROWS 96
+/* The center's, which have their part of the ground made as well */
+#define CENTER_ROWS 48
 /* The corners of the center on its way, those of the panel, behind which they go */
 #define RADIUS 64
 /* An application that is to be opened behind the center is waited for so long at most. In a
@@ -73,6 +80,7 @@ enum step {
 	STEP_BUILD,
 	STEP_CAPTURE,
 	STEP_BLUR,
+	/* Enough for a finger, and where the steps for one end: the sheet draws the rest */
 	STEP_SCREEN,
 	STEP_UNDER,
 };
@@ -97,6 +105,7 @@ static enum phase phase;
 static enum step step;
 static lv_obj_t *screen;
 static lv_draw_buf_t ground;
+/* It can be drawn: its rows are made as they are, if they are not there yet */
 static bool ground_ready;
 static struct gui_capture_job capture;
 static gui_surface_t picture;
@@ -192,6 +201,15 @@ static bool make_screen(void)
 	return true;
 }
 
+/* A part of a page is about to be drawn: the ground is made as far down as that goes */
+static void ground_wanted(lv_event_t *e)
+{
+	if (!ground_ready || !gui_blur_soft(&blur))
+		return;
+	(void)gui_blur_rows(&blur, gui_rows_drawn(e));
+	lv_draw_buf_flush_cache(&ground, NULL);
+}
+
 static void set_ground(lv_obj_t *box)
 {
 	/* Without memory for one the ground is dark all over */
@@ -229,6 +247,8 @@ static int build(unsigned int i)
 	lv_obj_set_scrollable(b->box, false);
 	lv_obj_set_hidden(b->box, i != 0);
 	set_ground(b->box);
+	if (!lv_obj_add_event_cb(b->box, ground_wanted, LV_EVENT_DRAW_MAIN_BEGIN, NULL))
+		goto fail;
 	view = gui_component_take(b->box, pages[i]->name, pages[i]->xml);
 	if (!view || pages[i]->built(view))
 		goto fail;
@@ -337,14 +357,21 @@ static void expect(void)
 	gui_still_pages(all, n);
 }
 
+/* The ground needs the pages' picture no more. It is their still, which the sheet takes only if it
+ * is shared with no one */
+static void put_picture(void)
+{
+	gui_surface_put(picture);
+	picture = 0;
+}
+
 static void drop_ground(void)
 {
 	void *pixels = ground.data;
 
 	gui_blur_cancel(&blur);
 	gui_capture_cancel(&capture);
-	gui_surface_put(picture);
-	picture = 0;
+	put_picture();
 	ground_ready = false;
 	for (unsigned int i = 0; i < PAGES; i++) {
 		if (built[i].box)
@@ -436,8 +463,10 @@ static bool draws(lv_obj_t *what, lv_obj_t *other)
 	lv_obj_t *const all[] = { what, other };
 
 	for (; drawn < DC_ARRAY_SIZE(all); drawn++, bands = 0) {
-		if (all[drawn] && gui_still_step(all[drawn], BAND_ROWS) == 0 &&
-		    ++bands < MOST_BANDS)
+		unsigned int rows = all[drawn] == screen && gui_blur_soft(&blur) ? CENTER_ROWS :
+										   BAND_ROWS;
+
+		if (all[drawn] && gui_still_step(all[drawn], rows) == 0 && ++bands < MOST_BANDS)
 			return true;
 	}
 	drawn = 0;
@@ -521,26 +550,23 @@ static void prepare(void)
 		if (rc == 0)
 			break;
 		step = rc > 0 && begin_ground() ? STEP_BLUR : STEP_SCREEN;
+		if (step == STEP_SCREEN)
+			put_picture();
 		break;
 	case STEP_BLUR:
 		rc = gui_blur_step(&blur);
-		if (rc == 0)
+		if (rc == 0 && !gui_blur_soft(&blur))
 			break;
-		if (rc > 0) {
-			lv_draw_buf_flush_cache(&ground, NULL);
-			ground_ready = true;
-			for (unsigned int i = 0; i < PAGES; i++) {
-				if (built[i].box)
-					set_ground(built[i].box);
-			}
-			gui_still_changed(screen);
+		ground_ready = rc >= 0;
+		for (unsigned int i = 0; i < PAGES; i++) {
+			if (built[i].box)
+				set_ground(built[i].box);
 		}
+		gui_still_changed(screen);
+		put_picture();
 		step = STEP_SCREEN;
 		break;
 	case STEP_SCREEN:
-		/* The still is the sheet's to take, which is not shared with anyone */
-		gui_surface_put(picture);
-		picture = 0;
 		if (!draws(screen, NULL))
 			step = STEP_UNDER;
 		break;
@@ -640,7 +666,7 @@ static void advance(void *unused)
 		/* That is where the finger, or the crown, went instead */
 		ready(false);
 	} else if (phase == AHEAD) {
-		if (step != STEP_UNDER) {
+		if (step < (finger ? STEP_SCREEN : STEP_UNDER)) {
 			prepare();
 			return;
 		}
@@ -735,6 +761,17 @@ static void near(bool down)
 	finger = false;
 }
 
+/* Whether the pages have their picture as they are now. They had it a moment ago, and what has
+ * changed since, as a second hand, is drawn at once: the finger is on its way already */
+static bool under_ready(void)
+{
+	for (int i = 0; i < 4; i++) {
+		if (!draws(layer_screen(), NULL))
+			return true;
+	}
+	return false;
+}
+
 /* It goes up, and the center with it, as soon as that is ready */
 static struct tr_run *rise(const struct gesture *g)
 {
@@ -751,7 +788,7 @@ static struct tr_run *rise(const struct gesture *g)
 	begin_ahead(true);
 	if (phase != AHEAD)
 		return NULL;
-	if (step != STEP_UNDER || draws(layer_screen(), NULL)) {
+	if (step < STEP_SCREEN || !under_ready()) {
 		/* What moves on the face holds still for its picture */
 		enter(AHEAD);
 		wanted = true;

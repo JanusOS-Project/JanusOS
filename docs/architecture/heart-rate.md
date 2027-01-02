@@ -299,19 +299,71 @@ It takes 1152 bytes of RAM a day, 9 KB with the usual eight days, and only on a 
 
 ## The page
 
-Three parts below each other, as in [Steps](steps.md):
+`wm/heart/` is a [system surface](system-surfaces.md), the last of the launcher's. Without the sensor there is
+none: `only_with` names `health/hr_measure`
+([only on some watches](system-surfaces.md#only-on-some-watches)).
 
-| Part | Content |
+Three parts below each other, in the measures of [Steps](steps.md) and moved like those:
+
+| Part | Content | From |
+| --- | --- | --- |
+| Now | The heart, which beats at the rate; the rate, large, and "BPM". Below it how old it is and what the sensor does | `health/hr`, `health/hr_measure` |
+| Today by Hour | For each hour a bar from its lowest to its highest reading; above it the day's range | `health/hr_history`, `health/hr_day` |
+| Resting Rate | Today's, large, and a dot for each of the last seven days, today's in the bright red | `health/hr_day` |
+
+What is under the heart goes by what the sensor does. No old reading looks like one of now:
+
+| State | The heart and the rate | Below it |
+| --- | --- | --- |
+| `LIVE` | Red, beating; white | "Current" |
+| `SEARCHING` | Dark and still; the last rate in grey | How old that is, "Measuring…" |
+| `NOT_WORN` | The same | How old that is, "Put your watch on" |
+| `FAILED` | The same | How old that is, "Couldn’t measure" |
+| `IDLE` | The same | How old that is |
+
+- Before the first reading there is ever, "--" stands for the rate, without an age, and while it measures the page
+  says to keep the arm still. `LIVE` without a reading yet counts as `SEARCHING`.
+- The age is "Just now" for a minute, then minutes, hours and days. Of a reading from before the clock was set, or
+  after which it was set back, nobody knows: "Earlier".
+- The [heart](ui-format.md#registered-widgets) goes on from where it is in its beat when the rate changes. None is left out
+  and none comes twice. At 60 beats a minute it takes 33 frames a beat of 18,700 px each, 9 % of the screen, and
+  470,000 instructions a frame on QEMU. Away from the screen and in the dark it takes none.
+- A chart goes from the ten below its lowest reading up, with a line in the middle and one at the top, each with its
+  number. An hour with a single reading has a dot. An hour or a day without one is left open.
+- Without a history, without a reading today and without a resting rate this week the page says so, each in its part.
+
+### When it asks to measure
+
+It sends `health/hr_live` 1 as it comes to the front and 0 as it leaves. The service ends it by itself in the dark,
+and [nobody tells a surface of the dark](system-surfaces.md#app-manager), as it stays in front. So the page follows
+`system/screen` from `enter` to `leave`, and with each light it sends 1 again.
+
+The screen stays lit until the first reading of a visit, at most 45 s, and then for its usual time
+(`wm_display_watch()`). A screen that got dark before there was one gives it another 45 s with the next light. A sensor
+that fails is not waited for. An arm that goes down ends it as ever.
+
+### What the topics hold
+
+The page binds the last rate to `health/hr`. The [controller](../../wm/heart/heart.c) publishes the rest:
+
+| Topic | Content |
 | --- | --- |
-| Now | The heart, which beats at the rate; the rate, large, and "BPM". Below it the state or how long ago |
-| Today | For each hour a bar from its lowest to its highest reading; above it the day's range |
-| Resting rate | Today's, large, and a point for each of the last seven days |
+| `heart/now` | The state, the pace of the heart (0 unless the rate is one of now), whether there is a rate, which kind of age it has, and whether to say what helps |
+| `heart/hours` | 24 beginnings and 24 ends of bars, the numbers at the three lines and what a full bar stands for, the day's lowest and highest |
+| `heart/week` | Seven values up to yesterday and seven with today's alone, the same numbers, today's resting rate, and seven weekdays |
 
-- It measures as it opens. The screen stays lit until the first reading, at most 45 s, and then for its usual
-  time.
-- It is a medical instrument no more than any watch. The page does not judge a rate, and there is no alarm for
-  a high or a low one: a wrong alarm is worse than none until there are readings of many people to judge it
-  by.
+The values of a [series](datacenter.md#series) count from the chart's foot. Both charts have a `state`: 0 without a
+history, 1 without a reading in it, 2 with some; the week 3 if today has one too.
+
+The history is read before a launch builds the page, as it comes to the front, with a new quarter of an hour or
+another offset from UTC, and when `health/hr_day` has another day or range. While readings come it is read once a
+minute, never with each of them. Hours are local ones by the offset in each bucket, as in
+[Steps](steps.md#what-the-topics-hold), whose way through a history it shares
+([wm/history/](../../wm/history/)).
+
+It is a medical instrument no more than any watch. The page does not judge a rate, and there is no alarm for
+a high or a low one: a wrong alarm is worse than none until there are readings of many people to judge it
+by.
 
 ## The phone
 

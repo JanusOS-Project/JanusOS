@@ -32,14 +32,13 @@ LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 
 /* 1 for on, as a Switch has it */
 struct switches {
-	uint8_t raise, vibration, daily, sit;
+	uint8_t raise, vibration, daily, sit, heart;
 };
 
 static const struct dc_field switch_fields[] = {
-	DC_FIELD(struct switches, raise, DC_BOOL),
-	DC_FIELD(struct switches, vibration, DC_BOOL),
-	DC_FIELD(struct switches, daily, DC_BOOL),
-	DC_FIELD(struct switches, sit, DC_BOOL),
+	DC_FIELD(struct switches, raise, DC_BOOL), DC_FIELD(struct switches, vibration, DC_BOOL),
+	DC_FIELD(struct switches, daily, DC_BOOL), DC_FIELD(struct switches, sit, DC_BOOL),
+	DC_FIELD(struct switches, heart, DC_BOOL),
 };
 
 DC_STATE_DEFINE(preferences_switches, "preferences/switches", struct switches, switch_fields);
@@ -65,6 +64,7 @@ static struct change {
 	CHANGE("vibration", dc_settings_haptics, "on"),
 	CHANGE("daily", dc_settings_quiet, "automatic"),
 	CHANGE("sit", dc_settings_sit, "on"),
+	CHANGE("heart", dc_settings_heart, "on"),
 	CHANGE("brightness", dc_settings_display, "brightness"),
 	CHANGE("timeout", dc_settings_display, "timeout_s"),
 	CHANGE("interval", dc_settings_sit, "interval_min"),

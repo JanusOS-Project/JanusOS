@@ -33,6 +33,12 @@
         <Label text="@settings.sit" textStyle="headline"/>
         <Label text="&#xE5CC;" width="16" style="open"/>
       </Row>
+      <!-- Only on a watch with the sensor -->
+      <Row id="heart" page="heart" height="84" style="row">
+        <When bind="watch.heart" equals="0" hidden="true"/>
+        <Label text="@settings.heart" textStyle="headline"/>
+        <Label text="&#xE5CC;" width="16" style="open"/>
+      </Row>
     </Scroll>
   </Container>
 </Page>

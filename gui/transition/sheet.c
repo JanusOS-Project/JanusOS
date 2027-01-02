@@ -8,6 +8,9 @@
  * does (slide.c). The screen a motion leads to is loaded as soon as that is known, with the view in
  * front of it: a press then finds it, long before the pictures are where they go.
  *
+ * The sheet's picture need not be there as it begins to come: it is drawn from the top down, always
+ * as far as it is in sight, so that a finger that draws it up does not wait for the rest.
+ *
  * The screen below gets dark as the sheet covers it, by the sheet's place alone: the same up and
  * down, on the spring and under a finger.
  */
@@ -31,6 +34,8 @@ LOG_MODULE_DECLARE(gui, CONFIG_JANUS_GUI_LOG_LEVEL);
 /* The screen below is black until so much of it is free, and has all its light with half of it */
 #define DARK_PX	  24
 #define LIGHT_PCT 50
+/* The rows of the sheet's picture that are drawn ahead with a frame, some 4 ms on the watch */
+#define ROWS 32
 
 /* The sheet's place is kept in 65536ths of a pixel */
 #define PX(y)	 (((y) + 0x8000) >> 16)
@@ -73,6 +78,43 @@ static int32_t way(const struct tr_run *r)
 	return r->w;
 }
 
+/* What of a screen is still to be drawn into its picture, as far down as so many rows: what a
+ * finger has changed of it, too. The view may be on that very screen, and is no part of it: it
+ * leaves itself out */
+static void renew(struct tr_run *r, int i, int32_t rows)
+{
+	if (!r->snap[i])
+		return;
+	r->apart = true;
+	still_update(r->obj[i], r->snap[i], rows);
+	r->apart = false;
+}
+
+/*
+ * The sheet's picture as far down as it is in sight with its top at y. Once a frame some rows more
+ * than before, while the sheet is low and a frame changes nothing but that: there is time for them
+ * then, and none once the screen below gets darker, all of it with each frame, which the next may
+ * be the first to do
+ */
+static void reveal(struct tr_run *r, int32_t y)
+{
+	int32_t rows = way(r) - y;
+
+	if (light(r, LV_MAX(0, y - ROWS)) == LV_OPA_COVER &&
+	    lv_tick_elaps(r->ahead_ms) >= CONFIG_LV_DEF_REFR_PERIOD) {
+		r->ahead_ms = lv_tick_get();
+		rows = LV_MAX(rows, r->rows + ROWS);
+	}
+	r->rows = LV_CLAMP(r->rows, rows, way(r));
+	renew(r, IN, r->rows);
+}
+
+/* Whether the sheet is in its place once the motion is over */
+static bool leads_up(const struct tr_run *r)
+{
+	return r->sliding && r->to ? r->up : !r->up;
+}
+
 /* The sheet's top that far below its place */
 static void place(struct tr_run *r, int32_t y)
 {
@@ -83,6 +125,9 @@ static void place(struct tr_run *r, int32_t y)
 	now = PX(r->y);
 	if (!r->view || now == before)
 		return;
+	/* On its way down it is there already, and nothing new of it is to be seen */
+	if (r->sliding ? leads_up(r) : r->up)
+		reveal(r, now);
 	lv_obj_get_coords(r->view, &changed);
 	/* The screen below changes above the sheet, too, while it gets darker or lighter */
 	if (light(r, now) == light(r, before))
@@ -90,12 +135,6 @@ static void place(struct tr_run *r, int32_t y)
 	gui_still_quiet(true);
 	lv_obj_invalidate_area(r->view, &changed);
 	gui_still_quiet(false);
-}
-
-/* Whether the sheet is in its place once the motion is over */
-static bool leads_up(const struct tr_run *r)
-{
-	return r->sliding && r->to ? r->up : !r->up;
 }
 
 /* A screen of the two goes, with its handlers. Its picture is still shown */
@@ -166,15 +205,6 @@ static void end(struct tr_run *r)
 	tell(r);
 }
 
-/* What a finger has changed of a screen shows in its picture. The view is on that very screen, and
- * no part of it: it leaves itself out */
-static void renew(struct tr_run *r, int i)
-{
-	r->apart = true;
-	still_update(r->obj[i], r->snap[i]);
-	r->apart = false;
-}
-
 static void frame(void *user, int32_t now, bool final)
 {
 	struct tr_run *r = user;
@@ -193,8 +223,8 @@ static void frame(void *user, int32_t now, bool final)
 			return;
 		}
 	}
-	if (r->view)
-		renew(r, up ? IN : OUT);
+	if (r->view && !up)
+		renew(r, OUT, STILL_ALL);
 	place(r, y);
 }
 
@@ -222,8 +252,9 @@ static bool pictures(struct tr_run *r)
 {
 	lv_area_t at;
 
-	for (int i = 0; i < 2; i++) {
-		r->snap[i] = still_take(r->obj[i]);
+	/* The one under it first: what is there for it already does not go for want of room then */
+	for (int i = OUT; i >= IN; i--) {
+		r->snap[i] = still_take(r->obj[i], i == IN ? r->rows : STILL_ALL);
 		if (!r->snap[i])
 			r->snap[i] = gui_capture(r->obj[i], LV_COLOR_FORMAT_RGB565);
 	}
@@ -272,6 +303,7 @@ struct tr_run *tr_sheet(lv_obj_t *sheet, lv_obj_t *under, bool up, int32_t radiu
 		r->kind = TR_KIND_SHEET;
 		r->w = lv_obj_get_height(sheet);
 		r->y = up ? FROM(r->w) : 0;
+		r->rows = up ? 0 : r->w;
 		r->radius[0] = radius;
 		for (int i = 0; i < 2; i++)
 			lv_obj_add_event_cb(r->obj[i], gone, LV_EVENT_DELETE, r);
@@ -291,6 +323,24 @@ struct tr_run *tr_sheet(lv_obj_t *sheet, lv_obj_t *under, bool up, int32_t radiu
 		go(r, true);
 	}
 	return r->active ? r : NULL;
+}
+
+int32_t tr_sheet_top(void)
+{
+	struct tr_run *r = NULL;
+
+	while ((r = tr_next(r)) != NULL) {
+		if (r->kind == TR_KIND_SHEET)
+			return PX(r->y);
+	}
+	return -1;
+}
+
+int32_t tr_behind(const struct tr_run *r, lv_point_t at)
+{
+	if (!tr_serial(r) || r->kind != TR_KIND_SHEET || !r->up)
+		return 0;
+	return LV_MAX(0, PX(r->grabbed) - at.y);
 }
 
 void tr_sheet_drag(struct tr_run *r, int32_t p)

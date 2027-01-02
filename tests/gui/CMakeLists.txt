@@ -49,6 +49,7 @@ target_sources(app PRIVATE
 	test_follow.c
 	test_honeycomb.c
 	test_breath.c
+	test_heart.c
 	test_transition.c
 	test_sheet.c
 	test_still.c
@@ -134,6 +135,8 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	test/xml/wrap.xml
 	test/xml/breath.xml
 	test/xml/breath_bad.xml
+	test/xml/heart.xml
+	test/xml/heart_bad.xml
 	apps/tapp/main.xml
 	# Only the /user error check stages this page (test_source.c)
 	apps/tuser/main.xml
@@ -215,6 +218,9 @@ janus_sys_files(BASE ${CMAKE_CURRENT_SOURCE_DIR}/sys FILES
 	test/xml/series_bars.xml
 	test/xml/series_most.xml
 	test/xml/series_mark.xml
+	test/xml/series_from.xml
+	test/xml/series_few.xml
+	test/xml/spans.xml
 	test/xml/series_none.xml
 	faces/fontface/face.txt
 	faces/fontface/face.xml

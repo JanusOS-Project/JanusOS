@@ -7,7 +7,8 @@ becomes the foreground and `leave` when the foreground moves away.
 - Leave counting, the goal and the history to the health service. Bind the count and the goal to
   `health/steps` in the page; do not copy them through the controller.
 - Keep the way from buckets to hours and days in `buckets.c`, without a clock, a topic or a lock,
-  and add a case to its table for each rule of the calendar.
+  and add a case to its table for each rule of the calendar. What holds for any history, the local
+  day of a bucket and reading page by page, is in `wm/history/`, which the heart rate has as well.
 - Put a bucket into the hour and the day of its own offset, never of the offset there is now.
 - Publish in `prepare` all that the page binds, and follow nothing yet: the launch shows the page
   before `enter`, or is given up without `leave`.

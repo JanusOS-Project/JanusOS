@@ -376,7 +376,7 @@ which they do not compile. The others expect the firmware's own launcher.
 |---|---|
 | `crown_pages` | The [page crown test](../architecture/input.md#page-crown-test-on-the-watch) on `hello3`'s pages |
 | `daily_pages` | What a day opens, in English and then in Chinese: the [control center](../architecture/control-center.md) over the face, a page of Settings, the launcher, [Steps](../architecture/steps.md) and a session of [Breathe](../architecture/breathing.md), its buttons and pages, and the side key, the crown and a pull down that end it, with what is under it as it was; the parts of Steps by the crown, also with a week made up; 24 s of a session with each pulse of its rhythm; the [reminder to get up and the step goal](../architecture/alerts.md) in the dark, gone by themselves; and Settings' pages for Do Not Disturb, the display, vibration, and health with the reminder, with those under them. No missing glyph, no page that does not open, the staging peak of each language in the log, and the settings put back. It takes 2 min 40 s |
-| `daily_speed` | The [performance budgets](../architecture/performance.md#budgets) for the same pages, with `-DCONFIG_JANUS_GUI_PROFILE=y`: the control center within 100 ms of the side key over the face, the launcher and a session of Breathe, also in the middle of a breath; its sheet, the content of Steps under a finger and the crown, and Breathe's flower at the pace of the launcher's grid |
+| `daily_speed` | The [performance budgets](../architecture/performance.md#budgets) for the same pages, with `-DCONFIG_JANUS_GUI_PROFILE=y`: the control center within 100 ms of the side key over the face, the launcher and a session of Breathe, also in the middle of a breath; its sheet, the content of Steps under a finger and the crown, and Breathe's flower at the pace of the launcher's grid; and the center drawn up by a quick finger that is first seen 45 px above the edge, in sight within 120 ms and under the finger within 240, with both times and the distance in the line |
 | `early_light` | The panel's [power before the light](../architecture/power-management.md#power-before-the-light): 100 turns of the wrist that come to nothing, one without an end, and raises with and without a turn before them, with the time from each to its first frame. An arm that is put back ends each of these looks, but not one at a watch that was used |
 | `launcher_settings` | Settings [opened from the launcher](../architecture/system-surfaces.md#watch-test) by a tap, the watch face by the crown, and both left by crown presses, with the icon of the one that was left in the middle |
 | `music` | [Now Playing](../architecture/now-playing.md) with the table in the phone's place, in an image without `companion.conf`: the sign on the face, the page by it and both ways back, a title that runs, the control center over that, the volume, a pause, the next track twice, the second one Chinese unless `JANUS_RAM_IMAGE_SKIP_FONTS` leaves its font out, and the page from the launcher. The log has how long each cover took from its bytes to the page and, with `-DCONFIG_JANUS_GUI_PROFILE=y`, the pace of the running title |
@@ -428,6 +428,27 @@ one. The tests' images get 0.5 MB of that back from LVGL's pool
 [pictures drawn ahead](../architecture/graphics.md#pages-at-rest) of a motion, so a
 speed is that of a watch with a large application open: a first motion may come some
 tens of milliseconds later than on an installed image, never sooner.
+
+#### A finger of one's own
+
+A table's finger does what its author thinks a finger does. What one on a wrist does
+`-DCONFIG_JANUS_GESTURE_LOG=y` shows, in any image, from RAM too: each press is printed 0.7 s after it
+is over, or as the next one begins, when it can hold up nothing any more
+(`CONFIG_JANUS_GESTURE_RECORD`, [record.c](../../gui/gesture/record.c)).
+
+```
+press 3: 0:205,449 11:206,439 21:207,429 31:209,419 41:210,409 51:211,399 71:214,379 81:214,369
+...
+press 3: up at 12: later; up again at 65: follows; let go at 310, 300 px on at 1000 px/s: goes all the way; lifted at 310
+press 3: moved at 66, a frame had it at 74, under the finger at 170
+```
+
+All times are in ms from when the finger went down. First come the points as the touch input made
+them, `ms:x,y`. Then what the finger asked for and when: which way, on trial or not, and whether
+somebody had something to follow it, was still making that ready or wanted none of it. The last
+line says when something moved first, when a frame with that was drawn, and when it was under the
+finger. Look at how far from the edge the first point is, how much the way goes aside, and how long
+it is from there to the second line's `follows`. 64 KB of the retained log hold some 60 presses.
 
 #### Speed tables from the flash
 
@@ -1069,6 +1090,12 @@ sight, below the alert that says so. `qemu_steps_*` compare the frames of a page
 with its first one. The shots are `steps_*.png`, some in Chinese and by the 12 hour clock, and one of
 a watch that counts nothing.
 
+`qemu_heart` opens the page of the [heart rate](../architecture/heart-rate.md#the-page) with the simulated
+sensor on a pulse of a known rate (`x heart rate 54`), so nothing between the light and the picture is set by
+hand. It waits for the rate, which takes 4 to 5 s, has two hours of a day measured, and goes through the three
+parts. `qemu_heart_beat` wants two frames half a beat apart to differ, `qemu_heart_rest` the same two to
+be equal off the arm (`x heart skin 0`). The light is off in the dark and as the page is left. At the end it turns the switch in Settings. The shots are `heart_*.png`.
+
 `qemu_music` opens [Now Playing](../architecture/now-playing.md) by the sign on the watch face, with the
 simulator's phone (`main/sim/fake_data.c`), which has a list of tracks: titles longer than their line, a
 radio without an end, one without a cover and one whose cover is broken. It pauses, goes from track to
@@ -1085,8 +1112,8 @@ Y1 SPEED` and `x finger tap X Y MS`. The points of a script wait for the GUI loo
 late looks as if it followed. This finger makes a point every 5 ms whatever the loop does, and [says
 at the end](../../ports/mps2/finger.c) when the page first moved, how far, and how far behind the
 finger it was. `page_motion.cmake` holds General and the three pages of Settings over it, a page of
-`hello3` and the root strip against the same limits, dragged slowly, at 600 px/s and fast, and
-closed by a tap. It fails when a page is drawn as its slide starts, when it jumps after the finger,
+`hello3` and the root strip, also from the part of the face that has the control center below, against the
+same limits, dragged slowly, at 600 px/s and fast, and closed by a tap. It fails when a page is drawn as its slide starts, when it jumps after the finger,
 or when what lies under the finger is drawn first. It runs with `--shift 4`, an instruction taking
 four times as long as in the other tests, as drawing then takes about as long as on the watch. The
 times compare one firmware with another and are no measurement of the watch.
@@ -1110,7 +1137,12 @@ tap, and has a reminder held back.
 a press to the sheet against a limit, and the frames of the sheet against the launcher's in the same
 run, and those of the sheet a finger draws up over the face against a limit: `x finger none MS`
 counts those of the next MS ms, whoever moves. What only calculates takes
-longer in this test than on the watch, so its time to the sheet is an upper one.
+longer in this test than on the watch, so its time to the sheet is an upper one. Four more fingers
+draw it up as one on a wrist does, `x finger swipe X0 Y0 X1 Y1 SPEED EVERY LOSE BEND REST`: first seen
+45 or 100 px above the edge, slow and quick, one of them going aside, with a point every 10 ms, each
+sixth lost, and the way bent. In each frame the sheet's edge is held against where the finger is by
+then. The line says when the sheet came into sight, how far apart the two were at first, at most, on
+average and last, and since when no farther than the finger goes in two frames.
 
 `qemu_strip_language` changes the language with `hello0` in the middle of
 the strip, to Chinese and back, and then with the face there and `hello0`

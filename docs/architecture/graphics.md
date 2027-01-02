@@ -194,6 +194,14 @@ one from the third pixel on. Three pixels are no drag yet, as any tap wobbles by
   gesture's, and nothing changes on the screen. In another one the page springs back, and
   the drag is what it would have been without the trial.
 
+What is not under the finger as the drag begins catches up with it. That is so for a page that was
+not there yet (`GESTURE_LATER`), by the way the finger has made without it, and for a
+[sheet](#a-sheet) that comes up, whose edge starts at the bottom of the screen and the finger some
+way above. How far it is behind goes to nothing within `JANUS_GESTURE_CATCH_MS`, 120 ms, fast at
+first, with each frame and also while the finger rests. So nothing jumps, and from then on finger and
+page are one to one. A page that is there at once has nothing to catch up with and moves by as much as
+the finger from the first pixel on. On trial nothing does, as the press may still be a tap.
+
 A finger that goes down where a drag from the edge may begin is likely to be one. The
 widget under it hears of it as soon as it is known what the finger does, and at the
 latest after `JANUS_GESTURE_EDGE_WAIT_MS`: as it lets go, moves another way or stays.
@@ -205,6 +213,13 @@ everywhere else a press shows in the next frame. What the drag would move can be
 ready from then on: the receiver hears once that none comes any more, `GESTURE_GONE`, as
 the finger lets go or stays until it is a hold.
 
+An edge is `JANUS_GESTURE_EDGE_PX` wide, 28 px. The glass sees a finger that comes over its rim
+late, and the quicker that is, the farther in. So the receiver is told how far from the edge the
+finger went down (`gesture.in`) and may take one from farther in, if nothing there wants a drag that
+way. For such a one it answers `GESTURE_SLANTED`: the finger does not go straight either, and a drag
+is away from the edge as long as it goes more than half as far that way as aside. A layer has both
+with its `reach` ([swiping along the strip](window-management.md#swiping-along-the-strip)).
+
 A page that slides by itself, after a tap or once the finger has let go, starts with speed, at
 least half as fast again as its average. After a tap it does so as if it had started a frame
 ago: its first frame shows where it is as that reaches the panel, not where it was when it was
@@ -214,7 +229,7 @@ As the finger lets go, a flick goes all the way, or back, the way it went last. 
 flick is at least `JANUS_GESTURE_FLICK_PX_S` fast on average over the drag's last
 100 ms and still as fast over the last 48 ms, so the few pixels a resting
 finger moves by as it rolls off the glass are none. Any other drag goes by how far
-it got (`JANUS_GESTURE_COMMIT_PCT`).
+it got (`JANUS_GESTURE_COMMIT_PCT`). Both are the finger's, also while the page still catches up.
 
 A press during a slide has to find the page the slide leads to. `tr_settle` ends the
 slide for its caller at once: the page is in its place, shown, and takes the press. On
@@ -240,6 +255,11 @@ are behind those. The screen it leads to is loaded at once and takes the input f
 finger, as that lets go. A sheet that is asked for while it is on its way turns
 round from where it is, with the speed it has. Without memory for the pictures the screen changes
 without a motion.
+
+The sheet's own picture need not be there as it begins to come up. It is drawn from the top down,
+always as far as the sheet is in sight, and 32 rows more with each frame while the sheet is low. Once
+the screen below gets darker a frame has no time left for that, and by then the rows are there. So a
+finger that draws a sheet up waits for no picture of it. On its way down nothing of it is drawn.
 
 A drag nobody takes stays LVGL's, for whatever uses the movement itself: a list scrolls, a
 `Picker` turns and a widget that follows the finger goes on getting `LV_EVENT_PRESSING` and
@@ -293,7 +313,7 @@ A receiver with nothing to slide in can answer for the drag, too, so that LVGL g
 - `GESTURE_TAKEN` takes a drag that is to move nothing.
 - `GESTURE_LATER` takes one whose page is still being built. The receiver is
   asked again at each point, and by `gesture_retry` once it has the page, which
-  then moves on from under the finger. A drag let go of before that, to go all the
+  then catches up with the finger. A drag let go of before that, to go all the
   way, still slides if the page comes within half a second and before the next
   press. It stays with the layer it was asked of; one opened meanwhile never gets it.
 
@@ -374,8 +394,12 @@ An owner that shows no page itself names the one it shows next with `gui_still_n
 launcher does for [what the crown would open](window-management.md#back-and-interruption). Its still
 is drawn at rest, or between the frames of a motion if it is needed soon, and before those of
 `gui_still_pages`. `gui_capture_step()` then hands out the still itself, held once more, instead of
-a copy. While anyone else holds it nothing is drawn into it: a change after that goes into a new
-picture, and the old one stays as it was seen.
+a copy. While anyone else holds it nothing is drawn into it: a change after that goes into a copy
+of it, and the old one stays as it was seen.
+
+A screen that shows nothing but one page which covers it has that page's still for its own, as the
+pages' screen has with an open page or the watch face in front. Who wants a picture of the screen,
+as the control center does, draws none.
 
 A page in sight tells its changes by the areas LVGL is to draw again. Those a slide causes by
 moving, showing and hiding whole pages say nothing about their content and do not count. LVGL

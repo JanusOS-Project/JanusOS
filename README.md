@@ -52,6 +52,7 @@ watch, and pair it with your Android phone. The same code runs in a simulator, s
 - **Close at hand.** The side key, or a swipe up on the watch face, opens the
   [control center](docs/architecture/control-center.md): flashlight, brightness, vibration,
   [Do Not Disturb](docs/architecture/quiet.md) and more.
+- **Your heart rate**, on a watch with the sensor: [now, through the day and at rest](docs/architecture/heart-rate.md#the-page).
 - **A minute to breathe.** [Breathe](docs/architecture/breathing.md) leads you by the motor, with your eyes closed.
 - **Your phone.** The [Android app](https://github.com/JanusOS-Project/Janus-App) sets the time and the language, copies
   the steps, and each finds the other. The watch shows [what the phone plays](docs/architecture/now-playing.md) and

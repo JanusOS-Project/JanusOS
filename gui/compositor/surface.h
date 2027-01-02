@@ -28,6 +28,8 @@ enum surface_need {
 bool surface_shared(gui_surface_t id);
 /* An RGB565 picture that nothing is drawn into yet, with one owner; 0 without room for it */
 gui_surface_t surface_blank(int32_t w, int32_t h, enum surface_need need);
+/* What one picture shows, into another as large that is nobody else's: whether it could be */
+bool surface_copy(gui_surface_t to, gui_surface_t from);
 /*
  * Draw what a list shows into the part clip of a picture that covers the area to; both in the
  * display's coordinates. For the picture's only owner, between two frames.

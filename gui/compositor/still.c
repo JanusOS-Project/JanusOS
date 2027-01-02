@@ -186,6 +186,46 @@ static bool moves(lv_obj_t *page)
 
 static void gone(lv_event_t *e);
 
+/*
+ * The still of the page that is all there is to see of another one, the screen it is on above all:
+ * NULL without such a page, or without a still of it. It lies in front, covers the other and lets
+ * nothing through, and so its picture is the other's as well
+ */
+static struct still *front(lv_obj_t *page)
+{
+	lv_area_t all, at;
+	lv_obj_t *obj = page;
+
+	lv_obj_get_coords(page, &all);
+	for (;;) {
+		uint32_t i = lv_obj_get_child_count(obj);
+		struct still *s;
+
+		while (i && lv_obj_is_hidden(lv_obj_get_child(obj, (int32_t)i - 1)))
+			i--;
+		if (!i)
+			return NULL;
+		obj = lv_obj_get_child(obj, (int32_t)i - 1);
+		lv_obj_get_coords(obj, &at);
+		if (!inside(&all, &at) || !inside(&at, &all) || !surface_plain(obj) ||
+		    lv_obj_get_style_opa_recursive(obj, 0) != LV_OPA_COVER)
+			return NULL;
+		s = find(obj);
+		if (s && s->picture)
+			return s;
+	}
+}
+
+/* The entry with the picture of a page, its own or that of the one in front of it: NULL without */
+static struct still *shown(lv_obj_t *page)
+{
+	struct still *s = find(page);
+
+	if (s && drawn(s))
+		return s->picture ? s : NULL;
+	return front(page);
+}
+
 /* The entry goes, and its still; a picture that is lent is the slide's */
 static void forget(struct still *s)
 {
@@ -326,9 +366,9 @@ static bool settled(const struct still *s, struct note *n)
 	return alone(n->obj);
 }
 
-/* Draw what is noted into a picture of the page, at most so many rows of it: 1 if that was all, 0
- * if not, -1 if it is no picture of the page */
-static int draw(struct still *s, gui_surface_t picture, unsigned int rows)
+/* Draw what is noted into a picture of the page, at most so many rows of it, and none from the row
+ * `end` on, which are left noted: 1 if nothing is, 0 if so, -1 if it is no picture of the page */
+static int draw(struct still *s, gui_surface_t picture, unsigned int rows, int32_t end)
 {
 	lv_area_t page, part, all;
 
@@ -344,20 +384,22 @@ static int draw(struct still *s, gui_surface_t picture, unsigned int rows)
 	}
 	lv_obj_get_coords(s->page, &page);
 	all = (lv_area_t){ 0, 0, lv_area_get_width(&page) - 1, lv_area_get_height(&page) - 1 };
-	while (s->count && rows) {
-		struct note *n = &s->notes[s->count - 1];
+	for (unsigned int i = s->count; i-- > 0 && rows;) {
+		struct note *n = &s->notes[i];
 
 		/* A widget that is out of sight in a list, before and after */
 		if (!clip(&n->at, &all)) {
-			s->count--;
+			*n = s->notes[--s->count];
 			continue;
 		}
+		if (n->at.y1 >= end)
+			continue;
 		part = n->at;
-		part.y2 = LV_MIN(part.y2, part.y1 + (int32_t)rows - 1);
+		part.y2 = LV_MIN3(part.y2, part.y1 + (int32_t)rows - 1, end - 1);
 		rows -= (unsigned int)lv_area_get_height(&part);
 		n->at.y1 = part.y2 + 1;
 		if (n->at.y1 > n->at.y2)
-			s->count--;
+			*n = s->notes[--s->count];
 		move(&part, page.x1, page.y1);
 		if (!gui_capture_refresh(picture, s->page, &part))
 			return -1;
@@ -416,6 +458,21 @@ static gui_surface_t blank(const struct still *s, bool ahead)
 	return picture;
 }
 
+/* Others show the picture, which is to change: the still goes on with a copy of it, a few ms
+ * instead of drawing all of the page. Without room for one it has none */
+static void separate(struct still *s, bool ahead)
+{
+	gui_surface_t own = blank(s, ahead);
+
+	if (!own || !surface_copy(own, s->picture)) {
+		gui_surface_put(own);
+		let_go(s);
+		return;
+	}
+	gui_surface_put(s->picture);
+	s->picture = own;
+}
+
 /* A step of a page's still, as gui_still_step() has it; ahead of any need for it, or not */
 static int advance(struct still *s, unsigned int rows, bool ahead)
 {
@@ -424,7 +481,7 @@ static int advance(struct still *s, unsigned int rows, bool ahead)
 	if (s->lent)
 		return -1;
 	if (s->picture && s->count && surface_shared(s->picture))
-		let_go(s);
+		separate(s, ahead);
 	if (!s->picture) {
 		if (lv_obj_get_style_bg_opa(s->page, 0) != LV_OPA_COVER || !surface_plain(s->page))
 			return -1;
@@ -433,7 +490,7 @@ static int advance(struct still *s, unsigned int rows, bool ahead)
 			return -1;
 		note_all(s);
 	}
-	rc = draw(s, s->picture, rows);
+	rc = draw(s, s->picture, rows, INT32_MAX);
 	if (rc < 0)
 		let_go(s);
 	return rc;
@@ -617,8 +674,10 @@ void gui_still_next(lv_obj_t *page, bool soon)
 
 int gui_still_step(lv_obj_t *page, unsigned int rows)
 {
-	struct still *s = page ? entry(page) : NULL;
+	struct still *s = page ? shown(page) : NULL;
 
+	if (page && !s)
+		s = entry(page);
 	if (!s)
 		return -1;
 	s->ready = lv_tick_get();
@@ -670,21 +729,33 @@ bool still_yield(void)
 	return yield(OPENING - 1);
 }
 
-gui_surface_t still_take(lv_obj_t *page)
+gui_surface_t still_take(lv_obj_t *page, int32_t rows)
 {
-	struct still *s = entry(page);
+	struct still *s = entry(page), *of;
 	gui_surface_t picture;
 
 	if (!s || s->lent)
 		return 0;
+	of = s->picture ? s : front(page);
+	if (of && of != s) {
+		memcpy(s->notes, of->notes, sizeof(s->notes));
+		s->count = of->count;
+		s->picture = of->picture;
+		of->picture = 0;
+		of->count = 0;
+	}
 	/* A slide draws in the picture as the page changes: not in one that others show */
 	if (s->picture && surface_shared(s->picture))
+		separate(s, false);
+	/* The steps to one begin with its memory alone */
+	if (!s->picture && rows < lv_obj_get_height(page))
+		(void)advance(s, 0, false);
+	if (s->picture && draw(s, s->picture, UINT16_MAX, rows) < 0)
 		let_go(s);
-	while (s->picture && s->count && advance(s, UINT16_MAX, false) == 0) {
-	}
 	picture = s->picture;
 	s->picture = 0;
-	s->count = 0;
+	if (!picture)
+		s->count = 0;
 	s->lent = true;
 	s->blind = moves(page);
 	return picture;
@@ -692,11 +763,11 @@ gui_surface_t still_take(lv_obj_t *page)
 
 int still_share(lv_obj_t *page, unsigned int rows, gui_surface_t *out)
 {
-	struct still *s = find(page);
+	struct still *s = shown(page);
 	bool moving = moves(page);
 	int rc;
 
-	if (!s || !s->picture || s->lent || (moving && !in_sight(s)))
+	if (!s || (moving && !in_sight(s)))
 		return -1;
 	see_again(s);
 	/* A layout that is due may yet move something of a page in sight */
@@ -714,14 +785,12 @@ int still_share(lv_obj_t *page, unsigned int rows, gui_surface_t *out)
 	return 1;
 }
 
-void still_update(lv_obj_t *page, gui_surface_t picture)
+void still_update(lv_obj_t *page, gui_surface_t picture, int32_t rows)
 {
 	struct still *s = find(page);
 
-	if (!s || !s->lent || !picture)
-		return;
-	while (s->count && draw(s, picture, UINT16_MAX) == 0) {
-	}
+	if (s && s->lent && picture)
+		(void)draw(s, picture, UINT16_MAX, rows);
 }
 
 void still_give(lv_obj_t *page, gui_surface_t picture)

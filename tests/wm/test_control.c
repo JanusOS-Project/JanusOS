@@ -26,6 +26,7 @@
 #include "datacenter/topics/settings.h"
 #include "datacenter/topics/system.h"
 #include "datacenter/topics/time.h"
+#include "gui/blur.h"
 #include "gui/compositor.h"
 #include "gui/gui.h"
 #include "gui/motion.h"
@@ -1278,6 +1279,10 @@ static void ways_out(void)
 /* ---------------------------------------------------------------- a finger from below */
 
 #define EDGE CONFIG_JANUS_GESTURE_EDGE_PX
+/* A finger may be seen first so far above the edge (wm/root/root.c) */
+#define BELOW 120
+#define CATCH CONFIG_JANUS_GESTURE_CATCH_MS
+#define FRAME CONFIG_LV_DEF_REFR_PERIOD
 /* Columns with something of the center in them, and frames */
 #define COLUMNS 3
 #define SHOTS	8
@@ -1294,6 +1299,35 @@ static void columns(uint16_t out[COLUMNS][PANEL_H])
 			out[i][y] = *(uint16_t *)lv_draw_buf_goto_xy(shot, at[i], y);
 	if (shot)
 		lv_draw_buf_destroy(shot);
+}
+
+/* The ground of the open center is all there, though its rows are made only as they come into
+ * sight: that of a picture of the face, blurred in one go. Nothing on the face has changed since */
+static void check_ground(unsigned int line)
+{
+	static const struct gui_blur_look look = { .radius = 22, .light = 128, .colour = 346 };
+	lv_obj_t *box = lv_obj_get_child(lv_screen_active(), 0);
+	const lv_draw_buf_t *ground = box ? lv_obj_get_style_bg_image_src(box, 0) : NULL;
+	lv_draw_buf_t *face = lv_snapshot_take(layer_screen(), LV_COLOR_FORMAT_RGB565);
+	lv_draw_buf_t *want = lv_draw_buf_create(PANEL_W, PANEL_H, LV_COLOR_FORMAT_RGB565, 0);
+	struct gui_blur_job job = { 0 };
+	int32_t other = 0;
+
+	CHECK(ground != NULL && face != NULL && want != NULL);
+	if (ground && face && want && !gui_blur_start(&job, face, want, &look)) {
+		while (gui_blur_step(&job) == 0) {
+		}
+		for (int32_t y = 0; y < PANEL_H; y++)
+			other += memcmp(lv_draw_buf_goto_xy(ground, 0, y),
+					lv_draw_buf_goto_xy(want, 0, y), PANEL_W * 2) != 0;
+		CHECK_EQ(other, 0);
+	}
+	if (other)
+		printf("  the ground, line %u\n", line);
+	if (face)
+		lv_draw_buf_destroy(face);
+	if (want)
+		lv_draw_buf_destroy(want);
 }
 
 /* How much of the center is there, in px from below, -1 if what is there is not its picture */
@@ -1337,6 +1371,162 @@ static void not_there(const char *name, unsigned int line)
 	CHECK(lv_screen_active() == layer_screen() || !strcmp(name, "control"));
 }
 
+/*
+ * A finger as it is on a wrist. It comes over the rim, and the glass sees it `in` px above the edge
+ * first. It goes `way` px up and `aside` across on a path that is not straight, at `speed` px/s and
+ * slower at the end, as the touch input reports it: 8 to 12 ms apart, and one of five is lost
+ */
+struct real {
+	int32_t in, way, aside, speed;
+	/* It rests so long before it lets go */
+	uint32_t rest;
+	/* It goes on and opens, or back */
+	bool opens;
+};
+
+static lv_point_t real_at(const struct real *f, uint32_t ms)
+{
+	int32_t all = f->way * 1000 / f->speed, t = LV_MIN((int32_t)ms, all);
+	int32_t gone = f->way * t / all, bend = 24 * t / all * (all - t) / all;
+
+	return (lv_point_t){ 120 + f->aside * t / all + bend, PANEL_H - f->in - gone };
+}
+
+/* How long it takes until the center moves, in ms, and until it is under the finger */
+static uint32_t rise_ms, under_ms;
+
+/*
+ * The edge of the center goes after the finger from its first frame on, nearer with each, and is
+ * under it to the px from a while on: as far as it goes, and as long as it rests. What becomes of
+ * it as the finger lets go is up to the finger, wherever the center has got to
+ */
+static void check_real(const struct real *f)
+{
+	static const uint32_t apart[] = { 8, 12, 10, 9, 11 };
+	uint32_t all = (uint32_t)(f->way * 1000 / f->speed) + f->rest, t0 = osal_time_ms(), due = 0;
+	lv_point_t at = real_at(f, 0);
+	int32_t behind = PANEL_H, before;
+	int failures = test_failures;
+	unsigned int n = 0;
+
+	rise_ms = under_ms = 0;
+	finger(0, at.x, at.y, true);
+	for (uint32_t t = 0; t < all; t = osal_time_ms() - t0) {
+		if (t >= due) {
+			due += apart[n % 5];
+			if (n++ % 5 != 3) {
+				at = real_at(f, t);
+				finger(0, at.x, at.y, true);
+			}
+		}
+		go(2);
+		if (tr_sheet_top() < 0 || (!rise_ms && tr_sheet_top() == PANEL_H))
+			continue;
+		rise_ms = rise_ms ? rise_ms : osal_time_ms() - t0;
+		before = behind;
+		behind = tr_sheet_top() - at.y;
+		/* The finger has gone on by a report's way meanwhile, two with one lost */
+		CHECK(behind >= 0 && behind <= before + f->speed * 24 / 1000 + 1);
+		if (!behind && !under_ms)
+			under_ms = osal_time_ms() - t0;
+		if (osal_time_ms() - t0 > rise_ms + CATCH + FRAME)
+			CHECK_EQ(behind, 0);
+	}
+	at = real_at(f, all);
+	finger(0, at.x, at.y, false);
+	if (f->opens)
+		opened(__LINE__);
+	else
+		gone("root", __LINE__);
+	printf("  from %d at %d px/s, %d up and %d across: moves after %u ms, there after %u\n",
+	       (int)f->in, (int)f->speed, (int)f->way, (int)f->aside, (unsigned int)rise_ms,
+	       (unsigned int)under_ms);
+	if (test_failures != failures)
+		printf("  that finger\n");
+}
+
+static void real_fingers(void)
+{
+	static const struct real fingers[] = {
+		{ 8, 300, 0, 300, 0, true },
+		{ 45, 300, 20, 300, 0, true },
+		{ 30, 300, -20, 600, 0, true },
+		{ 45, 320, 10, 1000, 0, true },
+		{ 60, 320, -10, 1500, 0, true },
+		/* At a shallow angle: nearly twice as far across as up, and more than that */
+		{ 45, 150, 260, 600, 0, true },
+		{ 60, 60, 230, 200, 0, false },
+		/* It rests on the way, a third of the way up by where it is, and below that */
+		{ 50, 150, 0, 900, 400, true },
+		{ 50, 80, 0, 900, 400, false },
+		{ 110, 300, 0, 800, 0, true },
+	};
+
+	for (size_t i = 0; i < DC_ARRAY_SIZE(fingers); i++) {
+		go(1500);
+		check_real(&fingers[i]);
+		if (!fingers[i].opens)
+			continue;
+		check_ground(__LINE__);
+		CHECK(side());
+		gone("root", __LINE__);
+	}
+	/* One that is off the glass before anything was ready has thrown it up all the same */
+	go(1500);
+	finger(0, 200, PANEL_H - 50, true);
+	for (int i = 1; i <= 3; i++)
+		finger(1, 200, PANEL_H - 50 - 40 * i, true);
+	finger(1, 200, PANEL_H - 170, false);
+	opened(__LINE__);
+	CHECK(side());
+	gone("root", __LINE__);
+
+	/* It is the finger's wherever that goes: over the upper edge, and back down again */
+	go(1500);
+	finger(0, 200, PANEL_H - 50, true);
+	for (int32_t y = PANEL_H - 60; y > 0; y -= 20) {
+		finger(0, 200, y, true);
+		go(12);
+	}
+	go(CATCH);
+	finger(0, 200, 0, true);
+	CHECK_EQ(tr_sheet_top(), 0);
+	for (int32_t y = 10; y < PANEL_H - 60; y += 30) {
+		finger(0, 200, y, true);
+		go(12);
+		CHECK_EQ(tr_sheet_top(), y);
+	}
+	go(200);
+	/* Most of the way down again, where it stays if let go */
+	finger(0, 200, PANEL_H - 100, true);
+	go(200);
+	CHECK_EQ(tr_sheet_top(), PANEL_H - 100);
+	finger(0, 200, PANEL_H - 100, false);
+	gone("root", __LINE__);
+	/* At the very top there is nothing left to move: it is open as the finger lets go */
+	go(1500);
+	finger(0, 200, PANEL_H - 50, true);
+	for (int32_t y = PANEL_H - 60; y > 0; y -= 20) {
+		finger(0, 200, y, true);
+		go(12);
+	}
+	finger(0, 200, 0, true);
+	go(200);
+	finger(0, 200, 0, false);
+	go(60);
+	CHECK(control_shown());
+	opened(__LINE__);
+	/* Pulled down it goes by as much as the finger, from wherever that is, as ever */
+	finger(0, 200, 150, true);
+	for (int i = 1; i <= 10; i++) {
+		finger(0, 200, 150 + 20 * i, true);
+		CHECK_EQ(tr_sheet_top(), 20 * i);
+		go(12);
+	}
+	finger(0, 200, 350, false);
+	gone("root", __LINE__);
+}
+
 static unsigned int s_hit;
 
 static void on_hit(lv_event_t *e)
@@ -1351,10 +1541,12 @@ static void from_below(void)
 {
 	static const int32_t moved_by[SHOTS] = { 4, 12, 60, 150, 300, 440, 200, 260 };
 	static uint16_t shots[SHOTS][COLUMNS][PANEL_H], center[COLUMNS][PANEL_H];
+	static const int32_t rows[] = { 250, PANEL_H - 6, PANEL_H - 60 };
 	struct osal_heap_stats heap;
 	lv_obj_t *button;
-	size_t used, along[2];
+	size_t used, along[3];
 	lv_area_t at;
+	int32_t behind = 6;
 
 	go(2000);
 	/* Made ready as the finger is there, unseen */
@@ -1375,8 +1567,15 @@ static void from_below(void)
 	CHECK(lv_screen_active() != layer_screen());
 	opened(__LINE__);
 	columns(center);
-	for (int i = 0; i < SHOTS; i++)
-		CHECK_EQ(drawn_up(shots[i], center), moved_by[i]);
+	check_ground(__LINE__);
+	/* By as much as the finger has moved, at first, and then under it, 6 px above the edge */
+	for (int i = 0; i < SHOTS; i++) {
+		int32_t now = moved_by[i] + 6 - drawn_up(shots[i], center);
+
+		CHECK(now >= 0 && now <= behind && (i || now == 6));
+		behind = now;
+	}
+	CHECK(behind <= 1);
 	CHECK(side());
 	gone("root", __LINE__);
 	go(2000);
@@ -1449,55 +1648,64 @@ static void from_below(void)
 	CHECK(side());
 	gone("root", __LINE__);
 
-	/* From one px higher it is nobody's; and along the edge the strip's */
-	CHECK(!up_from(PANEL_H - EDGE - 1, 300, 16));
+	/* From farther up it is nobody's; and along the edge the strip's */
+	CHECK(!up_from(PANEL_H - BELOW - 1, 300, 16));
 	go(600);
 	on_top("root", __LINE__);
-	for (int i = 0; i < 2; i++) {
-		swipe(360, i ? PANEL_H - 6 : 250, -100, 0, 6, 16, true);
+	for (int i = 0; i < 3; i++) {
+		swipe(360, rows[i], -100, 0, 6, 16, true);
 		go(400);
 		CHECK(tr_busy());
 		CHECK_EQ(osal_heap_stats(&heap), 0);
 		along[i] = heap.used;
-		finger(0, 260, i ? PANEL_H - 6 : 250, false);
+		finger(0, 260, rows[i], false);
 		go(900);
 		CHECK_EQ(root_index(), 0);
 	}
 	/* What was made ready of the center does not take the room of what moves instead */
-	CHECK(along[1] < along[0] + 64 * 1024);
-	swipe(360, PANEL_H - 6, -300, 0, 6, 16, false);
-	go(900);
-	CHECK_EQ(root_index(), 1);
-	/* On an application's page it is not there */
-	not_there("root", __LINE__);
-	CHECK_EQ(root_index(), 1);
-	swipe(50, PANEL_H - 6, 300, 0, 6, 16, false);
-	go(900);
-	CHECK_EQ(root_index(), 0);
+	CHECK(along[1] < along[0] + 64 * 1024 && along[2] < along[0] + 64 * 1024);
+	/* Also one that goes up a little on its way across, as a thumb does */
+	for (int i = 1; i < 3; i++) {
+		swipe(360, rows[i], -300, -130 * (i - 1), 6, 16, false);
+		go(900);
+		CHECK_EQ(root_index(), 1);
+		/* On an application's page it is not there */
+		not_there("root", __LINE__);
+		CHECK_EQ(root_index(), 1);
+		swipe(50, rows[i], 300, -130 * (i - 1), 6, 16, false);
+		go(900);
+		CHECK_EQ(root_index(), 0);
+	}
 
 	/* A tap at the edge is the face's, and so is a finger that stays. The center follows one
 	 * that wobbles, which is a tap all the same. Nothing is left of it */
 	button = lv_button_create(root_host(0));
 	lv_obj_set_size(button, 120, 24);
-	lv_obj_align(button, LV_ALIGN_BOTTOM_MID, 0, 0);
 	lv_obj_add_event_cb(button, on_hit, LV_EVENT_CLICKED, NULL);
-	lv_obj_update_layout(button);
-	lv_obj_get_coords(button, &at);
 	go(2000);
 	CHECK_EQ(osal_heap_stats(&heap), 0);
 	used = heap.used;
-	for (int i = 0; i < 4; i++) {
+	/* In the middle below, and in the corners above that, where the faces have something */
+	for (int i = 0; i < 12; i++) {
 		static const uint32_t down[] = { 10, 60, 250, 120 };
+		static const lv_align_t place[] = { LV_ALIGN_BOTTOM_MID, LV_ALIGN_BOTTOM_LEFT,
+						    LV_ALIGN_BOTTOM_RIGHT };
+		int how = i % 4;
+		int32_t x;
 
-		finger(0, 205, at.y1 + 12, true);
-		go(down[i]);
-		if (i >= 2) {
-			finger(0, 205, at.y1 + (i == 3 ? 7 : 12), true);
+		lv_obj_align(button, place[i / 4], 0, i / 4 ? -60 : 0);
+		lv_obj_update_layout(button);
+		lv_obj_get_coords(button, &at);
+		x = (at.x1 + at.x2) / 2;
+		finger(0, x, at.y1 + 12, true);
+		go(down[how]);
+		if (how >= 2) {
+			finger(0, x, at.y1 + (how == 3 ? 7 : 12), true);
 			go(20);
 		}
-		CHECK_EQ(lv_obj_has_state(button, LV_STATE_PRESSED), i == 2);
-		CHECK_EQ(tr_busy(), i == 3);
-		finger(0, 205, at.y1 + (i == 3 ? 7 : 12), false);
+		CHECK_EQ(lv_obj_has_state(button, LV_STATE_PRESSED), how == 2);
+		CHECK_EQ(tr_busy(), how == 3);
+		finger(0, x, at.y1 + (how == 3 ? 7 : 12), false);
 		go(400);
 		CHECK_EQ(s_hit, i + 1);
 		gone("root", __LINE__);
@@ -1506,6 +1714,13 @@ static void from_below(void)
 	CHECK_EQ(osal_heap_stats(&heap), 0);
 	CHECK(heap.used <= used + 4096);
 	lv_obj_delete(button);
+	/* And one that is held there has the faces to choose from */
+	finger(0, 60, PANEL_H - 60, true);
+	go(CONFIG_JANUS_GESTURE_HOLD_MS);
+	finger(0, 60, PANEL_H - 60, true);
+	comes("picker", __LINE__);
+	finger(0, 60, PANEL_H - 60, false);
+	closes("picker", "root", __LINE__);
 
 	/* What moves on the face holds still for the pictures alone */
 	s_turns.obj = lv_obj_create(layer_screen());
@@ -1515,7 +1730,6 @@ static void from_below(void)
 	CHECK(gui_motion_run(&s_turns.motion, on_frame, NULL));
 	turns_on(__LINE__);
 	finger(0, 205, PANEL_H - 6, true);
-	go(8);
 	CHECK(!gui_motion_busy());
 	go(300);
 	turns_on(__LINE__);
@@ -2453,6 +2667,7 @@ void test_control(void)
 	}
 	ways_out();
 	from_below();
+	real_fingers();
 	ways_back();
 	buttons();
 	brightness();

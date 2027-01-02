@@ -82,10 +82,17 @@ static bool valid_needs(const struct apps_desc *d)
 	return f && f->type == DC_U8 && (d->flags & APP_NO_ROOT);
 }
 
+/* The strip is made before the data center is, when nobody knows what the watch has */
+static bool valid_only_with(const struct apps_desc *d)
+{
+	return !d->only_with || (d->only_with->kind == DC_STATE && (d->flags & APP_NO_ROOT));
+}
+
 static bool valid_app(const struct apps_desc *d, bool (*exists)(const char *))
 {
 	if (!d || !d->name || !*d->name || strlen(d->name) >= RTM_NAME_MAX ||
-	    strchr(d->name, '/') || !valid_kind(d) || !valid_needs(d) || !d->pages || !d->npages ||
+	    strchr(d->name, '/') || !valid_kind(d) || !valid_needs(d) || !valid_only_with(d) ||
+	    !d->pages || !d->npages ||
 	    !rtm_app_topics_valid(d->name, d->topics, d->ntopics, d->events))
 		return false;
 	for (size_t i = 0; i < d->npages; i++) {
@@ -156,11 +163,16 @@ int apps_register(const struct apps_desc *const *items, size_t count)
 	return 0;
 }
 
+bool apps_present(const struct apps_desc *app)
+{
+	return app && (!app->only_with || dc_has_value(app->only_with));
+}
+
 const struct apps_desc *apps_find(const struct apps_catalog *catalog, const char *name)
 {
 	for (size_t i = 0; catalog && name && i < catalog->count; i++)
 		if (!strcmp(name, catalog->items[i]->name))
-			return catalog->items[i];
+			return apps_present(catalog->items[i]) ? catalog->items[i] : NULL;
 	return NULL;
 }
 

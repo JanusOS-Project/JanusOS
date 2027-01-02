@@ -8,6 +8,7 @@
  */
 #include "harness.h"
 
+#include "history/history.h"
 #include "steps/buckets.h"
 
 #include <string.h>
@@ -162,6 +163,14 @@ void test_buckets(void)
 		{ 2010, 3000 },	  { 8001, 10000 },   { 10001, 20000 }, { 60000, 60000 },
 		{ 60001, 60000 }, { 280000, 60000 },
 	};
+	static const struct {
+		uint32_t date;
+		uint8_t weekday;
+	} dates[] = {
+		{ 19700101, 4 }, { 20000229, 2 }, { 20240229, 4 }, { 20240301, 5 },
+		{ 20251231, 3 }, { 20260228, 6 }, { 20260301, 0 }, { 20270101, 5 },
+		{ 21000228, 0 }, { 21000301, 1 }, { 0, 0 },	   { 20261301, 0 },
+	};
 	struct steps_sums s;
 
 	for (size_t i = 0; i < DC_ARRAY_SIZE(cases); i++) {
@@ -180,6 +189,8 @@ void test_buckets(void)
 	steps_sums_begin(&s, 0, -300);
 	CHECK_EQ(steps_weekday(&s, 0), 4);
 	CHECK_EQ(steps_weekday(&s, 6), 3);
+	for (size_t i = 0; i < DC_ARRAY_SIZE(dates); i++)
+		CHECK_EQ(wm_history_date_weekday(dates[i].date), dates[i].weekday);
 
 	for (size_t i = 0; i < DC_ARRAY_SIZE(scales); i++)
 		CHECK_EQ(steps_scale(scales[i][0]), scales[i][1]);

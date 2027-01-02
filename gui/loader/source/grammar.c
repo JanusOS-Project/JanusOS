@@ -141,6 +141,7 @@ static const char *const names[] = {
 	[UI_STEP] = "step",
 	[UI_MARK] = "mark",
 	[UI_MARK_BIND] = "markBind",
+	[UI_FROM_BIND] = "fromBind",
 	[UI_PRESSED_SCALE] = "pressedScale",
 };
 
@@ -290,6 +291,7 @@ static bool allowed(enum ui_kind kind, enum ui_key key, bool root)
 	case UI_EMPTY_COLOR:
 	case UI_MARK:
 	case UI_MARK_BIND:
+	case UI_FROM_BIND:
 		return kind == UI_BARS;
 	/* What shows a finger in a way of its own has none for this */
 	case UI_PRESSED_SCALE:
@@ -583,6 +585,7 @@ static enum ui_error attribute(const struct ui_document *doc, struct ui_node *no
 	case UI_BIND:
 	case UI_MAX_BIND:
 	case UI_MARK_BIND:
+	case UI_FROM_BIND:
 		return *p && strlen(p) < 128 ? UI_OK : UI_RANGE;
 	case UI_OPTIONS:
 		return *p ? UI_OK : UI_RANGE;

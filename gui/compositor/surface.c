@@ -117,6 +117,21 @@ gui_surface_t surface_blank(int32_t w, int32_t h, enum surface_need need)
 	return allocate(w, h, LV_COLOR_FORMAT_RGB565, need);
 }
 
+bool surface_copy(gui_surface_t to, gui_surface_t from)
+{
+	struct slot *out = get(to), *in = get(from);
+
+	if (!out || !in || out->owners != 1 || out->buffer.header.w != in->buffer.header.w ||
+	    out->buffer.header.h != in->buffer.header.h ||
+	    out->buffer.header.stride != in->buffer.header.stride)
+		return false;
+	/* Not memcpy(), which in a build for size goes byte by byte */
+	lv_memcpy(out->buffer.data, in->buffer.data,
+		  (size_t)in->buffer.header.stride * in->buffer.header.h);
+	lv_draw_buf_flush_cache(&out->buffer, NULL);
+	return true;
+}
+
 /* A surface for an object, or for one pixel in divisor by divisor of it */
 static gui_surface_t allocate_for(lv_obj_t *obj, lv_color_format_t format, unsigned divisor)
 {
@@ -184,6 +199,15 @@ static void draw_part(lv_obj_t *obj, lv_draw_buf_t *buffer, const lv_area_t *to,
 	}
 	display->layer_head = head;
 	lv_refr_set_disp_refreshing(old);
+}
+
+int32_t gui_rows_drawn(lv_event_t *e)
+{
+	const lv_layer_t *layer = lv_event_get_layer(e);
+	lv_area_t at;
+
+	lv_obj_get_coords(lv_event_get_current_target(e), &at);
+	return LV_MIN(layer->_clip_area.y2, at.y2) - at.y1 + 1;
 }
 
 static void paint_list(lv_layer_t *layer, const void *of)

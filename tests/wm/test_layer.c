@@ -447,6 +447,43 @@ static void check_near(void)
 	layer_remove(&low);
 }
 
+/* A layer may have its drags from an edge from farther in, and going aside: it hears of a finger as
+ * far in, and has one that goes up to twice as far across as away from the edge. Any other layer's
+ * are as they were */
+static void check_reach(void)
+{
+	static const struct layer wide = {
+		.name = "wide", .rules = s_b_rules, .nrules = 3, .near = near, .reach = 100
+	};
+	static const struct layer usual = {
+		.name = "usual", .rules = s_b_rules, .nrules = 3, .near = near
+	};
+	int32_t h = lv_display_get_vertical_resolution(lv_display_get_default());
+
+	s_take = s_could = true;
+	for (int i = 0; i < 2; i++) {
+		int in = i ? CONFIG_JANUS_GESTURE_EDGE_PX : 100;
+
+		CHECK_EQ(layer_push(i ? &usual : &wide), 0);
+		s_near = s_over = 0;
+		finger(0, 100, h - in, true);
+		CHECK_EQ(s_near, 1);
+		finger(20, 100, h - in, false);
+		finger(0, 100, h - in - 1, true);
+		finger(20, 100, h - in - 1, false);
+		CHECK(s_near == 1 && s_over == 1);
+		/* The first of the two rules for up is the one from the edge */
+		check_drag(100, h - in, 0, -40, B_UP, true);
+		check_drag(100, h - in - 1, 0, -40, B_ANY_UP, true);
+		check_drag(100, h - 20, -60, -40, i ? -1 : B_UP, !i);
+		check_drag(100, h - 20, 60, -40, i ? -1 : B_UP, !i);
+		check_drag(100, h - 20, -100, -40, -1, false);
+		check_drag(100, h - in - 1, -60, -40, -1, false);
+		layer_remove(i ? &usual : &wide);
+	}
+	s_take = false;
+}
+
 void test_layer(void)
 {
 	s_page[0] = page();
@@ -460,6 +497,7 @@ void test_layer(void)
 
 	check_stack();
 	check_near();
+	check_reach();
 	check_dark();
 	check_used();
 	check_watched();

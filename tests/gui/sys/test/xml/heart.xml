@@ -1,0 +1,11 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  A Heart bound to a rate of its page (test_heart.c).
+-->
+<Page version="2" width="100%" height="100%" background="0x000000" backgroundOpacity="255"
+    borderWidth="0" padding="0" radius="0" scrollable="false">
+  <Heart id="heart" x="60" y="40" width="104" height="96" bind="h.rate" beating="0xff0000"
+      resting="0x0000ff"/>
+</Page>

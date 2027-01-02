@@ -36,6 +36,7 @@
 
 #include "lvgl.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -78,7 +79,7 @@ struct gui_blur_job {
  * edge gets dark. Its light changes gradually, by a pattern of two neighbouring colours where
  * RGB565 has none between.
  * @param job Zero-initialized or finished job. One that is on its way is given up.
- * @param src Kept, with its pixels unchanged, until the job is over.
+ * @param src Kept, with its pixels unchanged, until gui_blur_soft() or the job is over.
  * @param dst Kept until the job is over. Its pixels are undefined until then.
  * @param look Copied.
  * @return Zero, or -1 for a picture of another format, a look out of range or no memory: about
@@ -93,6 +94,23 @@ int gui_blur_start(struct gui_blur_job *job, const lv_draw_buf_t *src, lv_draw_b
  *         -1 without a job.
  */
 int gui_blur_step(struct gui_blur_job *job);
+/**
+ * @brief Tell whether the soft picture is there but for its size.
+ *
+ * The source is not needed from then on, and what is left is to enlarge it, which is most of the
+ * work. gui_blur_step() goes on with that, from the top down, or gui_blur_rows() does, for whoever
+ * shows the upper part first.
+ * @param job Any job.
+ * @return Also false for a job that is over.
+ */
+bool gui_blur_soft(const struct gui_blur_job *job);
+/**
+ * @brief Do as much of the work as some rows of the result need.
+ * @param job Job for which gui_blur_soft() is true.
+ * @param rows How many rows from the top are to be done; those that are cost nothing.
+ * @return As for gui_blur_step().
+ */
+int gui_blur_rows(struct gui_blur_job *job, int32_t rows);
 /**
  * @brief Give up a job and its memory.
  * @param job Any job, also one that is over.

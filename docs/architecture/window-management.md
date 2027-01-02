@@ -12,6 +12,7 @@
 | [Settings](../../wm/settings/) | What the Settings [system surface](system-surfaces.md) does while it is in front | Static descriptor; controller state from `enter` to `leave` |
 | [Steps](../../wm/steps/) | What the [steps](steps.md) of the hours and the days are, while it is in front | The same |
 | [Breathe](../../wm/breathe/) | Where a [session](breathing.md) is, until it is left | The same, and the minutes chosen last |
+| [Heart Rate](../../wm/heart/) | When the sensor [measures for the page](heart-rate.md#the-page) and for how long the screen waits; what the day and the week are | The same as Steps, only on a watch with the sensor |
 | [Now Playing](../../wm/music/) | What the [player](now-playing.md) shows and asks of the phone, while it is in front | The same; two pictures until `leave` |
 
 The strip that [main](../../main/main.c) makes of the catalog places a system face alongside app
@@ -58,7 +59,10 @@ A drag up from the lower edge is the provider's (`near` and `rise` of `struct ro
 says for the place in the middle whether it has a use for it. Navigation has one on the
 watch face, for the [control center](control-center.md#a-finger-from-below). On any other
 page the press is LVGL's, without the wait for a drag from an edge. A layer hears of a finger near
-an edge that one of its rules is for (`struct layer`'s `near`), and that it is over.
+an edge that one of its rules is for (`struct layer`'s `near`), and that it is over. How near is
+`JANUS_GESTURE_EDGE_PX`, or the layer's `reach`: the root has one of 120 px, as on the face
+nothing else is for a drag up, and a finger that comes over the rim is seen late. With a reach of its
+own a layer's drag may also go up to twice as far aside as away from the edge.
 
 ## The strip in another language
 

@@ -19,6 +19,12 @@
  * comes and goes on after it. What has no budget is logged alone: a detent's way to the first
  * motion, and the start of a session.
  *
+ * Last a quick finger draws the center up, first seen some way above the edge as one that comes
+ * over the rim is. The table looks itself how far the sheet's edge is from it, at each turn of the
+ * gui thread, and its line says when the sheet moved first, from when on it was under the finger,
+ * and how far off it was at most and last. What a real finger does CONFIG_JANUS_GESTURE_RECORD
+ * prints.
+ *
  * A new surface is an OPEN() with the time for the first and a DRAG() or TURN() for what moves.
  */
 #include "../watch_steps.h"
@@ -27,12 +33,15 @@
 #include "datacenter/datacenter.h"
 #include "datacenter/fields.h"
 #include "gui/breath.h"
+#include "gui/transition.h"
 #include "lvgl.h"
 #include "osal/time.h"
 #include "wm/layer.h"
 
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
+#include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 
 #ifndef CONFIG_JANUS_TEST_APPS
@@ -50,6 +59,16 @@
  * the next one the flower is on its way, in ms */
 #define HELD_MS	 100
 #define LARGE_MS 1500
+/* The finger from below: how far above the edge it is seen first, its way, in px, its speed, in
+ * px/s, and the time from a point to the next, in ms. And what it has to get: the sheet, and the
+ * sheet's edge no farther off than it goes itself in two frames, so many ms after the touch */
+#define RIM_PX	  45
+#define WAY_PX	  300
+#define SPEED	  1000
+#define POINT_MS  10
+#define NEAR_PX	  (SPEED * 35 / 1000)
+#define DRAWN_MS  120
+#define CAUGHT_MS 240
 /* How many detents a part of Steps is high (assets/system/steps/root.xml) */
 #define STEPS_PART 7
 /* How long the pace goes back at most: the last 128 frames (trace/ui.c), in ms */
@@ -134,6 +153,73 @@ static int press_in_breath(void)
 	}
 	down = osal_time_ms();
 	return ws_side_key(true) ? -EIO : 1;
+}
+
+/* What the sheet did under the finger from below: when it came into sight, and since when it has
+ * been near it, in ms after the touch, -1 for never; its distance at most, and last */
+static struct {
+	int moved, caught, most, last;
+} s_sheet;
+
+static void look_at_sheet(int ms, int32_t finger)
+{
+	int32_t top = tr_sheet_top();
+	int apart = (int)(top - finger);
+
+	if (top < 0 || top >= lv_display_get_vertical_resolution(lv_display_get_default())) {
+		return;
+	}
+	if (s_sheet.moved < 0) {
+		s_sheet.moved = ms;
+	}
+	if (abs(apart) > NEAR_PX) {
+		s_sheet.caught = -1;
+	} else if (s_sheet.caught < 0) {
+		s_sheet.caught = ms;
+	}
+	s_sheet.most = MAX(s_sheet.most, abs(apart));
+	s_sheet.last = apart;
+}
+
+/* A point is where the finger is by then: one that the gui thread is late for is lost */
+static int draw_up(void)
+{
+	static uint32_t down, next;
+	lv_display_t *disp = lv_display_get_default();
+	int32_t y = lv_display_get_vertical_resolution(disp) - RIM_PX;
+	uint32_t ms;
+	int px, rc;
+
+	if (!next) {
+		down = osal_time_ms();
+		memset(&s_sheet, 0, sizeof(s_sheet));
+		s_sheet.moved = s_sheet.caught = -1;
+	}
+	ms = osal_time_ms() - down;
+	px = MIN((int)(ms / POINT_MS) * POINT_MS * SPEED / 1000, WAY_PX);
+	look_at_sheet((int)ms, y - px);
+	if (ms < next) {
+		return 1;
+	}
+	next = (ms / POINT_MS + 1) * POINT_MS;
+	rc = ws_touch(lv_display_get_horizontal_resolution(disp) / 2 + px / 20, y - px,
+		      px < WAY_PX);
+	if (!rc && px < WAY_PX) {
+		return 1;
+	}
+	next = 0;
+	if (rc) {
+		(void)ws_touch(0, 0, false);
+	}
+	return rc;
+}
+
+static bool followed(char *note, size_t size)
+{
+	snprintk(note, size, "drawn %d ms, caught %d ms, off %d, last %d px", s_sheet.moved,
+		 s_sheet.caught, s_sheet.most, s_sheet.last);
+	return s_sheet.moved >= 0 && s_sheet.moved <= DRAWN_MS && s_sheet.caught >= 0 &&
+	       s_sheet.caught <= CAUGHT_MS;
 }
 
 /* The control center over the destination front_, and what is under it as it goes. pace_ is the
@@ -234,6 +320,15 @@ static const struct ws_step s_steps[] = {
 	PRESS("27 breathe press", "launched", "launcher", AGAIN),
 	/* The grid slides back to the face's icon, and the face opens */
 	PRESS("28 launcher press", "launcher", "root", AGAIN),
+	{ .what = "29 quick finger from below",
+	  .event = WS_ACTION,
+	  .action = draw_up,
+	  .layer = "control",
+	  .front = ws_none,
+	  .target = "list",
+	  .until = center_up,
+	  .check = followed },
+	UNDER("30 side key again", "root", ws_none, 0),
 };
 
 const struct ws_test ws_table = {

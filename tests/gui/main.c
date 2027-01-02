@@ -70,10 +70,9 @@ static const struct dc_field edit_fields[] = {
 DC_STATE_DEFINE(tapp_edit, "tapp/edit", struct test_edit, edit_fields);
 
 static const struct dc_field shape_fields[] = {
-	DC_FIELD(struct test_shapes, value, DC_S32),
-	DC_FIELD(struct test_shapes, most, DC_S32),
-	DC_FIELD(struct test_shapes, mark, DC_S32),
-	DC_FIELD(struct test_shapes, hours, DC_U16S),
+	DC_FIELD(struct test_shapes, value, DC_S32), DC_FIELD(struct test_shapes, most, DC_S32),
+	DC_FIELD(struct test_shapes, mark, DC_S32),  DC_FIELD(struct test_shapes, hours, DC_U16S),
+	DC_FIELD(struct test_shapes, from, DC_U16S), DC_FIELD(struct test_shapes, few, DC_U16S),
 };
 
 DC_STATE_DEFINE(test_shapes, "test/shapes", struct test_shapes, shape_fields);
@@ -231,6 +230,7 @@ static void runner(void *arg)
 	run("breath: time", test_breath);
 	run("breath: picture", test_breath_picture);
 	run("breath: element", test_breath_element);
+	run("heart", test_heart);
 	run("transition", test_transition);
 	run("sheet", test_sheet);
 	run("pictures of pages at rest", test_still);

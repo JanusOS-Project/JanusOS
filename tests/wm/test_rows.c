@@ -12,6 +12,7 @@
 #include "harness.h"
 #include "settings_pages.h"
 
+#include "datacenter/datacenter.h"
 #include "gui/preload.h"
 #include "settings/settings.h"
 #include "src/misc/lv_text_private.h"
@@ -38,6 +39,7 @@ static const struct line {
 	{ "root", "health", 0xe87d, 0xd62e7c, "Health", "健康", "Health", "健康" },
 	{ "root", "general", 0xe8b8, 0x6e6e73, "General", "通用", "General", "通用" },
 	{ "health", "sit", 0, 0, "Reminder to Get Up", "久坐提醒", "Get Up", "久坐提醒" },
+	{ "health", "heart", 0, 0, "Heart Rate", "心率", "Heart Rate", "心率" },
 	{ "general", "about", 0, 0, "About", "关于", "About", "关于" },
 	{ "general", "datetime", 0, 0, "Date & Time", "日期与时间", "Date & Time", "日期与时间" },
 	{ "general", "language", 0, 0, "Language", "语言", "Language", "语言" },
@@ -218,12 +220,42 @@ static struct pm_page *start_from(const char *name)
 	return base;
 }
 
+/* The row about the heart rate only on a watch with the sensor, as Settings finds it when it comes
+ * to the front; the others stay where they are. test_registry() has published what says so */
+static void only_with_sensor(void)
+{
+	static const uint8_t none[8];
+	const struct dc_topic *watch = NULL;
+	struct pm_page *base = start_from("health");
+	lv_obj_t *page, *row;
+
+	for (size_t i = 0; i < settings_desc.ntopics; i++)
+		if (!strcmp(settings_desc.topics[i]->name, "preferences/watch"))
+			watch = settings_desc.topics[i];
+	CHECK(watch && watch->size <= sizeof(none));
+	if (!watch || base == NULL)
+		return;
+	page = pm_page_host(base);
+	row = part(page, "heart");
+	CHECK_EQ(dc_publish(watch, none, watch->size), DC_OK);
+	run_for(20);
+	CHECK(row && lv_obj_is_hidden(row));
+	lv_obj_update_layout(page);
+	CHECK_EQ(lv_obj_get_y(part(page, "sit")), 0);
+	CHECK_EQ(settings_desc.system->enter(), 0);
+	run_for(20);
+	settings_desc.system->leave();
+	CHECK(row && !lv_obj_is_hidden(row));
+	pm_page_drop(base);
+}
+
 void test_rows(void)
 {
 	struct pm_page *base;
 	lv_obj_t *root;
 
 	publish_language("en");
+	only_with_sensor();
 	base = start_from("root");
 	if (base == NULL)
 		return;

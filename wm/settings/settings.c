@@ -17,6 +17,8 @@
 #include "automatic.h"
 #include "change.h"
 #include "datacenter/datacenter.h"
+#include "datacenter/fields.h"
+#include "datacenter/topics/health.h"
 #include "datacenter/topics/system.h"
 #include "datetime.h"
 #include "daytime.h"
@@ -32,6 +34,18 @@
 LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 
 RTM_APP_EVENTS_DEFINE(preferences_ui, "preferences");
+
+/* What this watch has that not every one does: a row about anything else is not there */
+struct watch {
+	/* A sensor for the heart rate */
+	uint8_t heart;
+};
+
+static const struct dc_field watch_fields[] = {
+	DC_FIELD(struct watch, heart, DC_BOOL),
+};
+
+DC_STATE_DEFINE(preferences_watch, "preferences/watch", struct watch, watch_fields);
 
 static dc_sub_t events;
 
@@ -86,6 +100,8 @@ static void parts_leave(size_t n)
 
 static int enter(void)
 {
+	const struct watch watch = { .heart = dc_has_value(&dc_health_hr_measure) };
+
 	events = dc_subscribe(&preferences_ui, gui_dc_exec(), on_event, NULL);
 	if (!events) {
 		LOG_ERR("settings: no memory for %s", preferences_ui.name);
@@ -99,6 +115,7 @@ static int enter(void)
 		events = NULL;
 		return -1;
 	}
+	dc_publish(&preferences_watch, &watch, sizeof(watch));
 	refresh_storage();
 	return 0;
 }
@@ -129,7 +146,8 @@ static const struct apps_system controller = {
 
 static const struct dc_topic *const topics[] = { &preferences_edit,	&preferences_clock,
 						 &preferences_language, &preferences_switches,
-						 &preferences_daytime,	&preferences_quiet };
+						 &preferences_daytime,	&preferences_quiet,
+						 &preferences_watch };
 
 static const struct apps_page pages[] = {
 	{ "root", "S:system/preferences/root.xml" },
@@ -150,6 +168,7 @@ static const struct apps_page pages[] = {
 	{ "sit", "S:system/preferences/sit.xml" },
 	{ "interval", "S:system/preferences/interval.xml" },
 	{ "daytime", "S:system/preferences/daytime.xml" },
+	{ "heart", "S:system/preferences/heart.xml" },
 };
 
 /* A launcher destination only, never a place of the root's strip */
