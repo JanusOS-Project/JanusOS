@@ -51,7 +51,7 @@
  * counts, which it always has, up to how many times the first: that alone is no pulse but
  * something twice as fast.
  */
-#define CHANCE	 35U
+#define CHANCE	 40U
 #define CERTAIN	 950U
 #define HARMONIC 700U
 #define TIMES	 3U
@@ -372,6 +372,17 @@ static void find_changes(unsigned count)
 		change[i] -= mean;
 }
 
+/*
+ * Over two readings in place of one. What a sensor makes up by itself is as fast as it is read, and
+ * no pulse is. Where the pulse is weak, as with an arm's that moves the light by a thousandth, most
+ * of the change from one reading to the next is that, and no rhythm would explain much of it.
+ */
+static void even_out(unsigned count)
+{
+	for (unsigned i = count - 1; i > 0; i--)
+		change[i] = (change[i] + change[i - 1]) / 2;
+}
+
 /* By how many bits to shift something to have it below 1 << bits */
 static unsigned excess(uint64_t value, unsigned bits)
 {
@@ -653,15 +664,14 @@ static void believe(bool seen)
 		q = q > CHANCE * 65536 / 1000 ? q - CHANCE * 65536 / 1000 : 0;
 		q = q < CERTAIN * 65536 / 1000 ? q : CERTAIN * 65536 / 1000;
 		/*
-		 * By the fourth power of what is left unexplained, as noise would leave it,
+		 * By the third power of what is left unexplained, as noise would leave it,
 		 * with a part of the readings' number for a power, as each second is looked at
 		 * eight times
 		 */
-		rest = 65535 - q;
-		rest = UINT32_MAX / (rest * rest >> 16);
+		rest = UINT32_MAX / (65535 - q);
 		work.likely[i] =
 			(work.likely[i] + ((uint64_t)usual(PULSE_BPM_MIN + i) * given >> 16)) *
-			((uint64_t)rest * rest >> 20);
+			(((uint64_t)rest * rest >> 16) * rest >> 20);
 		sum += work.likely[i];
 	}
 	shift = excess(sum, 32);
@@ -728,6 +738,7 @@ struct pulse_rate pulse_feed(const struct pulse_second *s)
 	if (seen) {
 		find_weights(past.lit * PULSE_HZ);
 		find_changes(past.lit * PULSE_HZ);
+		even_out(past.lit * PULSE_HZ);
 		leave_out_movement(past.lit * PULSE_HZ, find_lines(past.lit * PULSE_HZ));
 	}
 	believe(seen);
