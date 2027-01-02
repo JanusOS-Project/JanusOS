@@ -56,6 +56,27 @@
 #define HARMONIC 700U
 #define TIMES	 3U
 /*
+ * A hand that does something shakes the light for a second, and the eight would be lost with it. So
+ * a reading weighs the less the louder it is about it: as little as the mean square of the changes,
+ * up to BESIDE to each side of it, is more than LOUDER tenths of what it is in the QUIETER percent.
+ */
+#define BESIDE	12U
+#define QUIETER 30U
+#define LOUDER	20U
+/*
+ * The sensor makes up some change itself, as much of it at one speed as at another. What is faster
+ * than any pulse, in the lines from FASTER to FASTEST, tells how much. More than LOUDEST of ALL in
+ * a reading, 200 millionths of the light, is something else. OWN percent of it are not counted as
+ * change, and a line is only what there is above so many times the mean of it: a pulse may be
+ * weaker than all the noise together, but not than that in its line.
+ */
+#define ALL	(1U << 22)
+#define FASTER	130U
+#define FASTEST 249U
+#define LOUDEST (ALL / 5000)
+#define OWN	70U
+#define ABOVE	4U
+/*
  * A rate may be the harmonic of a slower rhythm: of the pulse itself, or of breathing, which moves
  * the light more than a pulse does. So what there is at a half of a rate takes from it, by half
  * when it is so many times as strong, and so does a third where that is slower than any heart.
@@ -140,11 +161,14 @@ static union {
 		int32_t re, im;
 	} line[POINTS];
 	uint64_t likely[RATES];
+	uint32_t loud[SPAN];
 } work;
 
 /* The change from each reading to the next, and how much each reading weighs, of ONE */
 static int32_t change[SPAN];
 static int16_t weight[SPAN];
+/* For how much of them that is, of 65536: less where the loud ones weigh less */
+static uint32_t heard;
 
 /* ONE times the sine of i / (2 * POINTS) of a turn, up to half a turn */
 static uint32_t sine(unsigned i)
@@ -184,7 +208,9 @@ static unsigned next_place(unsigned at)
  * zeros between them, which need not be there. It gives 1 / SCALE of it: what each step adds it
  * halves again, but for the first two.
  */
-#define SCALE (POINTS / 4)
+#define SCALE_BITS 7U
+#define SCALE	   (1U << SCALE_BITS)
+_Static_assert(SCALE == POINTS / 4, "two steps less than there are");
 static void transform(struct line *x)
 {
 	/* Two steps at once: every second one of the four is 0 */
@@ -322,8 +348,8 @@ static bool take(const struct pulse_second *s)
 }
 
 /*
- * The change from each of the last count readings to the next, of the light itself, 1 << 22 for all
- * of it. It is the same whatever the lamp's strength and the skin's colour are, and slow drift is
+ * The change from each of the last count readings to the next, of the light itself, ALL for all of
+ * it. It is the same whatever the lamp's strength and the skin's colour are, and slow drift is
  * small in it. A single missing reading is put on the curve through the two to each side of it,
  * more of them on a line.
  */
@@ -391,6 +417,67 @@ static unsigned excess(uint64_t value, unsigned bits)
 	return has > bits ? has - bits : 0;
 }
 
+/* Of n numbers the one that so many are below, to a 128th of it */
+static uint32_t nth(const uint32_t *number, unsigned n, unsigned below)
+{
+	uint8_t bits[33] = { 0 };
+	unsigned has = 0, before = 0;
+	uint32_t found;
+
+	for (unsigned i = 0; i < n; i++)
+		bits[number[i] != 0 ? 32 - __builtin_clz(number[i]) : 0]++;
+	while (before + bits[has] <= below)
+		before += bits[has++];
+	found = has != 0 ? 1U << (has - 1) : 0;
+	for (uint32_t step = found / 2, left = 7; step != 0 && left > 0; step /= 2, left--) {
+		unsigned under = 0;
+
+		for (unsigned i = 0; i < n; i++)
+			under += number[i] < found + step;
+		if (under <= below)
+			found += step;
+	}
+	return found;
+}
+
+/* The loud ones of the last count changes weigh less */
+static void leave_out_loud(unsigned count)
+{
+	uint32_t high = 0, sum = 0, limit;
+	uint64_t all = 0, squares = 0;
+	unsigned shift;
+
+	for (unsigned i = 0; i < count; i++)
+		high |= (uint32_t)(change[i] < 0 ? -change[i] : change[i]);
+	/* The sum of all BESIDE a reading is to be below 1 << 32 */
+	shift = excess(high, 13);
+	for (unsigned i = 0; i < count + BESIDE; i++) {
+		if (i < count)
+			sum += power(change[i] >> shift, 0);
+		if (i > 2 * BESIDE)
+			sum -= power(change[i - 2 * BESIDE - 1] >> shift, 0);
+		if (i >= BESIDE) {
+			unsigned first = i > 2 * BESIDE ? i - 2 * BESIDE : 0;
+
+			work.loud[i - BESIDE] = sum / ((i < count ? i + 1 : count) - first);
+		}
+	}
+	limit = nth(work.loud, count, count * QUIETER / 100) / 8 * LOUDER / 10 * 8;
+	for (unsigned i = 0; i < count; i++) {
+		if (work.loud[i] > limit) {
+			unsigned down = excess(work.loud[i], 17);
+
+			weight[i] = (int16_t)((uint32_t)weight[i] * (limit >> down) /
+					      (work.loud[i] >> down));
+		}
+		all += (uint32_t)weight[i];
+		squares += (uint32_t)(weight[i] * weight[i]);
+	}
+	/* Without loud ones the square of their sum is two thirds of count times their squares' */
+	heard = squares != 0 ? (uint32_t)(all * all * 3 * 32768 / (squares * count)) : 65536;
+	heard = heard < 65536 ? heard : 65536;
+}
+
 /*
  * Two at a time go into a transform, one in place of what is real and one of what is imaginary.
  * This is the power of line k of each of them, with so many bits less of its root.
@@ -411,15 +498,45 @@ static uint32_t second_of(const struct line *x, unsigned k, unsigned shift)
 	return (uint32_t)(re * re) + (uint32_t)(im * im);
 }
 
+/* How much of a noise that is the same at each speed is left in line k of the change, of ONE: the
+ * square of the sine that the difference and the mean of two readings are together */
+static uint32_t left_in(unsigned k)
+{
+	uint32_t s = (uint32_t)quarter[k <= POINTS / 4 ? k : POINTS / 2 - k];
+
+	return s * s / ONE;
+}
+
+/* The mean strength of the sensor's noise in a line that all of it is left in */
+static uint32_t find_noise(const struct line *x, unsigned shift)
+{
+	/* Not in use yet. The one in the middle is not moved by a lamp's flicker, which has a line
+	 * or two. Of the strengths of noise, the mean is 13 ninths of it */
+	uint32_t *of = moves, middle;
+
+	_Static_assert(FASTEST - FASTER < LINES, "room for them");
+	for (unsigned k = FASTER; k <= FASTEST; k++) {
+		uint32_t line = first_of(x, k, shift), left = left_in(k);
+
+		if (line >= 1U << 17)
+			line = line / left < UINT32_MAX / ONE ? line / left * ONE : UINT32_MAX;
+		else
+			line = line * ONE / left;
+		of[k - FASTER] = line;
+	}
+	middle = nth(of, FASTEST - FASTER + 1, (FASTEST - FASTER + 1) / 2);
+	return middle < UINT32_MAX / 13 ? middle * 13 / 9 : UINT32_MAX / 9;
+}
+
 /* share[] and moves[] of the last count readings. Returns how much the arm shakes, in mg squared */
 static uint32_t find_lines(unsigned count)
 {
 	const struct motion_sample *moved = &past.moved[SPAN - count];
 	struct line *x = work.line;
-	uint64_t light = 0, shakes = 0;
+	uint64_t light = 0, shakes = 0, squares = 0, of;
 	int32_t mean[3] = { 0 };
-	uint32_t high = 0, per;
-	unsigned shift;
+	uint32_t high = 0, per, noise;
+	unsigned shift, up;
 
 	for (unsigned i = 0; i < count; i++) {
 		mean[0] += moved[i].x;
@@ -432,7 +549,7 @@ static uint32_t find_lines(unsigned count)
 		mean[a] /= (int32_t)count;
 
 	/* The light is made as large as there is room for in the transform, 1 << 24 */
-	shift = 24 - excess(high, 0);
+	up = 24 - excess(high, 0);
 	for (unsigned i = 0, at = 0; i < POINTS / 2; i++, at = next_place(at)) {
 		int32_t m;
 
@@ -441,20 +558,42 @@ static uint32_t find_lines(unsigned count)
 			continue;
 		}
 		m = moved[i].x - mean[0];
-		x[at].re = change[i] * (1 << shift);
+		x[at].re = change[i] * (1 << up);
 		x[at].im = m * (weight[i] / 32);
 		light += power(x[at].re, 0);
+		squares += power(weight[i], 0);
 		shakes += power(m, 0) + power(moved[i].y - mean[1], moved[i].z - mean[2]);
 	}
 	transform(x);
 
-	/* A rhythm alone in the light has a line of a third of this, and that is all of it */
+	/* The sum of all lines is below 1 << 30 * POINTS / 2 / count with this */
 	light = light * count / (SCALE * SCALE);
 	shift = (excess(light, 30) + 1) / 2;
-	light >>= 2 * shift;
-	per = light != 0 ? (uint32_t)((3ULL * 65536 << 32) / light) : 0;
-	for (unsigned k = 0; k < LINES; k++)
-		share[k] = (uint32_t)((uint64_t)first_of(x, k, shift) * per >> 32);
+	noise = find_noise(x, shift);
+	/* As much of it as the sensor can make up, with the factors that the lines have */
+	of = squares / ONE * LOUDEST * LOUDEST / ONE;
+	shift += SCALE_BITS;
+	of = up > shift ? of << 2 * (up - shift) : of >> 2 * (shift - up);
+	shift -= SCALE_BITS;
+	noise = noise < of ? noise : (uint32_t)of;
+	light = 0;
+	for (unsigned k = 1; k < POINTS / 2; k++)
+		light += first_of(x, k, shift);
+	/* All that there is of the noise is this. There may be less in the light by chance */
+	of = (uint64_t)noise * (POINTS / 4);
+	light = (light > of ? light - of : 0) + of * (100 - OWN) / 100;
+	/* A rhythm alone in the light has a line of a third of this, and that is all of it. It is
+	 * more where not all of them are heard */
+	light = light * count / (POINTS / 2) * heard / 65536;
+	light = light != 0 ? (3ULL * 65536 << 32) / light : 0;
+	per = light < UINT32_MAX ? (uint32_t)light : UINT32_MAX;
+	for (unsigned k = 0; k < LINES; k++) {
+		uint32_t line = first_of(x, k, shift);
+
+		of = (uint64_t)noise * ABOVE * left_in(k) / ONE;
+		of = line > of ? (line - of) * per >> 32 : 0;
+		share[k] = of < 65535 ? (uint32_t)of : 65535;
+	}
 	/* One alone in the movement has 8 * count times what it shakes, and nothing has more
 	 * than three times that. It is to be below 1 << 24 */
 	shift = (excess(24 * count * shakes, 24) + 1) / 2;
@@ -645,6 +784,7 @@ static void believe(bool seen)
 	 * usual() */
 	const uint32_t given =
 		(uint32_t)(65536ULL * GIVEN * (ONE + SPREAD) / ((1000 - GIVEN) * (ONE - SPREAD)));
+	const uint32_t times = 3 * heard / 65536, part = 3 * heard % 65536;
 	uint64_t sum = 0, scale;
 	uint32_t flow = 0;
 	unsigned shift;
@@ -660,18 +800,23 @@ static void believe(bool seen)
 	}
 	for (unsigned i = 0; i < RATES; i++) {
 		uint32_t q = seen ? explained(PULSE_BPM_MIN + i) : 0, rest;
+		uint64_t gain;
 
 		q = q > CHANCE * 65536 / 1000 ? q - CHANCE * 65536 / 1000 : 0;
 		q = q < CERTAIN * 65536 / 1000 ? q : CERTAIN * 65536 / 1000;
 		/*
 		 * By the third power of what is left unexplained, as noise would leave it,
 		 * with a part of the readings' number for a power, as each second is looked at
-		 * eight times
+		 * eight times. With less of it if not all of them are heard. Between two powers it
+		 * is on a line
 		 */
 		rest = UINT32_MAX / (65535 - q);
+		gain = 65536 + ((uint64_t)(rest - 65536) * part >> 16);
+		for (unsigned n = 0; n < times; n++)
+			gain = gain * rest >> 16;
 		work.likely[i] =
 			(work.likely[i] + ((uint64_t)usual(PULSE_BPM_MIN + i) * given >> 16)) *
-			(((uint64_t)rest * rest >> 16) * rest >> 20);
+			(gain >> 4);
 		sum += work.likely[i];
 	}
 	shift = excess(sum, 32);
@@ -739,6 +884,7 @@ struct pulse_rate pulse_feed(const struct pulse_second *s)
 		find_weights(past.lit * PULSE_HZ);
 		find_changes(past.lit * PULSE_HZ);
 		even_out(past.lit * PULSE_HZ);
+		leave_out_loud(past.lit * PULSE_HZ);
 		leave_out_movement(past.lit * PULSE_HZ, find_lines(past.lit * PULSE_HZ));
 	}
 	believe(seen);

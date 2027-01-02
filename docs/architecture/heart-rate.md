@@ -114,17 +114,18 @@ What it reaches with people whose recordings were not used for making it
 
 | Wearer | Mean error, where it is at least 50 sure | Seconds in which it is |
 | --- | --- | --- |
-| Sitting or sleeping | 1.5 to 1.9 beats a minute | 83 to 89 % |
-| Walking | 3.1 in a day's life, 1.9 and 4.2 in a laboratory | 66 %, 27 and 49 % |
-| Everything of a day | 2.7 beats a minute | 53 % |
+| Sitting or sleeping | 1.5 to 1.9 beats a minute | 87 to 90 % |
+| Walking | 2.9 in a day's life, 2.0 and 5.4 in a laboratory | 66 %, 29 and 51 % |
+| Everything of a day | 2.7 beats a minute | 57 % |
 
-The mean error is what it has to be. For a single person it can be more: of six who walked in a day's life four were
-5 to 8 beats off. How often there is a rate falls short: by up to 7 points at rest and over a day, and on a walk
-wherever the heart beats near the rhythm of the steps. The first sure value comes within 10 s in 82 % of the starts at
-rest and within 30 s in 95 %.
+The mean error is what it has to be but for one set of walks, in which the steps of one of twelve people were taken for
+the heart. For a single person it can be more: of six who walked in a day's life four were 4 to 8 beats off. How often
+there is a rate falls short: by up to 3 points at rest and over a day, and on a walk wherever the heart beats near the
+rhythm of the steps. The first sure value comes within 10 s in 84 % of the starts at rest and within 30 s in 96 %.
 
-The pulse in this watch's light is [weaker](../development/pulse.md#a-weak-pulse). With one like that there is a rate
-in 59 to 86 % of the seconds at rest, and it takes an arm that is held still.
+The pulse in this watch's light is much [weaker](../development/pulse.md#a-weak-pulse), and how weak goes by how the
+watch sits on the arm. With one like that there is a rate in 60 to 86 % of the seconds at rest, and it takes an arm that
+is held still most of the time. What a hand does for a second now and then is left out.
 
 ## The recording
 

@@ -50,7 +50,7 @@ FAULTS = [
     ('a rate is never forgotten',
      'if (past.faint > MEMORY)',
      'if (false)',
-     ['gone']),
+     ['no pulse']),
     ('it is always as sure',
      'rate.confidence = confidence((uint32_t)((uint64_t)near * 100 / BELIEF));',
      'rate.confidence = 90 + 0 * confidence((uint32_t)((uint64_t)near * 100 / BELIEF));',
@@ -63,6 +63,18 @@ FAULTS = [
      'follow_lamp(s->light);',
      '(void)follow_lamp;',
      ['lamp']),
+    ('a loud second counts as much as the others',
+     'if (work.loud[i] > limit) {',
+     'if (false) {',
+     ['now and then']),
+    ('the noise of the sensor is taken for change',
+     'noise = noise < of ? noise : (uint32_t)of;',
+     'noise = 0 * (uint32_t)of;',
+     ['faint']),
+    ('all that is fast is taken for the noise of the sensor',
+     'noise = noise < of ? noise : (uint32_t)of;',
+     '(void)of;',
+     ['gone']),
 ]
 
 
@@ -84,7 +96,7 @@ class Pulse(unittest.TestCase):
         done = subprocess.run([tool], stdout=subprocess.PIPE, text=True, timeout=120)
         got = {name: int(n) for name, n in
                re.findall(r'^([a-z ]+): (\d+) failure\(s\)$', done.stdout, re.M)}
-        self.assertEqual(len(got), 24, done.stdout)
+        self.assertEqual(len(got), 26, done.stdout)
         self.assertEqual(done.returncode, 1 if sum(got.values()) else 0, done.stdout)
         return got, done.stdout
 
