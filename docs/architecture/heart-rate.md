@@ -45,6 +45,11 @@ whether there is skin. In every second it gives up two of the readings, one with
 lamp. They are marked as missing (`PULSE_MISSING`) and are never filled with a copy. It is off but for the
 time somebody asked for, its light too.
 
+In those two the chip's own light is off and cools, and it comes back stronger: by 0.06 % in the next reading,
+0.023 % in the one after it, and less and less. On a table and on an arm the share was the same. That is little,
+but the pulse of an arm moved the light by 0.16 %, and twice a second is a pulse of 120 beats a minute, which was
+given in place of the true one. The driver takes it out of each reading.
+
 | Channel | Value |
 | --- | --- |
 | `SENSOR_CHAN_GREEN` | Counts of a reading, the next of the second with each call, `PULSE_MISSING` for none |

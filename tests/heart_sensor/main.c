@@ -318,6 +318,33 @@ static void fixed(int64_t us, uint32_t *green, uint32_t *lamp_light, uint32_t *d
 	*dark = s_worn[2];
 }
 
+/* A light that does not change gives the same count in all readings, also in those after the two of
+ * each second in which it is off and cools */
+static void test_even(void)
+{
+	static const uint32_t greens[] = { 2920, 6150, 24600, 50000 };
+
+	emul_bd1688_light(chip, fixed);
+	s_worn[1] = 5000;
+	s_worn[2] = 0;
+	CHECK_EQ(rate(25), 0);
+	for (unsigned n = 0; n < ARRAY_SIZE(greens); n++) {
+		struct second s;
+
+		s_worn[0] = greens[n];
+		/* The one that it changed in */
+		(void)next(1100);
+		s = next(1100);
+		CHECK_EQ(s.rc, 0);
+		for (unsigned i = 0; i < SLOTS; i++) {
+			if (i != SLOT_DARK && i != SLOT_LAMP)
+				CHECK(abs(s.light[i] - (int)greens[n]) <= 1);
+		}
+	}
+	emul_bd1688_light(chip, rising);
+	clean();
+}
+
 /* On skin: each of the four conditions by itself */
 static void test_worn(void)
 {
@@ -362,6 +389,7 @@ static void test_worn(void)
  */
 static void one_failure(unsigned n, enum emul_bd1688_fault fault, unsigned busy_ms)
 {
+	unsigned apart = 0;
 	struct second s;
 	int rc;
 
@@ -370,7 +398,12 @@ static void one_failure(unsigned n, enum emul_bd1688_fault fault, unsigned busy_
 	CHECK_EQ(rc, 0);
 	s = next(1300);
 	CHECK_EQ(s.rc, 0);
-	CHECK(missing(&s, 4) <= (busy_ms ? 3 : 2));
+	/* Of a light that did or did not come on with the transfer that failed nobody knows how
+	 * long it was on. Three readings may be as far off as that is, half as far as the next one */
+	CHECK(missing(&s, 25) <= (busy_ms ? 3 : 2));
+	for (unsigned i = 0; i < SLOTS; i++)
+		apart += s.light[i] != NONE && abs(off(&s, i)) > 4;
+	CHECK(apart <= 3);
 	/* Where the dark reading or the lamp's is missing nobody can tell yet */
 	if (s.dark != NONE && s.lamp != NONE)
 		CHECK_EQ(s.worn, 1);
@@ -769,6 +802,7 @@ int main(void)
 		{ "nothing", test_cost },
 		{ "probe", test_probe },
 		{ "seconds", test_seconds },
+		{ "even", test_even },
 		{ "worn", test_worn },
 		{ "one failure", test_one_failure },
 		{ "failure for good", test_failure_for_good },

@@ -53,6 +53,11 @@ LOG_MODULE_REGISTER(bd1688, CONFIG_SENSOR_LOG_LEVEL);
  * an HK10 ULTRA3 often stays below: that gave 540 to 750, and a table 70 to 76 */
 #define LAMP_SKIN 300
 
+/* The light is stronger after a slot without it, in which it cools: by so many millionths in the
+ * first slot after that, the second and so on. It is the same share of a table's light and of an arm's. Left
+ * in, it is a pulse of 120 beats a minute, half as strong as that of an arm */
+static const uint16_t s_cooled[] = { 600, 230, 130, 85, 55, 40, 30, 15 };
+
 /* In ms from the one a conversion was begun in: the middle of the time its light is counted in;
  * when it is over for certain, with a clock that is 10 % slow and one begun at the end of its ms;
  * and the earliest that the next one may have taken the place of its result */
@@ -104,6 +109,8 @@ struct bd_data {
 	bool timed;
 	/* What the chip has in BD1688_DRIVE, -1 if that is not known */
 	int drive;
+	/* The uptime the light was last put on at, after it was off */
+	int64_t lit;
 	unsigned failures;
 	struct second fill;
 	/* The chip could not be told to go dark: when to try again, and how often that was done */
@@ -379,6 +386,8 @@ static int begin(const struct device *dev, int slot)
 		rc = bd1688_write(w, BD1688_DRIVE, drive);
 		if (!rc)
 			data->drive = drive;
+		if (drive)
+			data->lit = k_uptime_get();
 	}
 	if (!rc)
 		rc = bd1688_write(w, BD1688_CONTROL, BD1688_HELD);
@@ -393,11 +402,21 @@ static int begin(const struct device *dev, int slot)
 	return 0;
 }
 
+/* What a reading of the light would be had the light never been off. ms is how long after it was put
+ * on the reading was begun */
+static uint16_t evened(uint16_t counts, int64_t ms)
+{
+	int64_t n = (ms + PERIOD_MS / 2) / PERIOD_MS;
+	uint32_t more = n < (int64_t)ARRAY_SIZE(s_cooled) ? s_cooled[n] : 0;
+
+	return counts - (counts * more + USEC_PER_SEC / 2) / USEC_PER_SEC;
+}
+
 static void keep(struct bd_data *data, uint16_t counts)
 {
 	switch (light_of(data->slot)) {
 	case LIT:
-		data->fill.light[data->slot] = counts;
+		data->fill.light[data->slot] = evened(counts, data->begun - data->lit);
 		break;
 	case DARK:
 		data->fill.dark = counts;

@@ -11,6 +11,7 @@
  *   each.
  * - The counts go with the cycles, the gain and the current. Each light is counted for as long as
  *   it is on while the chip counts, and no longer: a lamp switched at the wrong moment shows.
+ * - Its own light is stronger after a conversion without it, and less so with each one that follows.
  *
  * Time is the processor's cycle counter, looked at with each transfer and each time the lamp's pin
  * is set. It has no timer, and never wakes the processor.
@@ -55,6 +56,8 @@ struct bd1688_emul_data {
 	int64_t now;
 	/* How far the conversion has come, and how long the lights were on while it counted */
 	uint32_t into, own_us, lamp_us;
+	/* When its own light was last put on, and when the conversion began, as now */
+	int64_t lit, began;
 	bool follows;
 	unsigned first, count, busy_ms;
 	unsigned takes_us;
@@ -63,6 +66,10 @@ struct bd1688_emul_data {
 };
 
 static const uint8_t s_gain[] = { 1, 4, 32, 128 };
+/* By how many millionths the light is stronger in the first COOL_US after a time without it, in the
+ * second and so on */
+#define COOL_US 40000
+static const uint16_t s_cooled[] = { 600, 230, 130, 85, 55, 40, 30, 15 };
 
 /* A wrist at rest, and its pulse, 60 beats a minute */
 static void wrist(int64_t us, uint32_t *green, uint32_t *lamp, uint32_t *dark)
@@ -89,8 +96,11 @@ static void finish(struct bd1688_emul_data *data, uint32_t window, uint32_t rest
 {
 	uint32_t green, lamp, dark, cycles = 256 - data->regs[AT(BD1688_CYCLES)];
 	uint64_t sum;
+	int64_t n = (data->began - data->lit + COOL_US / 2) / COOL_US;
 
 	(data->light ? data->light : wrist)(data->now - rest - window / 2, &green, &lamp, &dark);
+	if (n < (int64_t)ARRAY_SIZE(s_cooled))
+		green += (green * s_cooled[n] + USEC_PER_SEC / 2) / USEC_PER_SEC;
 	sum = (uint64_t)dark * window * DRIVE_FULL;
 	sum += (uint64_t)green * data->own_us;
 	sum += (uint64_t)lamp * data->lamp_us * DRIVE_FULL;
@@ -103,6 +113,7 @@ static void finish(struct bd1688_emul_data *data, uint32_t window, uint32_t rest
 	else
 		data->counts.begun++;
 	data->follows = true;
+	data->began = data->now - rest;
 	data->into = data->own_us = data->lamp_us = 0;
 }
 
@@ -137,14 +148,18 @@ static void advance(struct bd1688_emul_data *data)
 
 static void write(struct bd1688_emul_data *data, uint8_t reg, uint8_t val)
 {
-	bool was = converts(data);
+	bool was = converts(data), dark = !(data->regs[AT(BD1688_DRIVE)] & 0x0f);
 
 	data->regs[AT(reg)] = val;
-	if (reg == BD1688_DRIVE)
+	if (reg == BD1688_DRIVE) {
 		data->counts.highest_drive = MAX(data->counts.highest_drive, val);
+		if (dark)
+			data->lit = data->now;
+	}
 	if (!was && converts(data)) {
 		data->regs[AT(BD1688_STATUS)] &= ~BD1688_READY;
 		data->into = data->own_us = data->lamp_us = 0;
+		data->began = data->now;
 		data->follows = false;
 	}
 }
