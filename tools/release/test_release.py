@@ -1631,6 +1631,53 @@ class Workflows(unittest.TestCase):
         self.assertTrue(found)
         self.assertEqual({a or b for a, b in found}, {'${{ needs.prepare.outputs.webota }}'})
 
+    def words(self, tags=('v0.0.1', 'jbm-v0.0.2', 'janusos-v0.0.2'), says=None, status=0,
+              there=True):
+        """What the step of e2e.yml with the page's words does, its status and output: in a checkout
+        without tags, of a repository with these, with a page that says it looked at these."""
+        text = Path(ROOT, '.github', 'workflows', 'e2e.yml').read_text()
+        step = re.search(r'- name: Whether the page knows every sentence of JBM\n'
+                         r'(?: .*\n)*?        run: \|\n((?:          .*\n)+)', text).group(1)
+        with tempfile.TemporaryDirectory() as top:
+            def git(*args):
+                subprocess.run(['git', '-C', top, *args], env=GIT, check=True, capture_output=True)
+            git('init', '-q', '-b', 'main', 'from')
+            git('-C', 'from', 'commit', '-q', '--allow-empty', '-m', 'one')
+            for tag in tags:
+                git('-C', 'from', 'tag', '-a', '-m', tag, tag)
+            git('clone', '-q', '--no-tags', 'from', 'here')
+            ci = Path(top, 'here', 'build', 'webota', '.github', 'ci.sh')
+            ci.parent.mkdir(parents=True)
+            says = ('the checkout', 'v0.0.1', 'jbm-v0.0.2') if says is None else says
+            ci.write_text('#!/bin/sh\n[ "$1" = words ] && [ -d "$JANUS_OS/.git" ] || exit 9\n' +
+                          ''.join("echo '# %s: 96 sentences'\n" % s for s in says) +
+                          'exit %d\n' % status)
+            ci.chmod(0o755)
+            # As GitHub runs a step that says bash
+            r = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c',
+                                re.sub('(?m)^          ', '', step)], cwd=Path(top, 'here'),
+                               env=dict(GIT, TAGS_FROM=str(Path(top, 'from' if there else 'no'))),
+                               capture_output=True, text=True)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_words_of_every_release(self):
+        status, said = self.words()
+        self.assertEqual(status, 0, said)
+        for given, why in (
+                ({'there': False}, 'does not appear to be a git repository'),
+                ({'tags': ()}, 'no tag of a release of JBM came from'),
+                ({'tags': ('janusos-v0.0.2',)}, 'no tag of a release of JBM came from'),
+                # As it does where it cannot read the tags, or nothing at all
+                ({'says': ('the checkout',)}, 'not looked at: jbm-v0.0.2'),
+                ({'says': ('the checkout', 'jbm-v0.0.2')}, 'not looked at: v0.0.1'),
+                ({'says': ('v0.0.1', 'jbm-v0.0.2')}, 'not looked at: the checkout'),
+                ({'says': ()}, 'not looked at: the checkout'),
+                ({'status': 1}, ''), ({'status': 2, 'says': ()}, '')):
+            with self.subTest(given=given):
+                status, said = self.words(**given)
+                self.assertNotEqual(status, 0, said)
+                self.assertIn(why, said)
+
     def e2e(self, *args):
         # Nothing it needs is there, so it stops at that at the latest
         env = {k: v for k, v in os.environ.items()

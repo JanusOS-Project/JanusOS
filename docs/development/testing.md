@@ -274,6 +274,19 @@ therefore those of the JanusOS that is tested, and only `e2e.yml` itself is that
 after the `@`. No secret is needed, as both repositories are public and the keys are SiFli's
 published ones.
 
+Before anything is built, `The commits` also runs that repository's `.github/ci.sh words`: each
+sentence JBM can send, in the source that is tested and in that of every release of JBM, has to be one
+that the page has a reason and a text for. It fetches the releases' tags from GitHub, and fails if it
+gets none or if the check leaves one out. It fails too with a commit of Janus-WebOTA that has no
+`words` yet. In a checkout of Janus-WebOTA, with one of JanusOS that has the tags:
+
+```sh
+JANUS_OS=~/janusos .github/ci.sh words
+```
+
+So a new sentence in JBM needs its text in Janus-WebOTA first, and a release needs that text to be on
+the page that is out.
+
 With four processors a job builds three programs at a time and runs two cases at a time. Most of
 `quick` is its 7 builds, and a part of `long` makes 11. On another machine, told to do four things
 at once, the builds of `quick` took 18 minutes with nothing kept from before and its cases 5. The

@@ -25,7 +25,8 @@ is in a script that runs without GitHub: `ci.sh` here and those of
   test both programs whichever is released.
 - Keep `e2e.yml` fit to be called from Janus-WebOTA. There `github` speaks of that repository, so
   name the one to check out, JanusOS at the root, and take actions from that checkout alone. Its
-  inputs are an interface: change that repository's call with them. Let no commit that is asked for
+  inputs are an interface: change that repository's call with them. It may be asked for an older
+  JanusOS, so it can use only scripts and options that one has too, and keeps what is newer in itself. Let no commit that is asked for
   fall back to another one.
 - Give nothing out of a run that somebody started by hand, on a tag either.
 - Keep from run to run only what `actions/setup` fetches (the toolchain, QEMU, Bumble, the west

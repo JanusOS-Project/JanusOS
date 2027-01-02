@@ -82,6 +82,25 @@ jobs:
           parts=$(seq -s , "$PARTS")
           printf 'janusos=%s\nwebota=%s\nparts=[%s]\n' "$janusos" "$webota" "$parts" |
             tee -a "$GITHUB_OUTPUT"
+      # The page's own check, of JBM's source here and at the tag of each release. It is here and not
+      # in a script, as the JanusOS that is asked for may be older than that script. What the check
+      # cannot read it leaves out and passes, so each has to be in what it says. A fork may lack tags
+      - name: Whether the page knows every sentence of JBM
+        shell: bash
+        env:
+          TAGS_FROM: https://github.com/JanusOS-Project/JanusOS
+        run: |
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=$PWD
+          git fetch -q --no-tags --depth=1 "$TAGS_FROM" \
+            '+refs/tags/v*:refs/tags/v*' '+refs/tags/jbm-v*:refs/tags/jbm-v*' ||
+            { echo "no tag of a release of JBM came from $TAGS_FROM"; exit 1; }
+          tags=$(git tag --list 'v*' 'jbm-v*')
+          : "${tags:?there is no tag of a release of JBM}"
+          JANUS_OS=$PWD build/webota/.github/ci.sh words | tee build/words.log
+          for name in 'the checkout' $tags; do
+            grep -q " $name: [1-9][0-9]* sentences" build/words.log ||
+              { echo "JBM's sentences were not looked at: $name"; exit 1; }
+          done
 
   cases:
     name: ${{ inputs.cases }}, part ${{ matrix.part }}

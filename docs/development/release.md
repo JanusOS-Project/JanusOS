@@ -436,6 +436,8 @@ that did not go to its end.
 | `jbm@v0.0.1 does not build for QEMU`, `the workspace of v0.0.1 is not to be had` | The old tree does not build with today's tools, or a source it pins is gone. The log is in the artifact `failed-partner-<name>` |
 | `which page is out is not known: ...` | GitHub did not answer, or `pages.yml` of Janus-WebOTA has no run for `main` that went well. Look at that repository's runs, then run the job again. Do not put in a commit by hand |
 | `the page that is out does not read a package`, `...zip: to the page that is out, ...` | The page people have cannot install this release. Give out a page that can first, then start over |
+| `these are not in lib/watch-words.js`, in the job `The commits` | JBM says something that the page has no text for. Add it in Janus-WebOTA and give that page out, then start over |
+| `JBM's sentences were not looked at: ...`, `no tag of a release of JBM came from ...` | The tags did not come, or `words` of Janus-WebOTA does not read that source. It is no pass: find out why |
 | `has not the files of ...` | The directory is of another release |
 | `what is on GitHub is not what was verified` | Run the job Draft again. It deletes the draft and starts over, and what you changed in the draft's text is lost |
 | `whether there is a release ... is not known` | GitHub did not answer. Run the job again |
