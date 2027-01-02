@@ -41,8 +41,10 @@ int test_failures;
 #define DARK  90
 #define LAMP  5000
 #define LONG  40000
-/* Of a start until it is heard, and the first reading's light counted */
-#define BEGIN_MS 30
+/* From a slot's begin to the middle of the time its light is counted in; and from a start to that
+ * of the first one, with the supply's 5 ms before it */
+#define CENTRE_MS 17
+#define BEGIN_MS  26
 /* The lamp is one conversion's, 40 ms, or what the driver's timer leaves it */
 #define LAMP_MAX_MS 43
 
@@ -171,6 +173,14 @@ static struct second next(int ms)
 	return s;
 }
 
+/* How many ms after the moment that its place stands for the light of a reading was counted */
+static int off(const struct second *s, unsigned i)
+{
+	int want = (s->at + i * PERIOD_MS) % LONG;
+
+	return (s->light[i] - GREEN - DARK - want + LONG + LONG / 2) % LONG - LONG / 2;
+}
+
 /* How many of its readings are missing, but for the two that always are; each other one of the
  * moment its place stands for. by is what it may be off by, in ms */
 static unsigned missing(const struct second *s, int by)
@@ -178,15 +188,12 @@ static unsigned missing(const struct second *s, int by)
 	unsigned n = 0;
 
 	for (unsigned i = 0; i < SLOTS; i++) {
-		int want = (s->at + i * PERIOD_MS) % LONG;
-		int off = (s->light[i] - GREEN - DARK - want + LONG + LONG / 2) % LONG - LONG / 2;
-
 		if (i == SLOT_DARK || i == SLOT_LAMP) {
 			CHECK_EQ(s->light[i], NONE);
 		} else if (s->light[i] == NONE) {
 			n++;
-		} else if (abs(off) > by) {
-			printf("reading %u is %d ms off\n", i, off);
+		} else if (abs(off(s, i)) > by) {
+			printf("reading %u is %d ms off\n", i, off(s, i));
 			CHECK(false);
 		}
 	}
@@ -284,7 +291,7 @@ static void test_seconds(void)
 		if (i)
 			CHECK_EQ(s.at, at + 1000);
 		else
-			CHECK(s.at - began >= 24 && s.at - began <= BEGIN_MS + 5);
+			CHECK(s.at - began >= CENTRE_MS && s.at - began <= BEGIN_MS);
 		at = s.at;
 	}
 	/* The lamp is lit once a second, for one conversion */
@@ -297,7 +304,7 @@ static void test_seconds(void)
 	CHECK_EQ(counts.free_running, 0);
 	CHECK_EQ(reg(0x81), 0xc7);
 	CHECK_EQ(reg(0x82), 0x08);
-	CHECK_EQ(reg(0x85), 0xf0);
+	CHECK_EQ(reg(0x85), 0xfe);
 	clean();
 }
 
@@ -487,8 +494,17 @@ static void test_late(void)
 		unsigned ms, lost;
 	} cases[] = {
 		/* 2 ms of it are left of the slot. Up to 3 the next one is begun late */
-		{ 3, 0 },  { 5, 0 },  { 8, 1 },	 { 18, 1 },
-		{ 30, 2 }, { 60, 3 }, { 90, 4 }, { 250, 8 },
+		{ 3, 0 },
+		{ 5, 0 },
+		{ 8, 1 },
+		{ 18, 1 },
+		{ 30, 2 },
+		{ 60, 3 },
+		{ 90, 4 },
+		{ 250, 8 },
+		/* Free again just as a later slot begins, which is not the next one */
+		{ 42, 2 },
+		{ 83, 3 },
 	};
 
 	for (unsigned slot = 0; slot < SLOTS; slot++)
@@ -517,6 +533,66 @@ static void test_jitter(void)
 	}
 	CHECK_EQ(lost, 0);
 	clean();
+}
+
+/*
+ * Transfers that take as long as the watch's, and longer: no reading is lost, and none later than
+ * the one before. What a slot is late by must not go over into the next one.
+ */
+static void test_bus(void)
+{
+	static const struct {
+		unsigned us, permille;
+	} cases[] = { { 350, 1000 }, { 350, 1100 }, { 600, 1000 } };
+	/* And three behind each that are readings */
+	static const unsigned held[] = { 1, 8, 14, 20 };
+	struct second s;
+
+	for (unsigned c = 0; c < ARRAY_SIZE(cases); c++) {
+		unsigned lost = 0;
+		int latest = 0;
+
+		emul_bd1688_takes(chip, cases[c].us);
+		emul_bd1688_speed(chip, cases[c].permille);
+		CHECK_EQ(rate(25), 0);
+		for (unsigned n = 0; n < 12; n++) {
+			s = next(1100);
+			CHECK_EQ(s.rc, 0);
+			lost += missing(&s, 4);
+			for (unsigned i = 0; i < SLOTS; i++)
+				if (s.light[i] != NONE)
+					latest = MAX(latest, off(&s, i));
+		}
+		printf("transfers of %u us and their bytes, %u permille: %u lost, %d ms late\n",
+		       cases[c].us, cases[c].permille, lost, latest);
+		CHECK_EQ(lost, 0);
+		clean();
+	}
+
+	/* One that something else made late is as soon as the others were within three slots */
+	emul_bd1688_takes(chip, 350);
+	CHECK_EQ(rate(25), 0);
+	s = next(1100);
+	for (unsigned h = 0; h < ARRAY_SIZE(held); h++) {
+		int usual = off(&s, held[h]);
+
+		k_sleep(K_TIMEOUT_ABS_MS(s.at - CENTRE_MS + 2000 + held[h] * PERIOD_MS - 1));
+		k_msgq_purge(&s_seconds);
+		hold_processor(4);
+		s = next(1100);
+		CHECK_EQ(s.rc, 0);
+		CHECK_EQ(missing(&s, 6), 0);
+		printf("slot %u %d ms late, the next ones %d, %d and %d; %d without that\n",
+		       held[h], off(&s, held[h]), off(&s, held[h] + 1), off(&s, held[h] + 2),
+		       off(&s, held[h] + 3), usual);
+		CHECK(off(&s, held[h]) >= usual + 2);
+		for (unsigned i = held[h] + 3; i < SLOTS; i++)
+			CHECK(s.light[i] == NONE || off(&s, i) <= usual + 1);
+		s = next(1100);
+		CHECK_EQ(missing(&s, 3), 0);
+	}
+	clean();
+	emul_bd1688_takes(chip, 0);
 }
 
 static void test_stop(void)
@@ -596,11 +672,11 @@ static void test_suspend(void)
 	clean();
 }
 
-/* No two of them have quite the same clock. What a slow one gives too late is not taken for what
- * was before it */
+/* No two of them have quite the same clock. One that needs more than the 40 ms gives its results
+ * too late, which are not taken for what was before them */
 static void test_clock(void)
 {
-	for (unsigned permille = 940; permille <= 1100; permille += 10) {
+	for (unsigned permille = 940; permille <= 1250; permille += 10) {
 		unsigned lost = 0;
 
 		emul_bd1688_speed(chip, permille);
@@ -612,12 +688,14 @@ static void test_clock(void)
 			lost += missing(&s, 4);
 			CHECK_EQ(s.worn, 1);
 		}
-		/* One that needs more than 39 ms of the 40 waits less. Slot 0 is what it costs to
-		 * find out */
-		CHECK_EQ(reg(0x85), permille <= 1020 ? 0xf0 : 0xfe);
-		CHECK_EQ(lost, permille <= 1020 ? 0 : 1);
+		CHECK_EQ(lost, 0);
 		clean();
 	}
+	emul_bd1688_speed(chip, 1300);
+	CHECK_EQ(rate(25), 0);
+	CHECK_EQ(next(1100).rc, -ETIME);
+	CHECK(all_dark());
+	clean();
 }
 
 /* What the thread has of its stack left at the lowest */
@@ -690,6 +768,7 @@ int main(void)
 		{ "failure for good", test_failure_for_good },
 		{ "late", test_late },
 		{ "jitter", test_jitter },
+		{ "bus", test_bus },
 		{ "stop", test_stop },
 		{ "suspend", test_suspend },
 		{ "clock", test_clock },
@@ -703,7 +782,10 @@ int main(void)
 		int before = test_failures;
 
 		cases[i].run();
-		printf("%s: %s\n", cases[i].name, test_failures == before ? "ok" : "FAILED");
+		if (test_failures == before)
+			printf("%s: ok\n", cases[i].name);
+		else
+			printf("%s: FAILED\n", cases[i].name);
 	}
 	CHECK_EQ(s_lamp_unguarded, 0);
 	printf("%d failure(s)\n", test_failures);

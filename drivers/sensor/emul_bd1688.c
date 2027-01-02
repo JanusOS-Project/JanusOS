@@ -34,6 +34,8 @@
 #define AT(reg)	 ((reg) - FIRST)
 #define WARM_US	 2000
 #define CYCLE_US 496
+/* A byte and its acknowledgement on a bus at 400 kHz, in tenths of a us */
+#define BYTE_US_10 225
 /* What the counts are relative to */
 #define CYCLES_FULL 57
 #define DRIVE_FULL  15
@@ -55,6 +57,7 @@ struct bd1688_emul_data {
 	uint32_t into, own_us, lamp_us;
 	bool follows;
 	unsigned first, count, busy_ms;
+	unsigned takes_us;
 	enum emul_bd1688_fault fault;
 	struct emul_bd1688_counts counts;
 };
@@ -192,16 +195,24 @@ static void hold_processor(unsigned ms)
 static int transfer(const struct emul *target, struct i2c_msg *msgs, int num, int addr)
 {
 	struct bd1688_emul_data *data = target->data;
-	k_spinlock_key_t key = k_spin_lock(&data->lock);
-	unsigned busy_ms = 0;
+	k_spinlock_key_t key;
+	unsigned bytes = 0, busy_ms = 0;
 	int rc = 0;
 
 	ARG_UNUSED(addr);
-	advance(data);
-	data->counts.transfers++;
 	/* Each message has the chip's address before it */
 	for (int i = 0; i < num; i++)
-		data->counts.bytes += 1 + msgs[i].len;
+		bytes += 1 + msgs[i].len;
+	/* What the chip does it does at the end of it */
+	if (data->takes_us) {
+		k_sched_lock();
+		k_busy_wait(data->takes_us + bytes * BYTE_US_10 / 10);
+		k_sched_unlock();
+	}
+	key = k_spin_lock(&data->lock);
+	advance(data);
+	data->counts.transfers++;
+	data->counts.bytes += bytes;
 	if (data->first) {
 		data->first--;
 	} else if (data->count) {
@@ -252,6 +263,13 @@ void emul_bd1688_fail(const struct emul *target, unsigned first, unsigned count,
 	data->fault = fault;
 	data->busy_ms = busy_ms;
 	k_spin_unlock(&data->lock, key);
+}
+
+void emul_bd1688_takes(const struct emul *target, unsigned us)
+{
+	struct bd1688_emul_data *data = target->data;
+
+	data->takes_us = us;
 }
 
 void emul_bd1688_speed(const struct emul *target, unsigned permille)

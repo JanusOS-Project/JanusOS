@@ -29,7 +29,7 @@ static K_TIMER_DEFINE(s_clock, sample, NULL);
 
 static uint8_t s_regs[128] = { [0x0f] = 0x11, [0x70] = 0x28 };
 static bool s_still, s_gone;
-static unsigned s_transfers;
+static unsigned s_transfers, s_takes_us;
 static uint32_t s_period_us = MOTION_SAMPLE_MS * 1000;
 static int64_t s_next_us;
 /* When each was taken, in ms; -1 for one that is still */
@@ -103,11 +103,19 @@ static void read_regs(uint8_t reg, uint8_t *buf, uint32_t len)
 
 static int transfer(const struct emul *target, struct i2c_msg *msgs, int count, int addr)
 {
-	unsigned key = irq_lock();
+	unsigned key, bytes = 0;
 	int rc = 0;
 
 	ARG_UNUSED(target);
 	ARG_UNUSED(addr);
+	for (int i = 0; i < count; i++)
+		bytes += 1 + msgs[i].len;
+	if (s_takes_us) {
+		k_sched_lock();
+		k_busy_wait(s_takes_us + bytes * 225 / 10);
+		k_sched_unlock();
+	}
+	key = irq_lock();
 	s_transfers++;
 	if (s_gone)
 		rc = -EIO;
@@ -149,6 +157,11 @@ void accel_still(bool on)
 	s_still = on;
 	interrupt();
 	irq_unlock(key);
+}
+
+void accel_takes(unsigned us)
+{
+	s_takes_us = us;
 }
 
 void accel_gone(void)

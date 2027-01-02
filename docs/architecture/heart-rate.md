@@ -28,13 +28,13 @@ and steps.
 | 0x81 | 256 minus the cycles in which light is counted, of 0.5 ms each. The counts go with it: 0xc7 gives twice 0xe3's |
 | 0x82 | Gain in bits 2 and 3: 1, 4, 32, 128 |
 | 0x83 | The light's current in bits 0 to 3, 0 for off. 0x07 gives half of 0x0f's counts. Never more than 0x0f |
-| 0x85 | 256 minus the cycles of waiting before them. All eight bits read back as written, which tells that the chip is there |
+| 0x85 | 256 minus the cycles of waiting before them, which the counts do not go with: 0xf0 and 0xfe gave the same. All eight bits read back as written, which tells that the chip is there |
 | 0x92 | Bit 0: a result is ready. Cleared by a new beginning, not by a read |
 | 0x94, 0x95 | The result, 16 bits, little endian, read together |
 
-From a beginning to its result there are 2 ms and the cycles of both, 38.3 ms with 0xc7 and 0xf0, which its maker
-uses. So a reading every 40 ms fits, begun by the driver at that moment and read at the next. It fits by 4 %: a
-chip with a slower clock is [given less to wait](drivers.md#a-reading-every-40-ms).
+From a beginning to its result there are 2 ms and the cycles of both: 38.3 ms with 0xc7 and 0xf0, which its maker
+uses, and 31.3 ms with 0xc7 and 0xfe, which the driver does. A reading every 40 ms, begun at that moment and read at the
+next, needs [the difference for its transfers](drivers.md#a-reading-every-40-ms).
 
 A pin of the processor lights a second lamp, to tell skin from anything else or nothing. It is lit for one
 conversion at a time and never left on, whatever fails: the driver sees to it, not who uses it.
@@ -124,8 +124,10 @@ Recordings of a watch have to tell what its own light gives.
 What the wrist of a real wearer gives is recorded on a watch to judge the pulse by: `CONFIG_JANUS_PULSE_RECORD`, a
 development option of [`main/pulse_record.conf`](../../main/pulse_record.conf) that only an
 [image in RAM](../development/ram-image.md) can have. The build stops without `-DJANUS_RAM_IMAGE=ON`, and a release
-with it is refused. It keeps up to twenty minutes of light and movement in RAM, writes nothing to the flash and
-nothing to the log, and gives them to a connected computer. They are the wearer's: they never go into a repository.
+with it is refused. Nor does it go with [`shell.conf`](../../shell/shell.conf), whose command line would be there in
+place of the recorder's: the build stops too. It keeps up to twenty minutes of light and movement in RAM, writes
+nothing to the flash and nothing to the log, and gives them to a connected computer. They are the wearer's: they
+never go into a repository.
 
 The watch shows nothing of it. A recording goes on in the dark, on the charger and out of the computer's reach, until
 its minutes are over, the sensor fails or somebody stops it. It has the seconds that the heart service gets, by the

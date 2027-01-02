@@ -102,7 +102,7 @@ A light and a receiver in the back of the watch, and a second lamp beside them t
 | Address, and that it is this chip | `0x39` on I2C2. Register 0x85 reads back what is written | Measured on an ULTRA3 |
 | Registers, times and counts | [Heart rate](../architecture/heart-rate.md#the-sensor) | The same |
 | PA37 | High: 70 counts more with the watch on a table and its own light off. Low: none | The same |
-| The values of a measurement, and the limits that tell skin | 0xc7, 0x08, 0x0f and 0xf0 in registers 0x81, 0x82, 0x83 and 0x85 | The watch's own firmware |
+| The values of a measurement, and the limits that tell skin | 0xc7, 0x08, 0x0f and 0xf0 in registers 0x81, 0x82, 0x83 and 0x85. JanusOS has [0xfe](../architecture/drivers.md#a-reading-every-40-ms) in the last | The watch's own firmware |
 | On the Pro Max and the Pro Max+ | The same chip on the same pins | Their own firmware. Nobody has looked at one yet |
 | Its name | BD1688 | The firmware. There is no data sheet, and who makes it is not known |
 | The color of the second lamp, its current and who sets it | Not known. It is lit for 40 ms a second and never longer | |

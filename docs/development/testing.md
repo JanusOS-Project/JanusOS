@@ -1139,17 +1139,18 @@ the health service bring up a chip that comes after 2 s and one that never does.
 [emulated chip](../../drivers/sensor/emul_bd1688.c) that takes the time the watch's does. The light grows by
 one count a ms, so that each reading tells when it was taken. Every transfer of a start, a second and a stop
 fails once, and every one of them for good. The thread is held up for 3 to 250 ms in each of the 25 readings,
-and for 2.3 s. The chip's clock is set from 94 to 110 %. It stops and suspends in each reading. After each of these both
+and for 2.3 s. Transfers take as long as the watch's and nearly twice as long, and no reading may be lost for that. The
+chip's clock is set from 94 to 125 %, and to 130 %, which has to end the measurement. It stops and suspends in each reading. After each of these both
 lights have to be off, and no reading may stand in the place of another. It prints the transfers and the wake-ups of a
 measurement, and has to count none without one. The variant `dark` has the part that JBM has.
 
 `tests/heart/` has both chips on one emulated bus, with their drivers, the accelerometer's collector and the
 [backend](../architecture/heart-rate.md#light-and-movement) that gives seconds of light and movement. Each
 sample of the emulated accelerometer tells when it was taken, by a clock that is 2 % slow or fast in two of the
-runs. The arm is still, the sensor fails or falls silent, the accelerometer ends, and the one who measures is
-slow, and stops and starts from every thread. `tests/heart_align/` has the alignment alone, with batches of 1 to
-32 samples and clocks of up to 2 % apart. `tools/webota/test/pulse-align.test.mjs` runs the same program on this
-machine.
+runs. In two more the transfers of both chips take time and hold each other up. The arm is still, the sensor fails or
+falls silent, the accelerometer ends, and the one who measures is slow, and stops and starts from every thread.
+`tests/heart_align/` has the alignment alone, with batches of 1 to 32 samples and clocks of up to 2 % apart.
+`tools/webota/test/pulse-align.test.mjs` runs the same program on this machine.
 
 When it is measured has its tests in `tests/services`. `test_measure.c` plays the rules by a table of scenes, a second
 at a time and over a wrap of the uptime, and then 60 000 events in any order, in which there is never light without a

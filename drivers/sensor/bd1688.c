@@ -7,7 +7,7 @@
  *
  * The chip converts on and on and has neither a FIFO nor an interrupt. So a conversion is begun
  * every 40 ms of the uptime and its result read as the next one is begun, by a thread of its own:
- * of 40 ms a conversion takes 38.3, and the system work queue, which also waits for other chips,
+ * of 40 ms a conversion takes 31.3, and the system work queue, which also waits for other chips,
  * is late by more than the rest now and then. A reading has its place by the time it was begun at.
  * One that failed or came too late is missing, and those after it stay where they belong.
  *
@@ -43,25 +43,23 @@ LOG_MODULE_REGISTER(bd1688, CONFIG_SENSOR_LOG_LEVEL);
 #define CYCLES 0xc7
 #define GAIN   0x08
 #define DRIVE  0x0f
-#define WAIT   0xf0
-/* For a chip whose clock is slow: 31.3 ms in place of 38.3, and the same counts */
-#define WAIT_SHORT 0xfe
+/* Not its maker's 0xf0, with which a conversion takes 38.3 ms in place of 31.3: what the transfers
+ * of a slot take did not fit beside it. The counts are the same */
+#define WAIT 0xfe
 /* Written and read back to tell that it is this chip */
 #define PROBE 0x21
 
-/* In ms from the one a conversion was begun in: the middle of the time its light is counted in, and
- * the same with WAIT_SHORT; when it is over for certain; when it has to be, for WAIT to do; and the
- * earliest that the next one may have taken the place of its result */
-#define CENTRE_MS	24
-#define CENTRE_SHORT_MS 17
-#define OVER_MS		40
-#define LOOK_MS		(OVER_MS - 1)
-#define STALE_MS	57
-/* A slot begun later than this is given up, as it would make the next ones late too. As much as
+/* In ms from the one a conversion was begun in: the middle of the time its light is counted in;
+ * when it is over for certain, with a clock that is 10 % slow and one begun at the end of its ms;
+ * and the earliest that the next one may have taken the place of its result */
+#define CENTRE_MS 17
+#define OVER_MS	  36
+#define STALE_MS  57
+/* A slot begun later than this is given up, as its light would be another moment's. As much as
  * another device's transfer on the same bus takes, and half as much again */
 #define LATE_MS 3
-/* The lamp is lit for one conversion. Should the thread not get to put it out, a timer does */
-#define LAMP_MS (OVER_MS + 2)
+/* The lamp is lit for one slot. Should the thread not get to put it out, a timer does */
+#define LAMP_MS (PERIOD_MS + 2)
 
 /* A tick in which a transfer failed loses a reading. So many in a row end it all: each may hold
  * the processor for 60 ms */
@@ -98,12 +96,10 @@ struct bd_data {
 	/* The conversion of slot goes on, since this uptime */
 	bool converting;
 	int64_t begun;
-	/* A conversion was looked at in time: the chip is quick enough, or waits less now */
+	/* A conversion was done in time: the chip is quick enough */
 	bool timed;
-	/* What the chip has in BD1688_DRIVE and BD1688_WAIT, -1 if that is not known; and what it
-	 * is to wait */
-	int drive, waits;
-	uint8_t wait;
+	/* What the chip has in BD1688_DRIVE, -1 if that is not known */
+	int drive;
 	unsigned failures;
 	struct second fill;
 	/* The chip could not be told to go dark: when to try again, and how often that was done */
@@ -207,7 +203,7 @@ static void hand_over(struct bd_data *data, int error)
 /* Nothing was read yet of the second that begins at data->first */
 static void begin_second(struct bd_data *data)
 {
-	data->fill.at = data->first + (data->wait == WAIT ? CENTRE_MS : CENTRE_SHORT_MS);
+	data->fill.at = data->first + CENTRE_MS;
 	data->fill.dark = data->fill.lamp = JANUS_SENSOR_NO_READING;
 	for (unsigned i = 0; i < SLOTS; i++)
 		data->fill.light[i] = JANUS_SENSOR_NO_READING;
@@ -281,6 +277,7 @@ static int start(const struct device *dev)
 	static const uint8_t setup[][2] = {
 		{ BD1688_CYCLES, CYCLES },
 		{ BD1688_GAIN, GAIN },
+		{ BD1688_WAIT, WAIT },
 		{ BD1688_UNKNOWN, 0 },
 	};
 	const struct bd1688_wires *w = dev->config;
@@ -312,8 +309,6 @@ static int start(const struct device *dev)
 		return rc;
 	}
 	data->drive = 0;
-	data->waits = -1;
-	data->wait = WAIT;
 	data->converting = false;
 	data->timed = false;
 	data->failures = 0;
@@ -328,7 +323,11 @@ static int start(const struct device *dev)
 	return 0;
 }
 
-/* Of the conversion that goes on, as soon as it is over: -EAGAIN if it is too late for it */
+/*
+ * Of the conversion that goes on, as soon as it is over: -EAGAIN if it is too late for it. One that
+ * was begun in its place was over before its slot is. One that was begun late is read as early as
+ * that goes, and the next one is begun closer to its own place by what is left of the slot.
+ */
 static int result(const struct device *dev, uint16_t *counts)
 {
 	const struct bd1688_wires *w = dev->config;
@@ -336,19 +335,19 @@ static int result(const struct device *dev, uint16_t *counts)
 	uint8_t raw[2];
 	int rc;
 
-	/* Begun late, by as much as is made good here */
-	if (k_uptime_get() < data->begun + OVER_MS) {
-		uint8_t status;
-
-		wait_until(data->begun + LOOK_MS);
-		rc = i2c_reg_read_byte_dt(&w->bus, BD1688_STATUS, &status);
-		if (rc)
-			return rc;
-		if (!(status & BD1688_READY))
-			wait_until(data->begun + OVER_MS);
-	}
+	wait_until(data->begun + OVER_MS);
 	/* Before the transfer, which may take its time to fail */
 	lamp_off(dev);
+	/* Once. Of a chip that is slower than any other every result would be the last but one, and
+	 * nothing would show it */
+	if (!data->timed) {
+		rc = i2c_reg_read_byte_dt(&w->bus, BD1688_STATUS, raw);
+		if (rc)
+			return rc;
+		if (!(raw[0] & BD1688_READY))
+			return -ETIME;
+		data->timed = true;
+	}
 	rc = i2c_burst_read_dt(&w->bus, BD1688_RESULT, raw, sizeof(raw));
 	if (rc)
 		return rc;
@@ -358,34 +357,25 @@ static int result(const struct device *dev, uint16_t *counts)
 	return 0;
 }
 
-/* A register that keeps its value, written only if the chip may have another one */
-static int set(const struct bd1688_wires *w, uint8_t reg, int *has, int want)
-{
-	int rc;
-
-	if (*has == want)
-		return 0;
-	*has = -1;
-	rc = bd1688_write(w, reg, want);
-	if (!rc)
-		*has = want;
-	return rc;
-}
-
 /*
- * The light of a slot set and its conversion begun. The chip waits for 8 ms before it counts, with
- * WAIT_SHORT for 1, and for 2 more to begin with: what was lit before is not in it. After a
- * failure the chip may not convert at all, and its last result is an old one.
+ * The light of a slot set and its conversion begun. The chip takes 2 ms to begin with and waits for
+ * another before it counts: what was lit before is not in it. After a failure the chip may not
+ * convert at all, and its last result is an old one.
  */
 static int begin(const struct device *dev, int slot)
 {
 	const struct bd1688_wires *w = dev->config;
 	struct bd_data *data = dev->data;
-	int rc;
+	int drive = light_of(slot) == LIT ? DRIVE : 0;
+	int rc = 0;
 
-	rc = set(w, BD1688_WAIT, &data->waits, data->wait);
-	if (!rc)
-		rc = set(w, BD1688_DRIVE, &data->drive, light_of(slot) == LIT ? DRIVE : 0);
+	/* It keeps its value: written only if the chip may have another one */
+	if (data->drive != drive) {
+		data->drive = -1;
+		rc = bd1688_write(w, BD1688_DRIVE, drive);
+		if (!rc)
+			data->drive = drive;
+	}
 	if (!rc)
 		rc = bd1688_write(w, BD1688_CONTROL, BD1688_HELD);
 	if (!rc)
@@ -396,38 +386,6 @@ static int begin(const struct device *dev, int slot)
 		lamp_on(dev);
 	data->begun = k_uptime_get();
 	data->converting = true;
-	return 0;
-}
-
-/* The conversion that goes on is one to time the chip by: none was yet, and it was begun in time */
-static bool to_time(const struct bd_data *data)
-{
-	return !data->timed && data->converting &&
-	       data->begun == data->first + data->slot * PERIOD_MS;
-}
-
-/*
- * The first conversion, just before it has to be over. Chips like this one differ by some percent
- * in their clocks, and 40 ms are only 4 % more than what a conversion took on the one measured. Of
- * one that is not done by then every result would be the last but one, and nothing would show it.
- */
-static int time_it(const struct device *dev)
-{
-	const struct bd1688_wires *w = dev->config;
-	struct bd_data *data = dev->data;
-	uint8_t status;
-	int rc;
-
-	rc = i2c_reg_read_byte_dt(&w->bus, BD1688_STATUS, &status);
-	if (rc)
-		return rc;
-	data->timed = true;
-	if (status & BD1688_READY)
-		return 0;
-	LOG_INF("a slow one: waits less");
-	data->wait = WAIT_SHORT;
-	data->converting = false;
-	begin_second(data);
 	return 0;
 }
 
@@ -454,13 +412,6 @@ static void tick(const struct device *dev)
 	int64_t since;
 	int failed = 0, slot, rc;
 
-	if (to_time(data)) {
-		failed = time_it(dev);
-		if (failed)
-			(void)bd1688_free_bus(w);
-		else if (k_uptime_get() < data->first + (data->slot + 1) * PERIOD_MS)
-			return;
-	}
 	if (data->converting) {
 		uint16_t counts;
 
@@ -509,8 +460,6 @@ static int64_t due(const struct bd_data *data)
 {
 	if (!data->running)
 		return data->again ? data->again : INT64_MAX;
-	if (to_time(data))
-		return data->begun + LOOK_MS;
 	return data->first + (data->slot + 1) * PERIOD_MS;
 }
 
