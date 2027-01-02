@@ -224,7 +224,9 @@ never set: somebody asks. And where the two meet, or something else goes on:
 | A restart, or the power goes | The light goes out before anything is stored, and nothing lights it again. After the start the first daily one is due a period later, so that a watch that restarts again and again does not shine all the time |
 
 "Moves" is a sample more than 50 mg off the mean of its batch, or a batch more than 100 mg off the one before, in
-the last five seconds. "Lies as it lay" is a pose within 20 mg per axis, as for the
+the last five seconds. A model whose accelerometer JanusOS does not read knows neither: it never puts a measurement
+off, looks again every ten minutes on a table, for three seconds each, and has no reading at rest, as it counts no
+steps. "Lies as it lay" is a pose within 20 mg per axis, as for the
 [reminder to get up](alerts.md#the-reminder-to-get-up): no arm comes back to it so exactly.
 
 The rules are in `services/health/measure.c`, without a clock, a sensor or a topic. `services/health/heart.c`

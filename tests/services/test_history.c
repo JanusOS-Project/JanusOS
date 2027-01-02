@@ -455,6 +455,15 @@ void test_rates_set(void)
 	check_rates(0, T_10H, 60, RATES(70, 70, 1, 70, 0, 0));
 	check_rates(1, T_10H + 900, 60, RATES(75, 75, 1, 75, 1, 75));
 	CHECK(hr.changed && hr.changed_from == T_10H);
+
+	/* After an empty battery it turns out to be still the quarter that was counting */
+	clear();
+	history_add_rate(&hr, T_10H + 5, 0, 60, true, false);
+	history_add_rate(&hr, 5, 0, 80, false, true);
+	CHECK_EQ(hr.count, 2);
+	history_set(&hr, T_10H + 70, 0, T_10H + 60);
+	CHECK_EQ(hr.count, 1);
+	check_rates(0, T_10H, 0, RATES(60, 80, 2, 140, 1, 60));
 }
 
 static uint32_t s_random = 2463534242u;
