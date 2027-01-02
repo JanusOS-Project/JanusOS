@@ -46,7 +46,9 @@ struct measure_minute {
 	bool clock_set;
 	/* The arm moves */
 	bool moving;
-	/* The watch lies as it lay when measure_second() said MEASURE_LEFT last */
+	/* How the watch lies is known, and how it lay as measure_second() said MEASURE_LEFT last */
+	bool posed;
+	/* And it is the same. If not known, it is until the screen is lit or the charger changes */
 	bool as_left;
 };
 
@@ -64,8 +66,8 @@ struct measure {
 	/* It was due while the arm moved, since when */
 	bool waits;
 	uint32_t waits_ms;
-	/* It was found off the arm, and nobody has put it on since */
-	bool off;
+	/* It was found off the arm, and nobody has put it on since. Somebody has used it since */
+	bool off, used;
 	/* Of this measurement: seconds without skin in a row, and the last sure reading */
 	uint8_t bare;
 	bool sure;

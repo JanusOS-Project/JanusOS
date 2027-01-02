@@ -196,13 +196,14 @@ static void on_clock(const struct dc_topic *t, const void *data, void *user)
 		.moving = sitting_moves(),
 	};
 	struct motion_sample pose;
-	bool posed = sitting_pose(&pose);
+	bool known = sitting_pose(&pose);
 
 	(void)t;
 	(void)data;
 	(void)user;
 	osal_mutex_lock(s_lock, OSAL_WAIT_FOREVER);
-	minute.as_left = posed && s_left_known && sitting_same(&pose, &s_left);
+	minute.posed = known && s_left_known;
+	minute.as_left = minute.posed && sitting_same(&pose, &s_left);
 	measure_minute(&s_rules, osal_time_ms(), &minute);
 	settle();
 	osal_mutex_unlock(s_lock);

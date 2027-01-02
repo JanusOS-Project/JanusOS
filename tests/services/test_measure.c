@@ -31,6 +31,7 @@ enum {
 	MOVES = 4, /* the arm moves */
 	AWAY = 8, /* the watch lies as it was left */
 	UNSET = 16, /* nobody has set the clock */
+	BLIND = 32, /* nothing tells how the watch lies */
 };
 
 struct op {
@@ -124,6 +125,28 @@ static const struct scene scenes[] = {
 	      FIND(0), MINUTES(8)),
 	SCENE("a page finds it on a table", "+0S3N10I-10", IS(LIT), IS(PAGE), FIND(BARE | AWAY),
 	      SECONDS(10), NOT(PAGE), MINUTES(600)),
+	SCENE("a lit screen on a table", "+600S603I-603", FIND(BARE | AWAY), SECONDS(1210), IS(LIT),
+	      SECONDS(5), NOT(LIT), MINUTES(600)),
+
+	/* The same with no accelerometer: until somebody uses it */
+	SCENE("blind: a night on a table", "+600S603I-603", FIND(BARE | BLIND), MINUTES(600)),
+	SCENE("blind: taken up and used", "+600S603I-603+7260S7261I-7261", FIND(BARE | BLIND),
+	      SECONDS(7210), IS(LIT), SECONDS(5), NOT(LIT), FIND(BLIND), MINUTES(8)),
+	SCENE("blind: used before it is due", "+600S603I-603+1200S1201I-1201", FIND(BARE | BLIND),
+	      SECONDS(700), IS(LIT), SECONDS(5), NOT(LIT), FIND(BLIND), MINUTES(10)),
+	SCENE("blind: used and put back", "+600S603I-603+1260S1263I-1263", FIND(BARE | BLIND),
+	      SECONDS(1210), IS(LIT), SECONDS(5), NOT(LIT), MINUTES(600)),
+	SCENE("blind: the charger comes and goes", "+600S603I-603+1860S1861I-1861",
+	      FIND(BARE | BLIND), SECONDS(1210), IS(CHARGING), SECONDS(600), NOT(CHARGING),
+	      FIND(BLIND), MINUTES(5)),
+	SCENE("blind: the charger goes", "+0S3N10I-10+1260S1261I-1261", IS(CHARGING), IS(LIT),
+	      IS(PAGE), FIND(BARE | BLIND), SECONDS(10), NOT(PAGE), NOT(LIT), SECONDS(1200),
+	      NOT(CHARGING), FIND(BLIND), MINUTES(5)),
+	SCENE("blind: what was so before is nobody's hand", "+600S603I-603", IS(LIT),
+	      FIND(BARE | BLIND), SECONDS(700), IS(LIT), NOT(CHARGING), SECONDS(600), NOT(LIT),
+	      NOT(CHARGING), MINUTES(600)),
+	SCENE("blind: a page finds it on a table", "+0S3N10I-10", IS(LIT), IS(PAGE),
+	      FIND(BARE | BLIND), SECONDS(10), NOT(PAGE), NOT(LIT), MINUTES(600)),
 
 	/* Both */
 	SCENE("the page has a reading: a period from there", "+300S301L310I-310+900S901I-901",
@@ -221,6 +244,7 @@ static void play(const struct scene *sc, uint32_t start)
 			const struct measure_minute minute = {
 				.clock_set = !(world & UNSET),
 				.moving = (world & MOVES) != 0,
+				.posed = !(world & BLIND),
 				.as_left = (world & AWAY) != 0,
 			};
 
@@ -394,6 +418,7 @@ void test_measure_anything(void)
 			const struct measure_minute minute = {
 				.clock_set = random_below(10) != 0,
 				.moving = random_below(3) == 0,
+				.posed = random_below(2) == 0,
 				.as_left = random_below(4) == 0,
 			};
 

@@ -60,6 +60,9 @@ void measure_begin(struct measure *m, uint32_t now, uint32_t period_ms)
 
 void measure_tell(struct measure *m, enum measure_fact fact, bool so)
 {
+	/* What somebody does who has the watch in hand. The screen does not say what lit it */
+	if (so != is(m, fact) && (fact == MEASURE_CHARGING || (fact == MEASURE_LIT && so)))
+		m->used = true;
 	if (so)
 		m->facts |= 1u << fact;
 	else
@@ -77,7 +80,7 @@ void measure_minute(struct measure *m, uint32_t now, const struct measure_minute
 {
 	if (is_over(m, now))
 		m->daily = false;
-	if (!minute->as_left)
+	if (minute->posed ? !minute->as_left : m->used)
 		m->off = false;
 	/* Another try for the page */
 	m->failed = false;
@@ -142,6 +145,7 @@ unsigned measure_second(struct measure *m, uint32_t now, bool skin, uint8_t bpm,
 	}
 	if (m->bare >= MEASURE_BARE_S) {
 		m->off = true;
+		m->used = false;
 		m->daily = false;
 		todo |= MEASURE_LEFT;
 	}

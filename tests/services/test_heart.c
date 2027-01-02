@@ -367,14 +367,9 @@ static void lies(int16_t x)
 	sitting_motion(0, s, DC_ARRAY_SIZE(s));
 }
 
-/* Nothing holds a daily measurement back, and the next one is due a period from about now */
-static void daily_from_now(void)
+/* The next daily measurement is due a period from about now */
+static void period_from_now(void)
 {
-	screen(false);
-	CHECK_EQ(live(false), DC_OK);
-	setting(true);
-	lies(0);
-	osal_sleep_ms(6000);
 	finds(61, 80);
 	screen(true);
 	CHECK_EQ(live(true), DC_OK);
@@ -385,6 +380,17 @@ static void daily_from_now(void)
 	CHECK(!s_hw.on);
 	memset(&s_told, 0, sizeof(s_told));
 	s_hw.starts = s_hw.stops = s_hw.seconds = 0;
+}
+
+/* And nothing holds it back */
+static void daily_from_now(void)
+{
+	screen(false);
+	CHECK_EQ(live(false), DC_OK);
+	setting(true);
+	lies(0);
+	osal_sleep_ms(6000);
+	period_from_now();
 }
 
 /* As the services start: everybody can see that there is a heart rate, and there is none yet */
@@ -508,6 +514,29 @@ static void test_stretches(void)
 	CHECK_EQ(s_hw.begins, begins + 4);
 	CHECK_EQ(live(false), DC_OK);
 	osal_sleep_ms(20);
+}
+
+/* On a table, as long as no accelerometer has told how the watch lies: until somebody uses it */
+static void test_blind(void)
+{
+	struct motion_sample pose;
+
+	CHECK(!sitting_pose(&pose));
+	screen(false);
+	setting(true);
+	period_from_now();
+	s_arm.bare = true;
+	osal_sleep_ms(6 * PERIOD_MS);
+	CHECK_EQ(s_hw.starts, 1);
+	CHECK_EQ(s_hw.seconds, 3);
+	s_arm.bare = false;
+	screen(true);
+	osal_sleep_ms(5000);
+	screen(false);
+	osal_sleep_ms(MINUTE);
+	CHECK_EQ(s_hw.starts, 2);
+	CHECK_EQ(s_told.rates, 1);
+	CHECK(!sitting_pose(&pose));
 }
 
 /* Every ten minutes, with the clock's minute, until there is one, for half a minute at most */
@@ -984,6 +1013,7 @@ void test_heart(void (*run)(const char *name, void (*fn)(void)))
 	run("heart: boot", test_boot);
 	run("heart: the page", test_page);
 	run("heart: stretches of the pulse", test_stretches);
+	run("heart: no accelerometer yet", test_blind);
 	run("heart: every ten minutes", test_daily);
 	run("heart: charger and power saving", test_held_back);
 	run("heart: off the arm, and moving", test_lies);

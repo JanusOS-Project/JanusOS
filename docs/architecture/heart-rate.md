@@ -203,7 +203,7 @@ In daily wear a measurement is not begun
 | While | Because |
 | --- | --- |
 | the watch is on a charger | it is not on an arm |
-| it lies as it lay when it was last found off the arm | nobody has put it on since. No light flashes on a table at night |
+| it lies as it lay when it was last found off the arm | nobody has put it on since. No light flashes on a table at night. Where nothing tells how it lies, that holds until the screen is lit or the charger comes or goes: then somebody had it in hand |
 | [power saving](power-management.md) is on | that is what it is for |
 | the clock was never set | the reading would belong to no time |
 | the arm moves | the next minute is tried, up to five of them. Then it is measured all the same: whoever works all day has a heart rate too |
@@ -227,10 +227,12 @@ never set: somebody asks. And where the two meet, or something else goes on:
 | A restart, or the power goes | The light goes out before anything is stored, and nothing lights it again. After the start the first daily one is due a period later, so that a watch that restarts again and again does not shine all the time |
 
 "Moves" is a sample more than 50 mg off the mean of its batch, or a batch more than 100 mg off the one before, in
-the last five seconds. A model whose accelerometer JanusOS does not read knows neither: it never puts a measurement
-off, looks again every ten minutes on a table, for three seconds each, and has no reading at rest, as it counts no
-steps. "Lies as it lay" is a pose within 20 mg per axis, as for the
-[reminder to get up](alerts.md#the-reminder-to-get-up): no arm comes back to it so exactly.
+the last five seconds. "Lies as it lay" is a pose within 20 mg per axis, as for the
+[reminder to get up](alerts.md#the-reminder-to-get-up): no arm comes back to it so exactly. A model whose
+accelerometer JanusOS does not read knows neither. It never puts a measurement off for an arm that moves, and has no
+reading at rest, as it counts no steps. Found off the arm, it waits for a screen that is lit, by whatever, as
+`system/screen` does not say, or for the charger. So a message that lights the screen at night costs three seconds of
+light on the table, and a watch that is put on and never looked at is not measured until it is.
 
 The rules are in `services/health/measure.c`, without a clock, a sensor or a topic. `services/health/heart.c`
 tells them what goes on and turns the sensor on and off, on a work queue of its own that does nothing else: both
