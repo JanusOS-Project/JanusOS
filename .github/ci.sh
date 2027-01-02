@@ -4,8 +4,8 @@
 #
 # Usage: .github/ci.sh style
 #        .github/ci.sh host
-#        .github/ci.sh qemu main|main-apps|main-trace|main-replay|main-record|main-ram|
-#                           main-ultra3|jbm|jbm-debug|jbm-chain [PART/PARTS]
+#        .github/ci.sh qemu main|main-apps|main-trace|main-replay|main-record|main-pulse|
+#                           main-ram|main-ultra3|jbm|jbm-debug|jbm-chain [PART/PARTS]
 #        .github/ci.sh phone web|link|unowned|whole|ram
 #        .github/ci.sh e2e [quick|long [PART/PARTS]]
 #        .github/ci.sh twister PART/PARTS
@@ -130,6 +130,12 @@ qemu() {
 			-DEXTRA_DTC_OVERLAY_FILE="$root/main/replay.overlay;$root/main/record.overlay" \
 			-DJANUS_RAM_IMAGE=ON -DCONFIG_JANUS_RECORD_DAY=y
 		tests main-record -R '^qemu_record$' --no-tests=error
+		return ;;
+	main-pulse)
+		build main-pulse main \
+			-DEXTRA_CONF_FILE="$root/main/replay.conf;$root/main/pulse_record.conf" \
+			-DEXTRA_DTC_OVERLAY_FILE="$root/main/replay.overlay" -DJANUS_RAM_IMAGE=ON
+		tests main-pulse -R '^qemu_pulse$' --no-tests=error
 		return ;;
 	main-ram)
 		# The image that runs from RAM, started by a JBM, both with what a watch keeps over a reset.

@@ -50,7 +50,8 @@ from release import Stop
 # charger; an echo in place of the companion, and the resource editor; and the measuring of each
 # frame, which slows what it measures (docs/architecture/performance.md)
 NEVER = ('SHELL', 'JANUS_SHELL', 'JANUS_BENCH_SUPPLY', 'JANUS_COMPANION_ECHO',
-         'JANUS_RESOURCE_EDITOR', 'JANUS_GUI_PROFILE', 'JANUS_EPIC_BENCHMARK')
+         'JANUS_RESOURCE_EDITOR', 'JANUS_GUI_PROFILE', 'JANUS_EPIC_BENCHMARK',
+         'JANUS_PULSE_RECORD')
 # An option for tests, wherever the word stands in its name
 TEST = re.compile(r'(^|_)Z?TEST(S|ING)?(_|$)')
 # Not in the plain ones: what records or measures

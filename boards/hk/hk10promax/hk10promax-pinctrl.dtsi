@@ -130,6 +130,15 @@
 		};
 	};
 
+	/* The bus of the sensors */
+	i2c2_default: i2c2_default {
+		group1 {
+			pinmux = <PA40_I2C2_SCL>, <PA39_I2C2_SDA>;
+			input-enable;
+			bias-pull-up;
+		};
+	};
+
 	/* The charger's bus */
 	i2c3_default: i2c3_default {
 		group1 {

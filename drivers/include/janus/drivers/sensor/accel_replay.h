@@ -91,4 +91,32 @@ uint32_t accel_replay_now(void);
  */
 bool accel_replay_last(uint32_t *at);
 
+/** Where in time a replay is, for another sensor that plays the same recording. */
+struct accel_replay_line {
+	/** The position it began at, the first sample's. */
+	uint32_t origin;
+	/** The uptime of that sample in ms, and the one it is dated, which its reader is told. They
+	 * differ for a replay that is faster than real time. */
+	int64_t origin_ms, dated_ms;
+	/** Times real time. */
+	unsigned speed;
+};
+
+/**
+ * @brief Tell the time line of the replay that plays.
+ *
+ * @param line Filled in, if one plays.
+ * @return Whether one does: from when its first sample is on its way until the reader has found its
+ *         end.
+ */
+bool accel_replay_line(struct accel_replay_line *line);
+
+/**
+ * @brief Be told that accel_replay_line() has changed.
+ *
+ * @param changed Called on the reader's thread as a replay begins and after it has ended. It must
+ *                not wait and not call anything here.
+ */
+void accel_replay_follow(void (*changed)(void));
+
 #endif /* JANUS_DRIVERS_SENSOR_ACCEL_REPLAY_H */

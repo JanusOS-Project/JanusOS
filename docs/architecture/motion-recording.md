@@ -68,6 +68,19 @@ recording, so they do not depend on when it was started.
 - One interrupt gives exactly the watermark's number of samples. A chip read
   late gives more, but then the batches would depend on the load.
 
+### Light
+
+`main/replay.overlay` also names a [heart rate sensor](heart-rate.md#the-sensor) that plays a recording, as `heart0`. Its
+readings are kept by the second, 25 of the light, one without it, one with the second lamp, and whether there was
+skin. Second N goes with the samples from number 50 N on. While a heart rate is measured the seconds come at the
+time of the replay's samples (`accel_replay_line()`), at any speed, and are dated as those are. A second that
+is not there between others comes without a reading. [`pulse-record.mjs convert`](heart-rate.md#its-file) makes the
+lines that load both from what a watch recorded.
+
+A measurement that begins during the replay is given the rest of it, and one that was there before all
+of it. Before and after the replay, and behind the last second, the light is the simulator's, made by rule. So is
+the movement before and after it.
+
 ### Rest, gaps and parking
 
 Before and after a replay the device gives a watch that lies still, until the
@@ -99,10 +112,11 @@ They come in and are answered like `usage`, over the page's link, or as
 
 | Command | Effect |
 | --- | --- |
-| `replay` | One line: `state` (`empty`, `loaded`, `running`, `done`), `samples`, `spans`, `room`, `end` and `at` in samples, `speed`, `rows` and `lost` |
+| `replay` | One line: `state` (`empty`, `loaded`, `running`, `done`), `samples`, `spans`, `room`, `end` and `at` in samples, `speed`, `rows` and `lost`, and `light` in seconds |
 | `replay clear` | Forget the recording and the rows |
+| `replay light N BASE64` | Seconds of light from number `N` on, up to 3: for each 25 readings, the one without light, the one with the second lamp and 1 for skin, as little-endian 16-bit numbers, 65535 for none |
 | `replay put AT BASE64` | Samples from number `AT` on, as little-endian 16-bit x, y, z in mg. In order; the same line again changes nothing |
-| `replay check` | `crc=`, the CRC-32 of the recording: each stretch's first number, as 32 bits, and its samples |
+| `replay check` | `crc=`, the CRC-32 of the recording: each stretch's first number, as 32 bits, and its samples. `lightcrc=`, the same of each second of light |
 | `replay start [SPEED]` | Forget the rows and play from the beginning, up to 100 times as fast |
 | `replay stop` | End it where it is |
 | `replay rows N` | Up to 64 rows from number `N`, as CSV |

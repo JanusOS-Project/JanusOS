@@ -17,6 +17,7 @@ describes devices and wiring. Kconfig controls features and policy.
 | [Trace fragment](../../main/usage.conf) | JanusOS that keeps the [power diary](../architecture/power-usage.md). A release's trace variant, after the companion fragment |
 | [Replay fragment](../../main/replay.conf) | JanusOS that takes [recorded movement](../architecture/motion-recording.md) in place of the accelerometer's, with [`replay.overlay`](../../main/replay.overlay) as `EXTRA_DTC_OVERLAY_FILE`. For tests only |
 | [Record fragment](../../main/record.conf) | JanusOS that [records movement and touches](../architecture/motion-recording.md#recording) into unused blocks of the flash. It needs one of the overlays it names, and `-DJANUS_RAM_IMAGE=ON`. For tests only |
+| [Pulse record fragment](../../main/pulse_record.conf) | JanusOS that [records the heart rate sensor's light](../architecture/heart-rate.md#the-recording) with the movement into RAM. With `-DJANUS_RAM_IMAGE=ON` alone. For tests only |
 | [JBM debug fragment](../../jbm/debug.conf) | All log levels of JBM's own modules and the stack use of each thread. A release's debug variant |
 | [Shell fragment](../../shell/shell.conf) | Adds a command line over the web page's link to a JBM or JanusOS development build. Never in a release: anyone in Bluetooth range could write to any address |
 

@@ -1014,6 +1014,15 @@ if(CONFIG_JANUS_MOTION_REPLAY AND CONFIG_JANUS_RECORD_DAY)
         PASS_REGULAR_EXPRESSION "record: the same")
 endif()
 
+# A recording of light and movement, replayed, recorded by the watch and fetched, is the same one
+if(CONFIG_JANUS_MOTION_REPLAY AND CONFIG_JANUS_PULSE_RECORD)
+    add_test(NAME qemu_pulse
+             COMMAND node ${janus_root}/tests/scripts/pulse.mjs ${CMAKE_BINARY_DIR})
+    set_tests_properties(qemu_pulse PROPERTIES
+        TIMEOUT 300
+        PASS_REGULAR_EXPRESSION "pulse: the same")
+endif()
+
 add_test(NAME qemu_face_pick_cancel
          COMMAND ${bridge} --script ${janus_root}/tests/scripts/face_pick_cancel.bridge
                  --flash ${face_pick_cancel_flash} ${fw})

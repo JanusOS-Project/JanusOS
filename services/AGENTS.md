@@ -53,6 +53,10 @@ fits. Add the movement it is for to `tests/motion/test_raise.c`, and see the cas
 without the condition. Only integers per sample. Judge rest by time stamps, as the
 sensor pauses. Keep the promise that one answer follows each `WRIST_TURN`.
 
+Ask for the heart rate's light through `health/heart_hw.h` alone. What a wearer's wrist gives never goes into a log, nor
+onto the flash but for the history. A change to a recorded second (`health/pulse_row.c`) needs a new
+`PULSE_ROW_FORMAT`, and its reader, `tools/webota/src/pulse-record.js`, with it.
+
 `health/pulse.c` finds the [heart rate](../docs/architecture/heart-rate.md#the-pulse). Keep it pure: integers, no clock,
 no topic, no sensor. Change a number in it only by recordings of people, as [its
 description](../docs/development/pulse.md) says, on those that are for choosing and never on those of the report, and the
@@ -75,6 +79,8 @@ The scenarios `janus.services.usage*` run the usage service over two restarts,
 `janus.services.history` the history of steps.
 Run `tests/quiet/` after a change to the rules of Do Not Disturb.
 Run `tests/motion_record/` after a change to the recorder or to `trace/record.c`.
+Run `tests/heart/`, `tests/heart_align/` and the CTest `qemu_pulse` after a change to the heart
+rate's backend, to the collector or to the recorder of the light.
 Run `tests/storage_log/` after a change to the logs. A change to their files
 needs a new format number.
 

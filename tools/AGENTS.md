@@ -37,7 +37,8 @@ Use pinned dependencies for reproducible outputs.
 - Judge the pulse module by the watch's own file (`pulse/judge.py`), on recordings that stay out of the
   tree, and keep apart who it is tuned on and who it is reported on.
 - Read the recorder's pages in `webota/src/motion-record.js` alone. Test it on pages that the watch's own
-  packing has written (`replay/record_tool.c`), never on a second writer.
+  packing has written (`replay/record_tool.c`), never on a second writer. So with the recorded light,
+  `webota/src/pulse-record.js` and `replay/pulse_tool.c`.
 - Read language packs and the other `key = value` files of the watch with `kv.py`, which reads
   them as `gui/text/kv.c` does.
 - Keep Bumble out of the workspace's Python. `companion/phone.py` has the watch and the phone of the

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The heart rate sensor's driver for twister.
+
+common:
+  platform_allow:
+    - mps2/an521/cpu0/janus
+  integration_platforms:
+    - mps2/an521/cpu0/janus
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "^0 failure\\(s\\)$"
+  timeout: 300
+tests:
+  janus.heart_sensor: {}
+  # What a program that does not measure has of it, as JBM
+  janus.heart_sensor.dark:
+    extra_configs:
+      - CONFIG_SENSOR_BD1688_DARK=y

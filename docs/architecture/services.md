@@ -45,7 +45,9 @@ the board. The port calls `services_stopping()` before it turns the power
 off. Both have the services store what they keep for the next start, bounded
 to about a second whatever the flash does. Today that is the
 [activity history](#activity-history) and then the power diary, which get the
-second together: the user's data goes first. Settings are not part of it: one
+second together: the user's data goes first. Before both the light of the
+[heart rate sensor](heart-rate.md#light-and-movement) goes off, which a
+restart does not reset. Settings are not part of it: one
 saved in the last `CONFIG_JANUS_STORAGE_SAVE_DELAY_MS` may be lost. A phone's
 bond is not at risk, as it is
 [written at once](storage.md#settings-of-zephyrs-own-subsystems).
@@ -159,6 +161,8 @@ at least 400 ms, using the Zephyr batch duration attribute in ticks.
 A timeout of twice the batch duration covers missed interrupts. A bus error or FIFO overrun resets the stream. Repeated
 route failures fall back to continuous sampling and repeated acquisition
 failures stop the worker. The collector timestamps frames 20 ms apart.
+While a [heart rate](heart-rate.md#light-and-movement) is measured, `motion_hw_stay()`
+keeps four-frame batches and the stream going, on an arm that is still too.
 
 For bench work, `CONFIG_JANUS_MOTION_STATS` reports cumulative samples,
 notifications, timeouts and errors. `CONFIG_JANUS_MOTION_CAPTURE` also logs

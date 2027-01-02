@@ -10,6 +10,9 @@
 #include "services/services.h"
 
 #include "core/svc.h"
+#ifdef CONFIG_JANUS_HEART
+#include "health/heart_hw.h"
+#endif
 #ifdef CONFIG_JANUS_WEBLINK
 #include "phone/ask.h"
 #endif
@@ -158,7 +161,8 @@ int services_attach_user(void (*done)(int rc, void *user), void *user)
 }
 
 #if defined(CONFIG_JANUS_USAGE_SAVE) || defined(CONFIG_JANUS_HEALTH_HISTORY_SAVE) || \
-	defined(CONFIG_JANUS_COMPANION) || defined(CONFIG_JANUS_RECORD)
+	defined(CONFIG_JANUS_COMPANION) || defined(CONFIG_JANUS_RECORD) ||           \
+	defined(CONFIG_JANUS_HEART)
 static osal_work_t s_stop_w;
 static osal_sem_t s_stopped;
 
@@ -195,6 +199,10 @@ static void stop_store(void)
 
 void svc_stopping(void)
 {
+#ifdef CONFIG_JANUS_HEART
+	/* A restart does not reset the sensor, whose light would stay on */
+	heart_hw_stop();
+#endif
 	stop_store();
 #ifdef CONFIG_JANUS_COMPANION
 	/* Last, so that a phone that keeps us waiting costs no data */
