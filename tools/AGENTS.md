@@ -34,6 +34,8 @@ Use pinned dependencies for reproducible outputs.
   `webota/src/replay-host.js`), with Zephyr's calls replaced by a few functions there. Never copy
   or rewrite a rule, the collector or what stands for the sensor. Keep recordings of people out of the
   tree: `webota/test/movement.mjs` makes movement up.
+- Judge the pulse module by the watch's own file (`pulse/judge.py`), on recordings that stay out of the
+  tree, and keep apart who it is tuned on and who it is reported on.
 - Read the recorder's pages in `webota/src/motion-record.js` alone. Test it on pages that the watch's own
   packing has written (`replay/record_tool.c`), never on a second writer. So with the recorded light,
   `webota/src/pulse-record.js` and `replay/pulse_tool.c`.
@@ -60,6 +62,7 @@ Use pinned dependencies for reproducible outputs.
 
 Run checker self-tests for rule changes, `test_gen_font_family.py` for the font family
 generator, `test_gen_font_subset.py` for the RAM image's font cut,
+`tests/scripts/test_pulse.py` for the pulse module that `pulse/` builds,
 `tests/scripts/test_mksys.py` for `mksys.py`, `repeat_source.py`, `repeat_tool.c` and
 `gen_lang_index.py`, the CTests labelled `companion` for `companion/phone.py`, `release/test_release.py` for the
 release scripts, and Node tests for browser changes.

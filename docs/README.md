@@ -14,6 +14,7 @@ Read the [development instructions](../AGENTS.md) before changing code.
 | Find the source of a build input | [Build system](development/build-system.md) and [configuration](development/configuration.md) |
 | Prepare a contribution | [Coding style](development/coding-style.md) and [testing](development/testing.md) |
 | Try a change on a watch without installing it, or on a watch nobody knows | [JanusOS from RAM](development/ram-image.md) |
+| Judge or change how the heart rate is found | [Judging the pulse](development/pulse.md) |
 | Investigate a failure | [Debugging](development/debugging.md) |
 | Change Zephyr or its modules | [Upstream patches](development/upstream-patches.md) |
 | Give out a version | [Releases](development/release.md) and the [continuous integration](development/testing.md#in-continuous-integration) |

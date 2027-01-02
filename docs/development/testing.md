@@ -41,6 +41,9 @@ page reader's own `repeat.c`, built with the host C compiler
 It also runs `tools/gen_lang_index.py`, which lists the languages for
 `lang/index.txt`, on packs it takes, in any order, and on each kind it
 rejects.
+`tests/scripts/test_pulse.py` runs the cases of `tests/pulse/` on the host with the C compiler's checks of
+memory and overflow, and then with one fault after the other in the pulse module, each of which they
+must notice ([Judging the pulse](pulse.md#the-tests)).
 `tests/scripts/test_board_root_bindings.py` has two parts: `BoardRootBindings`
 validates the board-root bindings (`hk,hk10promax` and `janus,mps2-an521`)
 against Zephyr's `edtlib` with synthetic DTS fixtures (valid `model`, missing

@@ -95,6 +95,7 @@ host() {
 	check python3 -I tests/scripts/test_cpu_cadence.py
 	check python3 -I tests/scripts/test_mksys.py
 	check python3 -I tests/scripts/test_epic_report.py
+	check python3 -I tests/scripts/test_pulse.py
 	check python3 -I tests/scripts/test_board_root_bindings.py
 	check python3 -I tools/release/test_release.py
 	check python3 -I tools/link/vectors.py --check
