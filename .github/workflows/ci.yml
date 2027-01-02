@@ -8,10 +8,16 @@
 name: CI
 
 on:
+  # All of the jobs, on a branch of the next release as on main
   push:
-    branches: [main]
+    branches: [main, 'dev/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      webota:
+        description: The branch or commit of Janus-WebOTA to try the life of a watch with
+        type: string
+        default: main
   workflow_call:
 
 permissions:
@@ -142,6 +148,14 @@ jobs:
             build/ci/*/companion_*.log
             build/ci/*/ram_image_link.log
             build/ci/*/Testing/Temporary/*.log
+
+  # One case of each kind, with the web page as it is now
+  e2e:
+    name: The life of a watch
+    uses: ./.github/workflows/e2e.yml
+    with:
+      janusos: ${{ github.sha }}
+      webota: ${{ inputs.webota || 'main' }}
 
   twister:
     name: Twister, part ${{ matrix.part }}

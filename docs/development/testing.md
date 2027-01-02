@@ -174,11 +174,14 @@ it was started from.
 
 ## In continuous integration
 
-[ci.yml](../../.github/workflows/ci.yml) runs for each push to `main`, for each
-pull request, by hand and as a part of a [release](release.md). Its jobs run
-side by side and need no secret. What each does is in
-[ci.sh](../../.github/ci.sh), which knows nothing of GitHub and runs in any
-[activated workspace](getting-started.md):
+[ci.yml](../../.github/workflows/ci.yml) runs for each push to `main` or to a
+branch `dev/...`, for each pull request, by hand and as a part of a
+[release](release.md). Each of these runs all the jobs below, so a push to a
+`dev/...` branch builds and tests as much as one to `main`, and with a pull
+request open from that branch twice, for the branch and for the merge. A newer
+push cancels the run before it. The jobs run side by side and need no secret.
+What each does is in [ci.sh](../../.github/ci.sh), which knows nothing of GitHub
+and runs in any [activated workspace](getting-started.md):
 
 | Job | Command | What it runs |
 | --- | --- | --- |
@@ -187,6 +190,7 @@ side by side and need no secret. What each does is in
 | QEMU, one job each | `.github/ci.sh qemu main`, `main-apps`, `main-trace`, `main-replay`, `main-record`, `main-pulse`, `main-ram`, `main-ultra3`, `jbm`, `jbm-debug` | JanusOS and JBM built for QEMU, plain and as the release's variants, each with all its CTests, JanusOS with the [tests' applications](#the-tests-applications), with the [ULTRA3's screen](#the-ultra3s-screen), on [replayed movement](#replayed-movement) and [recording it](#recorded-wear), [recording light](#recorded-light), and the [RAM image](#the-ram-image) with the JBM that starts it |
 | QEMU, jbm-chain, 3 parts | `.github/ci.sh qemu jbm-chain 1/3` | JBM's [boot chain](#jbms-boot-chain), its four builds in each part. Without a part it runs all the tests |
 | Phone, one job each | `.github/ci.sh phone web`, `link`, `unowned`, `whole`, `ram` | JanusOS with a radio, and the CTests of the [link to a phone](#a-phone-for-qemu), the last with the address of the [RAM image](#the-ram-image). A run without Bumble fails here instead of being skipped |
+| The life of a watch | `.github/ci.sh e2e quick` | One case of each kind with the library of the web page, Janus-WebOTA's `main` ([below](#with-the-web-page)) |
 | Twister, 4 parts | `.github/ci.sh twister 1/4` | Every configuration under `tests/`, on the Cortex-M33 and the Cortex-M3 |
 | Firmware, one job a model | `.github/ci.sh watch hk10promaxplus`, `hk10ultra3` | The builds of [variants.json](../../tools/release/variants.json) for the watch, with their CTests |
 
@@ -229,6 +233,14 @@ builds and a Python of their own ([below](#a-phone-for-qemu)). Nor is
 [the life of a watch](#the-life-of-a-watch), which needs a checkout of Janus-WebOTA.
 
 ### With the web page
+
+A change here can break the web page that is out, and one there can break this. So every run of
+`ci.yml` tries its commit with the `main` of Janus-WebOTA. Where a change needs both sides, start
+the workflow by hand and give the branch of Janus-WebOTA as `webota`:
+
+```sh
+gh workflow run ci.yml --repo JanusOS-Project/JanusOS --ref <branch> -f webota=<branch>
+```
 
 [e2e.yml](../../.github/workflows/e2e.yml) runs [the life of a watch](#the-life-of-a-watch),
 `.github/ci.sh e2e`, with a commit of JanusOS and one of
@@ -286,6 +298,10 @@ unless it is a rehearsal ([Make a release](release.md#make-a-release)). The firs
 toolchain and the dependencies and compiles QEMU. `build/act` keeps them for the
 next one, some 2 GB. Remove it to start over. With 4 processors a job, a whole run
 of `ci` took 50 minutes here one matrix after the other.
+
+`actions/checkout` wants a token to fetch another repository, a public one too, and act has
+none. So [the life of a watch](#with-the-web-page) needs `-s GITHUB_TOKEN=<token>`. A token
+without any permission is enough.
 
 Three things differ from GitHub:
 
