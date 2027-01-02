@@ -323,11 +323,11 @@ static void now(void)
 
 	/* Of this minute, whose clock is still at its beginning, then a minute old, and more */
 	sensor(DC_HR_SEARCHING);
-	has("heart/now", "state=1 pace=0 known=1 age=1 hint=0", __LINE__);
+	has("heart/now", "state=1 pace=0 known=1 age=1 hint=1", __LINE__);
 	time_is(MIDNIGHT + 7 * HOUR + MINUTE, ZONE);
-	has("heart/now", "state=1 pace=0 known=1 age=1 hint=0", __LINE__);
+	has("heart/now", "state=1 pace=0 known=1 age=1 hint=1", __LINE__);
 	time_is(MIDNIGHT + 7 * HOUR + 2 * MINUTE, ZONE);
-	has("heart/now", "state=1 pace=0 known=1 age=2 hint=0", __LINE__);
+	has("heart/now", "state=1 pace=0 known=1 age=2 hint=1", __LINE__);
 	sensor(DC_HR_NOT_WORN);
 	has("heart/now", "state=3 pace=0 known=1 age=2 hint=0", __LINE__);
 	sensor(DC_HR_FAILED);
@@ -565,6 +565,7 @@ static void fit(lv_obj_t *page, unsigned int line)
 static void states(lv_obj_t *page)
 {
 	struct dc_health_hr_day day = { .day = DATE };
+	lv_area_t hint, now;
 
 	/* What is old is grey and has its age; what is of now is white and has none */
 	s_history.status = DC_OK;
@@ -577,8 +578,14 @@ static void states(lv_obj_t *page)
 	says(page, "age", "3 minutes ago", __LINE__);
 	CHECK_EQ(color_of(page, "rate"), 0x8e8e93);
 	sensor(DC_HR_SEARCHING);
-	now_has(page, "rate age state ", __LINE__);
+	now_has(page, "rate age state hint ", __LINE__);
 	says(page, "state", "Measuring…", __LINE__);
+	says(page, "hint", "Keep your arm still", __LINE__);
+	/* The third line under the rate still has room above the next part */
+	fits(page, "hint", __LINE__);
+	lv_obj_get_coords(part(page, "hint"), &hint);
+	lv_obj_get_coords(part(page, "now"), &now);
+	CHECK(hint.y2 <= now.y2);
 	sensor(DC_HR_NOT_WORN);
 	now_has(page, "rate age state ", __LINE__);
 	says(page, "state", "Put your watch on", __LINE__);

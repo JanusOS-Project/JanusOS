@@ -59,7 +59,7 @@ struct now {
 	uint16_t pace;
 	/* Whether there is a rate at all, and its enum age */
 	uint8_t known, age;
-	/* Whether to say what helps: it measures, and there has never been a reading */
+	/* Whether to say what helps: it measures, and has nothing to show for now */
 	uint8_t hint;
 };
 
@@ -172,7 +172,7 @@ static void show_now(void)
 		now.pace = rate.bpm;
 	else if (now.known)
 		now.age = (uint8_t)age_of(rate.at);
-	now.hint = now.state == DC_HR_SEARCHING && !now.known;
+	now.hint = now.state == DC_HR_SEARCHING;
 	dc_publish(&heart_now, &now, sizeof(now));
 }
 

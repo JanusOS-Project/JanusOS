@@ -324,13 +324,13 @@ What is under the heart goes by what the sensor does. No old reading looks like 
 | State | The heart and the rate | Below it |
 | --- | --- | --- |
 | `LIVE` | Red, beating; white | "Current" |
-| `SEARCHING` | Dark and still; the last rate in grey | How old that is, "Measuring…" |
+| `SEARCHING` | Dark and still; the last rate in grey | How old that is, "Measuring…", "Keep your arm still" |
 | `NOT_WORN` | The same | How old that is, "Put your watch on" |
 | `FAILED` | The same | How old that is, "Couldn’t measure" |
 | `IDLE` | The same | How old that is |
 
-- Before the first reading there is ever, "--" stands for the rate, without an age, and while it measures the page
-  says to keep the arm still. `LIVE` without a reading yet counts as `SEARCHING`.
+- Before the first reading there is ever, "--" stands for the rate, without an age. `LIVE` without a reading yet
+  counts as `SEARCHING`.
 - The age is "Just now" for a minute, then minutes, hours and days. Of a reading from before the clock was set, or
   after which it was set back, nobody knows: "Earlier".
 - The [heart](ui-format.md#registered-widgets) goes on from where it is in its beat when the rate changes. None is left out
