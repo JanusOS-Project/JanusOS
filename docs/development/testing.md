@@ -1090,6 +1090,12 @@ sight, below the alert that says so. `qemu_steps_*` compare the frames of a page
 with its first one. The shots are `steps_*.png`, some in Chinese and by the 12 hour clock, and one of
 a watch that counts nothing.
 
+`qemu_heart` opens the page of the [heart rate](../architecture/heart-rate.md#the-page) with the simulated
+sensor on a pulse of a known rate (`x heart rate 54`), so nothing between the light and the picture is set by
+hand. It waits for the rate, which takes 4 to 5 s, has two hours of a day measured, and goes through the three
+parts. `qemu_heart_beat` wants two frames half a beat apart to differ, `qemu_heart_rest` the same two to
+be equal off the arm (`x heart skin 0`). The light is off in the dark and as the page is left. At the end it turns the switch in Settings. The shots are `heart_*.png`.
+
 `qemu_music` opens [Now Playing](../architecture/now-playing.md) by the sign on the watch face, with the
 simulator's phone (`main/sim/fake_data.c`), which has a list of tracks: titles longer than their line, a
 radio without an end, one without a cover and one whose cover is broken. It pauses, goes from track to

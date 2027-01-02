@@ -263,6 +263,23 @@ until 3000 pm: depth 1
 x targets
 until 9000 targets:
 
+x echo page heart
+until 3000 page heart
+p 205 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x targets
+until 9000 targets:
+p 3 3
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 1
+
 x echo page sit
 until 3000 page sit
 p 205 126
