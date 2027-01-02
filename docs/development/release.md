@@ -284,7 +284,7 @@ puts it right.
 | --- | --- | --- |
 | Prepare | Finds the program from the tag, and stops before anything is built if it cannot be a release. Finds [which install page is out](#the-install-page-that-is-out) | [prepare.py](../../tools/release/prepare.py), [deployed.py](../../tools/release/deployed.py) |
 | CI | All of `ci.yml`. It builds the watches' firmware with [build.py](../../tools/release/build.py), each watch's in a job of its own, and that very firmware goes out | [ci.sh](../../.github/ci.sh) |
-| The life of a watch, long | Beside the CI, all cases of [the life of a watch](testing.md#the-life-of-a-watch) that the CI's `quick` leaves out, in 8 parts, with the [install page that is out](#the-install-page-that-is-out). A failure makes the run fail but does not keep the draft from being made | [e2e.yml](../../.github/workflows/e2e.yml) |
+| The life of a watch, long | Beside the CI, all cases of [the life of a watch](testing.md#the-life-of-a-watch) that the CI's `quick` leaves out, in 8 parts, with the [install page that is out](#the-install-page-that-is-out). Without all of them there is no draft | [e2e.yml](../../.github/workflows/e2e.yml) |
 | Released | Beside the CI, builds for QEMU the [released programs](#with-what-watches-have) that the new one is tried with | [partner.py](../../tools/release/partner.py) |
 | Package | Signs the program's packages, collects its symbols and the licenses, writes `about.json`, the sums and the release's text | [package.py](../../tools/release/package.py) |
 | Verify | Reads all of it back and installs it in QEMU, also with the released programs | [verify.py](../../tools/release/verify.py), [install.py](../../tools/release/install.py) |

@@ -1718,6 +1718,15 @@ class Workflows(unittest.TestCase):
                 self.assertNotEqual(status, 0, said)
                 self.assertIn(why, said)
 
+    def test_no_draft_without_every_cut(self):
+        text = Path(ROOT, '.github', 'workflows', 'release.yml').read_text()
+        jobs = dict(re.findall(r'^  ([a-z0-9]+):\n((?:    .*\n|\n|  #.*\n)+)', text, re.M))
+        self.assertIn('      cases: long\n', jobs['e2e'])
+        needs = re.search(r'^    needs: \[(.*)\]$', jobs['publish'], re.M).group(1).split(', ')
+        self.assertLessEqual({'prepare', 'verify', 'e2e'}, set(needs))
+        # These would let it run after a job that failed
+        self.assertNotRegex(jobs['publish'], r'always\(|cancelled\(|failure\(')
+
     def e2e(self, *args):
         # Nothing it needs is there, so it stops at that at the latest
         env = {k: v for k, v in os.environ.items()

@@ -217,7 +217,8 @@ jobs:
 
   publish:
     name: Draft
-    needs: [prepare, verify]
+    # And no draft of a program that a cut in the wrong place leaves a watch dead with
+    needs: [prepare, verify, e2e]
     if: ${{ needs.prepare.outputs.release == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
