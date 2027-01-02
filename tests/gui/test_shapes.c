@@ -203,6 +203,7 @@ static void check_wrong(void)
 		"S:test/xml/series_when.xml",  "S:test/xml/series_gauge.xml",
 		"S:test/xml/series_bars.xml",  "S:test/xml/series_most.xml",
 		"S:test/xml/series_mark.xml",  "S:test/xml/series_none.xml",
+		"S:test/xml/series_from.xml",  "S:test/xml/series_few.xml",
 	};
 
 	for (size_t i = 0; i < sizeof(pages) / sizeof(pages[0]); i++) {
@@ -790,6 +791,86 @@ static void check_bars(void)
 	shut();
 }
 
+/* A column that begins above the bottom: how far its foot is from there, and how high it is */
+struct span {
+	int32_t foot, height;
+};
+
+static void check_spans_at(const char *name, const struct span *want, int line)
+{
+	lv_area_t a = place(name);
+
+	for (int i = 0; i < TEST_HOURS; i++) {
+		struct span now = { 0 };
+		int32_t x = a.x1 + i * 15 + 5;
+
+		for (int32_t y = a.y2; y >= a.y1; y--) {
+			if (!is(x, y, RED))
+				continue;
+			if (!now.height)
+				now.foot = a.y2 - y;
+			now.height = a.y2 - y + 1 - now.foot;
+		}
+		if (now.foot != want[i].foot || now.height != want[i].height) {
+			printf("  FAIL %s: column %d is %d from %d, not %d from %d, line %d\n",
+			       name, i, (int)now.height, (int)now.foot, (int)want[i].height,
+			       (int)want[i].foot, line);
+			test_failures++;
+		}
+	}
+}
+#define check_spans(name, ...)                                         \
+	do {                                                           \
+		const struct span want_[TEST_HOURS] = { __VA_ARGS__ }; \
+		check_spans_at(name, want_, __LINE__);                 \
+	} while (0)
+
+static void check_from(void)
+{
+	s_values = (struct test_shapes){
+		.most = 100,
+		.hours = { 60, 100, 50, 0, 100, 40, 4, 10 },
+		.from = { 20, 0, 50, 30, 95, 60, 1, 0 },
+	};
+	publish();
+	if (!open("S:test/xml/spans.xml"))
+		return;
+	run_for(20);
+	/* One that would be lower than wide, as of a value alone, is a dot around its middle that
+	 * stays within; one that begins above its value is such a dot, and one of 0 is not there */
+	check_spans("span", { 20, 40 }, { 0, 100 }, { 44, 11 }, { 0, 0 }, { 89, 11 }, { 34, 11 },
+		    { 0, 11 }, { 0, 11 });
+	/* With corners of 2 px it may be lower, and a stub stands at the bottom */
+	check_spans("stubs", { 20, 40 }, { 0, 100 }, { 47, 5 }, { 0, 0 }, { 95, 5 }, { 37, 5 },
+		    { 0, 5 }, { 0, 10 });
+	CHECK(is(place("stubs").x1 + 3 * 15 + 5, place("stubs").y2, BLUE));
+	check_whole();
+
+	/* Only the beginning is another one: lower, higher, and a column where none was */
+	s_values.from[0] = 10;
+	s_values.from[1] = 30;
+	publish();
+	run_for(SEEN_MS);
+	check_spans("span", { 10, 50 }, { 30, 70 }, { 44, 11 }, { 0, 0 }, { 89, 11 }, { 34, 11 },
+		    { 0, 11 }, { 0, 11 });
+	check_whole();
+	s_values.hours[3] = 80;
+	s_values.hours[0] = 30;
+	s_values.most = 200;
+	publish();
+	run_for(SEEN_MS);
+	check_spans("span", { 4, 11 }, { 15, 35 }, { 19, 11 }, { 15, 25 }, { 43, 11 }, { 14, 11 },
+		    { 0, 11 }, { 0, 11 });
+	check_whole();
+	/* Both gone */
+	memset(s_values.hours, 0, sizeof(s_values.hours));
+	publish();
+	run_for(SEEN_MS);
+	check_spans("span", { 0, 0 });
+	check_whole();
+	shut();
+}
+
 /* A page that is not in sight has its picture drawn again once a shape on it has changed, and only
  * then */
 static void check_still(void)
@@ -842,6 +923,7 @@ void test_values_as_shapes(void)
 	check_drawn();
 	check_last_px();
 	check_bars();
+	check_from();
 	lv_display_remove_event_cb_with_user_data(display, flushed, display);
 	lv_draw_buf_destroy(s_panel);
 	s_panel = NULL;

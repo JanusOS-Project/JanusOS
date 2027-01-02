@@ -53,3 +53,40 @@ message ReadHistoryResponse {
   uint32 next = 5;
   bool more = 6;
 }
+
+// The heart rate of a quarter of an hour, in beats per minute.
+message HeartBucket {
+  // Unix time in seconds, a multiple of bucket_s.
+  uint32 start = 1;
+  // The watch's local time less UTC when it was measured.
+  sint32 utc_offset_min = 2;
+  // The lowest and the highest reading, and the mean of all.
+  uint32 low = 3;
+  uint32 high = 4;
+  uint32 mean = 5;
+  // How many readings, at least 1.
+  uint32 count = 6;
+  // The mean of those at rest. Absent if there is none.
+  optional uint32 resting = 7;
+}
+
+// The resting heart rate of a day.
+message RestingRate {
+  // As Today.day.
+  uint32 day = 1;
+  // Beats per minute.
+  uint32 bpm = 2;
+}
+
+// As ReadHistoryResponse, with the heart rate in place of the steps.
+message ReadHeartHistoryResponse {
+  uint32 history_id = 1;
+  uint32 bucket_s = 2;
+  // The oldest first. One without a reading is left out.
+  repeated HeartBucket buckets = 3;
+  uint32 covered_until = 4;
+  uint32 next = 5;
+  bool more = 6;
+  // With more = false only: of the days that the watch still knows, the latest first. At most 7.
+  repeated RestingRate resting = 7;
+}

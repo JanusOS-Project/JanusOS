@@ -30,7 +30,7 @@ foreach(t hello touch_burst user_kept face_full sys_broken face_pick_close
         settings_about settings_press settings_datetime
         settings_time_set settings_automatic settings_language settings_language_phone
         phone_panels phone_music alerts control_center control_motion night targets sim_keys
-        sim_page steps breathe breathe_among staging_full
+        sim_page steps breathe breathe_among heart staging_full
         settings_daily settings_quiet control_quiet music heap_mark)
     set(${t}_flash ${CMAKE_BINARY_DIR}/qemu_${t}.flash.bin)
     list(APPEND flash_files ${${t}_flash})
@@ -80,8 +80,8 @@ rows_at(root_turned_zh 100 -84 ${root_words_zh})
 rows_at(root_end 100 ${root_end_y} ${root_words})
 rows_at(general_rows 46 84 About "Date & Time" Language)
 rows_at(general_rows_zh 46 84 关于 日期与时间 语言)
-rows_at(health_rows 46 84 "Reminder to Get Up")
-rows_at(health_rows_zh 46 84 久坐提醒)
+rows_at(health_rows 46 84 "Reminder to Get Up" "Heart Rate")
+rows_at(health_rows_zh 46 84 久坐提醒 心率)
 # The page, in front, by its title
 function(titled var title)
     set(${var} "lv_label .54,30 [0-9]+x[0-9]+. .${title}.\n.*" PARENT_SCOPE)
@@ -548,6 +548,44 @@ steps_same(today back down)
 steps_same(hours back woken)
 steps_same(days end up)
 
+# The heart rate with the sensor's simulated pulse: what it looks for and then has, on a clock that
+# nobody has set; two hours of a day, one of them with a single reading; its three parts by the crown;
+# a heart that beats, and one that does not once the watch is off the arm; the light off in the dark
+# and as the page is left, and on again with the screen; the texts in Chinese; and the row and the
+# switch in Settings, which only a watch with the sensor has
+string(REPLACE "steps_@" "heart_@" heart_shot "${steps_shot}")
+foreach(shot search_en now_en hours_en week_en off_en now_zh hours_zh week_zh launcher health_en
+        switch_en switch_off_en)
+    string(REPLACE "@" ${shot} heart_${shot} "${heart_shot}")
+endforeach()
+set(measures "health/hr_measure: state=")
+set(set_time "time/set_local: status=0\n.*")
+set(check_heart "heart 1 unset\n.*${measures}1\n.*layers: root launcher launched\n.*foreground: heart\n.*pm: depth 0\n.*heart: on [^\n]*\n.*.--.\n.*.Measuring….\n.*.Keep your arm still.\n.*.Set the time to\nsee your readings.\n.*${heart_search_en}${measures}2\n.*heart/now: state=2 pace=5[2-6] known=1 age=0 hint=0\n.*heart/hours: from=[0,]* to=[0,]* [^\n]* state=0\n.*.5[2-6].\n.*.Current.\n.*")
+string(APPEND check_heart "heart 2 day\n.*${set_time}${measures}3\n.*${set_time}${measures}2\n.*health/hr: bpm=6[4-8] confidence=[5-9][0-9] [^\n]*\n.*health/hr_day: day=20261217 low=5[2-6] high=9[4-8] [^\n]*\n.*heart/hours: from=0,0,0,0,0,0,1[2-6],0,0,2[4-8],0,[0,]* to=0,0,0,0,0,0,5[4-8],0,0,2[4-8],0,[0,]* bottom=40 middle=70 top=100 full=60 low=5[2-6] high=9[4-8] range=1 state=2\n.*${heart_now_en}shot: heart_beat_1.png, [1-9][0-9]+ lit pixels\n.*")
+string(APPEND check_heart "heart 3 crown\n.*${turn_on}lv_label .${part_x},72 [0-9]+x[0-9]+. .Today by Hour.\n.*.5[2-6]–9[4-8].\n.*.100.\n.*.70.\n.*.40.\n.*.18:00.\n.*${heart_hours_en}${turn_on}lv_label .${part_x},72 [0-9]+x[0-9]+. .Resting Rate.\n.*.Not enough readings yet\nWear your watch all day.\n.*${heart_week_en}")
+string(APPEND check_heart "heart 4 off the arm\n.*${measures}3\n.*heart/now: state=3 pace=0 known=1 age=1 hint=0\n.*.6[4-8].\n.*.Just now.\n.*.Put your watch on.\n.*${heart_off_en}shot: heart_rest_1.png, [1-9][0-9]+ lit pixels\n.*${measures}2\n.*")
+string(APPEND check_heart "heart 5 dark\n.*${measures}0\n.*heart: off [^\n]*\n.*${measures}1\n.*${measures}2\n.*heart: on [^\n]*\n.*")
+string(APPEND check_heart "heart 6 chinese\n.*.次/分.\n.*.当前.\n.*${heart_now_zh}.今天每小时.\n.*${heart_hours_zh}.静息心率.\n.*.读数还不够\n白天请多戴手表.\n.*${heart_week_zh}")
+string(APPEND check_heart "heart 7 left\n.*crown press: launched taken\n.*${measures}0\n.*heart: off [^\n]*\n.*foreground: none\n.*${heart_launcher}")
+string(APPEND check_heart "heart 8 settings\n.*${health_rows}${heart_health_en}pm: depth 2\n.*lv_label .54,30 [0-9]+x[0-9]+. .Heart Rate.\n.*${row}.Measure All Day.\n.*${heart_switch_en}settings/heart: on=1\n.*settings/heart: on=0\n.*${heart_switch_off_en}heart done")
+add_test(NAME qemu_heart
+         COMMAND ${bridge} --script ${janus_root}/tests/scripts/heart.bridge
+                 --flash ${heart_flash} ${fw})
+set_tests_properties(qemu_heart PROPERTIES
+    FIXTURES_REQUIRED qemu_flash_files FIXTURES_SETUP heart_frames
+    TIMEOUT 240
+    PASS_REGULAR_EXPRESSION "${check_heart}"
+    FAIL_REGULAR_EXPRESSION
+        "unknown command|bad arguments|expected .rate|cannot|refused|does not build|did not come|no glyph|<err>|bridge: QEMU exited|ZEPHYR FATAL ERROR|stopped answering")
+
+# Half a beat later the heart is another one, and off the arm the same: no beat rests for so long
+foreach(frames beat rest)
+    add_test(NAME qemu_heart_${frames}
+             COMMAND ${CMAKE_COMMAND} -E compare_files heart_${frames}_0.png heart_${frames}_1.png)
+    set_tests_properties(qemu_heart_${frames} PROPERTIES FIXTURES_REQUIRED heart_frames)
+endforeach()
+set_tests_properties(qemu_heart_beat PROPERTIES WILL_FAIL TRUE)
+
 # A session of Breathe: each of its shots with as many lit pixels as the flower has then, the breath
 # that is felt back on the screen after the dark, no tap of the motor once it was left, and one
 # that is over in the dark
@@ -932,12 +970,12 @@ set_tests_properties(qemu_targets PROPERTIES
     FIXTURES_REQUIRED qemu_flash_files
     TIMEOUT 120
     PASS_REGULAR_EXPRESSION
-        "page root\n.*target: phone [^\n]*\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page general\n.*pm: depth 1\ntarget: back [^\n]*\ntarget: about [^\n]*\n.*targets: 4, 0 bad\n.*page about\n.*pm: depth 2\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 1\n.*page datetime\n.*pm: depth 2\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 3\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 3\n.*targets: 5, 0 bad\n.*pm: depth 1\n.*page language\n.*targets: 3, 0 bad\n.*pm: depth 0\n.*page end\n.*targets: 4, 0 bad\n.*page display\n.*pm: depth 1\n.*target: level [^\n]*\n.*targets: 4, 0 bad\n.*page timeout\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page vibration\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*page health\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 2, 0 bad\n.*page sit\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page interval\n.*pm: depth 3\n.*targets: 6, 0 bad\n.*pm: depth 0\n.*page quiet\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page quiet_for\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*page daytime\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*panel sat\n.*targets: 1, 0 bad\n.*panel goal\n.*targets: 1, 0 bad\n.*bridge done"
+        "page root\n.*target: phone [^\n]*\n.*targets: 5, 0 bad\n.*pm: depth 0\n.*page title\n.*pm: depth 0\n.*pm: depth 1\n.*pm: depth 0\n.*page general\n.*pm: depth 1\ntarget: back [^\n]*\ntarget: about [^\n]*\n.*targets: 4, 0 bad\n.*page about\n.*pm: depth 2\ntarget: back [^\n]*\n.*targets: 1, 0 bad\n.*pm: depth 1\n.*page datetime\n.*pm: depth 2\n.*targets: 2, 0 bad\n.*targets: 3, 0 bad\n.*page date\n.*pm: depth 3\n.*targets: 6, 0 bad\n.*page time\n.*pm: depth 3\n.*targets: 5, 0 bad\n.*pm: depth 1\n.*page language\n.*targets: 3, 0 bad\n.*pm: depth 0\n.*page end\n.*targets: 4, 0 bad\n.*page display\n.*pm: depth 1\n.*target: level [^\n]*\n.*targets: 4, 0 bad\n.*page timeout\n.*pm: depth 2\n.*targets: 6, 0 bad\n.*page vibration\n.*pm: depth 1\n.*targets: 2, 0 bad\n.*page health\n.*pm: depth 1\ntarget: back [^\n]*\n.*targets: 3, 0 bad\n.*page heart\n.*pm: depth 2\n.*targets: 2, 0 bad\n.*pm: depth 1\n.*page sit\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page interval\n.*pm: depth 3\n.*targets: 6, 0 bad\n.*pm: depth 0\n.*page quiet\n.*pm: depth 1\n.*targets: 5, 0 bad\n.*page quiet_for\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*page daytime\n.*pm: depth 2\n.*targets: 5, 0 bad\n.*page phone\n.*pm: depth 1\n.*targets: 3, 0 bad\n.*page forget\n.*pm: depth 2\n.*targets: 3, 0 bad\n.*panel power\n.*target: battery [^\n]*\n.*targets: 3, 0 bad\n.*panel battery\n.*layers: root launcher battery\n.*targets: 2, 0 bad\n.*panel pairing\n.*targets: 2, 0 bad\n.*panel locate\n.*targets: 1, 0 bad\n.*panel sat\n.*targets: 1, 0 bad\n.*panel goal\n.*targets: 1, 0 bad\n.*bridge done"
     FAIL_REGULAR_EXPRESSION
         "unknown command|bad arguments|cannot|<err> gui:|<err> wm:|ZEPHYR FATAL ERROR|bridge: QEMU exited|stopped answering|, bad\n")
 
 # The face alone on the strip, and the system's surfaces in the launcher: nothing of a test's
-set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*, steps [^\n,]*, breathe [^\n,]*, music [^\n,]*\n.*10:09.*bridge done")
+set(check_smoke "layers: root\n.*root: .face.\nforeground: none\n.*\napps: preferences [^\n,]*, steps [^\n,]*, breathe [^\n,]*, music [^\n,]*, heart [^\n,]*\n.*10:09.*bridge done")
 set(check_charge_screen "charger: unplugged, 8 mA.*charger: unplugged, 96 mA.*charger: unplugged, 8 mA.*bridge done")
 foreach(scenario smoke charge_screen)
     add_test(NAME qemu_${scenario}
@@ -958,7 +996,7 @@ set(check_settings "crown press: root taken\n.*grid 0 0 zoom 220 preview 0\n.*la
 set(pair_away "grid -[1-9][0-9]* [0-9-]+ zoom 220 preview 0\n.*")
 set(pair_home "grid 0 0 zoom 220 preview 0\n.*")
 set(pair_shot "[1-9][0-9]+ lit pixels\n.*")
-set(check_pair "icons used 64000 peak 64000 entries 5 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
+set(check_pair "icons used 76800 peak 76800 entries 6 .*${pair_home}shot: launcher_pair_rest.png, ${pair_shot}")
 string(APPEND check_pair "pair 1 pull\n.*${pair_away}${pair_home}shot: launcher_pair_pulled.png, ${pair_shot}")
 string(APPEND check_pair "pair 2 turn\n.*grid 0 0 zoom [23][0-9]+ preview [1-9][0-9]+\n.*shot: launcher_pair_growing.png, ${pair_shot}${pair_home}shot: launcher_pair_turned.png, ${pair_shot}")
 string(APPEND check_pair "pair 3 slide\n.*interrupt at -[1-9][0-9]* 0\n.*${pair_home}layers: root launcher\n.*shot: launcher_pair_interrupted.png, ${pair_shot}")
@@ -1012,6 +1050,15 @@ if(CONFIG_JANUS_MOTION_REPLAY AND CONFIG_JANUS_RECORD_DAY)
     set_tests_properties(qemu_record PROPERTIES
         TIMEOUT 300
         PASS_REGULAR_EXPRESSION "record: the same")
+endif()
+
+# A recording of light and movement, replayed, recorded by the watch and fetched, is the same one
+if(CONFIG_JANUS_MOTION_REPLAY AND CONFIG_JANUS_PULSE_RECORD)
+    add_test(NAME qemu_pulse
+             COMMAND node ${janus_root}/tests/scripts/pulse.mjs ${CMAKE_BINARY_DIR})
+    set_tests_properties(qemu_pulse PROPERTIES
+        TIMEOUT 300
+        PASS_REGULAR_EXPRESSION "pulse: the same")
 endif()
 
 add_test(NAME qemu_face_pick_cancel

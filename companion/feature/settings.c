@@ -2,12 +2,13 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The settings a phone may see and change, from the settings service. They are in eight of its
+ * The settings a phone may see and change, from the settings service. They are in nine of its
  * states, each with a command of its own, so a change is checked here as a whole before the first
  * command goes out: the checks are those of services/settings/table.c, or stricter.
  */
 #include "companion/feature/settings.h"
 
+#include "companion/feature/activity.h"
 #include "feature/languages.h"
 #include "feature/text.h"
 #include "host/host.h"
@@ -54,6 +55,7 @@ int feature_settings(struct feature_settings *out)
 	struct dc_settings_quiet quiet;
 	struct dc_settings_haptics haptics;
 	struct dc_settings_sit sit;
+	struct dc_settings_heart heart;
 
 	if (dc_read(&dc_settings_display, &display, sizeof(display)) != DC_OK ||
 	    dc_read(&dc_settings_locale, &locale, sizeof(locale)) != DC_OK ||
@@ -62,7 +64,8 @@ int feature_settings(struct feature_settings *out)
 	    dc_read(&dc_settings_time, &time, sizeof(time)) != DC_OK ||
 	    dc_read(&dc_settings_quiet, &quiet, sizeof(quiet)) != DC_OK ||
 	    dc_read(&dc_settings_haptics, &haptics, sizeof(haptics)) != DC_OK ||
-	    dc_read(&dc_settings_sit, &sit, sizeof(sit)) != DC_OK)
+	    dc_read(&dc_settings_sit, &sit, sizeof(sit)) != DC_OK ||
+	    dc_read(&dc_settings_heart, &heart, sizeof(heart)) != DC_OK)
 		return -EAGAIN;
 	memset(out, 0, sizeof(*out));
 	out->has = FEATURE_BRIGHTNESS | FEATURE_RAISE_TO_WAKE | FEATURE_TIMEOUT | FEATURE_LANGUAGE |
@@ -88,6 +91,11 @@ int feature_settings(struct feature_settings *out)
 	out->sit_interval_min = sit.interval_min;
 	out->sit_from_min = sit.from_min;
 	out->sit_to_min = sit.to_min;
+	/* The settings service has it on every watch */
+	if (feature_has_heart()) {
+		out->has |= FEATURE_HEART;
+		out->heart = heart.on != 0;
+	}
 	return 0;
 }
 
@@ -271,6 +279,16 @@ static int set_sit(const struct feature_settings *in)
 	return call(&dc_settings_sit_set, &a, sizeof(a));
 }
 
+static int set_heart(const struct feature_settings *in)
+{
+	const struct dc_settings_heart_set a = {
+		.mask = 1u << DC_HEART_ON,
+		.v.on = in->heart,
+	};
+
+	return call(&dc_settings_heart_set, &a, sizeof(a));
+}
+
 /*
  * The commands, and the settings each one changes. The locale's is the first: it goes out as
  * is_allowed() has just looked, and not after a wait in which the user could choose a language
@@ -287,6 +305,7 @@ static const struct {
 	{ FEATURE_QUIET_AUTOMATIC | FEATURE_QUIET_FROM | FEATURE_QUIET_TO, set_quiet },
 	{ FEATURE_HAPTICS, set_haptics },
 	{ FEATURE_SIT | FEATURE_SIT_INTERVAL | FEATURE_SIT_FROM | FEATURE_SIT_TO, set_sit },
+	{ FEATURE_HEART, set_heart },
 };
 
 /* The next command: 1 if one is under way, 0 if none is left, or -EIO */
@@ -336,6 +355,8 @@ int feature_settings_set(const struct feature_settings *in, feature_settings_don
 	if (!is_allowed(in, &now))
 		return -EPERM;
 	s_op.left = *in;
+	/* One that this watch does not have is left alone */
+	s_op.left.has &= now.has;
 	s_op.done = done;
 	s_op.user = user;
 	rc = next();

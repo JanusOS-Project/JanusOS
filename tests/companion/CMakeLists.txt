@@ -26,13 +26,14 @@ target_sources(app PRIVATE
     test_features.c
     test_phone_features.c
     test_events.c
+    test_heart.c
     test_media.c
     lines.c
     test_lines.c
     test_hostile.c
     ../common/check.c
     ../common/exit.c
-    # The fake sensor health reads and the battery, as in the simulator's firmware
+    # The fake step sensor and the battery, as in the simulator's firmware
     ../../drivers/sensor/sim_health.c
     ../../ports/sim/sim_battery.c
 )
@@ -54,6 +55,8 @@ get_property(warnings GLOBAL PROPERTY JANUS_C_WARNINGS)
 target_compile_options(app PRIVATE ${warnings})
 target_link_libraries(app PRIVATE janus_companion janus_companion_janus janus_companion_proto
                       janus_services janus_datacenter janus_osal janus_drivers janus_resources)
+# The heart rate's history, which a board without the sensor does not have (test_heart.c)
+zephyr_link_libraries(-Wl,--wrap=dc_query)
 # The version system/device publishes
 include(${CMAKE_CURRENT_LIST_DIR}/../common/version.cmake)
 # The packets, private to the protocol, which the phone here speaks with too; the endpoint's

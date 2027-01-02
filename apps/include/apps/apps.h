@@ -99,6 +99,14 @@ struct apps_desc {
 	 * (docs/architecture/phone-features.md). Only with #APP_NO_ROOT. NULL if it needs none.
 	 */
 	const char *needs;
+	/**
+	 * A state that has a value only on a watch that has what the destination is about, a sensor
+	 * for one. Without a value the destination is not there: no icon stands for it, and no name
+	 * opens it. Whoever owns the state publishes it before the first page is built, or never
+	 * (docs/architecture/system-surfaces.md#only-on-some-watches). Only with #APP_NO_ROOT, as
+	 * the strip is made before there is any state. NULL if every watch has the destination.
+	 */
+	const struct dc_topic *only_with;
 };
 
 /** A flag of struct apps_desc: it has no page in the root's strip, only in the launcher. */
@@ -126,9 +134,9 @@ struct apps_catalog {
 };
 
 /**
- * @brief Check a catalog: names, topics, page paths, what is needed of a phone, and exactly one of
- * entry and system in each destination. One without any is valid. Supply a resource probe for
- * package audits. Normal startup does no file I/O.
+ * @brief Check a catalog: names, topics, page paths, what is needed of a phone and of the watch,
+ * and exactly one of entry and system in each destination. One without any is valid. Supply a
+ * resource probe for package audits. Normal startup does no file I/O.
  *
  * @param catalog The destinations to check.
  * @param exists  NULL, or a probe that each page path must satisfy.
@@ -136,18 +144,28 @@ struct apps_catalog {
  */
 bool apps_validate(const struct apps_catalog *catalog, bool (*exists)(const char *path));
 /**
- * @brief The registered catalog, in launcher order.
+ * @brief The registered catalog, in launcher order, with the destinations that this watch does not
+ * have: apps_present() tells them.
  *
  * @return The catalog apps_register() bound, or apps_builtin before it.
  */
 const struct apps_catalog *apps_catalog(void);
 
 /**
+ * @brief Tell whether this watch has a destination (only_with).
+ *
+ * @param app The destination.
+ * @return false if the watch does not have what @p app is about, or @p app is NULL.
+ */
+bool apps_present(const struct apps_desc *app);
+
+/**
  * @brief Find a destination in a catalog by its name.
  *
  * @param catalog The catalog.
  * @param name    The name.
- * @return Its descriptor, or NULL if there is none, or @p catalog or @p name is NULL.
+ * @return Its descriptor, or NULL if there is none that is apps_present(), or @p catalog or @p name
+ *         is NULL.
  */
 const struct apps_desc *apps_find(const struct apps_catalog *catalog, const char *name);
 
@@ -177,7 +195,7 @@ int apps_register(const struct apps_desc *const *items, size_t count);
  * @brief Find a destination of apps_catalog() by its name.
  *
  * @param name The name.
- * @return Its descriptor, or NULL if there is none or @p name is NULL.
+ * @return As apps_find().
  */
 const struct apps_desc *apps_lookup(const char *name);
 

@@ -1,0 +1,307 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# The heart rate's page, the last surface of the launcher, with the sensor's light on a pulse made
+# by rule. It measures as it comes to the front, on a clock that nobody has set, and has the rate
+# after some seconds, with which the heart beats. Then two hours of a day, and its three parts by
+# the crown; the watch off the arm, where the heart rests, and on it again; the screen off, in which
+# the light is off, and on again; Chinese; and the page left, with the light off. Then the row in
+# Settings' Health and the switch on its page. The shots are drawn with the GUI's clock held.
+# Commands go one at a time: the board takes one per turn.
+
+wait 550
+x monitors hide
+wait 100
+x dc call settings/locale_set hour12=0
+until 3000 settings/locale_set: status=0
+x heart rate 54
+until 3000 heart: off rate 54
+x dc watch health/hr_measure
+x crown press
+until 3000 crown press: root taken
+wait 500
+
+x echo heart 1 unset
+until 3000 heart 1 unset
+p 161 171
+wait 60
+r
+until 3000 health/hr_measure: state=1
+wait 900
+x wm
+until 3000 pm: depth 0
+x heart
+until 3000 heart: on
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_search_en.png
+x clock run
+until 3000 clock running
+until 30000 health/hr_measure: state=2
+wait 3000
+x dc get heart/now
+until 3000 heart/now: state=
+x dc get heart/hours
+until 3000 heart/hours: from=
+x dc get heart/week
+until 3000 heart/week: before=
+x tree
+wait 100
+
+# A reading a minute goes into the history: two rates in one hour, and a single one in another,
+# before which the watch was off the arm
+x echo heart 2 day
+until 3000 heart 2 day
+x dc call time/set_local year=2026 month=12 day=17 hour=6 minute=10
+until 3000 time/set_local: status=0
+wait 65000
+x heart rate 96
+until 3000 heart: on rate 96
+wait 75000
+x heart rate 66 skin 0
+until 3000 heart: on rate 66
+until 20000 health/hr_measure: state=3
+x dc call time/set_local year=2026 month=12 day=17 hour=9 minute=10
+until 3000 time/set_local: status=0
+x heart skin 1
+until 3000 heart: on rate 66
+until 30000 health/hr_measure: state=2
+wait 66000
+x dc get health/hr
+until 3000 health/hr: bpm=
+x dc get health/hr_day
+until 3000 health/hr_day: day=
+x dc get heart/now
+until 3000 heart/now: state=
+x dc get heart/hours
+until 3000 heart/hours: from=
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_now_en.png
+x clock run
+until 3000 clock running
+# Half a beat apart
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_beat_0.png
+x clock step 480
+until 9000 clock stepped 480
+shot heart_beat_1.png
+x clock run
+until 3000 clock running
+
+x echo heart 3 crown
+until 3000 heart 3 crown
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_hours_en.png
+x clock run
+until 3000 clock running
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_week_en.png
+x clock run
+until 3000 clock running
+x crown -14
+until 3000 crown turn -14 -56: launched taken
+wait 2500
+
+x echo heart 4 off the arm
+until 3000 heart 4 off the arm
+x heart skin 0
+until 3000 heart: on
+until 20000 health/hr_measure: state=3
+wait 300
+x dc get heart/now
+until 3000 heart/now: state=3
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_off_en.png
+x clock run
+until 3000 clock running
+# Half a beat apart
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_rest_0.png
+x clock step 480
+until 9000 clock stepped 480
+shot heart_rest_1.png
+x clock run
+until 3000 clock running
+x heart skin 1
+until 3000 heart: on
+until 30000 health/hr_measure: state=2
+wait 300
+
+# The service ends it in the dark, and the page has it begin again with the light
+x echo heart 5 dark
+until 3000 heart 5 dark
+x dc set system/screen state=0
+until 3000 health/hr_measure: state=0
+wait 500
+x heart
+until 3000 heart: off
+x dc set system/screen state=1
+until 3000 health/hr_measure: state=1
+until 30000 health/hr_measure: state=2
+wait 300
+x heart
+until 3000 heart: on
+
+x echo heart 6 chinese
+until 3000 heart 6 chinese
+x dc call settings/locale_set language=zh
+until 3000 settings/locale_set: status=0
+wait 900
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_now_zh.png
+x clock run
+until 3000 clock running
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_hours_zh.png
+x clock run
+until 3000 clock running
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2500
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_week_zh.png
+x clock run
+until 3000 clock running
+x crown -14
+until 3000 crown turn -14 -56: launched taken
+wait 2500
+x dc call settings/locale_set language=en
+until 3000 settings/locale_set: status=0
+wait 900
+
+x echo heart 7 left
+until 3000 heart 7 left
+x crown press
+until 3000 crown press: launched taken
+wait 1500
+x heart
+until 3000 heart: off
+x dc get health/hr_measure
+until 3000 health/hr_measure: state=0
+x wm
+until 3000 pm: depth 0
+wait 300
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_launcher.png
+x clock run
+until 3000 clock running
+
+# From the root of Settings at its end to Health, and its second row
+x echo heart 8 settings
+until 3000 heart 8 settings
+x crown press
+until 3000 crown press: launcher taken
+wait 1500
+x crown press
+until 3000 crown press: root taken
+wait 900
+p 293 247
+wait 60
+r
+wait 1500
+x crown 7
+until 3000 crown turn 7 28: launched taken
+wait 2600
+p {w/2} {h-176}
+wait 60
+r
+wait 1000
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_health_en.png
+x clock run
+until 3000 clock running
+p {w/2} 220
+wait 60
+r
+wait 1000
+x wm
+until 3000 pm: depth 2
+x tree
+wait 100
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_switch_en.png
+x clock run
+until 3000 clock running
+x dc get settings/heart
+until 3000 settings/heart: on=
+p {w/2} 126
+wait 60
+r
+wait 1000
+x dc get settings/heart
+until 3000 settings/heart: on=
+x clock hold
+until 3000 clock held
+x clock redraw
+until 3000 clock redrawn
+shot heart_switch_off_en.png
+x clock run
+until 3000 clock running
+
+x echo heart done
+until 3000 heart done

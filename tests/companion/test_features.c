@@ -506,7 +506,7 @@ static uint32_t s_steps = 20000;
 static void walk(uint32_t steps)
 {
 	s_steps += steps;
-	sim_health_set(72, s_steps, true);
+	sim_health_set(s_steps);
 	osal_sleep_ms(POLL_MS + 10);
 }
 
@@ -571,7 +571,7 @@ void test_today(void)
 
 	phone_hello();
 	set_clock(T_10H);
-	sim_health_set(71, s_steps, true);
+	sim_health_set(s_steps);
 	osal_sleep_ms(POLL_MS + 10);
 	walk(10);
 	CHECK_EQ(phone_call(3, 1, NULL, NULL, jcp_Today_fields, &t), OK);
@@ -580,10 +580,7 @@ void test_today(void)
 	CHECK_EQ(dc_read(&dc_settings_health, &goal, sizeof(goal)), DC_OK);
 	CHECK_EQ(t.step_goal, goal.step_goal);
 	/* Nothing here measures these */
-	CHECK(!t.has_distance_m && !t.has_active_kcal);
-	CHECK(t.has_heart);
-	CHECK_EQ(t.heart.bpm, 72);
-	CHECK(t.heart.measured_at > 0);
+	CHECK(!t.has_distance_m && !t.has_active_kcal && !t.has_heart);
 	steps = t.steps;
 	walk(321);
 	CHECK_EQ(phone_call(3, 1, NULL, NULL, jcp_Today_fields, &t), OK);

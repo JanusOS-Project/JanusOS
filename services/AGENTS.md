@@ -34,6 +34,10 @@ Keep whatever decides on movement in portable files of `health/`, which
 [the host's build](../tools/replay/) takes along, and compare both with
 [a replay](../docs/development/testing.md#replayed-movement).
 
+When the heart rate's light is on is decided in `health/measure.c` and nowhere else, without a clock, a sensor
+or a topic. A new reason for it, or against it, goes in there with its scene in `tests/services/test_measure.c`, and the
+light is never on without one.
+
 The rules of the reminder to get up are in `health/sit.c`, without a clock, a sensor or a topic.
 `health/sitting.c` hands them what the motion stream has left. Neither may ask for samples, a
 timer or a wake-up of its own.
@@ -53,6 +57,15 @@ fits. Add the movement it is for to `tests/motion/test_raise.c`, and see the cas
 without the condition. Only integers per sample. Judge rest by time stamps, as the
 sensor pauses. Keep the promise that one answer follows each `WRIST_TURN`.
 
+Ask for the heart rate's light through `health/heart_hw.h` alone. What a wearer's wrist gives never goes into a log, nor
+onto the flash but for the history. A change to a recorded second (`health/pulse_row.c`) needs a new
+`PULSE_ROW_FORMAT`, and its reader, `tools/webota/src/pulse-record.js`, with it.
+
+`health/pulse.c` finds the [heart rate](../docs/architecture/heart-rate.md#the-pulse). Keep it pure: integers, no clock,
+no topic, no sensor. Change a number in it only by recordings of people, as [its
+description](../docs/development/pulse.md) says, on those that are for choosing and never on those of the report, and the
+report with it. Give no rate and less confidence sooner than a wrong one.
+
 `record/` is the only code that writes to the flash past the file system. Keep every write
 behind `record_hw_check()` and inside the window that its overlay opens, and out of the check
 build altogether. It never formats, marks or swaps, never erases what is not a recording's, and
@@ -70,6 +83,8 @@ The scenarios `janus.services.usage*` run the usage service over two restarts,
 `janus.services.history` the history of steps.
 Run `tests/quiet/` after a change to the rules of Do Not Disturb.
 Run `tests/motion_record/` after a change to the recorder or to `trace/record.c`.
+Run `tests/heart/`, `tests/heart_align/` and the CTest `qemu_pulse` after a change to the heart
+rate's backend, to the collector or to the recorder of the light.
 Run `tests/storage_log/` after a change to the logs. A change to their files
 needs a new format number.
 

@@ -89,6 +89,10 @@ bool phone_decode(const struct phone_message *m, const pb_msgdesc_t *fields, voi
 bool phone_decode_history(const uint8_t *payload, size_t len, jcp_ReadHistoryResponse *response,
 			  jcp_Bucket *out, size_t max, size_t *count);
 
+/* A page of the heart rate's, the same way */
+bool phone_decode_heart(const uint8_t *payload, size_t len, jcp_ReadHeartHistoryResponse *response,
+			jcp_HeartBucket *out, size_t max, size_t *count);
+
 /* Credit for everything taken so far, due or not */
 void phone_credit(void);
 /* Take what the watch sends for so many ms */

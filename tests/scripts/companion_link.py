@@ -1341,7 +1341,7 @@ async def whole(rig):
     # The sensor has some at its start, and 500 after a start of its own
     await rig.watch.send('dc watch health/steps')
     steps = int((await rig.watch.until(r'health/steps: steps=(\d+) '))[1]) + 500
-    await rig.watch.send('health 72 500')
+    await rig.watch.send('health 500')
     await rig.watch.until(f'health/steps: steps={steps} ')
     today = await app.ask(on.ACTIVITY, 1, None, 'Today')
     check('the steps of today', today.steps, steps)

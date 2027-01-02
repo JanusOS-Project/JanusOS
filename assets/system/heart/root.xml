@@ -1,0 +1,178 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The heart rate (docs/architecture/heart-rate.md, "The page"): three parts of one Scroll under a title
+  bar that stays, which the crown and a finger move freely, in the measures of the steps' page.
+  Now is the heart, which beats at heart/now.pace, and the last rate of health/hr. It is white while
+  it is one of now; otherwise it is grey and its age is below it. Under both is what the sensor does.
+  Today is a column for each hour from its lowest to its highest, series of heart/hours, and the
+  resting rate a dot for each day, heart/week: two Bars, one over the other, so that today has a color
+  of its own, each of which begins where it ends. Their state is 0 without a history and 1 without
+  readings in it. The numbers of a chart's lines have a strip of their own at its right.
+-->
+<Page version="2" width="100%" height="100%" scrollable="false" background="0x000000"
+    backgroundOpacity="255" borderWidth="0" padding="0" radius="0" textColor="0xffffff">
+  <Resources>
+    <Color id="heart" value="0xff3347"/>
+    <Color id="quiet" value="0x80202c"/>
+    <Color id="grey" value="0x8e8e93"/>
+    <Color id="track" value="0x2c2c2e"/>
+    <Font id="rate" textStyle="numeralLarge" size="84"/>
+    <Style id="bare" backgroundOpacity="0" borderWidth="0" padding="0" radius="0"
+        textColor="0xffffff"/>
+    <Style id="number" font="rate" textColor="#grey"/>
+    <Style id="unit" textStyle="headline" textColor="#grey"/>
+    <Style id="white" textColor="0xffffff"/>
+    <Style id="heading" textStyle="headline"/>
+    <Style id="value" textStyle="numeralLarge"/>
+    <Style id="note" textStyle="body" textColor="#grey"/>
+    <Style id="tick" textStyle="footnote" textColor="#grey"/>
+    <Style id="day" textStyle="footnote" textColor="#grey" textAlign="center"/>
+    <Style id="line" background="#track" backgroundOpacity="255" borderWidth="0" padding="0"
+        radius="0"/>
+    <Style id="foot" background="0x48484a" backgroundOpacity="255" borderWidth="0" padding="0"
+        radius="0"/>
+  </Resources>
+  <!-- All the room below the title bar -->
+  <Container width="100%" height="100%" paddingTop="72" scrollable="false" clickable="false"
+      style="bare">
+    <Scroll id="pages" width="100%" height="100%" crown="true" direction="column" cross="center"
+        gap="0" style="bare">
+      <Container id="now" width="100%" height="392" scrollable="false" style="bare">
+        <Heart id="heart" align="top" y="14" width="156" height="148" bind="now.pace"
+            beating="#heart" resting="#quiet"/>
+        <Row align="top" y="150" width="content" height="content" gap="8" cross="end" style="bare">
+          <Label id="rate" text="{health/hr.bpm}" style="number">
+            <When bind="now.state" equals="2" style="white"/>
+            <When bind="now.known" equals="0" hidden="true"/>
+          </Label>
+          <Label id="nothing" text="@heart.none" style="number">
+            <When bind="now.known" equals="1" hidden="true"/>
+          </Label>
+          <Label id="unit" text="@heart.unit" paddingBottom="14" style="unit"/>
+        </Row>
+        <Stack align="top" y="260" width="100%" height="content" direction="column" cross="center"
+            trackAlign="center" gap="4" style="bare">
+          <Label id="age" text="@heart.ago" style="note">
+            <When bind="now.age" equals="0" hidden="true"/>
+            <When bind="now.age" equals="1" hidden="true"/>
+            <When bind="now.age" equals="3" hidden="true"/>
+          </Label>
+          <Label id="just" text="@heart.just" style="note">
+            <When bind="now.age" equals="0" hidden="true"/>
+            <When bind="now.age" equals="2" hidden="true"/>
+            <When bind="now.age" equals="3" hidden="true"/>
+          </Label>
+          <Label id="earlier" text="@heart.earlier" style="note">
+            <When bind="now.age" equals="0" hidden="true"/>
+            <When bind="now.age" equals="1" hidden="true"/>
+            <When bind="now.age" equals="2" hidden="true"/>
+          </Label>
+          <Label id="state" text="{now.state|enum:heart.state}">
+            <When bind="now.state" equals="0" hidden="true"/>
+          </Label>
+          <Label id="hint" text="@heart.hint" style="note">
+            <When bind="now.hint" equals="0" hidden="true"/>
+          </Label>
+        </Stack>
+      </Container>
+      <Container id="hours" width="366" height="392" scrollable="false" style="bare">
+        <Label text="@heart.hours" x="12" y="0" style="heading"/>
+        <Row x="12" y="30" width="content" height="content" gap="8" cross="end" style="bare">
+          <When bind="hours.state" equals="0" hidden="true"/>
+          <When bind="hours.state" equals="1" hidden="true"/>
+          <Label id="range" text="{hours.low}–{hours.high}" style="value">
+            <When bind="hours.range" equals="0" hidden="true"/>
+          </Label>
+          <Label id="single" text="{hours.low}" style="value">
+            <When bind="hours.range" equals="1" hidden="true"/>
+          </Label>
+          <Label text="@heart.unit" paddingBottom="6" style="unit"/>
+        </Row>
+        <Label id="none" text="@heart.empty" x="12" y="38" style="note">
+          <When bind="hours.state" equals="0" hidden="true"/>
+          <When bind="hours.state" equals="2" hidden="true"/>
+        </Label>
+        <Container id="hours_chart" y="106" width="100%" height="254" scrollable="false"
+            style="bare">
+          <When bind="hours.state" equals="0" hidden="true"/>
+          <Container x="12" y="14" width="300" height="1" style="line"/>
+          <Container x="12" y="117" width="300" height="1" style="line"/>
+          <Label text="{hours.top}" align="topRight" x="-12" y="2" style="tick"/>
+          <Label text="{hours.middle}" align="topRight" x="-12" y="105" style="tick"/>
+          <Label text="{hours.bottom}" align="topRight" x="-12" y="208" style="tick"/>
+          <Bars id="hours_bars" x="14" y="14" width="296" height="206" gap="4" radius="5"
+              bind="hours.to" fromBind="hours.from" maxBind="hours.full" color="#heart"/>
+          <Container x="12" y="220" width="300" height="1" style="foot"/>
+          <!-- By settings/locale.hour12: the entry time.h6.0 or time.h6.1 of the language -->
+          <Label id="h0" text="{settings/locale.hour12|enum:time.h0}" x="12" y="228" style="tick"/>
+          <Label id="h6" text="{settings/locale.hour12|enum:time.h6}" x="87" y="228" style="tick"/>
+          <Label id="h12" text="{settings/locale.hour12|enum:time.h12}" x="162" y="228"
+              style="tick"/>
+          <Label id="h18" text="{settings/locale.hour12|enum:time.h18}" x="237" y="228"
+              style="tick"/>
+        </Container>
+        <Label id="hours_unset" text="@heart.unset" align="center" width="300" style="note"
+            textAlign="center">
+          <When bind="hours.state" equals="1" hidden="true"/>
+          <When bind="hours.state" equals="2" hidden="true"/>
+        </Label>
+      </Container>
+      <Container id="week" width="366" height="100%" scrollable="false" style="bare">
+        <Label text="@heart.resting" x="12" y="0" style="heading"/>
+        <Row x="12" y="30" width="content" height="content" gap="8" cross="end" style="bare">
+          <When bind="week.state" equals="0" hidden="true"/>
+          <When bind="week.state" equals="1" hidden="true"/>
+          <When bind="week.state" equals="2" hidden="true"/>
+          <Label id="resting" text="{week.resting}" style="value"/>
+          <Label text="@heart.unit" paddingBottom="6" style="unit"/>
+        </Row>
+        <Label id="not_today" text="@heart.not_today" x="12" y="38" style="note">
+          <When bind="week.state" equals="0" hidden="true"/>
+          <When bind="week.state" equals="1" hidden="true"/>
+          <When bind="week.state" equals="3" hidden="true"/>
+        </Label>
+        <Container id="week_chart" y="106" width="100%" height="254" scrollable="false"
+            style="bare">
+          <When bind="week.state" equals="0" hidden="true"/>
+          <When bind="week.state" equals="1" hidden="true"/>
+          <Container x="12" y="14" width="300" height="1" style="line"/>
+          <Container x="12" y="117" width="300" height="1" style="line"/>
+          <Label text="{week.top}" align="topRight" x="-12" y="2" style="tick"/>
+          <Label text="{week.middle}" align="topRight" x="-12" y="105" style="tick"/>
+          <Label text="{week.bottom}" align="topRight" x="-12" y="208" style="tick"/>
+          <Bars id="week_before" x="26" y="14" width="272" height="206" gap="29" radius="7"
+              bind="week.before" fromBind="week.before" maxBind="week.full" color="#quiet"/>
+          <Bars id="week_today" x="26" y="14" width="272" height="206" gap="29" radius="7"
+              bind="week.today" fromBind="week.today" maxBind="week.full" color="#heart"/>
+          <Container x="12" y="220" width="300" height="1" style="foot"/>
+          <Label id="day0" text="{week.day0|weekday}" x="8" y="228" width="50" style="day"/>
+          <Label id="day1" text="{week.day1|weekday}" x="51" y="228" width="50" style="day"/>
+          <Label id="day2" text="{week.day2|weekday}" x="94" y="228" width="50" style="day"/>
+          <Label id="day3" text="{week.day3|weekday}" x="137" y="228" width="50" style="day"/>
+          <Label id="day4" text="{week.day4|weekday}" x="180" y="228" width="50" style="day"/>
+          <Label id="day5" text="{week.day5|weekday}" x="223" y="228" width="50" style="day"/>
+          <Label id="day6" text="@heart.today" x="266" y="228" width="50" style="day"
+              textColor="0xffffff"/>
+        </Container>
+        <Label id="few" text="@heart.few" align="center" width="300" style="note"
+            textAlign="center">
+          <When bind="week.state" equals="0" hidden="true"/>
+          <When bind="week.state" equals="2" hidden="true"/>
+          <When bind="week.state" equals="3" hidden="true"/>
+        </Label>
+        <Label id="week_unset" text="@heart.unset" align="center" width="300" style="note"
+            textAlign="center">
+          <When bind="week.state" equals="1" hidden="true"/>
+          <When bind="week.state" equals="2" hidden="true"/>
+          <When bind="week.state" equals="3" hidden="true"/>
+        </Label>
+      </Container>
+    </Scroll>
+  </Container>
+  <!-- After the Scroll, though they are above it: a line of text is higher than what shows of it,
+       and one that reaches under the Scroll by a row keeps the Scroll from moving as a picture -->
+  <Label id="title" text="@heart.title" x="54" y="30" textStyle="title" textColor="#heart"/>
+  <Label id="clock" text="@time.hm" align="topRight" x="-54" y="32" textStyle="numeral"/>
+</Page>

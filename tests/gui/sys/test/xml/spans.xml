@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: columns that begin above the bottom, with and without stubs (test_shapes.c).
+-->
+<Page version="2" width="100%" height="100%" padding="0" borderWidth="0" background="0x000000">
+  <Bars id="span" x="0" y="120" width="116" height="100" gap="4" radius="8" color="0xff0000"
+      maxBind="shapes.most" bind="shapes.hours" fromBind="shapes.from"/>
+  <Bars id="stubs" x="120" y="120" width="116" height="100" gap="4" radius="2" color="0xff0000"
+      emptyColor="0x0000ff" bind="shapes.hours" fromBind="shapes.from"/>
+</Page>

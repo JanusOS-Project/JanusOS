@@ -53,6 +53,15 @@ void test_battery(void);
 void test_locate(void);
 void test_today(void);
 void test_history(void);
+/* In this order: the second makes this a watch with a heart rate sensor */
+void test_heart_none(void);
+void test_heart_history(void);
+void test_heart_today(void);
+void test_heart_setting(void);
+void test_heart_old_phone(void);
+#ifdef CONFIG_JANUS_HEART
+void test_heart_measured(void);
+#endif
 void test_settings_languages(void);
 /* Alone in a build that does not read the resources of /user */
 void test_settings_languages_passed_over(void);

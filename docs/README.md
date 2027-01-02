@@ -14,6 +14,7 @@ Read the [development instructions](../AGENTS.md) before changing code.
 | Find the source of a build input | [Build system](development/build-system.md) and [configuration](development/configuration.md) |
 | Prepare a contribution | [Coding style](development/coding-style.md) and [testing](development/testing.md) |
 | Try a change on a watch without installing it, or on a watch nobody knows | [JanusOS from RAM](development/ram-image.md) |
+| Judge or change how the heart rate is found | [Judging the pulse](development/pulse.md) |
 | Investigate a failure | [Debugging](development/debugging.md) |
 | Change Zephyr or its modules | [Upstream patches](development/upstream-patches.md) |
 | Give out a version | [Releases](development/release.md) and the [continuous integration](development/testing.md#in-continuous-integration) |
@@ -35,7 +36,8 @@ Read the [development instructions](../AGENTS.md) before changing code.
   [device information](architecture/device-info.md).
 - See how the system's own interfaces work: the [side key and the control
   center](architecture/control-center.md), [alerts and reminders](architecture/alerts.md),
-  [steps](architecture/steps.md) and [breathing](architecture/breathing.md).
+  [steps](architecture/steps.md), [breathing](architecture/breathing.md) and
+  [heart rate](architecture/heart-rate.md).
 - Connect a phone through the [companion link](architecture/companion.md). Its
   [protocol](architecture/companion-protocol.md) is specified for both sides. What depends on the
   phone at hand goes by [what the phone can do](architecture/phone-features.md). What the phone

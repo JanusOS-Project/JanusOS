@@ -52,6 +52,7 @@ static const struct setting {
 	{ &dc_settings_haptics, &dc_settings_haptics_set },
 	{ &dc_settings_quiet, &dc_settings_quiet_set },
 	{ &dc_settings_sit, &dc_settings_sit_set },
+	{ &dc_settings_heart, &dc_settings_heart_set },
 };
 
 /* Room for any of them */
@@ -1164,6 +1165,7 @@ static void unknown(lv_obj_t *root)
 		const char *from, *page, *name;
 	} off[] = { { NULL, "vibration", "vibration_switch" },
 		    { "health", "sit", "sit_switch" },
+		    { "health", "heart", "heart_switch" },
 		    { NULL, "quiet", "daily_switch" } };
 
 	for (size_t i = 0; i < DC_ARRAY_SIZE(off); i++) {
@@ -1244,6 +1246,10 @@ void test_preferences(void)
 	back(deeper);
 	shows(page, "interval_value", "120 min", __LINE__);
 	period(page, &dc_settings_sit);
+	back(page);
+	page = over(health, "heart", __LINE__);
+	in_all(page, __LINE__);
+	switches(page, "heart", "heart_switch", &dc_settings_heart, "on");
 	back(page);
 	back(health);
 

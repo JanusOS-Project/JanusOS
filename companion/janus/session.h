@@ -92,7 +92,7 @@ union jcp_note {
 		int64_t correction_ms;
 		bool zone_known;
 	} time;
-	/* activity.ReadHistory */
+	/* activity.ReadHistory and ReadHeartHistory */
 	struct {
 		uint32_t from;
 		uint32_t limit;

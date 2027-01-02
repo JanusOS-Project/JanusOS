@@ -82,6 +82,31 @@ A destination of either kind that makes no sense without something the phone doe
 it in `needs`. The system then keeps it waiting while the phone at hand cannot do it
 ([what the connected phone can do](phone-features.md#a-destination)).
 
+#### Only on some watches
+
+A destination about something that not every watch has, a sensor for one, names in
+`only_with` a state that has a value only on a watch that has it:
+
+```c
+struct apps_desc {
+	/* ... */
+	/** Without a value of this state the watch does not have the destination. */
+	const struct dc_topic *only_with;
+};
+```
+
+Without a value the destination is not there. It is not dim and does not wait, as one
+that needs a phone does: a phone may come, a sensor never does. No icon stands for it, so
+the others close up, and `apps_find()` and `apps_lookup()` do not find it, so no page, no
+link and no command opens it by its name. `apps_present()` is the one place that asks.
+
+The value itself does not matter, only that there is one (`dc_has_value()`). The service
+that owns the state publishes it when it starts, or never: services start before the GUI
+thread builds the first page ([from reset to the first frame](startup.md)), so the
+answer is the same from the first frame to the last. The strip beside the watch face is
+made earlier, before the data center is. `apps_validate()` therefore refuses `only_with`
+without `APP_NO_ROOT`, and a topic that is no state.
+
 Validation in `apps_validate` requires exactly one of `entry` and
 `system`. Application pages stay under `S:apps/`. A system surface's pages
 must be under `S:system/<name>/`, and an application may not name a path
@@ -136,7 +161,8 @@ kinds in the `app` layer.
 The model places catalog entries in order after the watch face's icon
 ([The grid of the launcher](window-management.md#the-grid-of-the-launcher)).
 Surfaces are the last of the catalog, in the order of `wm_system_surfaces()`:
-Settings first, then [Steps](steps.md) and [Breathe](breathing.md). A new one
+Settings first, then [Steps](steps.md), [Breathe](breathing.md),
+[Now Playing](now-playing.md) and the [heart rate](heart-rate.md#the-page). A new one
 goes to the end, so that it moves none of the others to another place.
 
 `icon` names a launcher symbol. [icons.c](../../wm/launcher/icons.c)
@@ -189,7 +215,8 @@ root ─┬─ phone ───── forget
       ├─ quiet ───── quiet_for, daytime
       ├─ display ─── timeout
       ├─ vibration
-      ├─ health ──── sit ──────── interval, daytime
+      ├─ health ──┬─ sit ──────── interval, daytime
+      │           └─ heart
       └─ general ─┬─ about
                   ├─ datetime ─── date, time
                   └─ language
@@ -202,7 +229,7 @@ Three pages over the root is as deep as the page manager goes
 | Page | Content | Stage |
 | --- | --- | --- |
 | `root` | Rows Phone, Do Not Disturb, Display & Brightness, Vibration, Health and General, each with an icon; each opens its page | Two levels |
-| `health` | What is about the body: the row Reminder to Get Up | Two levels |
+| `health` | What is about the body: the rows Reminder to Get Up and, only on a watch with [the sensor](heart-rate.md#the-sensor), Heart Rate | Two levels |
 | `general` | What is looked up or set once: rows About, Date & Time and Language | Two levels |
 | `about` | Name, JanusOS Version, Model, Serial Number, Storage as a label over a value, bound to their topics; one `Scroll` crown target | About |
 | `datetime` | [Who sets the clock](#who-sets-the-clock): the switch Set Automatically with a phone, and rows for the date and the time while they are set by hand | Automatic time |
@@ -217,6 +244,7 @@ Three pages over the root is as deep as the page manager goes
 | `quiet_for` | The ways to turn it on, each with when it would then end | Daily |
 | `sit` | The switch of the [reminder to get up](alerts.md#the-reminder-to-get-up), which is off until it is turned on, after how long, and rows From and To | Daily |
 | `interval` | 30, 45, 60, 90 and 120 min, a check mark on the one set | Daily |
+| `heart` | The switch for [measuring through the day](heart-rate.md#when-it-measures), and what that is for | Daily |
 | `daytime` | [A time of the day](#a-time-of-the-day): hour and minute; Cancel and Set | Daily |
 
 [`root.xml`](../../assets/system/preferences/root.xml) is a title bar over
@@ -322,7 +350,14 @@ table, and a `Picker` whose limit goes up keeps the value it shows.
 the 31st of a month, the limit has to allow the day before it comes.
 
 `preferences/switches`, a state topic, has a `DC_BOOL` for each `Switch` that is
-one field of a setting: `raise`, `vibration`, `daily` and `sit`.
+one field of a setting: `raise`, `vibration`, `daily`, `sit` and `heart`.
+
+`preferences/watch`, a state topic, says what this watch has that not every one does, as Settings comes to
+the front. A row about something that it lacks is hidden.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `heart` | `DC_BOOL` | Whether `health/hr_measure` has a value, so that there is a [sensor for the heart rate](heart-rate.md#the-sensor) |
 
 `preferences/daytime`, a state topic:
 
@@ -354,7 +389,7 @@ and unsubscribes on `leave`.
 | `phoneLanguage` | | Send `settings/locale_set` with `automatic` 1, unless it is so, already asked for or no phone is known |
 | `ringPhone` | | Send `phone/find` for 10 s, unless one waits for its reply. A notice says whether it rings |
 | `forgetPhone` | | Send `phone/forget`, unless one waits. A success closes the page |
-| `raise`, `vibration`, `daily`, `sit` | | Change that [field of a setting](#one-field-of-a-setting), a switch, to the other value |
+| `raise`, `vibration`, `daily`, `sit`, `heart` | | Change that [field of a setting](#one-field-of-a-setting), a switch, to the other value |
 | `brightness`, `timeout`, `interval` | New value, in decimal | Change that field to the value, unless it is so or already asked for |
 | `daytime` | `quietFrom`, `quietTo`, `sitFrom` or `sitTo` | The press on a row. The [time of the day](#a-time-of-the-day) that the page is for, which the tap then opens |
 | `daytimeHour`, `daytimeMinute` | New value, in decimal | As `setHour` and `setMinute`, for that page |
@@ -798,7 +833,8 @@ shares with the battery panel:
   and `system`, and gets one `enter` and one `leave` per foreground period;
   a refused `enter` cancels navigation.
 - Launcher: Settings, Steps, Breathe and Now Playing after the applications, or
-  alone after the watch face, an unknown symbol drawn as a letter tile.
+  alone after the watch face, and the heart rate behind them only with its sensor;
+  an unknown symbol drawn as a letter tile.
 - Pages: `close` on a nested page and on a home page, `close` with `page`
   rejected; `Repeat` limits, unknown fields and nesting; string `When`.
 - `page_closed`: once, with the page gone, for each way a page closes and each

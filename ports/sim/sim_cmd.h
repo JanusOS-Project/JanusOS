@@ -48,9 +48,13 @@
  *             how many register writes it was sent since the board started
  *   charger off|charging|full
  *             the fake charger alone, the charge as it is, but 100 with "full"
- *   health BPM [STEPS]
- *             the fake heart rate sensor: the heart rate, and the steps counted if given; the
- *             health service sees them at its next reading
+ *   health STEPS
+ *             the fake step sensor: the steps counted since it started; the health service sees
+ *             them at its next reading
+ *   heart [rate N] [strength N] [breathing N] [movement N] [noise N] [skin 0|1] [error N]
+ *             what the fake sensor of the skin's light sees from the next second on (struct
+ *             sim_pulse, janus/drivers/sim_pulse.h), error N being -N; then "heart: on|off rate N
+ *             ...", whether its light is on and all of that
  *   steps N   the day's steps, 0 to 99999, more or fewer than were counted
  *             (services_set_steps())
  *   phone none|away|old|ok
@@ -111,6 +115,9 @@
  *   record ...
  *             the recorder of movement and touches, the same way; in a build with
  *             CONFIG_JANUS_RECORD
+ *   pulse ...
+ *             the recorder of the skin's light and the movement, the same way; in a build with
+ *             CONFIG_JANUS_PULSE_RECORD (docs/architecture/heart-rate.md)
  *   dc ...    the data center, see sim_cmd.c
  *   log MODULE LEVEL
  *             the level the module logs at from now on, 0 (nothing) to 4 (debug), no higher

@@ -7,6 +7,7 @@ executes it and which storage stays valid until it returns.
 | --- | --- | --- |
 | Interrupt | Acknowledge a device, capture completion or a sample | Signal a semaphore, queue work or feed the input driver |
 | System work queue | Service state changes, periodic work, commands | Publish a topic or queue persistence |
+| Heart rate's threads | The sensor's works out the pulse, up to 10 ms of each second; a work queue turns the light on and off and waits for the sensor | The system work queue queues work and never waits for either. Only before a restart does it wait for the light to go out |
 | Storage worker | Serialized access to persistent state | Return results through completion callbacks |
 | Bluetooth's threads and the link's | Receive, answer the peer, change the connection | Copy for the owner of an [endpoint](companion.md#the-link) and return |
 | Application thread | Handle named events and compute state | Call the SDK using application-owned memory |

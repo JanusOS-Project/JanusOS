@@ -191,6 +191,10 @@ static void runner(void *arg)
 
 #ifdef CONFIG_JANUS_USAGE
 	test_usage(run);
+#elif defined(TEST_HEART)
+	test_heart(run);
+#elif defined(TEST_HEART_SIM)
+	test_heart_sim(run);
 #elif defined(CONFIG_JANUS_HEALTH_HISTORY_SAVE)
 	test_activity(run);
 #elif defined(TEST_USER_LATER)
@@ -282,6 +286,7 @@ static void runner(void *arg)
 	run("settings: automatic language", test_settings_locale_automatic);
 	run("settings: device name", test_settings_device);
 	run("settings: the reminder to get up", test_settings_sit);
+	run("settings: the heart rate", test_settings_heart);
 	run("settings: periods of the day", test_settings_periods);
 	run("quiet: set", test_quiet_set);
 	run("quiet: minutes", test_quiet_minutes);
@@ -294,8 +299,7 @@ static void runner(void *arg)
 #ifndef TEST_NO_HEALTH_SENSOR
 	run("health: boot", test_health_boot);
 	run("health: readings", test_health_readings);
-	run("health: at", test_health_at);
-	run("health: measure", test_health_measure);
+	run("health: no heart rate", test_health_no_heart);
 	run("history: count", test_history_count);
 	run("history: full", test_history_full);
 	run("history: lowered", test_history_lower);
@@ -304,16 +308,28 @@ static void runner(void *arg)
 	run("history: days", test_history_days);
 	run("history: stored form", test_history_blocks);
 	run("history: bad blocks", test_history_bad_blocks);
+	run("heart rates: count", test_rates_count);
+	run("heart rates: clock set", test_rates_set);
+	run("heart rates: clock set at random", test_rates_jumps);
+	run("heart rates: the day", test_rates_day);
+	run("heart rates: the resting rate", test_rates_resting);
+	run("heart rates: stored form", test_rates_blocks);
+	run("heart rates: all of it stored", test_rates_full);
+	run("heart rates: old and bad blocks", test_rates_bad_blocks);
 	run("activity: goal", test_activity_goal);
 	run("activity: history", test_activity_history);
 	run("activity: query", test_activity_query);
 	run("activity: goal reached", test_activity_goal_reached);
+	run("measure: rules", test_measure_rules);
+	run("measure: readings", test_measure_readings);
+	run("measure: anything", test_measure_anything);
 	run("sitting: rules", test_sit_rules);
 	run("sitting: steps", test_sitting_steps);
 	run("sitting: still", test_sitting_still);
 	run("sitting: charger", test_sitting_charger);
 #else
 	run("health: no sensor", test_health_no_sensor);
+	run("health: no heart rate", test_health_no_heart);
 #endif
 	/*
 	 * The only group to publish system/screen. In order: each one starts from what the one

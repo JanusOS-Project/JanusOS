@@ -20,6 +20,8 @@ int fade_init(void);
 int marquee_init(void);
 /* The Breath element of pages (widgets/flower.c). 0, or -1 */
 int flower_init(void);
+/* The Heart element of pages (widgets/heart.c). 0, or -1 */
+int heart_init(void);
 /* Follow what disp is to draw again, for the picture of a list that scrolls (gui/scroll.h) */
 void scroll_init(lv_display_t *disp);
 

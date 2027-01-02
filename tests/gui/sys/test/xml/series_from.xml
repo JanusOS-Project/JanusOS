@@ -1,0 +1,12 @@
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  gui tests: columns that begin at a number, not at a series (test_shapes.c).
+-->
+<Page version="2" width="100%" height="100%">
+  <Resources>
+    <Style id="s" background="0xffffff"/>
+  </Resources>
+  <Bars id="x" bind="shapes.hours" fromBind="shapes.most"/>
+</Page>

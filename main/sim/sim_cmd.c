@@ -70,6 +70,9 @@
 #include "datacenter/topics/notify.h"
 #include "fake_data.h"
 #include "janus/drivers/sim_health.h"
+#ifdef CONFIG_SENSOR_SIM_PULSE
+#include "janus/drivers/sim_pulse.h"
+#endif
 #include "lvgl.h"
 #include "osal/osal.h"
 #ifdef CONFIG_JANUS_SERVICES
@@ -509,10 +512,11 @@ static void cmd_wm(void)
 	}
 	/* The catalog's destinations, the system surfaces among them; a system page has no row */
 	sim_echo("\napps:");
-	for (size_t i = 0; i < apps_catalog()->count; i++) {
+	for (size_t i = 0, n = 0; i < apps_catalog()->count; i++) {
 		const char *name = apps_catalog()->items[i]->name;
 
-		sim_echo("%s %s %s", i ? "," : "", name, states[am_state(am_find(name))]);
+		if (apps_present(apps_catalog()->items[i]))
+			sim_echo("%s %s %s", n++ ? "," : "", name, states[am_state(am_find(name))]);
 	}
 	sim_echo("\npm: depth %u\n", (unsigned int)pm_depth());
 }
@@ -838,20 +842,63 @@ static bool cmd_dc(const char *cmd, const char *args, int *rc)
 /* More than a day's walk: a watch face has room for five figures */
 #define STEPS_MOST 99999
 
-/* "health BPM [STEPS]": what the fake heart rate sensor reads, and its step count */
+/* "health STEPS": what the fake step sensor has counted */
 static int cmd_health(const char *args)
 {
-	unsigned int bpm, steps;
-	int n;
+	unsigned int steps;
+	char more;
 
-	n = sscanf(args, "%u %u", &bpm, &steps);
-	if (n < 1 || bpm > UINT16_MAX) {
-		sim_echo_error("health: expected BPM (0 to 65535) [STEPS]\n");
+	if (sscanf(args, "%u%c", &steps, &more) != 1) {
+		sim_echo_error("health: expected STEPS\n");
 		return -1;
 	}
-	sim_health_set(bpm, n == 2 ? steps : 0, n == 2);
+	sim_health_set(steps);
 	return 0;
 }
+
+#ifdef CONFIG_SENSOR_SIM_PULSE
+/* "heart [NAME N]...": what the sensor of the light sees */
+static int cmd_heart(const char *args)
+{
+	struct sim_pulse s;
+	bool on = sim_pulse_get(&s);
+	unsigned int value;
+	char name[12];
+	int n;
+
+	while (sscanf(args, " %11s %u%n", name, &value, &n) == 2 && value <= UINT16_MAX) {
+		args += n;
+		if (strcmp(name, "rate") == 0)
+			s.rate = value;
+		else if (strcmp(name, "strength") == 0)
+			s.strength = value;
+		else if (strcmp(name, "breathing") == 0)
+			s.breathing = value;
+		else if (strcmp(name, "movement") == 0)
+			s.movement = value;
+		else if (strcmp(name, "noise") == 0)
+			s.noise = value;
+		else if (strcmp(name, "skin") == 0)
+			s.skin = value != 0;
+		else if (strcmp(name, "error") == 0)
+			s.error = -(int)value;
+		else
+			break;
+		sim_pulse_set(&s);
+	}
+	if (args[strspn(args, " ")] != '\0') {
+		sim_echo_error("heart: expected [rate|strength|breathing|movement|noise|skin|error "
+			       "N]...\n");
+		return -1;
+	}
+	(void)sim_pulse_get(&s);
+	sim_echo("heart: %s rate %u strength %u breathing %u movement %u noise %u skin %u error "
+		 "%d\n",
+		 on ? "on" : "off", s.rate, s.strength, s.breathing, s.movement, s.noise, s.skin,
+		 -s.error);
+	return 0;
+}
+#endif
 
 /* After "battery" or "charger", which returned rc: the power service is to see it now */
 static int cmd_power(int rc)
@@ -1439,6 +1486,10 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 	else if (!strcmp(cmd, "replay"))
 		*rc = cmd_report(cmd, args);
 #endif
+#ifdef CONFIG_JANUS_PULSE_RECORD
+	else if (!strcmp(cmd, "pulse"))
+		*rc = cmd_report(cmd, args);
+#endif
 #ifdef CONFIG_JANUS_RECORD
 	else if (!strcmp(cmd, "record"))
 		*rc = cmd_report(cmd, args);
@@ -1475,6 +1526,10 @@ bool sim_cmd(const char *cmd, const char *args, int *rc)
 		*rc = cmd_power(sim_cmd_charger(args));
 	else if (!strcmp(cmd, "health"))
 		*rc = cmd_health(args);
+#ifdef CONFIG_SENSOR_SIM_PULSE
+	else if (!strcmp(cmd, "heart"))
+		*rc = cmd_heart(args);
+#endif
 	else if (!strcmp(cmd, "steps"))
 		*rc = cmd_steps(args);
 	else if (!strcmp(cmd, "erase_user"))

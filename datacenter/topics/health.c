@@ -25,12 +25,41 @@ static const struct dc_field measure_fields[] = {
 	DC_FIELD(struct dc_health_hr_measure, state, DC_U8),
 };
 
+static const struct dc_field live_fields[] = {
+	DC_FIELD(struct dc_health_hr_live, on, DC_BOOL),
+};
+
+/* A day's resting rate, by how many days ago it was */
+#define RESTING(ago)                                                                \
+	{ .name = "resting" #ago,                                                   \
+	  .type = DC_U8,                                                            \
+	  .offset = (uint16_t)(offsetof(struct dc_health_hr_day, resting) + (ago)), \
+	  .size = 1 }
+
+static const struct dc_field day_fields[] = {
+	DC_FIELD(struct dc_health_hr_day, day, DC_U32),
+	DC_FIELD(struct dc_health_hr_day, low, DC_U8),
+	DC_FIELD(struct dc_health_hr_day, high, DC_U8),
+	RESTING(0),
+	RESTING(1),
+	RESTING(2),
+	RESTING(3),
+	RESTING(4),
+	RESTING(5),
+	RESTING(6),
+};
+
+_Static_assert(DC_HR_DAYS == 7, "a field for each day");
+
 DC_STATE_DEFINE(dc_health_hr, "health/hr", struct dc_health_hr, hr_fields);
 DC_STATE_DEFINE(dc_health_steps, "health/steps", struct dc_health_steps, steps_fields);
 DC_STATE_DEFINE(dc_health_hr_measure, "health/hr_measure", struct dc_health_hr_measure,
 		measure_fields);
 DC_QUERY_DEFINE(dc_health_history, "health/history", sizeof(uint32_t));
-DC_COMMAND_DEFINE(dc_health_hr_start, "health/hr_start", 0, 0);
+DC_COMMAND_DEFINE_FIELDS(dc_health_hr_live, "health/hr_live", struct dc_health_hr_live, 0,
+			 live_fields);
+DC_STATE_DEFINE(dc_health_hr_day, "health/hr_day", struct dc_health_hr_day, day_fields);
+DC_QUERY_DEFINE(dc_health_hr_history, "health/hr_history", sizeof(uint32_t));
 
 static const struct dc_field raise_fields[] = {
 	DC_FIELD(struct dc_health_raise, at_ms, DC_U32),

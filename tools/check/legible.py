@@ -31,6 +31,10 @@ NOTES = {
     ('breathe/root.xml', 'left'): 'the minutes left of a session, which is followed by its flower',
     ('control/home.xml', 'quiet_when'): 'in a button 160 px wide, which its color says is on; the '
                                         'page of Do Not Disturb has the time in 24 px',
+    ('heart/root.xml', '{hours.*'): _AXIS,
+    ('heart/root.xml', '{week.*'): _AXIS,
+    ('heart/root.xml', 'h[0-9]*'): _AXIS,
+    ('heart/root.xml', 'day[0-9]'): _AXIS,
     ('music/root.xml', 'passed'): 'the ends of a bar, which shows the same',
     ('music/root.xml', 'left'): 'the ends of a bar, which shows the same',
     ('preferences/date.xml', 'hint'): _HINT,
@@ -39,6 +43,7 @@ NOTES = {
     ('preferences/daytime.xml', 'hint'): _HINT,
     ('preferences/daytime.xml', '* caption'): _CAPTION,
     ('preferences/display.xml', 'note'): _ABOUT,
+    ('preferences/heart.xml', 'note'): _ABOUT,
     ('preferences/quiet.xml', 'note'): _ABOUT,
     ('preferences/sit.xml', 'note'): _ABOUT,
     ('preferences/time.xml', 'hint'): _HINT,

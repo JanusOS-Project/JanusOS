@@ -72,7 +72,8 @@ void weblink_stopping(uint32_t wait_ms);
 
 /*
  * The board is about to restart or to turn off: whichever service has something to store first
- * does so now, all of them in a second at most, whatever the flash does. With
+ * does so now, all of them in a second at most, whatever the flash does, and a heart rate that is
+ * being measured ends before that. With
  * CONFIG_JANUS_COMPANION the link ends after that, in 1.2 s at most. On the system work queue;
  * services_stopping() is for the other threads.
  */

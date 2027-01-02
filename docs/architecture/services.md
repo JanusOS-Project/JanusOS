@@ -45,7 +45,9 @@ the board. The port calls `services_stopping()` before it turns the power
 off. Both have the services store what they keep for the next start, bounded
 to about a second whatever the flash does. Today that is the
 [activity history](#activity-history) and then the power diary, which get the
-second together: the user's data goes first. Settings are not part of it: one
+second together: the user's data goes first. Before both the light of the
+[heart rate sensor](heart-rate.md#light-and-movement) goes off, which a
+restart does not reset. Settings are not part of it: one
 saved in the last `CONFIG_JANUS_STORAGE_SAVE_DELAY_MS` may be lost. A phone's
 bond is not at risk, as it is
 [written at once](storage.md#settings-of-zephyrs-own-subsystems).
@@ -159,6 +161,8 @@ at least 400 ms, using the Zephyr batch duration attribute in ticks.
 A timeout of twice the batch duration covers missed interrupts. A bus error or FIFO overrun resets the stream. Repeated
 route failures fall back to continuous sampling and repeated acquisition
 failures stop the worker. The collector timestamps frames 20 ms apart.
+While a [heart rate](heart-rate.md#light-and-movement) is measured, `motion_hw_stay()`
+keeps four-frame batches and the stream going, on an arm that is still too.
 
 For bench work, `CONFIG_JANUS_MOTION_STATS` reports cumulative samples,
 notifications, timeouts and errors. `CONFIG_JANUS_MOTION_CAPTURE` also logs
@@ -268,7 +272,8 @@ root and no JavaScript dependency.
 ## Activity history
 
 [activity.c](../../services/health/activity.c) is the one place that steps are counted
-into, whatever counted them. It keeps them in buckets of 15 minutes of Unix time, each
+into, whatever counted them, and that [heart rates](heart-rate.md#the-history) are told to. What
+follows holds for both: each has a history of its own, by the same code. It keeps them in buckets of 15 minutes of Unix time, each
 with the offset from UTC at which it was counted. The buckets are the only record.
 Today's total in `health/steps` is the sum of those that belong to the local day, so a
 day that begins, a journey and a clock set anew need no rules of their own. The
@@ -308,23 +313,36 @@ With `CONFIG_JANUS_HEALTH_HISTORY_SAVE` the history is also in the
 while the watch is worn. What has changed is appended every
 `CONFIG_JANUS_HEALTH_HISTORY_SAVE_H` hours, 2 by default, at a minute the CPU is awake
 for anyway, and [before a restart](#before-a-restart). Nothing is written while
-nothing is counted. A crash loses the steps since the last append. Without the option
+nobody walks: heart rates wait for the next steps, or the restart. A crash loses the steps since the last append. Without the option
 the history and the day's steps begin again with each start.
 
-A block is little endian. It says what the history is from one bucket on up to the end.
+A block is little endian. It says what each history is from one bucket on up to the end.
 Reading it back drops what earlier blocks said of that time, so a bucket stored while it
 was counting, or deleted by a clock set back, is right after the next block.
 
 | Offset | Size | Field |
 | --- | --- | --- |
-| 0 | 2 | Version, 1. A block of another one is left out, with a line in the log |
-| 2 | 2 | Buckets that follow |
+| 0 | 2 | Version: 1 with steps alone, 2 with heart rates behind them. A block of another one is left out, with a line in the log |
+| 2 | 2 | Buckets of steps that follow |
 | 4 | 4 | `id` |
 | 8 | 4 | `counter`, what the step sensor's own counter read |
-| 12 | 4 | The bucket this block is from. All ones if no bucket has changed |
+| 12 | 4 | The bucket of steps this block is from. All ones if no bucket has changed |
 | 16 | 4 | Bit 0: nobody has set the clock. The rest is 0 |
 | 20 | 4 | 0 |
 | 24 | 8 each | Buckets: start, then steps in bits 0 to 19 and the offset in minutes, signed, in bits 20 to 31 |
+
+In version 2 follows, from the end of those on:
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | The bucket of heart rates this block is from |
+| 4 | 2 | Buckets of heart rates that follow |
+| 6 | 2 | 0 |
+| 8 | 12 each | Buckets: start, then two words that have, from bit 0 of the first on, the lowest and the highest rate (8 bits each), how many there are and how many at rest (5 each), and their two sums (13 each). The offset is in bits 20 to 31 of the first word, as with steps, and those of the heart rates go on in the second |
+
+A watch without the sensor only writes version 1, and one with it does so as long as no heart rate has changed. A
+block is checked as a whole before any of it counts: quarters in order, and heart rates whose mean is
+between the lowest and the highest.
 
 `counter` is for a sensor that counts by itself, also while the system restarts. The
 first reading after a restart is compared with it. A lower reading means that the sensor

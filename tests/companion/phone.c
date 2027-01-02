@@ -343,20 +343,22 @@ void phone_hello(void)
 	CHECK_EQ(phone_say_hello(&request, &response), 0);
 }
 
+/* Where the buckets of a page go: size bytes each, of the schema's type fields */
 struct bucket_list {
-	jcp_Bucket *out;
-	size_t max, count;
+	const pb_msgdesc_t *fields;
+	uint8_t *out;
+	size_t size, max, count;
 };
 
 static bool take_bucket(pb_istream_t *in, const pb_field_iter_t *field, void **arg)
 {
 	struct bucket_list *list = *arg;
-	jcp_Bucket bucket;
 
 	(void)field;
-	if (!pb_decode(in, jcp_Bucket_fields, &bucket) || list->count == list->max)
+	if (list->count == list->max ||
+	    !pb_decode(in, list->fields, list->out + list->count * list->size))
 		return false;
-	list->out[list->count++] = bucket;
+	list->count++;
 	return true;
 }
 
@@ -364,13 +366,28 @@ bool phone_decode_history(const uint8_t *payload, size_t len, jcp_ReadHistoryRes
 			  jcp_Bucket *out, size_t max, size_t *count)
 {
 	pb_istream_t in = pb_istream_from_buffer(payload, len);
-	struct bucket_list list = { .out = out, .max = max };
+	struct bucket_list list = { jcp_Bucket_fields, (uint8_t *)out, sizeof(*out), max, 0 };
 	bool ok;
 
 	*response = (jcp_ReadHistoryResponse)jcp_ReadHistoryResponse_init_zero;
 	response->buckets.funcs.decode = take_bucket;
 	response->buckets.arg = &list;
 	ok = pb_decode_ex(&in, jcp_ReadHistoryResponse_fields, response, PB_DECODE_NOINIT);
+	*count = list.count;
+	return ok;
+}
+
+bool phone_decode_heart(const uint8_t *payload, size_t len, jcp_ReadHeartHistoryResponse *response,
+			jcp_HeartBucket *out, size_t max, size_t *count)
+{
+	pb_istream_t in = pb_istream_from_buffer(payload, len);
+	struct bucket_list list = { jcp_HeartBucket_fields, (uint8_t *)out, sizeof(*out), max, 0 };
+	bool ok;
+
+	*response = (jcp_ReadHeartHistoryResponse)jcp_ReadHeartHistoryResponse_init_zero;
+	response->buckets.funcs.decode = take_bucket;
+	response->buckets.arg = &list;
+	ok = pb_decode_ex(&in, jcp_ReadHeartHistoryResponse_fields, response, PB_DECODE_NOINIT);
 	*count = list.count;
 	return ok;
 }

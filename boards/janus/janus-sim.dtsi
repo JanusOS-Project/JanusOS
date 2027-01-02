@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * QEMU models the watch NAND, battery, charger, keys, crown, motor and heart rate sensor
+ * QEMU models the watch NAND, battery, charger, keys, crown, motor and step sensor
  * through Zephyr device interfaces.
  */
 
@@ -276,8 +276,8 @@
 };
 
 /*
- * The heart rate and step sensor, a model behind Zephyr's sensor interface: the debug command
- * "health BPM [STEPS]" changes it, and the health service reads it as it will read the watch's.
+ * The step sensor, a model behind Zephyr's sensor interface: the debug command "health STEPS"
+ * changes it, and the health service reads it.
  */
 / {
 	aliases {
@@ -286,8 +286,20 @@
 
 	sim_health: sim-health {
 		compatible = "janus,sim-health";
-		bpm = <72>;
-		confidence = <90>;
 		steps = <8432>;
+	};
+};
+
+/*
+ * And the sensor that gives the light a heart rate is found in, with the channels of the watch's
+ * (hk,bd1688): what it sees the debug command "heart" says.
+ */
+/ {
+	aliases {
+		heart0 = &sim_pulse;
+	};
+
+	sim_pulse: sim-pulse {
+		compatible = "janus,sim-pulse";
 	};
 };

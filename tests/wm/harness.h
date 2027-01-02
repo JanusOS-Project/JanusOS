@@ -158,6 +158,12 @@ extern int test_surface_enters, test_surface_leaves, test_surface_answer;
 bool test_surface_told(const char *calls);
 /* Through navigation, the launcher and the app manager */
 void test_surface(void);
+/* A state of the surface's that nobody publishes but test_registry(), what a destination may be
+ * there only with */
+struct test_there {
+	uint8_t kind;
+};
+extern const struct dc_topic test_surface_there;
 
 /*
  * The surface's other pages, which its actions publish on tsurface/ui: "under", a page to start a
@@ -213,6 +219,12 @@ void test_buckets(void);
 /* The steps' controller and its page, staged by the runner (test_steps.c) */
 #define TEST_STEPS_ROOT "S:system/steps/root.xml"
 void test_steps(void);
+/* Quarters of an hour of heart rates as hours, and the limits of their charts (wm/heart/rates.c) */
+void test_rates(void);
+/* The heart rate's controller and its page, staged by the runner (test_heart.c); after
+ * test_registry(), which has the watch without the sensor */
+#define TEST_HEART_ROOT "S:system/heart/root.xml"
+void test_heart(void);
 
 /*
  * A system surface and an application that need a phone which rings (test_need.c), registered after

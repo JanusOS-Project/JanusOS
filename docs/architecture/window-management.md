@@ -12,6 +12,7 @@
 | [Settings](../../wm/settings/) | What the Settings [system surface](system-surfaces.md) does while it is in front | Static descriptor; controller state from `enter` to `leave` |
 | [Steps](../../wm/steps/) | What the [steps](steps.md) of the hours and the days are, while it is in front | The same |
 | [Breathe](../../wm/breathe/) | Where a [session](breathing.md) is, until it is left | The same, and the minutes chosen last |
+| [Heart Rate](../../wm/heart/) | When the sensor [measures for the page](heart-rate.md#the-page) and for how long the screen waits; what the day and the week are | The same as Steps, only on a watch with the sensor |
 | [Now Playing](../../wm/music/) | What the [player](now-playing.md) shows and asks of the phone, while it is in front | The same; two pictures until `leave` |
 
 The strip that [main](../../main/main.c) makes of the catalog places a system face alongside app

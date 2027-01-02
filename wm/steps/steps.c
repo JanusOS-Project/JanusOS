@@ -22,8 +22,6 @@
 
 LOG_MODULE_DECLARE(wm, CONFIG_JANUS_WM_LOG_LEVEL);
 
-/* Buckets asked for at a time: a week has some 25 times as many at the most */
-#define PAGE_BUCKETS 32
 /* From here on a count has five digits, for which the page has a smaller font */
 #define WIDE_FROM 10000
 
@@ -157,32 +155,9 @@ static void show_days(void)
 	dc_publish(&steps_days, &now, sizeof(now));
 }
 
-/*
- * Add up the history from the first of the days on, a page at a time. False if there is none, or
- * if it did not stay the same one on the way: lost, or shortened by a clock set back.
- */
-static bool add_up(void)
+static void add(void *user, const void *buckets, size_t count)
 {
-	struct {
-		struct dc_health_history head;
-		struct dc_health_bucket buckets[PAGE_BUCKETS];
-	} page;
-	uint32_t from = steps_sums_from(&sums), id = 0;
-
-	for (;;) {
-		if (dc_query(&dc_health_history, &from, sizeof(from), &page, sizeof(page), NULL) !=
-		    DC_OK)
-			return false;
-		if (id && page.head.id != id)
-			return false;
-		id = page.head.id;
-		steps_sums_add(&sums, page.buckets, LV_MIN(page.head.count, PAGE_BUCKETS));
-		if (!page.head.more)
-			return true;
-		if (page.head.next <= from)
-			return false;
-		from = page.head.next;
-	}
+	steps_sums_add(user, buckets, count);
 }
 
 /* Read the history anew. What fails is tried again with the next minute */
@@ -191,7 +166,8 @@ static void look(const struct dc_time_clock *now)
 	quarter = now->epoch / DC_HEALTH_BUCKET_S;
 	offset = now->utc_offset_min;
 	steps_sums_begin(&sums, now->epoch, offset);
-	known = add_up();
+	known = wm_history_read(&dc_health_history, steps_sums_from(&sums),
+				sizeof(struct dc_health_bucket), add, &sums);
 	if (!known)
 		steps_sums_begin(&sums, now->epoch, offset);
 	show_hours();

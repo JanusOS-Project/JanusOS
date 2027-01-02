@@ -7,3 +7,5 @@
 * package:"jcp" long_names:false
 
 jcp.ReadHistoryResponse.buckets type:FT_CALLBACK
+jcp.ReadHeartHistoryResponse.buckets type:FT_CALLBACK
+jcp.ReadHeartHistoryResponse.resting max_count:7

@@ -30,6 +30,7 @@ static const struct {
 	{ &dc_settings_quiet, COMPANION_SETTINGS },
 	{ &dc_settings_haptics, COMPANION_SETTINGS },
 	{ &dc_settings_sit, COMPANION_SETTINGS },
+	{ &dc_settings_heart, COMPANION_SETTINGS },
 	{ &dc_phone_locate, COMPANION_LOCATE },
 	{ &dc_system_boot_manager, COMPANION_BOOT_MANAGER },
 };

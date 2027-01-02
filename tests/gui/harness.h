@@ -60,6 +60,9 @@ struct test_shapes {
 	int32_t most;
 	int32_t mark;
 	uint16_t hours[TEST_HOURS];
+	/* Where each begins; and a series of another length */
+	uint16_t from[TEST_HOURS];
+	uint16_t few[TEST_HOURS / 2];
 };
 
 extern const struct dc_topic test_shapes;
@@ -117,6 +120,8 @@ void test_honeycomb(void);
 void test_breath(void);
 void test_breath_picture(void);
 void test_breath_element(void);
+/* The Heart element and what it is made of (test_heart.c) */
+void test_heart(void);
 void test_gesture(void);
 void test_pointer(void);
 void test_crown(void);

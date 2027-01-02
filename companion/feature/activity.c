@@ -17,6 +17,15 @@
 #include <string.h>
 
 _Static_assert(FEATURE_BUCKET_S == DC_HEALTH_BUCKET_S, "the length of a bucket");
+_Static_assert(FEATURE_RESTING_MAX == DC_HR_DAYS, "the days of the resting rate");
+
+bool feature_has_heart(void)
+{
+	struct dc_health_hr_measure m;
+
+	/* It has a value on a watch with the sensor, whatever the value is, and on no other */
+	return dc_read(&dc_health_hr_measure, &m, sizeof(m)) == DC_OK;
+}
 
 int feature_today(struct feature_today *out)
 {
@@ -49,24 +58,48 @@ int feature_today(struct feature_today *out)
 	return 0;
 }
 
+static struct feature_bucket of_steps(const struct dc_health_bucket *b)
+{
+	return (struct feature_bucket){
+		.start = b->start,
+		.steps = b->steps,
+		.utc_offset_min = b->utc_offset_min,
+	};
+}
+
+static struct feature_bucket of_heart(const struct dc_health_hr_bucket *b)
+{
+	return (struct feature_bucket){
+		.start = b->start,
+		.heart = { .low = b->low,
+			   .high = b->high,
+			   .mean = b->mean,
+			   .resting = b->rest,
+			   .count = b->count },
+		.utc_offset_min = b->utc_offset_min,
+	};
+}
+
 /* The next buckets, from a moment on */
 static int read_ahead(struct feature_history *h, uint32_t from)
 {
 	struct {
 		struct dc_health_history head;
-		struct dc_health_bucket buckets[DC_ARRAY_SIZE(h->ahead)];
+		union {
+			struct dc_health_bucket steps[DC_ARRAY_SIZE(h->ahead)];
+			struct dc_health_hr_bucket heart[DC_ARRAY_SIZE(h->ahead)];
+		};
 	} page;
+	const struct dc_topic *t = h->heart ? &dc_health_hr_history : &dc_health_history;
+	size_t size = sizeof(page.head) + (h->heart ? sizeof(page.heart) : sizeof(page.steps));
 
-	if (dc_query(&dc_health_history, &from, sizeof(from), &page, sizeof(page), NULL) != DC_OK)
+	if (dc_query(t, &from, sizeof(from), &page, size, NULL) != DC_OK)
 		return -EAGAIN;
 	h->at = 0;
 	h->count = 0;
 	for (; h->count < page.head.count && h->count < DC_ARRAY_SIZE(h->ahead); h->count++) {
-		h->ahead[h->count] = (struct feature_bucket){
-			.start = page.buckets[h->count].start,
-			.steps = page.buckets[h->count].steps,
-			.utc_offset_min = page.buckets[h->count].utc_offset_min,
-		};
+		h->ahead[h->count] = h->heart ? of_heart(&page.heart[h->count]) :
+						of_steps(&page.steps[h->count]);
 	}
 	h->id = page.head.id;
 	h->covered_until = page.head.covered_until;
@@ -78,6 +111,15 @@ static int read_ahead(struct feature_history *h, uint32_t from)
 int feature_history_begin(struct feature_history *h, uint32_t from)
 {
 	memset(h, 0, sizeof(*h));
+	return read_ahead(h, from);
+}
+
+int feature_heart_begin(struct feature_history *h, uint32_t from)
+{
+	if (!feature_has_heart())
+		return -ENODEV;
+	memset(h, 0, sizeof(*h));
+	h->heart = true;
 	return read_ahead(h, from);
 }
 
@@ -104,4 +146,37 @@ void feature_history_end(const struct feature_history *h, struct feature_history
 	end->more = b != NULL || h->more;
 	end->next = b != NULL ? b->start : h->next;
 	end->covered_until = b != NULL ? b->start : h->covered_until;
+}
+
+/* The day before one, both as year * 10000 + month * 100 + day */
+static uint32_t day_before(uint32_t day)
+{
+	static const uint8_t lengths[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+	uint32_t year = day / 10000, month = day / 100 % 100;
+
+	if (day % 100 > 1)
+		return day - 1;
+	if (month <= 1)
+		return (year - 1) * 10000 + 1231;
+	month--;
+	day = lengths[month - 1];
+	if (month == 2 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0))
+		day++;
+	return year * 10000 + month * 100 + day;
+}
+
+unsigned int feature_resting(struct feature_resting out[FEATURE_RESTING_MAX])
+{
+	struct dc_health_hr_day d;
+	unsigned int count = 0;
+	uint32_t day;
+
+	if (dc_read(&dc_health_hr_day, &d, sizeof(d)) != DC_OK)
+		return 0;
+	day = d.day;
+	for (size_t i = 0; i < DC_HR_DAYS; i++, day = day_before(day)) {
+		if (d.resting[i] != 0)
+			out[count++] = (struct feature_resting){ .day = day, .bpm = d.resting[i] };
+	}
+	return count;
 }

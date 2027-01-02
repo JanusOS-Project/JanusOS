@@ -19,6 +19,7 @@
 #include "osal/log.h"
 #include "runtime/app.h"
 #include "breathe/breathe.h"
+#include "heart/heart.h"
 #include "settings/settings.h"
 #include "steps/steps.h"
 
@@ -163,6 +164,7 @@ static const char *const fixtures[] = {
 	TEST_SURFACE_ROOT,	  TEST_SURFACE_UNDER,
 	TEST_SETTINGS_ROOT,	  TEST_STEPS_ROOT,
 	TEST_BREATHE_ROOT,	  TEST_MUSIC_ROOT,
+	TEST_HEART_ROOT,
 };
 
 static __maybe_unused void stage_fixtures(unsigned first, unsigned end, bool release)
@@ -314,6 +316,11 @@ static void runner(void *arg)
 		run("music", test_music);
 		stage_fixtures(15, 16, true);
 		check_fixtures(15, 16, false);
+		run("heart rates by hour", test_rates);
+		stage_fixtures(16, 17, false);
+		run("heart rate", test_heart);
+		stage_fixtures(16, 17, true);
+		check_fixtures(16, 17, false);
 		/* The app the launcher opens */
 		stage_fixtures(4, 9, false);
 		run("launcher clock", test_launcher_clock);
@@ -328,9 +335,9 @@ static void runner(void *arg)
 }
 
 #ifndef TEST_CONTROL
-/* Steps and Now Playing, which are launched as well (test_steps.c, test_music.c), but hidden: the
- * tests count on the launcher's cells */
-static struct apps_desc hidden_steps, hidden_music;
+/* Steps, Now Playing and the heart rate, which are launched as well (test_steps.c, test_music.c,
+ * test_heart.c), but hidden: the tests count on the launcher's cells */
+static struct apps_desc hidden_steps, hidden_music, hidden_heart;
 #endif
 
 /* The apps for tests, then destinations of these alone; before the topic table, which has theirs */
@@ -341,8 +348,8 @@ static int register_catalog(void)
 	static const struct apps_desc *const own[] = { &settings_desc, &steps_desc, &breathe_desc };
 #else
 	static const struct apps_desc *const own[] = { &test_surface_desc, &test_need_surface,
-						       &test_need_app, &hidden_steps,
-						       &hidden_music };
+						       &test_need_app,	   &hidden_steps,
+						       &hidden_music,	   &hidden_heart };
 #endif
 	static const struct apps_desc *catalog[12];
 	size_t n = 0;
@@ -352,6 +359,8 @@ static int register_catalog(void)
 	hidden_steps.flags |= APP_HIDDEN;
 	hidden_music = music_desc;
 	hidden_music.flags |= APP_HIDDEN;
+	hidden_heart = heart_desc;
+	hidden_heart.flags |= APP_HIDDEN;
 #endif
 	if (apps_builtin_count + DC_ARRAY_SIZE(own) > DC_ARRAY_SIZE(catalog))
 		return -1;

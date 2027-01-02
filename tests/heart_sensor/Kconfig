@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+#
+# QEMU has no power states: what the board would do for one is sleep.c's.
+
+config HAS_PM
+	default y
+
+source "Kconfig.zephyr"
