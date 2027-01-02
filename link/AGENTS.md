@@ -36,9 +36,9 @@ Keep session policy and persistent operations with the receiving program.
 
 Run JBM transfer scenarios and browser tests. Exercise connect, cancellation,
 partial output, disconnect and reconnect with no stale session data.
-Run `tests/bluetooth_pm/` after a change to `peer.c`, `tests/link/` after one to `client.c`,
-`notify.c` or `question.c`, and the CTests labelled `companion`
-in both builds with a radio, with and without the companion
+Run `tests/bluetooth_pm/` after a change to `peer.c` or to the patches of Zephyr's Bluetooth host,
+`tests/link/` after one to `client.c`, `notify.c` or `question.c`, and the CTests labelled
+`companion` in both builds with a radio, with and without the companion
 ([testing](../docs/development/testing.md#a-phone-for-qemu)). The slow connection, retained
 idle and the watch's controller cannot be tested in QEMU.
 

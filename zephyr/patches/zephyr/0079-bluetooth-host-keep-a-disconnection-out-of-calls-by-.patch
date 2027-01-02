@@ -4,38 +4,36 @@ The host's own threads are cooperative and do not interrupt each other. An
 application's thread is usually preemptible, and a disconnection that
 completes on the RX thread in the middle of its call has two effects:
 
+- conn_disconnect() sees a connection that is CONNECTED, and sets it to
+  DISCONNECTING when it is DISCONNECTED already. That takes the reference of
+  a first transition, which nobody releases: the object is never recycled,
+  and a peripheral with one connection never advertises again. Lock the
+  scheduler over the two steps.
 - bt_att_send() finds the connection's ATT channel, and it is gone when the
   PDU goes into its queue. raise_data_ready() then goes by a connection that
   is NULL, which ends in a fault, or the PDU goes to an ATT context that is
   free. Hold the host's lock from the lookup on. It is recursive, and
   raise_data_ready() takes it anyway. l2cap_chan_del() waits for it before it
   touches the channel, and the connection's state has changed by then.
-- conn_disconnect() sees a connection that is CONNECTED, and sets it to
-  DISCONNECTING when it is DISCONNECTED already. That takes the reference of
-  a first transition, which nobody releases: the object is never recycled,
-  and a peripheral with one connection never advertises again. Lock the
-  scheduler over the two steps.
 
-It is an option, off by default.
+The second is an option, off by default: it is on the way of all that is sent.
 
 Signed-off-by: Troy Mitchell <me@troy-y.org>
 ---
 diff --git a/subsys/bluetooth/host/Kconfig b/subsys/bluetooth/host/Kconfig
 --- a/subsys/bluetooth/host/Kconfig
 +++ b/subsys/bluetooth/host/Kconfig
-@@ -320,6 +320,16 @@
+@@ -320,6 +320,14 @@
  
  if BT_CONN
  
 +config BT_CONN_PREEMPTIBLE_CALLERS
-+	bool "Keep a disconnection out of calls by preemptible threads"
++	bool "Keep a disconnection out of sending by preemptible threads"
 +	help
 +	  The host's own threads are cooperative. An application's thread
-+	  that sends over ATT, as with bt_gatt_notify_cb(), or disconnects
-+	  can be interrupted by them, and the connection be gone in the
-+	  middle of the call. Without this the system may then end with a
-+	  fault, or the connection object may never be recycled, so that no
-+	  advertising is possible any more.
++	  that sends over ATT, as with bt_gatt_notify_cb(), can be
++	  interrupted by them, and the connection be gone in the middle of
++	  the call. Without this the system may then end with a fault.
 +
  config BT_CONN_PARAM_ANY
  	bool "Accept any values for connection parameters"
@@ -80,26 +78,21 @@ diff --git a/subsys/bluetooth/host/att.c b/subsys/bluetooth/host/att.c
 diff --git a/subsys/bluetooth/host/conn.c b/subsys/bluetooth/host/conn.c
 --- a/subsys/bluetooth/host/conn.c
 +++ b/subsys/bluetooth/host/conn.c
-@@ -2072,10 +2072,22 @@
+@@ -2072,10 +2072,17 @@
  		return err;
  	}
  
-+	/* The disconnection may complete on the RX thread right here, which would
-+	 * give a connection that is DISCONNECTED a new state, and with it a
-+	 * reference that nobody releases: it is never recycled then.
++	/* The RX thread can interrupt a caller that is preemptible. If it completed
++	 * the disconnection right here, a connection that is DISCONNECTED would get
++	 * a new state, and with it a reference that nobody releases: it would never
++	 * be recycled.
 +	 */
-+	if (IS_ENABLED(CONFIG_BT_CONN_PREEMPTIBLE_CALLERS)) {
-+		k_sched_lock();
-+	}
-+
++	k_sched_lock();
  	if (conn->state == BT_CONN_CONNECTED) {
  		bt_conn_set_state(conn, BT_CONN_DISCONNECTING);
  	}
++	k_sched_unlock();
  
-+	if (IS_ENABLED(CONFIG_BT_CONN_PREEMPTIBLE_CALLERS)) {
-+		k_sched_unlock();
-+	}
-+
  	return 0;
  }
  

@@ -819,7 +819,7 @@ patches:
       write to the firmware's code: the watch's image region
       (main/boards/hk10promax_mpu.c) has the attributes this sets.
   - path: zephyr/0079-bluetooth-host-keep-a-disconnection-out-of-calls-by-.patch
-    sha256sum: d6ab1ea1f6a303f67564d337a5c6400da4eb2fa53660c16daf0ae372e8d95214
+    sha256sum: 025f1c60b2fe690ffda13787e493608a858a8c3558da360179d241433e34e434
     module: third_party/zephyr
     author: Troy Mitchell
     email: me@troy-y.org
@@ -827,11 +827,13 @@ patches:
     upstreamable: true
     comments: |
       In QEMU the firmware ended with a bus fault once in some hundred
-      connections lost under full load, and about as rarely it never
-      advertised again after a connection that it had ended itself. The web
-      page's link goes through the same code. The fix is an option all the
-      same, which only CONFIG_JANUS_COMPANION selects, because JBM's
-      transfer was tuned on a watch without it.
+      connections lost under full load, and once in some thousand that it
+      ended itself it never advertised again. The web page's link goes
+      through the same code. The repair of the second is in every
+      build: it is two steps at a connection's end (tests/bluetooth_pm).
+      That of the first is an option all the same, which only
+      CONFIG_JANUS_COMPANION selects, because JBM's transfer was tuned on a
+      watch without it.
   - path: zephyr/0080-bluetooth-host-ask-for-the-peer-s-features-without-w.patch
     sha256sum: 578f42b3a7702c3b52018ee2c13f9adb403d2fb54c7e8273708013c702546be8
     module: third_party/zephyr

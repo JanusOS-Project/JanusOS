@@ -176,10 +176,11 @@ packet that the owner has no room for ends the connection.
 A connection can end while one of our threads is in a call of Zephyr's host. The
 host was not made for that: sending used a channel that was gone, which ended in a
 fault, and ending a connection that was over already kept its object for good, so that
-the watch never advertised again. A [patch](../../zephyr/patches.yml) repairs both
-(`CONFIG_BT_CONN_PREEMPTIBLE_CALLERS`), and the companion selects it. The web page's
-link without the companion runs the same code without the option: its transfer was
-tuned on a watch, and should be measured again with it.
+the watch never advertised again. A [patch](../../zephyr/patches.yml) repairs both, the
+second in every build. The first is an option (`CONFIG_BT_CONN_PREEMPTIBLE_CALLERS`),
+and the companion selects it. The web page's link without the companion, JBM's too, sends
+through the same code without it: its transfer was tuned on a watch, and should be measured
+again with it.
 
 ## Protocols
 
@@ -557,7 +558,7 @@ door open: a change that ties features or host to our format breaks it.
 | Features with real services and a simulated phone in memory | `tests/companion/` |
 | The link alone, with an [echo](../../tests/support/companion_echo.c) in place of `companion/`: advertisement, refusals, pairing, bonds over restarts, MTU, a full window, lost connections, the web page beside it. QEMU with a virtual radio, the phone played by [`tools/companion/phone.py`](../../tools/companion/phone.py) | [`tests/scripts/companion_link.py`](../../tests/scripts/companion_link.py), CTest `qemu_link_*` |
 | Bonds through the storage thread | [`tests/services/test_zephyr_settings.c`](../../tests/services/test_zephyr_settings.c) |
-| Who listens, and the permission to sleep | [`tests/bluetooth_pm/`](../../tests/bluetooth_pm/) |
+| Who listens, the permission to sleep, and that the watch can be found again whenever a connection ends | [`tests/bluetooth_pm/`](../../tests/bluetooth_pm/) |
 | JanusOS as it is in QEMU with the same phone: a pairing, every service of the protocol, a restart, forgetting | The same script, CTest `qemu_link_whole*` |
 | The app in the Android emulator against the firmware in QEMU | The app's repository |
 | Range, power, pairing with real phones | Only on a watch |
