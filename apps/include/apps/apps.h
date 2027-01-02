@@ -103,8 +103,8 @@ struct apps_desc {
 	 * A state that has a value only on a watch that has what the destination is about, a sensor
 	 * for one. Without a value the destination is not there: no icon stands for it, and no name
 	 * opens it. Whoever owns the state publishes it before the first page is built, or never
-	 * (docs/architecture/system-surfaces.md#only-on-some-watches). Only with #APP_NO_ROOT, as the
-	 * strip is made before there is any state. NULL if every watch has the destination.
+	 * (docs/architecture/system-surfaces.md#only-on-some-watches). Only with #APP_NO_ROOT, as
+	 * the strip is made before there is any state. NULL if every watch has the destination.
 	 */
 	const struct dc_topic *only_with;
 };
@@ -134,9 +134,9 @@ struct apps_catalog {
 };
 
 /**
- * @brief Check a catalog: names, topics, page paths, what is needed of a phone and of the watch, and
- * exactly one of entry and system in each destination. One without any is valid. Supply a resource probe for
- * package audits. Normal startup does no file I/O.
+ * @brief Check a catalog: names, topics, page paths, what is needed of a phone and of the watch,
+ * and exactly one of entry and system in each destination. One without any is valid. Supply a
+ * resource probe for package audits. Normal startup does no file I/O.
  *
  * @param catalog The destinations to check.
  * @param exists  NULL, or a probe that each page path must satisfy.
