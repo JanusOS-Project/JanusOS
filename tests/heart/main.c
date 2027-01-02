@@ -122,6 +122,9 @@ static void table(int64_t us, uint32_t *green, uint32_t *lamp, uint32_t *ambient
 	*lamp = 70;
 }
 
+/* What a reading may be off by: more, if the transfers before it take time */
+static int s_light_by = 2;
+
 /* Each reading and each sample but the first ones from the moment its place stands for. by is what
  * the accelerometer's may be off by */
 static void check_second(const struct told *t, unsigned first, int by)
@@ -136,7 +139,7 @@ static void check_second(const struct told *t, unsigned first, int by)
 		if (i == SLOT_DARK || i == SLOT_LAMP)
 			CHECK_EQ(p->light[i], PULSE_MISSING);
 		else
-			CHECK(abs(off) <= 2);
+			CHECK(abs(off) <= s_light_by);
 	}
 	CHECK_EQ(t->extra.dark, DARK);
 	for (unsigned i = first; i < PULSE_MOTION_HZ; i++) {
@@ -178,6 +181,20 @@ static void test_stream(unsigned permille)
 	CHECK(dark());
 	accel_speed(1000);
 	CHECK_EQ(next(1500)->err, -ENOMSG);
+}
+
+/* The same with transfers that take as long as the watch's, of which the accelerometer's hold up
+ * the others: nothing is missing */
+static void test_bus(void)
+{
+	emul_bd1688_takes(s_chip, 350);
+	accel_takes(350);
+	s_light_by = 4;
+	test_stream(1000);
+	test_stream(980);
+	s_light_by = 2;
+	accel_takes(0);
+	emul_bd1688_takes(s_chip, 0);
 }
 
 /* A watch on a table, whose accelerometer waits for a movement: not while the light is on */
@@ -389,6 +406,7 @@ int main(void)
 	test_stream(1000);
 	test_stream(980);
 	test_stream(1020);
+	test_bus();
 	test_still();
 	test_stop();
 	test_failures_of_sensor();

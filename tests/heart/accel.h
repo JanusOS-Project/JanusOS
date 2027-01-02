@@ -20,6 +20,9 @@ void accel_speed(unsigned permille);
  * the wait for one */
 void accel_still(bool on);
 
+/* So many us for a transfer besides its bytes at 400 kHz, with the bus to itself; 0 for none */
+void accel_takes(unsigned us);
+
 /* No transfer succeeds from now on */
 void accel_gone(void);
 

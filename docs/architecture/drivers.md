@@ -421,7 +421,7 @@ fetch takes the second, or gives the error that ended it all. The caller seriali
 
 ### A reading every 40 ms
 
-The chip has no FIFO and no interrupt, and of 40 ms a conversion takes 38.3. So the processor has to be
+The chip has no FIFO and no interrupt, and of 40 ms a conversion takes 31.3. So the processor has to be
 there 25 times a second, and not much later than it was meant to be. The driver has a thread for it,
 `heart_light`, above the GUI, the services and the accelerometer's collector. The system work queue would not
 do: whatever else runs there waits for other chips as well, a touch controller on a bus that hangs for up to
@@ -437,7 +437,7 @@ reading has its place by the moment it was begun at. What fails or comes too lat
 
 | | What becomes of it |
 | --- | --- |
-| Up to 3 ms late, as by a transfer of the accelerometer | Begun late. The next one is read as soon as the chip says it is done, so that it catches up |
+| Up to 3 ms late, as by a transfer of the accelerometer | Begun late, and read 36 ms after that. So the next one is back in its place |
 | Later | The result that waits is still good and is read. The reading that would begin now is given up |
 | The result of a conversion that another one may have followed | Given up |
 | A failed transfer | The reading is lost, the bus is freed, the next one is begun anew |
@@ -447,10 +447,18 @@ reading has its place by the moment it was begun at. What fails or comes too lat
 A conversion counts the light in its last 28 ms. So a light that is switched as it begins is not in it, and
 none of the one before is.
 
-40 ms are 4 % more than the conversion of the one chip that was measured needs, and chips like this one differ
-by some percent in their clocks. Of a slower one every result would be the last but one, and nothing would
-show it. So the driver looks at the first conversion after 39 ms. If it is not done the chip waits 7 ms less
-from then on (`0xfe` in register 0x85), which does not change its counts.
+What a slot is late by must not go over into the next one. A conversion is begun after the transfers that come
+before it, and is over for certain 36 ms later, with a clock 10 % slower than the one that was measured. So 4 of the
+40 ms are for the transfers of a slot. There are three, and a fourth where the light changes, of about 0.4 ms each on the
+watch, by the readings it lost before. With 1.5 ms of them 2.5 ms are left, and a slot that was 3 ms late
+for another reason is followed by one in its place. Transfers would have to take three times as long to lose a reading.
+
+Its maker lets the chip wait 7 ms longer before it counts, `0xf0` in register 0x85, and a conversion takes 38.3 ms.
+Beside that the transfers had no room: each slot began later than the one before until one was given up, and an ULTRA3 lost
+5 % of its readings, most of them behind the second lamp's. The counts are the same with both.
+
+Of a chip that needs more than 40 ms every result would be the last but one, and nothing would show it. So the first
+conversion has to say that it is done. If it does not the measurement ends with `-ETIME`.
 
 ### Dark whatever happens
 
