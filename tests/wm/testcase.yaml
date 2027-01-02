@@ -17,9 +17,9 @@ common:
   extra_configs:
     - CONFIG_JANUS_SCREEN=y
 tests:
-  # On mps2 the whole suite runs close to twister's default 60 s
+  # It takes two and a half minutes here, and more than five on a runner of GitHub's
   janus.wm:
-    timeout: 300
+    timeout: 600
     extra_configs:
       - CONFIG_LVGL=y
       - CONFIG_LV_Z_LIBRARY_ONLY=y
@@ -69,7 +69,7 @@ tests:
   # main/lvgl.conf, and the kernel's so large that 6.7 MB are left for the heap. LVGL writes to
   # address 0 when it has no memory for a font
   janus.wm.control:
-    timeout: 300
+    timeout: 600
     extra_args: TEST_CONTROL=1
     extra_configs:
       - CONFIG_LVGL=y
@@ -87,7 +87,7 @@ tests:
       - CONFIG_LV_CACHE_DEF_SIZE=409600
   # Its other half, what the center does and how it goes. In one build the two take five minutes
   janus.wm.control.use:
-    timeout: 300
+    timeout: 600
     extra_args: TEST_CONTROL=2
     extra_configs:
       - CONFIG_LVGL=y
