@@ -43,6 +43,7 @@ NOTES = {
     ('preferences/daytime.xml', 'hint'): _HINT,
     ('preferences/daytime.xml', '* caption'): _CAPTION,
     ('preferences/display.xml', 'note'): _ABOUT,
+    ('preferences/heart.xml', 'note'): _ABOUT,
     ('preferences/quiet.xml', 'note'): _ABOUT,
     ('preferences/sit.xml', 'note'): _ABOUT,
     ('preferences/time.xml', 'hint'): _HINT,

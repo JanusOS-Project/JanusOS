@@ -215,7 +215,8 @@ root ─┬─ phone ───── forget
       ├─ quiet ───── quiet_for, daytime
       ├─ display ─── timeout
       ├─ vibration
-      ├─ health ──── sit ──────── interval, daytime
+      ├─ health ──┬─ sit ──────── interval, daytime
+      │           └─ heart
       └─ general ─┬─ about
                   ├─ datetime ─── date, time
                   └─ language
@@ -228,7 +229,7 @@ Three pages over the root is as deep as the page manager goes
 | Page | Content | Stage |
 | --- | --- | --- |
 | `root` | Rows Phone, Do Not Disturb, Display & Brightness, Vibration, Health and General, each with an icon; each opens its page | Two levels |
-| `health` | What is about the body: the row Reminder to Get Up | Two levels |
+| `health` | What is about the body: the rows Reminder to Get Up and, only on a watch with [the sensor](heart-rate.md#the-sensor), Heart Rate | Two levels |
 | `general` | What is looked up or set once: rows About, Date & Time and Language | Two levels |
 | `about` | Name, JanusOS Version, Model, Serial Number, Storage as a label over a value, bound to their topics; one `Scroll` crown target | About |
 | `datetime` | [Who sets the clock](#who-sets-the-clock): the switch Set Automatically with a phone, and rows for the date and the time while they are set by hand | Automatic time |
@@ -243,6 +244,7 @@ Three pages over the root is as deep as the page manager goes
 | `quiet_for` | The ways to turn it on, each with when it would then end | Daily |
 | `sit` | The switch of the [reminder to get up](alerts.md#the-reminder-to-get-up), which is off until it is turned on, after how long, and rows From and To | Daily |
 | `interval` | 30, 45, 60, 90 and 120 min, a check mark on the one set | Daily |
+| `heart` | The switch for [measuring through the day](heart-rate.md#when-it-measures), and what that is for | Daily |
 | `daytime` | [A time of the day](#a-time-of-the-day): hour and minute; Cancel and Set | Daily |
 
 [`root.xml`](../../assets/system/preferences/root.xml) is a title bar over
@@ -348,7 +350,14 @@ table, and a `Picker` whose limit goes up keeps the value it shows.
 the 31st of a month, the limit has to allow the day before it comes.
 
 `preferences/switches`, a state topic, has a `DC_BOOL` for each `Switch` that is
-one field of a setting: `raise`, `vibration`, `daily` and `sit`.
+one field of a setting: `raise`, `vibration`, `daily`, `sit` and `heart`.
+
+`preferences/watch`, a state topic, says what this watch has that not every one does, as Settings comes to
+the front. A row about something that it lacks is hidden.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `heart` | `DC_BOOL` | Whether `health/hr_measure` has a value, so that there is a [sensor for the heart rate](heart-rate.md#the-sensor) |
 
 `preferences/daytime`, a state topic:
 
@@ -380,7 +389,7 @@ and unsubscribes on `leave`.
 | `phoneLanguage` | | Send `settings/locale_set` with `automatic` 1, unless it is so, already asked for or no phone is known |
 | `ringPhone` | | Send `phone/find` for 10 s, unless one waits for its reply. A notice says whether it rings |
 | `forgetPhone` | | Send `phone/forget`, unless one waits. A success closes the page |
-| `raise`, `vibration`, `daily`, `sit` | | Change that [field of a setting](#one-field-of-a-setting), a switch, to the other value |
+| `raise`, `vibration`, `daily`, `sit`, `heart` | | Change that [field of a setting](#one-field-of-a-setting), a switch, to the other value |
 | `brightness`, `timeout`, `interval` | New value, in decimal | Change that field to the value, unless it is so or already asked for |
 | `daytime` | `quietFrom`, `quietTo`, `sitFrom` or `sitTo` | The press on a row. The [time of the day](#a-time-of-the-day) that the page is for, which the tap then opens |
 | `daytimeHour`, `daytimeMinute` | New value, in decimal | As `setHour` and `setMinute`, for that page |

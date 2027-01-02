@@ -206,6 +206,25 @@ static void only_on_some(void)
 	CHECK(!apps_validate(&c, NULL));
 }
 
+/* Settings says so as well when it comes to the front, for the row about the heart rate */
+static void check_settings(bool sensor)
+{
+	size_t nsys = 0;
+	const struct apps_catalog c = { wm_system_surfaces(&nsys), 1 };
+	const struct apps_desc *settings = apps_find(&c, "preferences");
+	uint8_t has = 2;
+
+	CHECK(settings != NULL);
+	if (!settings)
+		return;
+	CHECK_EQ(settings->system->enter(), 0);
+	for (size_t i = 0; i < settings->ntopics; i++)
+		if (!strcmp(settings->topics[i]->name, "preferences/watch"))
+			CHECK_EQ(dc_read(settings->topics[i], &has, sizeof(has)), DC_OK);
+	CHECK_EQ(has, sensor);
+	settings->system->leave();
+}
+
 /* A firmware that gives no application out: an empty catalog is one, for all that reads it */
 static void check_empty(void)
 {
@@ -784,6 +803,7 @@ void test_registry(void)
 		check_destinations(0, sensor);
 		check_destinations(3, sensor);
 		check_destinations(apps_builtin_count, sensor);
+		check_settings(sensor);
 		/* As the health service does on a watch with a sensor for the heart rate, and it
 		 * stays so for the groups after this one */
 		if (!sensor)
