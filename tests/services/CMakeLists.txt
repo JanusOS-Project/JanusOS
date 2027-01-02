@@ -16,6 +16,10 @@ janus_app_board_overlay(${CMAKE_CURRENT_LIST_DIR}/../../main EXTRA_DTC_OVERLAY_F
 if(TEST_NO_HEALTH_SENSOR)
     list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/no_health_sensor.overlay)
 endif()
+# The heart rate from its simulated sensor on, with the movement that goes with it (testcase.yaml)
+if(TEST_HEART_SIM)
+    list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/../../main/replay.overlay)
+endif()
 # The battery read as the watch's is: curves, averaging and smoothing (testcase.yaml)
 if(TEST_POWER_CURVE)
     list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/power_curve.overlay)
@@ -60,8 +64,11 @@ target_sources(app PRIVATE
     # The battery as the board powers on, and parts that do not come up, none here
     ../../ports/sim/sim_battery.c
 )
-# The heart rate's sensor and the pulse are fakes, in every scenario that has the heart rate at all
-if(CONFIG_JANUS_HEART)
+# The heart rate's sensor and the pulse are fakes, in every other scenario that has the heart rate
+if(TEST_HEART_SIM)
+    target_compile_definitions(app PRIVATE TEST_HEART_SIM)
+    target_sources(app PRIVATE test_heart_sim.c)
+elseif(CONFIG_JANUS_HEART)
     target_sources(app PRIVATE test_heart.c)
     foreach(fn heart_hw_present heart_hw_start heart_hw_stop pulse_begin pulse_feed)
         zephyr_link_libraries(-Wl,--wrap=${fn})

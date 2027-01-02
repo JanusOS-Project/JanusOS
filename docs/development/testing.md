@@ -1159,7 +1159,10 @@ one that ends, 10 000 events in any order, after each of which the light is off 
 measures, and a restart. It counts readings into quarters with an open page, an arm that moves and steps, over
 midnight and with a clock that is set to and fro, and the resting rate of a day. `janus.services.heart_history`
 does so with the log: before the clock is set, over two restarts, and with a clock that has lost its time. It counts
-the appends: heart rates alone make none. In `janus.services` the firmware has all of it and does not find the sensor, and in
+the appends: heart rates alone make none. `janus.services.heart_sim` has all of it from the light of the
+[simulated sensor](../architecture/heart-rate.md#the-sensor) on, with its backend, the accelerometer and the pulse: four
+rates on a page, no skin, a sensor that ends, and an hour on an arm and one on a table, of which it prints how long there
+was light. In `janus.services` the firmware has all of it and does not find the sensor, and in
 `janus.services.no_health_sensor` it is not built in.
 
 `tests/heart_sim/` counts the beats that the [simulated sensor](../architecture/heart-rate.md#the-sensor) makes
@@ -1314,7 +1317,7 @@ credit and reports a watch that does not.
 | Session | Hello and what comes before it, limits, unknown messages, the order of answers, the end from either side and at each packet |
 | Features | Time, battery, locate, today, history, settings, ringing and forgetting, with the services' own answers and refusals; who sets the clock, asked before and after the wait, and a watch without a phone |
 | Media | What plays in every state, texts at and over their limits, commands and the volumes that are passed over, who looks, a cover in pieces, replaced in the middle, resumed, wrong in every way and named again, a command that passes a cover, a session cut after every packet, hours in which nobody looks, and answers that come twice, too early or too late |
-| Heart rate | Nothing of it on a watch without the sensor. With one its history in every size of page, the resting rates with the last page alone and over the ends of months, its setting, and a phone that knows only version 1 of the activity service |
+| Heart rate | Nothing of it on a watch without the sensor. With one its history in every size of page, the resting rates with the last page alone and over the ends of months, its setting, and a phone that knows only version 1 of the activity service. In `janus.companion.heart` what the service measures of the simulated sensor's pulse |
 | Events | The shortest time between two and those that do not wait for it, one event for many changes, the latest value after waiting for credit |
 | Lines | The second protocol, on its own endpoint beside ours |
 | Hostile | Random bytes, messages, answers and flipped bits, a phone that is silent or takes nothing, the stack's lowest mark |

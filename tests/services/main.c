@@ -193,6 +193,8 @@ static void runner(void *arg)
 	test_usage(run);
 #elif defined(TEST_HEART)
 	test_heart(run);
+#elif defined(TEST_HEART_SIM)
+	test_heart_sim(run);
 #elif defined(CONFIG_JANUS_HEALTH_HISTORY_SAVE)
 	test_activity(run);
 #elif defined(TEST_USER_LATER)

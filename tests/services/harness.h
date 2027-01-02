@@ -149,6 +149,10 @@ void test_measure_anything(void);
 /* The groups of the heart rate, each through run (test_heart.c) */
 void test_heart(void (*run)(const char *name, void (*fn)(void)));
 #endif
+#ifdef TEST_HEART_SIM
+/* And those with the simulated sensor (test_heart_sim.c) */
+void test_heart_sim(void (*run)(const char *name, void (*fn)(void)));
+#endif
 void test_sitting_steps(void);
 void test_sitting_still(void);
 void test_sitting_charger(void);

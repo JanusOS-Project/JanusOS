@@ -59,6 +59,9 @@ void test_heart_history(void);
 void test_heart_today(void);
 void test_heart_setting(void);
 void test_heart_old_phone(void);
+#ifdef CONFIG_JANUS_HEART
+void test_heart_measured(void);
+#endif
 void test_settings_languages(void);
 /* Alone in a build that does not read the resources of /user */
 void test_settings_languages_passed_over(void);

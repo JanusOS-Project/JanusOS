@@ -5,16 +5,25 @@
  * The heart rate for a phone: first on a watch without the sensor, as this one is, where there is
  * nothing of it; then the tests publish what the health service does on a watch that has one, and
  * give its history. And a phone that knows the activity service in version 1 alone.
+ *
+ * With CONFIG_JANUS_HEART (testcase.yaml, janus.companion.heart) nobody gives anything: the
+ * simulated sensor's pulse goes through the health service to the phone.
  */
 #include "harness.h"
 #include "phone.h"
 
 #include "datacenter/topics/health.h"
 #include "datacenter/topics/settings.h"
+#include "datacenter/topics/system.h"
+#include "datacenter/topics/time.h"
+#ifdef CONFIG_JANUS_HEART
+#include "janus/drivers/sim_pulse.h"
+#endif
 
 #include <pb_decode.h>
 #include <pb_encode.h>
 
+#include <stdlib.h>
 #include <string.h>
 
 enum {
@@ -410,3 +419,62 @@ void test_heart_old_phone(void)
 	}
 	phone_leave();
 }
+
+#ifdef CONFIG_JANUS_HEART
+/* The page on the watch is open for so long, on a wrist with that pulse, sure or not */
+static void measure(uint16_t rate, bool skin, uint32_t ms)
+{
+	const struct sim_pulse arm = { .rate = rate, .strength = 20, .noise = 20, .skin = skin };
+	const struct dc_system_screen lit = { .state = DC_SCREEN_ON };
+	struct dc_health_hr_live live = { .on = 1 };
+
+	sim_pulse_set(&arm);
+	CHECK_EQ(dc_publish(&dc_system_screen, &lit, sizeof(lit)), DC_OK);
+	CHECK_EQ(test_command(&dc_health_hr_live, &live, sizeof(live)), DC_OK);
+	osal_sleep_ms(ms);
+	live.on = 0;
+	CHECK_EQ(test_command(&dc_health_hr_live, &live, sizeof(live)), DC_OK);
+	osal_sleep_ms(50);
+}
+
+void test_heart_measured(void)
+{
+	const struct dc_time_set now = { .epoch = BEGIN + 30 };
+	jcp_ReadHeartHistoryResponse r;
+	jcp_HeartBucket b[4];
+	jcp_Today today;
+	jcp_Settings s;
+	size_t count;
+
+	phone_hello();
+	/* The sensor is there, and with it the switch, before anything was measured */
+	CHECK(get_settings()->has_heart && s_got.settings.heart.on);
+	CHECK_EQ(read_heart(0, 0, 1, &r, b, 4, &count), NOT_READY);
+	CHECK_EQ(test_command(&dc_time_set, &now, sizeof(now)), DC_OK);
+	CHECK_EQ(read_heart(0, 0, 1, &r, b, 4, &count), OK);
+	CHECK(count == 0 && !r.more && r.resting_count == 0);
+	/* On a table there is nothing to tell, and no zero either */
+	measure(72, false, 20000);
+	CHECK_EQ(phone_call(ACTIVITY, 1, NULL, NULL, jcp_Today_fields, &today), OK);
+	CHECK(!today.has_heart);
+	measure(72, true, 20000);
+	CHECK_EQ(phone_call(ACTIVITY, 1, NULL, NULL, jcp_Today_fields, &today), OK);
+	CHECK(today.has_heart && abs((int)today.heart.bpm - 72) <= 3);
+	CHECK(today.heart.measured_at > BEGIN + 50 && today.heart.measured_at < BEGIN + 75);
+	CHECK_EQ(read_heart(0, 0, 1, &r, b, 4, &count), OK);
+	CHECK(count == 1 && !r.more && r.resting_count == 0);
+	CHECK(b[0].start == BEGIN && b[0].count == 1 && abs((int)b[0].mean - 72) <= 3);
+	CHECK(b[0].low == b[0].mean && b[0].high == b[0].mean);
+	/* Off for good by the phone: nothing in an hour. What there is stays */
+	CHECK_EQ(set_heart(false, &s), OK);
+	osal_sleep_ms(3600000);
+	CHECK_EQ(read_heart(0, 0, 1, &r, b, 4, &count), OK);
+	CHECK(count == 1 && r.covered_until > BEGIN + 3600);
+	/* And on again: with the next minute, as it was due long ago */
+	CHECK_EQ(set_heart(true, &s), OK);
+	osal_sleep_ms(120000);
+	CHECK_EQ(read_heart(r.next, 0, 1, &r, b, 4, &count), OK);
+	CHECK(count == 1 && b[0].count == 1);
+	phone_leave();
+}
+#endif /* CONFIG_JANUS_HEART */
