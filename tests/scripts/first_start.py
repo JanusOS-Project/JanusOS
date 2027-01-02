@@ -48,7 +48,7 @@ Fail, expect = chain.Fail, chain.expect
 # Where the launcher has Settings, and the other surfaces, by their directories in assets/system and
 # their names in the foreground: from the watch face's icon, in px
 SETTINGS = (88, 0)
-SURFACES = {'steps': (44, 76), 'breathe': (-44, 76), 'music': (-88, 0)}
+SURFACES = {'steps': (44, 76), 'breathe': (-44, 76), 'music': (-88, 0), 'heart': (-44, -76)}
 
 # Settings' pages as a finger finds them: the page, where it taps the row, the pages it opens from
 # there, and lines for the script before the tap. Without a phone Date & Time has the pages to set
@@ -65,7 +65,8 @@ ROWS = (('phone', (205, 126), (('forget', (205, 400), (), 'x crown 4\nwait 1500\
         ('vibration', (205, 224), (), ''),
         ('health', HEALTH,
          (('sit', (205, 126), (('interval', (205, 274), (), ''), ('daytime', (205, 370), (), '')),
-           ''),), ''),
+           ''),
+          ('heart', (205, 220), (), '')), ''),
         ('general', GENERAL,
          (('about', (205, 126), (), ALONE),
           ('datetime', (205, 220), (('date', (205, 126), (), ''), ('time', (205, 220), (), '')),
@@ -113,7 +114,8 @@ def shows(name, depth):
     # A page's own name may have a "_" too
     name, over = next(((name[:-len(end) - 1], end) for end in ('center', *CENTER)
                        if name.endswith('_' + end)), (name, ''))
-    front = name if name in SURFACES else 'preferences'
+    # The heart rate has a page in Settings too, and no surface has one below another
+    front = name if name in SURFACES and int(depth) == 0 else 'preferences'
     over = ''.join([' power' if name == 'power' else '' if name in ('root', front) else ' app',
                     ' control' if over else '',
                     f' control_{over}' if over in CENTER else ''])
@@ -145,8 +147,14 @@ def visit(rows, depth):
     return script
 
 
+def places(rows, depth):
+    """The rows' pages, and those they open, each with how deep it is."""
+    return [place for name, _, inner, _ in rows
+            for place in ((name, depth), *places(inner, depth + 1))]
+
+
 def names(rows):
-    return [name for row in rows for name in (row[0], *names(row[2]))]
+    return [name for name, _ in places(rows, 1)]
 
 
 def tour():
@@ -196,7 +204,7 @@ def check_tour(text):
     seen, most, peak, budget = {}, (0, ''), 0, 0
     for name, depth, said in zip(steps[1::3], steps[2::3], steps[3::3]):
         files, (used, peak, budget) = staged(said)
-        seen[name] = said
+        seen[name, int(depth)] = said
         if not re.search(shows(name, depth), said, re.M):
             wrong.append(f'{name} did not open')
         if not files:
@@ -204,11 +212,11 @@ def check_tour(text):
         for path in sorted({f for f in files if files.count(f) > 1}):
             wrong.append(f'{name}: {path} is there {files.count(path)} times')
         most = max(most, (used, name))
-    under = (*SURFACES, *names(ROWS))
-    for name in (*under, *(f'{n}_center' for n in under), 'root', *(f'root_{n}' for n in CENTER),
-                 'power'):
-        if name not in seen:
-            wrong.append(f'{name} was not come to')
+    under = (*((name, 0) for name in SURFACES), *places(ROWS, 1))
+    for name, depth in (*under, *((f'{name}_center', depth) for name, depth in under), ('root', 0),
+                        *((f'root_{name}', 0) for name in CENTER), ('power', 0)):
+        if (name, depth) not in seen:
+            wrong.append(f'{name} was not come to, {depth} deep')
     return wrong, f'{most[0]} of {budget} bytes staged with {most[1]}, {peak} at most'
 
 
