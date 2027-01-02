@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/watches.png" width="880" alt="Five watches: the settings, choosing a watch face, the watch face with the time, the steps and the battery, a question whether a computer may connect, and a paired phone">
+  <img src="docs/images/watches.png" width="880" alt="Five watches: the settings, choosing a watch face, the watch face with the time, the steps and the battery, a question whether a computer may connect, and the heart rate">
 </p>
 
 JanusOS replaces the firmware of a smartwatch. You install it from a web page over Bluetooth, without opening the
