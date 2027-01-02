@@ -38,7 +38,7 @@ LOG_MODULE_REGISTER(bd1688, CONFIG_SENSOR_LOG_LEVEL);
 #define SLOT_LAMP 18
 #define SECOND_MS (SLOTS * PERIOD_MS)
 
-/* The values its maker uses, which the limits of worn() go with. DRIVE is the light's current: the
+/* The values its maker uses, which most limits of worn() go with. DRIVE is the light's current: the
  * most the chip is ever given, whatever the register would take */
 #define CYCLES 0xc7
 #define GAIN   0x08
@@ -48,6 +48,10 @@ LOG_MODULE_REGISTER(bd1688, CONFIG_SENSOR_LOG_LEVEL);
 #define WAIT 0xfe
 /* Written and read back to tell that it is this chip */
 #define PROBE 0x21
+
+/* The least of the second lamp's light that skin sends back. Its maker asks for 700, which an arm in
+ * an HK10 ULTRA3 often stays below: that gave 540 to 750, and a table 70 to 76 */
+#define LAMP_SKIN 300
 
 /* In ms from the one a conversion was begun in: the middle of the time its light is counted in;
  * when it is over for certain, with a clock that is 10 % slow and one begun at the end of its ms;
@@ -229,7 +233,7 @@ static bool worn(const struct second *s, bool was)
 		return was;
 	lit = sum / n;
 	return lit <= 53000 && s->dark <= 45000 && lit - s->dark >= 1000 &&
-	       s->lamp - s->dark >= 700;
+	       s->lamp - s->dark >= LAMP_SKIN;
 }
 
 /* The light and the conversions off. What the chip did not hear is told it again by the thread */

@@ -325,11 +325,17 @@ static void test_worn(void)
 		uint32_t light[3];
 		bool worn;
 	} cases[] = {
-		{ { 20000, 5000, 90 }, true },	 { { 1000, 700, 90 }, true },
-		{ { 999, 5000, 90 }, false },	 { { 20000, 699, 90 }, false },
-		{ { 7000, 5000, 46000 }, true }, { { 7001, 5000, 46000 }, false },
-		{ { 2000, 1000, 45000 }, true }, { { 2000, 1000, 45001 }, false },
+		{ { 20000, 5000, 90 }, true },
+		{ { 1000, 300, 0 }, true },
+		{ { 999, 5000, 90 }, false },
+		{ { 20000, 299, 0 }, false },
+		{ { 7000, 5000, 46000 }, true },
+		{ { 7001, 5000, 46000 }, false },
+		{ { 2000, 1000, 45000 }, true },
+		{ { 2000, 1000, 45001 }, false },
+		/* Of an HK10 ULTRA3: on a table, and the least on an arm */
 		{ { 2931, 70, 0 }, false },
+		{ { 5430, 540, 0 }, true },
 	};
 
 	emul_bd1688_light(chip, fixed);
