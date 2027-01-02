@@ -782,7 +782,10 @@ int main(void)
 		int before = test_failures;
 
 		cases[i].run();
-		printf("%s: %s\n", cases[i].name, test_failures == before ? "ok" : "FAILED");
+		if (test_failures == before)
+			printf("%s: ok\n", cases[i].name);
+		else
+			printf("%s: FAILED\n", cases[i].name);
 	}
 	CHECK_EQ(s_lamp_unguarded, 0);
 	printf("%d failure(s)\n", test_failures);
